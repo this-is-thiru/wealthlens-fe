@@ -80,11 +80,10 @@ describe('CorporateActionListComponent', () => {
     mockAuthService = {
       getUserEmail: vi.fn().mockName('AuthService.getUserEmail'),
       getUserRole: vi.fn().mockName('AuthService.getUserRole'),
-      isAdmin: vi.fn().mockName('AuthService.isAdmin'),
       isSuperUserRole: vi.fn().mockName('AuthService.isSuperUserRole'),
     } as unknown as MockedObject<AuthService>;
     mockAuthService.getUserEmail.mockReturnValue('user@example.com');
-    mockAuthService.isAdmin.mockReturnValue(true);
+    mockAuthService.isSuperUserRole.mockReturnValue(true);
 
     await TestBed.configureTestingModule({
       imports: [

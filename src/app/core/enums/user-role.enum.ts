@@ -4,12 +4,5 @@
  */
 export enum UserRole {
   SUPER_USER = 'SUPER_USER',
-  ADMIN = 'ADMIN',
-  MANAGER = 'MANAGER',
-  EDITOR = 'EDITOR',
-  AUTHOR = 'AUTHOR',
-  MODERATOR = 'MODERATOR',
   USER = 'USER',
-  GUEST = 'GUEST',
-  TEST_USER = 'TEST_USER',
 }

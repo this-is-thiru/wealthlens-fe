@@ -14,6 +14,18 @@
     [formGroup]="registrationForm"
     class="space-y-4"
   >
+    @if (rateLimitMessage) {
+      <ui-alert tone="warning" title="Too many attempts">
+        <p class="text-xs">{{ rateLimitMessage }}</p>
+      </ui-alert>
+    }
+
+    @if (noticeUpdatedMessage) {
+      <ui-alert tone="info" title="Privacy Notice updated">
+        <p class="text-xs">{{ noticeUpdatedMessage }}</p>
+      </ui-alert>
+    }
+
     <!-- Email -->
     <div>
       <label
@@ -38,14 +50,14 @@
         registrationForm.get('email')?.touched &&
         registrationForm.get('email')?.hasError('required')
       ) {
-        <p class="text-xs text-red-400 mt-1">Email is required</p>
+        <p class="text-xs text-red-400 mt-1">Email is required.</p>
       }
       @if (
         registrationForm.get('email')?.touched &&
         registrationForm.get('email')?.hasError('email')
       ) {
         <p class="text-xs text-red-400 mt-1">
-          Please enter a valid email address
+          Please enter a valid email address.
         </p>
       }
     </div>
@@ -80,24 +92,33 @@
           aria-label="Toggle password visibility"
         >
           @if (hideRegistrationP) {
-            <lucide-icon name="eye-off" class="w-4 h-4"></lucide-icon>
-          } @else {
             <lucide-icon name="eye" class="w-4 h-4"></lucide-icon>
+          } @else {
+            <lucide-icon name="eye-off" class="w-4 h-4"></lucide-icon>
           }
         </ui-button>
       </div>
       @if (
         registrationForm.get('password')?.touched &&
-        registrationForm.get('password')?.hasError('required')
+        (registrationForm.get('password')?.hasError('required') ||
+          registrationForm.get('password')?.hasError('blank'))
       ) {
-        <p class="text-xs text-red-400 mt-1">Password is required</p>
+        <p class="text-xs text-red-400 mt-1">Password is required.</p>
       }
       @if (
         registrationForm.get('password')?.touched &&
         registrationForm.get('password')?.hasError('minlength')
       ) {
         <p class="text-xs text-red-400 mt-1">
-          Password must be at least 6 characters
+          Password must be at least 6 characters.
+        </p>
+      }
+      @if (
+        registrationForm.get('password')?.touched &&
+        registrationForm.get('password')?.hasError('maxlength')
+      ) {
+        <p class="text-xs text-red-400 mt-1">
+          Password cannot exceed 128 characters.
         </p>
       }
     </div>
@@ -133,12 +154,25 @@
           aria-label="Toggle confirm password visibility"
         >
           @if (hideRegistrationCP) {
-            <lucide-icon name="eye-off" class="w-4 h-4"></lucide-icon>
-          } @else {
             <lucide-icon name="eye" class="w-4 h-4"></lucide-icon>
+          } @else {
+            <lucide-icon name="eye-off" class="w-4 h-4"></lucide-icon>
           }
         </ui-button>
       </div>
+      @if (
+        registrationForm.get('confirmPassword')?.touched &&
+        registrationForm.get('confirmPassword')?.hasError('required')
+      ) {
+        <p class="text-xs text-red-400 mt-1">Please confirm your password.</p>
+      }
+      @if (
+        registrationForm.get('confirmPassword')?.touched &&
+        !registrationForm.get('confirmPassword')?.hasError('required') &&
+        registrationForm.hasError('mismatch')
+      ) {
+        <p class="text-xs text-red-400 mt-1">Passwords do not match.</p>
+      }
     </div>
 
     <!-- DPDP Privacy Notice Consent -->
@@ -148,8 +182,8 @@
       } @else if (privacyNoticeError) {
         <ui-alert tone="danger" title="Privacy notice unavailable">
           <p class="text-xs">
-            Could not load the Privacy Notice version. Registration is
-            temporarily unavailable.
+            Could not load the Privacy Notice. Registration is temporarily
+            unavailable.
           </p>
           <div class="mt-2">
             <ui-button
@@ -175,20 +209,14 @@
             class="text-xs text-text-secondary leading-relaxed cursor-pointer"
           >
             I have read and agree to the
-            <a
-              [href]="privacyNoticeUrl"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="text-accent font-semibold hover:text-accent-hover underline"
+            <button
+              type="button"
+              (click)="openPrivacyNotice()"
+              class="text-accent font-semibold hover:text-accent-hover underline cursor-pointer bg-transparent border-0 p-0 inline"
             >
               Privacy Notice
-            </a>
-            @if (privacyNoticeVersion) {
-              <span class="text-2xs text-text-muted font-mono ml-1">
-                (v{{ privacyNoticeVersion }})
-              </span>
-            }
-            and consent to processing my personal data.
+            </button>
+            .
           </label>
         </div>
         @if (
@@ -216,16 +244,22 @@
     <!-- Switch to Sign In Link -->
     <p class="mt-4 text-center text-xs text-text-secondary">
       Already have an account?
-      <a
-        (click)="
-          router.navigate([{ outlets: { modal: ['sign-in'] } }], {
-            queryParamsHandling: 'preserve',
-          })
-        "
-        class="text-accent font-semibold hover:text-accent-hover hover:underline cursor-pointer transition"
+      <button
+        type="button"
+        (click)="goToSignIn()"
+        class="text-accent font-semibold hover:text-accent-hover hover:underline cursor-pointer transition bg-transparent border-0 p-0 inline"
       >
         Sign in
-      </a>
+      </button>
     </p>
   </form>
 </ui-modal>
+
+<app-privacy-notice-modal
+  [open]="isPrivacyModalOpen"
+  [notice]="privacyNotice"
+  [loading]="isLoadingPrivacyNotice"
+  [error]="privacyNoticeError"
+  (closed)="closePrivacyNotice()"
+  (retry)="loadPrivacyNotice(true)"
+/>

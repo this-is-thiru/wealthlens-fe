@@ -4,19 +4,28 @@ import { Router, RouterModule } from '@angular/router';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { TooltipDirective } from '@shared/directives/tooltip/tooltip.directive';
 import { AuthService } from '@services/auth.service';
-import { NotificationService, Notification } from '@services/notification.service';
+import {
+  NotificationService,
+  Notification,
+} from '@services/notification.service';
 import { NavItem } from '@models/nav-item.model';
 import { map } from 'rxjs/operators';
-import { ButtonComponent } from "@shared/ui/button/button.component";
-import { BadgeComponent } from "@shared/ui/badge/badge.component";
-import { UserRole, AuthModalRoute } from "@core/enums";
-
+import { ButtonComponent } from '@shared/ui/button/button.component';
+import { BadgeComponent } from '@shared/ui/badge/badge.component';
+import { UserRole, AuthModalRoute } from '@core/enums';
 
 @Component({
   selector: 'app-header',
-  imports: [CommonModule, LucideIconsModule, RouterModule, TooltipDirective, ButtonComponent, BadgeComponent],
+  imports: [
+    CommonModule,
+    LucideIconsModule,
+    RouterModule,
+    TooltipDirective,
+    ButtonComponent,
+    BadgeComponent,
+  ],
   templateUrl: './header.component.html',
-  styleUrls: ['./header.component.css']
+  styleUrls: ['./header.component.css'],
 })
 export class HeaderComponent {
   private router = inject(Router);
@@ -34,79 +43,93 @@ export class HeaderComponent {
   userEmail = this.authService.userEmail;
   userRole = this.authService.userRole;
   isSuperUser = this.authService.isSuperUser;
-  isAdmin = this.authService.isAdminUser;
 
   formatRoleName(role: string): string {
     switch (role) {
-      case UserRole.SUPER_USER: return 'Super User';
-      case UserRole.ADMIN: return 'Admin';
-      case UserRole.MANAGER: return 'Manager';
-      case UserRole.EDITOR: return 'Editor';
-      case UserRole.AUTHOR: return 'Author';
-      case UserRole.MODERATOR: return 'Moderator';
-      case UserRole.USER: return 'User';
-      case UserRole.GUEST: return 'Guest';
-      case UserRole.TEST_USER: return 'Test User';
-      default: return role;
+      case UserRole.SUPER_USER:
+        return 'Super User';
+      case UserRole.USER:
+        return 'User';
+      default:
+        return role;
     }
   }
 
-  getRoleTone(role: string): 'accent' | 'purple' | 'info' | 'neutral' {
-    switch (role) {
-      case UserRole.SUPER_USER: return 'accent';
-      case UserRole.ADMIN: return 'purple';
-      case UserRole.MANAGER: return 'info';
-      default: return 'neutral';
-    }
+  getRoleTone(role: string): 'accent' | 'neutral' {
+    return role === UserRole.SUPER_USER ? 'accent' : 'neutral';
   }
-
 
   // --- Nav Items ---
   navItems: NavItem[] = [
-    { id: 'investment-tracking', label: 'Investment Tracking', route: 'investments-tracking' },
+    {
+      id: 'investment-tracking',
+      label: 'Investment Tracking',
+      route: 'investments-tracking',
+    },
     { id: 'tax-filing', label: 'Tax Filing', route: 'tax-filing' },
-    { id: 'portfolio-analytics', label: 'Portfolio Analytics', route: 'portfolio-analytics' },
+    {
+      id: 'portfolio-analytics',
+      label: 'Portfolio Analytics',
+      route: 'portfolio-analytics',
+    },
     { id: 'broker-charges', label: 'Broker Charges', route: 'broker-charges' },
   ];
 
   // Demo account only sees Tax Filing and Portfolio Analytics
   visibleNavItems = computed(() =>
     this.authService.isDemo()
-      ? this.navItems.filter(item => item.route !== 'investments-tracking')
-      : this.navItems
+      ? this.navItems.filter((item) => item.route !== 'investments-tracking')
+      : this.navItems,
   );
 
   getNavItemIcon(id: string): string {
     switch (id) {
-      case 'investment-tracking': return 'Briefcase';
-      case 'tax-filing': return 'FileText';
-      case 'portfolio-analytics': return 'BarChart3';
-      case 'broker-charges': return 'CreditCard';
-      default: return 'TrendingUp';
+      case 'investment-tracking':
+        return 'Briefcase';
+      case 'tax-filing':
+        return 'FileText';
+      case 'portfolio-analytics':
+        return 'BarChart3';
+      case 'broker-charges':
+        return 'CreditCard';
+      default:
+        return 'TrendingUp';
     }
   }
 
   // --- Notifications ---
   notifications$ = this.notificationService.notifications$.pipe(
-    map(list => list.slice(0, 5))
+    map((list) => list.slice(0, 5)),
   );
   unreadCount$ = this.notificationService.unreadCount$;
 
   // --- Auth-based navigation ---
   onNavigate(route: string): void {
-    if (this.authService.isUserAuthenticated()) {
-      this.router.navigate([`/${route}`]);
+    if (
+      this.authService.isUserAuthenticated() ||
+      this.authService.hasRefreshToken()
+    ) {
+      void this.router.navigate([`/${route}`]);
     } else {
-      this.router.navigate([{ outlets: { modal: ['sign-in'] } }], { queryParams: { returnUrl: `/${route}` } });
+      void this.router.navigate(
+        [{ outlets: { modal: [AuthModalRoute.SIGN_IN] } }],
+        {
+          queryParams: { returnUrl: `/${route}` },
+        },
+      );
     }
   }
 
   openSignIn(): void {
-    this.router.navigate([{ outlets: { modal: [AuthModalRoute.SIGN_IN] } }]);
+    void this.router.navigate([
+      { outlets: { modal: [AuthModalRoute.SIGN_IN] } },
+    ]);
   }
 
   openChangePassword(): void {
-    this.router.navigate([{ outlets: { modal: [AuthModalRoute.CHANGE_PASSWORD] } }]);
+    void this.router.navigate([
+      { outlets: { modal: [AuthModalRoute.CHANGE_PASSWORD] } },
+    ]);
   }
 
   // --- Toggles ---
@@ -128,7 +151,9 @@ export class HeaderComponent {
   // Leave the demo account and open the sign-up modal on the home page
   signUpFromDemo(): void {
     this.authService.logOut();
-    this.router.navigate([{ outlets: { primary: ['home'], modal: ['sign-up'] } }]);
+    void this.router.navigate([
+      { outlets: { primary: ['home'], modal: [AuthModalRoute.SIGN_UP] } },
+    ]);
   }
 
   signOut(): void {
@@ -152,14 +177,14 @@ export class HeaderComponent {
 
   viewAllNotifications(): void {
     this.isNotificationDropdownOpen = false;
-    this.router.navigate(['/notifications']);
+    void this.router.navigate(['/notifications']);
   }
 
   onNotificationClick(notification: Notification): void {
     this.notificationService.markAsRead(notification.id);
     this.isNotificationDropdownOpen = false;
     if (notification.link) {
-      this.router.navigateByUrl(notification.link);
+      void this.router.navigateByUrl(notification.link);
     }
   }
 
@@ -175,7 +200,11 @@ export class HeaderComponent {
     if (hours < 24) return `${hours}h ago`;
     if (days < 7) return `${days}d ago`;
 
-    return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    return new Date(date).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
   }
 
   // --- Click outside detection ---
@@ -183,15 +212,19 @@ export class HeaderComponent {
   onGlobalClick(event: MouseEvent): void {
     const target = event.target as HTMLElement;
 
-    const isInsideProfile = target.closest('.profile-toggle, .profile-dropdown');
+    const isInsideProfile = target.closest(
+      '.profile-toggle, .profile-dropdown',
+    );
     if (!isInsideProfile) this.isProfileDropdownOpen = false;
 
     const isInsideNotification = target.closest(
-      '.notification-toggle, .desktop-notification-dropdown, .mobile-notification-dropdown'
+      '.notification-toggle, .desktop-notification-dropdown, .mobile-notification-dropdown',
     );
     if (!isInsideNotification) this.isNotificationDropdownOpen = false;
 
-    const isInsideMobileMenu = target.closest('.mobile-menu-toggle, .mobile-menu-dropdown');
+    const isInsideMobileMenu = target.closest(
+      '.mobile-menu-toggle, .mobile-menu-dropdown',
+    );
     if (!isInsideMobileMenu) this.isMobileMenuOpen = false;
   }
 }

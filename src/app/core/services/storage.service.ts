@@ -1,6 +1,7 @@
-// storage.service.ts
 import { Injectable } from '@angular/core';
 import { StorageKey, UserRole } from '@core/enums';
+
+const KNOWN_ROLES = new Set<string>(Object.values(UserRole));
 
 @Injectable({
   providedIn: 'root',
@@ -48,22 +49,36 @@ export class StorageService {
     }
   }
 
-  isTokenValid(token: string): boolean {
-    if (!token) return false;
+  private decodeJwtPayload(token: string): Record<string, unknown> | null {
+    if (!token) return null;
 
     try {
-      const [, payload] = token.split('.');
-      if (!payload) return false;
+      const parts = token.split('.');
+      if (parts.length < 2 || !parts[1]) return null;
 
-      const decoded = JSON.parse(atob(payload));
-      const expiration = decoded.exp;
-      const currentTime = Math.floor(Date.now() / 1000);
+      // RFC 7515 JWT payloads are Base64URL-encoded without padding
+      const base64 = parts[1].replaceAll('-', '+').replaceAll('_', '/');
+      const padLength = (4 - (base64.length % 4)) % 4;
+      const padded = base64 + '='.repeat(padLength);
+      const binary = atob(padded);
+      const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+      const json = new TextDecoder().decode(bytes);
+      const parsed: unknown = JSON.parse(json);
 
-      return expiration > currentTime;
-    } catch (error) {
-      console.error('Error validating token:', error);
-      return false;
+      return parsed && typeof parsed === 'object'
+        ? (parsed as Record<string, unknown>)
+        : null;
+    } catch {
+      return null;
     }
+  }
+
+  isTokenValid(token: string): boolean {
+    const decoded = this.decodeJwtPayload(token);
+    if (!decoded || typeof decoded['exp'] !== 'number') return false;
+
+    const currentTime = Math.floor(Date.now() / 1000);
+    return decoded['exp'] > currentTime;
   }
 
   isUserAuthenticated(): boolean {
@@ -72,66 +87,64 @@ export class StorageService {
   }
 
   getTokenExpiry(token: string): number | null {
-    try {
-      const [, payload] = token.split('.');
-      if (!payload) return null;
-
-      const decoded = JSON.parse(atob(payload));
-      return decoded.exp ? decoded.exp * 1000 : null; // return in ms
-    } catch {
-      return null;
-    }
+    const decoded = this.decodeJwtPayload(token);
+    return decoded && typeof decoded['exp'] === 'number'
+      ? decoded['exp'] * 1000
+      : null;
   }
 
   getUserEmailFromToken(token: string): string | null {
-    try {
-      const [, payload] = token.split('.');
-      if (!payload) return null;
+    const decoded = this.decodeJwtPayload(token);
+    if (!decoded) return null;
 
-      const decoded = JSON.parse(atob(payload));
-
-      // Common JWT email fields
-      return decoded.email || decoded.sub || null;
-    } catch (error) {
-      console.error('Error decoding token for email:', error);
-      return null;
-    }
+    const email = decoded['email'] ?? decoded['sub'];
+    return typeof email === 'string' && email.trim() ? email : null;
   }
 
+  /**
+   * Extracts normalized role names (`SUPER_USER`, `USER`) from a JWT's `authorities` claim,
+   * excluding non-role Spring Security factor authorities such as `FACTOR_PASSWORD`.
+   */
   getUserAuthoritiesFromToken(token: string): string[] {
-    try {
-      const [, payload] = token.split('.');
-      if (!payload) return [];
+    const decoded = this.decodeJwtPayload(token);
+    if (!decoded) return [];
 
-      const decoded = JSON.parse(atob(payload));
-      const rawAuthorities =
-        decoded.authorities || decoded.roles || decoded.role;
+    const rawAuthorities =
+      decoded['authorities'] ?? decoded['roles'] ?? decoded['role'];
+    if (!rawAuthorities) return [];
 
-      if (!rawAuthorities) return [];
-
-      let list: string[] = [];
-      if (Array.isArray(rawAuthorities)) {
-        list = rawAuthorities.map((item: any) =>
-          typeof item === 'string' ? item : item?.authority || '',
-        );
-      } else if (typeof rawAuthorities === 'string') {
-        list = rawAuthorities.split(',').map((s: string) => s.trim());
-      }
-
-      // Normalize by stripping "ROLE_" prefix and converting to uppercase
-      return list
-        .filter((r) => !!r)
-        .map((r) => r.toUpperCase().replace(/^ROLE_/, ''));
-    } catch (error) {
-      console.error('Error decoding token for authorities:', error);
-      return [];
+    let list: string[] = [];
+    if (Array.isArray(rawAuthorities)) {
+      list = rawAuthorities.map((item: unknown) => {
+        if (typeof item === 'string') return item;
+        if (
+          item &&
+          typeof item === 'object' &&
+          typeof (item as Record<string, unknown>)['authority'] === 'string'
+        ) {
+          return (item as Record<string, unknown>)['authority'] as string;
+        }
+        return '';
+      });
+    } else if (typeof rawAuthorities === 'string') {
+      list = rawAuthorities.split(',').map((s) => s.trim());
     }
+
+    const roles = list
+      .map((entry) => entry.trim().toUpperCase())
+      .filter((entry) => {
+        if (!entry || entry.startsWith('FACTOR_')) return false;
+        return entry.startsWith('ROLE_') || KNOWN_ROLES.has(entry);
+      })
+      .map((entry) => entry.replace(/^ROLE_/, ''));
+
+    return Array.from(new Set(roles));
   }
 
   getUserRoleFromToken(token: string): UserRole | string | null {
     const authorities = this.getUserAuthoritiesFromToken(token);
     if (authorities.includes(UserRole.SUPER_USER)) return UserRole.SUPER_USER;
-    if (authorities.includes(UserRole.ADMIN)) return UserRole.ADMIN;
+    if (authorities.includes(UserRole.USER)) return UserRole.USER;
     return authorities.length > 0 ? authorities[0] : null;
   }
 }

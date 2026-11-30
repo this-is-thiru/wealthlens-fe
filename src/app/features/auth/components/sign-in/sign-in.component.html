@@ -1,7 +1,21 @@
-<ui-modal [open]="true" title="Welcome back" size="sm" [dismissible]="true" (closed)="onClose()">
-  <p class="text-xs text-text-secondary text-center -mt-2 mb-4">Access your WealthLens account</p>
+<ui-modal
+  [open]="true"
+  title="Welcome back"
+  size="sm"
+  [dismissible]="true"
+  (closed)="onClose()"
+>
+  <p class="text-xs text-text-secondary text-center -mt-2 mb-4">
+    Access your WealthLens account
+  </p>
 
   <form (ngSubmit)="onLogin()" [formGroup]="loginForm" class="space-y-4">
+    @if (rateLimitMessage) {
+      <ui-alert tone="warning" title="Too many attempts">
+        <p class="text-xs">{{ rateLimitMessage }}</p>
+      </ui-alert>
+    }
+
     <div>
       <label for="login-email" class="block text-xs text-text-secondary mb-1.5">
         Email
@@ -11,14 +25,20 @@
         type="email"
         formControlName="email"
         placeholder="Email Address"
-        [error]="!!(loginForm.get('email')?.touched && loginForm.get('email')?.invalid)"
+        [error]="
+          !!(loginForm.get('email')?.touched && loginForm.get('email')?.invalid)
+        "
       />
-      @if (loginForm.get('email')?.touched && loginForm.get('email')?.hasError('required')) {
-        <p class="text-xs text-red-400 mt-1">
-          Email is required.
-        </p>
+      @if (
+        loginForm.get('email')?.touched &&
+        loginForm.get('email')?.hasError('required')
+      ) {
+        <p class="text-xs text-red-400 mt-1">Email is required.</p>
       }
-      @if (loginForm.get('email')?.touched && loginForm.get('email')?.hasError('email')) {
+      @if (
+        loginForm.get('email')?.touched &&
+        loginForm.get('email')?.hasError('email')
+      ) {
         <p class="text-xs text-red-400 mt-1">
           Please enter a valid email address.
         </p>
@@ -30,12 +50,13 @@
         <label for="login-password" class="block text-xs text-text-secondary">
           Password
         </label>
-        <a
+        <button
+          type="button"
           (click)="onForgotPassword()"
-          class="text-2xs text-accent hover:underline transition cursor-pointer"
+          class="text-2xs text-accent hover:underline transition cursor-pointer bg-transparent border-0 p-0"
         >
           Forgot password?
-        </a>
+        </button>
       </div>
 
       <div class="relative">
@@ -44,7 +65,12 @@
           [type]="hideLoginP ? 'password' : 'text'"
           formControlName="password"
           placeholder="Enter your password"
-          [error]="!!(loginForm.get('password')?.touched && loginForm.get('password')?.invalid)"
+          [error]="
+            !!(
+              loginForm.get('password')?.touched &&
+              loginForm.get('password')?.invalid
+            )
+          "
         />
         <ui-button
           variant="icon"
@@ -62,17 +88,17 @@
         </ui-button>
       </div>
 
-      @if (loginForm.get('password')?.touched && loginForm.get('password')?.hasError('required')) {
-        <p class="text-xs text-red-400 mt-1">
-          Password is required.
-        </p>
+      @if (
+        loginForm.get('password')?.touched &&
+        (loginForm.get('password')?.hasError('required') ||
+          loginForm.get('password')?.hasError('blank'))
+      ) {
+        <p class="text-xs text-red-400 mt-1">Password is required.</p>
       }
-      @if (loginForm.get('password')?.touched && loginForm.get('password')?.hasError('minlength')) {
-        <p class="text-xs text-red-400 mt-1">
-          Password must be at least 6 characters.
-        </p>
-      }
-      @if (loginForm.get('password')?.touched && loginForm.get('password')?.hasError('maxlength')) {
+      @if (
+        loginForm.get('password')?.touched &&
+        loginForm.get('password')?.hasError('maxlength')
+      ) {
         <p class="text-xs text-red-400 mt-1">
           Password cannot exceed 128 characters.
         </p>
@@ -91,12 +117,13 @@
 
     <p class="mt-4 text-center text-xs text-text-secondary">
       Don't have an account?
-      <a
-        (click)="router.navigate([{ outlets: { modal: ['sign-up'] } }])"
-        class="text-accent font-semibold hover:text-accent-hover hover:underline cursor-pointer transition"
+      <button
+        type="button"
+        (click)="goToSignUp()"
+        class="text-accent font-semibold hover:text-accent-hover hover:underline cursor-pointer transition bg-transparent border-0 p-0 inline"
       >
         Sign up
-      </a>
+      </button>
     </p>
   </form>
 </ui-modal>

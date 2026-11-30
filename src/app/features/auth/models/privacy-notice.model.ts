@@ -1,11 +1,21 @@
 export interface PrivacyRight {
-  section?: string;
-  summary?: string;
-  means?: string;
-  endpoints?: string[];
+  right: string;
+  section: string;
+  means: string;
+  endpoints: string[];
 }
 
-export type ConsentNotice = Record<string, unknown>;
+export interface PersonalDataItem {
+  part: string;
+  description: string;
+}
+
+export interface ConsentNotice {
+  personalData: PersonalDataItem[];
+  purpose: string;
+  withdrawal: string;
+  boardComplaint: string;
+}
 
 export interface PrivacyNotice {
   rights: PrivacyRight[];
@@ -13,6 +23,6 @@ export interface PrivacyNotice {
   contact: string;
   grievanceResponseDays: number;
   purposeLapse: string;
-  consent?: ConsentNotice;
+  consent: ConsentNotice;
   version: string;
 }

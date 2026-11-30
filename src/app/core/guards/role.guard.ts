@@ -8,7 +8,7 @@ import { UserRole, AuthModalRoute } from '@core/enums';
  * Functional guard factory that restricts route access based on required roles.
  *
  * Example:
- * canActivate: [authGuard, roleGuard([UserRole.SUPER_USER, UserRole.ADMIN])]
+ * canActivate: [authGuard, roleGuard([UserRole.SUPER_USER])]
  */
 export function roleGuard(allowedRoles: (UserRole | string)[]): CanActivateFn {
   return (_route, state) => {
@@ -19,11 +19,13 @@ export function roleGuard(allowedRoles: (UserRole | string)[]): CanActivateFn {
     if (!authService.isUserAuthenticated()) {
       return router.createUrlTree(
         [{ outlets: { primary: ['home'], modal: [AuthModalRoute.SIGN_IN] } }],
-        { queryParams: { returnUrl: state.url } }
+        { queryParams: { returnUrl: state.url } },
       );
     }
 
-    const hasPermission = allowedRoles.some((role) => authService.hasRole(role));
+    const hasPermission = allowedRoles.some((role) =>
+      authService.hasRole(role),
+    );
     if (hasPermission) {
       return true;
     }
@@ -32,7 +34,7 @@ export function roleGuard(allowedRoles: (UserRole | string)[]): CanActivateFn {
       'Access Restricted',
       'You do not have the required permissions to access this page.',
       'error',
-      null
+      null,
     );
 
     return router.createUrlTree(['/portfolio-analytics']);
@@ -44,11 +46,4 @@ export function roleGuard(allowedRoles: (UserRole | string)[]): CanActivateFn {
  */
 export const superUserGuard: CanActivateFn = (route, state) => {
   return roleGuard([UserRole.SUPER_USER])(route, state);
-};
-
-/**
- * Convenience guard restricting route access to users with ADMIN or SUPER_USER role.
- */
-export const adminGuard: CanActivateFn = (route, state) => {
-  return roleGuard([UserRole.SUPER_USER, UserRole.ADMIN])(route, state);
 };

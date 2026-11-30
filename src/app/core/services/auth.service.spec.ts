@@ -9,20 +9,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from './auth.service';
 import { BaseurlService } from './baseurl.service';
 import { NotificationService } from './notification.service';
-import { StorageKey } from '@core/enums';
+import { StorageKey, UserRole } from '@core/enums';
 
 function makeJwt(
   email: string,
   expOffsetSec = 900,
-  authorities = ['ROLE_USER'],
+  authorities = ['FACTOR_PASSWORD', 'ROLE_USER'],
 ): string {
   const payload = {
     sub: email,
-    email,
     exp: Math.floor(Date.now() / 1000) + expOffsetSec,
     authorities,
   };
-  return `eyJhbGciOiJIUzI1NiJ9.${btoa(JSON.stringify(payload))}.sig`;
+  const encoded = btoa(JSON.stringify(payload))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replace(/=+$/, '');
+  return `eyJhbGciOiJIUzI1NiJ9.${encoded}.sig`;
 }
 
 describe('AuthService (API v1)', () => {
@@ -31,11 +34,7 @@ describe('AuthService (API v1)', () => {
   let httpMock: HttpTestingController;
   let routerSpy: { navigate: ReturnType<typeof vi.fn> };
 
-  beforeEach(() => {
-    localStorage.clear();
-    sessionStorage.clear();
-    routerSpy = { navigate: vi.fn() };
-
+  function initService(): void {
     TestBed.configureTestingModule({
       providers: [
         AuthService,
@@ -52,6 +51,13 @@ describe('AuthService (API v1)', () => {
 
     service = TestBed.inject(AuthService);
     httpMock = TestBed.inject(HttpTestingController);
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    routerSpy = { navigate: vi.fn() };
+    initService();
   });
 
   afterEach(() => {
@@ -60,8 +66,11 @@ describe('AuthService (API v1)', () => {
     sessionStorage.clear();
   });
 
-  it('POSTs login to /api/v1/public/auth/login, stores JWT in localStorage and refresh_token in sessionStorage', () => {
-    const jwt = makeJwt('user@example.com');
+  it('POSTs login to /api/v1/public/auth/login, stores JWT & refresh_token, extracts email from sub and filters FACTOR_PASSWORD', () => {
+    const jwt = makeJwt('user@example.com', 900, [
+      'FACTOR_PASSWORD',
+      'ROLE_USER',
+    ]);
     let result: unknown;
 
     service
@@ -75,6 +84,8 @@ describe('AuthService (API v1)', () => {
       expires_in: 900,
       refresh_token: 'refresh-1',
       tokenType: 'Bearer',
+      privacy_notice: '/privacy',
+      privacy_notice_version: 'a'.repeat(64),
     });
 
     expect(result).toBeTruthy();
@@ -82,18 +93,20 @@ describe('AuthService (API v1)', () => {
     expect(sessionStorage.getItem(StorageKey.REFRESH_TOKEN)).toBe('refresh-1');
     expect(localStorage.getItem(StorageKey.REFRESH_TOKEN)).toBeNull();
     expect(service.userEmail()).toBe('user@example.com');
+    expect(service.userRoles()).toEqual([UserRole.USER]);
+    expect(service.userRole()).toBe(UserRole.USER);
     expect(service.isLoggedIn()).toBe(true);
   });
 
-  it('POSTs register to /api/v1/public/auth/register with text responseType and privacyNoticeVersion', () => {
+  it('POSTs register to /api/v1/public/auth/register strictly without role field', () => {
     let responseText = '';
+    const versionHash = 'b'.repeat(64);
 
     service
       .register({
         email: 'new@example.com',
         password: 'password123',
-        role: 'USER',
-        privacyNoticeVersion: '2026-01',
+        privacyNoticeVersion: versionHash,
       })
       .subscribe((res) => (responseText = res));
 
@@ -103,12 +116,14 @@ describe('AuthService (API v1)', () => {
     expect(req.request.body).toEqual({
       email: 'new@example.com',
       password: 'password123',
-      role: 'USER',
-      privacyNoticeVersion: '2026-01',
+      privacyNoticeVersion: versionHash,
     });
-    req.flush('User registered successfully');
+    expect(Object.keys(req.request.body)).not.toContain('role');
+    req.flush('user with username new@example.com added to system ');
 
-    expect(responseText).toBe('User registered successfully');
+    expect(responseText).toBe(
+      'user with username new@example.com added to system ',
+    );
   });
 
   it('deduplicates concurrent refreshToken() calls (single-flight) and rotates both tokens', () => {
@@ -153,21 +168,64 @@ describe('AuthService (API v1)', () => {
     expect(routerSpy.navigate).toHaveBeenCalledWith(['/home']);
   });
 
-  it('PUTs changePassword to /api/v1/me/auth/password with text responseType', () => {
+  it('PUTs changePassword to /api/v1/me/auth/password strictly without email field', () => {
     let text = '';
-    service
-      .changePassword('user@example.com', 'oldPass', 'newPass')
-      .subscribe((r) => (text = r));
+    service.changePassword('oldPass', 'newPass').subscribe((r) => (text = r));
 
     const req = httpMock.expectOne(`${BASE}/api/v1/me/auth/password`);
     expect(req.request.method).toBe('PUT');
     expect(req.request.responseType).toBe('text');
     expect(req.request.body).toEqual({
-      email: 'user@example.com',
       password: 'oldPass',
       newPassword: 'newPass',
     });
-    req.flush('Password updated');
-    expect(text).toBe('Password updated');
+    expect(Object.keys(req.request.body)).not.toContain('email');
+    req.flush("user@example.com's password changed successfully");
+    expect(text).toBe("user@example.com's password changed successfully");
+  });
+
+  it('clearSessionAfterPasswordChange() clears local tokens without calling /logout', () => {
+    localStorage.setItem(StorageKey.JWT_TOKEN, makeJwt('user@example.com'));
+    localStorage.setItem(StorageKey.USER_EMAIL, 'user@example.com');
+    sessionStorage.setItem(StorageKey.REFRESH_TOKEN, 'revoked-by-backend');
+
+    service.clearSessionAfterPasswordChange();
+
+    httpMock.expectNone(`${BASE}/api/v1/public/auth/logout`);
+    expect(localStorage.getItem(StorageKey.JWT_TOKEN)).toBeNull();
+    expect(localStorage.getItem(StorageKey.USER_EMAIL)).toBeNull();
+    expect(sessionStorage.getItem(StorageKey.REFRESH_TOKEN)).toBeNull();
+    expect(service.isLoggedIn()).toBe(false);
+    expect(service.userRoles()).toEqual([]);
+  });
+
+  it('silently refreshes session on cold reload when access token is expired and refresh token exists', () => {
+    TestBed.resetTestingModule();
+    localStorage.setItem(
+      StorageKey.JWT_TOKEN,
+      makeJwt('reload@example.com', -120),
+    );
+    localStorage.setItem(StorageKey.USER_EMAIL, 'reload@example.com');
+    sessionStorage.setItem(StorageKey.REFRESH_TOKEN, 'refresh-on-reload');
+
+    initService();
+
+    const freshJwt = makeJwt('reload@example.com', 900, [
+      'FACTOR_PASSWORD',
+      'ROLE_SUPER_USER',
+    ]);
+    const req = httpMock.expectOne(`${BASE}/api/v1/public/auth/token/refresh`);
+    expect(req.request.body).toEqual({ refresh_token: 'refresh-on-reload' });
+    req.flush({
+      access_token: freshJwt,
+      expires_in: 900,
+      refresh_token: 'refresh-rotated-reload',
+      tokenType: 'Bearer',
+    });
+
+    expect(service.isLoggedIn()).toBe(true);
+    expect(service.userEmail()).toBe('reload@example.com');
+    expect(service.userRole()).toBe(UserRole.SUPER_USER);
+    expect(service.isSuperUser()).toBe(true);
   });
 });

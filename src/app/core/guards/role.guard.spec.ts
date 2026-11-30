@@ -5,7 +5,7 @@ import {
   ActivatedRouteSnapshot,
   RouterStateSnapshot,
 } from '@angular/router';
-import { roleGuard, superUserGuard, adminGuard } from './role.guard';
+import { roleGuard, superUserGuard } from './role.guard';
 import { UserRole } from '@core/enums';
 import { AuthService } from '@services/auth.service';
 import { NotificationService } from '@services/notification.service';
@@ -41,7 +41,7 @@ describe('RoleGuards', () => {
   describe('roleGuard', () => {
     it('should redirect to sign-in modal if user is not authenticated', () => {
       mockAuthService.isUserAuthenticated.mockReturnValue(false);
-      const guard = roleGuard([UserRole.ADMIN]);
+      const guard = roleGuard([UserRole.SUPER_USER]);
 
       TestBed.runInInjectionContext(() => {
         guard(dummyRoute, dummyState);
@@ -56,11 +56,11 @@ describe('RoleGuards', () => {
     it('should allow navigation if user possesses one of the allowed roles', () => {
       mockAuthService.isUserAuthenticated.mockReturnValue(true);
       mockAuthService.hasRole.mockImplementation(
-        (role) => role === UserRole.ADMIN,
+        (role) => role === UserRole.USER,
       );
-      const guard = roleGuard([UserRole.ADMIN, UserRole.SUPER_USER]);
+      const guard = roleGuard([UserRole.USER, UserRole.SUPER_USER]);
 
-      let result: any;
+      let result: unknown;
       TestBed.runInInjectionContext(() => {
         result = guard(dummyRoute, dummyState);
       });
@@ -96,7 +96,7 @@ describe('RoleGuards', () => {
         (role) => role === UserRole.SUPER_USER,
       );
 
-      let result: any;
+      let result: unknown;
       TestBed.runInInjectionContext(() => {
         result = superUserGuard(dummyRoute, dummyState);
       });
