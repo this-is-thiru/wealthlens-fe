@@ -1,8 +1,10 @@
 import { Component, ChangeDetectorRef, inject } from '@angular/core';
+import { Router } from '@angular/router';
 import { finalize } from 'rxjs/operators';
 import { FormsModule } from '@angular/forms';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { AuthService } from '@services/auth.service';
+import { AuthModalRoute } from '@core/enums';
 import { NotificationService } from '@services/notification.service';
 import { TransactionService } from '@services/transaction.service';
 import { LivePriceService } from '@services/live-price.service';
@@ -31,6 +33,7 @@ import {
 })
 export class SettingsComponent {
   private authService = inject(AuthService);
+  private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private notificationService = inject(NotificationService);
   private transactionService = inject(TransactionService);
@@ -55,23 +58,36 @@ export class SettingsComponent {
   }
 
   changePassword(): void {
-    if (this.isChangingPassword || !this.oldPassword || !this.newPassword)
+    if (
+      this.isChangingPassword ||
+      !this.oldPassword.trim() ||
+      !this.newPassword.trim()
+    )
       return;
     this.isChangingPassword = true;
 
     this.authService
-      .changePassword(this.email, this.oldPassword, this.newPassword)
+      .changePassword(this.oldPassword, this.newPassword)
       .pipe(finalize(() => this.cdr.markForCheck()))
       .subscribe({
         next: () => {
           this.isChangingPassword = false;
           this.oldPassword = '';
           this.newPassword = '';
+          this.authService.clearSessionAfterPasswordChange();
           this.notificationService.addNotification(
             'Password changed',
-            'Your password was updated successfully.',
+            'Your password was updated. Please sign in again with your new password.',
             'success',
           );
+          void this.router.navigate([
+            {
+              outlets: {
+                primary: ['home'],
+                modal: [AuthModalRoute.SIGN_IN],
+              },
+            },
+          ]);
         },
         error: (err) => {
           this.isChangingPassword = false;

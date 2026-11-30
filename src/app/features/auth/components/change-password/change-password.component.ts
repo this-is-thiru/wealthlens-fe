@@ -1,24 +1,27 @@
 import {
-  Component,
-  OnInit,
-  EventEmitter,
-  Output,
+  ChangeDetectionStrategy,
   ChangeDetectorRef,
+  Component,
+  EventEmitter,
+  OnInit,
+  Output,
   inject,
 } from '@angular/core';
 import { finalize } from 'rxjs/operators';
 import {
+  AbstractControl,
   FormBuilder,
   FormGroup,
   FormsModule,
   ReactiveFormsModule,
+  ValidationErrors,
   Validators,
 } from '@angular/forms';
 import { AuthService } from '@services/auth.service';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
-
+import { AuthModalRoute } from '@core/enums';
 import { NotificationService } from '@services/notification.service';
 import { ModalComponent } from '@shared/ui/modal/modal.component';
 import { InputComponent } from '@shared/ui/input/input.component';
@@ -27,6 +30,18 @@ import {
   extractErrorMessage,
   formatRateLimitMessage,
 } from '@core/utils/http-error.util';
+
+function nonBlankValidator(control: AbstractControl): ValidationErrors | null {
+  const value = control.value;
+  if (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.trim().length === 0
+  ) {
+    return { blank: true };
+  }
+  return null;
+}
 
 @Component({
   selector: 'app-change-password',
@@ -42,6 +57,7 @@ import {
   ],
   templateUrl: './change-password.component.html',
   styleUrls: ['./change-password.component.css'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChangePasswordComponent implements OnInit {
   @Output() close = new EventEmitter<void>();
@@ -63,11 +79,12 @@ export class ChangePasswordComponent implements OnInit {
 
   ngOnInit(): void {
     this.changePasswordForm = this.fb.group({
-      oldPassword: ['', [Validators.required]],
+      oldPassword: ['', [Validators.required, nonBlankValidator]],
       newPassword: [
         '',
         [
           Validators.required,
+          nonBlankValidator,
           Validators.minLength(6),
           Validators.maxLength(128),
         ],
@@ -89,7 +106,7 @@ export class ChangePasswordComponent implements OnInit {
   }
 
   onClose(): void {
-    this.router.navigate([{ outlets: { modal: null } }]);
+    void this.router.navigate([{ outlets: { modal: null } }]);
     this.close.emit();
   }
 
@@ -107,9 +124,8 @@ export class ChangePasswordComponent implements OnInit {
     }
 
     const { oldPassword, newPassword } = this.changePasswordForm.value;
-    const email = this.authService.getUserEmail();
 
-    if (!email) {
+    if (!this.authService.isUserAuthenticated()) {
       this.notificationService.addNotification(
         'Authentication Required',
         'Please sign in to change your password.',
@@ -120,9 +136,10 @@ export class ChangePasswordComponent implements OnInit {
     }
 
     this.isLoading = true;
+    this.cdr.markForCheck();
 
     this.authService
-      .changePassword(email, oldPassword, newPassword)
+      .changePassword(oldPassword, newPassword)
       .pipe(
         finalize(() => {
           this.isLoading = false;
@@ -131,13 +148,23 @@ export class ChangePasswordComponent implements OnInit {
       )
       .subscribe({
         next: () => {
+          // Backend revokes all refresh tokens (refreshTokens.endAll); reset local session and prompt re-login
+          this.authService.clearSessionAfterPasswordChange();
           this.notificationService.addNotification(
             'Password Updated',
-            'Your password was changed successfully!',
+            'Your password was changed. Please sign in again with your new password.',
             'success',
           );
           this.changePasswordForm.reset();
-          this.onClose();
+          this.close.emit();
+          void this.router.navigate([
+            {
+              outlets: {
+                primary: ['home'],
+                modal: [AuthModalRoute.SIGN_IN],
+              },
+            },
+          ]);
         },
         error: (err) => {
           const errorMsg =

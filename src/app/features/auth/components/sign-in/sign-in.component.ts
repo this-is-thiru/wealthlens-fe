@@ -1,27 +1,45 @@
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
-  OnInit,
-  ChangeDetectorRef, // added
 } from '@angular/core';
-import { FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import {
+  AbstractControl,
+  FormBuilder,
+  FormGroup,
+  FormsModule,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
+import { Router, RouterModule } from '@angular/router';
+import { CommonModule } from '@angular/common';
+import { finalize } from 'rxjs/operators';
 import { AuthService } from '@services/auth.service';
 import { LoginRequest } from '../../models/login-request.model';
 import { AuthModalRoute } from '@core/enums';
-import { ReactiveFormsModule, FormsModule } from '@angular/forms';
-import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
-import { finalize } from 'rxjs/operators'; // added
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { NotificationService } from '@services/notification.service';
 import { ModalComponent } from '@shared/ui/modal/modal.component';
 import { InputComponent } from '@shared/ui/input/input.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
+import { AlertComponent } from '@shared/ui/alert/alert.component';
 import {
   extractErrorMessage,
   formatRateLimitMessage,
 } from '@core/utils/http-error.util';
+
+function nonBlankValidator(control: AbstractControl): ValidationErrors | null {
+  const value = control.value;
+  if (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.trim().length === 0
+  ) {
+    return { blank: true };
+  }
+  return null;
+}
 
 @Component({
   selector: 'app-sign-in',
@@ -35,55 +53,54 @@ import {
     ModalComponent,
     InputComponent,
     ButtonComponent,
+    AlertComponent,
   ],
   templateUrl: './sign-in.component.html',
-  styleUrls: ['./sign-in.component.css'], // fixed property name
+  styleUrls: ['./sign-in.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SignInComponent implements OnInit {
+export class SignInComponent {
   loginForm: FormGroup;
   isLoading = false;
-  hideLogin = true;
   hideLoginP = true;
+  rateLimitMessage: string | null = null;
 
   constructor(
     public router: Router,
     private authService: AuthService,
     private formBuilder: FormBuilder,
-    private cd: ChangeDetectorRef, // added
+    private cd: ChangeDetectorRef,
     private notificationService: NotificationService,
   ) {
     this.loginForm = this.initLoginForm();
   }
 
-  ngOnInit(): void {}
-
   private initLoginForm(): FormGroup {
     return this.formBuilder.group({
-      email: ['', [Validators.required, Validators.email]], // added email validator
+      email: ['', [Validators.required, Validators.email]],
       password: [
         '',
-        [
-          Validators.required,
-          Validators.minLength(6),
-          Validators.maxLength(128),
-        ],
+        [Validators.required, nonBlankValidator, Validators.maxLength(128)],
       ],
     });
   }
 
   onLogin(): void {
     if (this.loginForm.invalid) {
-      // mark controls as touched to show validation messages
       Object.values(this.loginForm.controls).forEach((ctrl) =>
         ctrl.markAsTouched(),
       );
       return;
     }
     this.isLoading = true;
+    this.rateLimitMessage = null;
     this.cd.markForCheck();
 
-    const loginRequest: LoginRequest = this.loginForm.value;
+    const rawEmail = String(this.loginForm.get('email')?.value ?? '');
+    const loginRequest: LoginRequest = {
+      email: rawEmail.trim(),
+      password: this.loginForm.get('password')?.value,
+    };
 
     this.authService
       .login(loginRequest)
@@ -94,7 +111,7 @@ export class SignInComponent implements OnInit {
         }),
       )
       .subscribe({
-        next: (res) => {
+        next: () => {
           this.notificationService.addNotification(
             'Login Success',
             'Signed in successfully',
@@ -112,26 +129,16 @@ export class SignInComponent implements OnInit {
         error: (err) => {
           console.error('Login error:', err);
 
-          // Provide user-friendly error messages based on error type
           let message = 'Something went wrong. Please try again later.';
-          if (err.status === 429) {
+          if (err?.status === 429) {
             message = formatRateLimitMessage(err);
-          } else if (err.status === 401) {
+            this.rateLimitMessage = message;
+          } else if (err?.status === 401) {
             message = extractErrorMessage(
               err,
-              'Invalid email or password. Please check your credentials and try again.',
+              'The email or password is not correct.',
             );
-          } else if (err.status === 404) {
-            message = extractErrorMessage(
-              err,
-              'Account not found. Please check your email address.',
-            );
-          } else if (err.status === 403) {
-            message = extractErrorMessage(
-              err,
-              'Your account is locked. Please contact support.',
-            );
-          } else if (err.status === 0) {
+          } else if (err?.status === 0) {
             message =
               'Unable to connect to the server. Please check your internet connection.';
           } else {
@@ -149,7 +156,6 @@ export class SignInComponent implements OnInit {
   }
 
   onClose(): void {
-    // Close only the modal outlet, not the entire route
     void this.router.navigate([{ outlets: { modal: null } }], {
       relativeTo: this.router.routerState.root,
       queryParams: { returnUrl: null },
@@ -158,10 +164,16 @@ export class SignInComponent implements OnInit {
   }
 
   onForgotPassword(): void {
-    // Navigate to the forgot password modal
     void this.router.navigate([
       { outlets: { modal: [AuthModalRoute.FORGOT_PASSWORD] } },
     ]);
+  }
+
+  goToSignUp(): void {
+    void this.router.navigate(
+      [{ outlets: { modal: [AuthModalRoute.SIGN_UP] } }],
+      { queryParamsHandling: 'preserve' },
+    );
   }
 
   // Only allow in-app paths, never protocol-relative or absolute URLs
@@ -172,8 +184,4 @@ export class SignInComponent implements OnInit {
       ? returnUrl
       : null;
   }
-
-  // handleGoogleSignIn() {
-  //   throw new Error('Method not implemented.');
-  // }
 }
