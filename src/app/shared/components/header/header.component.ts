@@ -121,11 +121,13 @@ export class HeaderComponent {
   }
 
   openSignIn(): void {
-    this.router.navigate([{ outlets: { modal: [AuthModalRoute.SIGN_IN] } }]);
+    void this.router.navigate([
+      { outlets: { modal: [AuthModalRoute.SIGN_IN] } },
+    ]);
   }
 
   openChangePassword(): void {
-    this.router.navigate([
+    void this.router.navigate([
       { outlets: { modal: [AuthModalRoute.CHANGE_PASSWORD] } },
     ]);
   }
@@ -149,8 +151,8 @@ export class HeaderComponent {
   // Leave the demo account and open the sign-up modal on the home page
   signUpFromDemo(): void {
     this.authService.logOut();
-    this.router.navigate([
-      { outlets: { primary: ['home'], modal: ['sign-up'] } },
+    void this.router.navigate([
+      { outlets: { primary: ['home'], modal: [AuthModalRoute.SIGN_UP] } },
     ]);
   }
 
@@ -175,14 +177,14 @@ export class HeaderComponent {
 
   viewAllNotifications(): void {
     this.isNotificationDropdownOpen = false;
-    this.router.navigate(['/notifications']);
+    void this.router.navigate(['/notifications']);
   }
 
   onNotificationClick(notification: Notification): void {
     this.notificationService.markAsRead(notification.id);
     this.isNotificationDropdownOpen = false;
     if (notification.link) {
-      this.router.navigateByUrl(notification.link);
+      void this.router.navigateByUrl(notification.link);
     }
   }
 
