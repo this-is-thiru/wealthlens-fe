@@ -3,9 +3,8 @@ export interface LoginResponse {
   expires_in: number;
   refresh_token: string;
   tokenType: string;
-  privacy_notice?: string;
-  privacy_notice_version?: string;
-  email?: string;
+  privacy_notice: string;
+  privacy_notice_version: string;
 }
 
 export interface RefreshResponse {
