@@ -5,9 +5,11 @@ import {
   OnInit,
 } from '@angular/core';
 import {
+  AbstractControl,
   FormBuilder,
   FormGroup,
   ReactiveFormsModule,
+  ValidationErrors,
   Validators,
 } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
@@ -15,17 +17,31 @@ import { CommonModule } from '@angular/common';
 import { finalize } from 'rxjs/operators';
 import { AuthService } from '@services/auth.service';
 import { RegisterRequest } from '../../models/register-request.model';
-import { UserRole, AuthModalRoute } from '@core/enums';
+import { PrivacyNotice } from '../../models/privacy-notice.model';
+import { AuthModalRoute } from '@core/enums';
 import { NotificationService } from '@services/notification.service';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { ModalComponent } from '@shared/ui/modal/modal.component';
 import { InputComponent } from '@shared/ui/input/input.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { AlertComponent } from '@shared/ui/alert/alert.component';
+import { PrivacyNoticeModalComponent } from '../privacy-notice-modal/privacy-notice-modal.component';
 import {
   extractErrorMessage,
   formatRateLimitMessage,
 } from '@core/utils/http-error.util';
+
+function nonBlankValidator(control: AbstractControl): ValidationErrors | null {
+  const value = control.value;
+  if (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.trim().length === 0
+  ) {
+    return { blank: true };
+  }
+  return null;
+}
 
 @Component({
   selector: 'app-sign-up',
@@ -41,6 +57,7 @@ import {
     InputComponent,
     ButtonComponent,
     AlertComponent,
+    PrivacyNoticeModalComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -50,10 +67,14 @@ export class SignUpComponent implements OnInit {
   hideRegistrationP = true;
   hideRegistrationCP = true;
 
-  privacyNoticeUrl: string;
+  privacyNotice: PrivacyNotice | null = null;
   privacyNoticeVersion: string | null = null;
   isLoadingPrivacyNotice = false;
   privacyNoticeError = false;
+  isPrivacyModalOpen = false;
+
+  rateLimitMessage: string | null = null;
+  noticeUpdatedMessage: string | null = null;
 
   constructor(
     public router: Router,
@@ -63,7 +84,6 @@ export class SignUpComponent implements OnInit {
     private notificationService: NotificationService,
   ) {
     this.registrationForm = this.initForm();
-    this.privacyNoticeUrl = this.authService.getPrivacyNoticeUrl();
   }
 
   ngOnInit(): void {
@@ -77,6 +97,19 @@ export class SignUpComponent implements OnInit {
       !this.isLoadingPrivacyNotice &&
       !this.isLoading
     );
+  }
+
+  openPrivacyNotice(): void {
+    this.isPrivacyModalOpen = true;
+    if (!this.privacyNotice && !this.isLoadingPrivacyNotice) {
+      this.loadPrivacyNotice(true);
+    }
+    this.cd.markForCheck();
+  }
+
+  closePrivacyNotice(): void {
+    this.isPrivacyModalOpen = false;
+    this.cd.markForCheck();
   }
 
   loadPrivacyNotice(forceRefresh = false): void {
@@ -97,15 +130,18 @@ export class SignUpComponent implements OnInit {
           const version =
             typeof notice?.version === 'string' ? notice.version.trim() : '';
           if (version) {
+            this.privacyNotice = notice;
             this.privacyNoticeVersion = version;
             this.privacyNoticeError = false;
           } else {
+            this.privacyNotice = null;
             this.privacyNoticeVersion = null;
             this.privacyNoticeError = true;
           }
           this.cd.markForCheck();
         },
         error: () => {
+          this.privacyNotice = null;
           this.privacyNoticeVersion = null;
           this.privacyNoticeError = true;
           this.cd.markForCheck();
@@ -121,11 +157,12 @@ export class SignUpComponent implements OnInit {
           '',
           [
             Validators.required,
+            nonBlankValidator,
             Validators.minLength(6),
             Validators.maxLength(128),
           ],
         ],
-        confirmPassword: ['', Validators.required],
+        confirmPassword: ['', [Validators.required]],
         // Explicit DPDP consent: never preselected
         acceptPrivacyNotice: [false, [Validators.requiredTrue]],
       },
@@ -148,12 +185,14 @@ export class SignUpComponent implements OnInit {
     }
 
     this.isLoading = true;
+    this.rateLimitMessage = null;
+    this.noticeUpdatedMessage = null;
     this.cd.markForCheck();
 
+    const rawEmail = String(this.registrationForm.get('email')?.value ?? '');
     const signUpData: RegisterRequest = {
-      email: this.registrationForm.get('email')?.value,
+      email: rawEmail.trim(),
       password: this.registrationForm.get('password')?.value,
-      role: UserRole.USER,
       privacyNoticeVersion: this.privacyNoticeVersion,
     };
 
@@ -184,15 +223,22 @@ export class SignUpComponent implements OnInit {
 
           let message = 'Registration failed. Please try again later.';
           const detail = extractErrorMessage(err, '');
+          const lowerDetail = detail.toLowerCase();
+
           if (err?.status === 429) {
             message = formatRateLimitMessage(err);
+            this.rateLimitMessage = message;
           } else if (
-            err?.status === 409 ||
-            detail.toLowerCase().includes('already exists')
+            err?.status === 400 &&
+            (lowerDetail.includes('privacy notice') ||
+              lowerDetail.includes('/privacy'))
           ) {
-            message =
-              detail ||
-              'This email is already registered. Please try signing in instead.';
+            // Stale privacyNoticeVersion: refresh latest notice and require re-consent
+            this.registrationForm.get('acceptPrivacyNotice')?.setValue(false);
+            this.noticeUpdatedMessage =
+              'The Privacy Notice was recently updated. Please review it and confirm your consent again.';
+            message = this.noticeUpdatedMessage;
+            this.loadPrivacyNotice(true);
           } else if (err?.status === 400) {
             message = detail || 'Please check your information and try again.';
           } else if (err?.status === 0) {
@@ -210,6 +256,13 @@ export class SignUpComponent implements OnInit {
           this.cd.markForCheck();
         },
       });
+  }
+
+  goToSignIn(): void {
+    void this.router.navigate(
+      [{ outlets: { modal: [AuthModalRoute.SIGN_IN] } }],
+      { queryParamsHandling: 'preserve' },
+    );
   }
 
   onClose(): void {
