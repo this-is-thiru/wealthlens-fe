@@ -43,10 +43,8 @@ export const AuthInterceptor: HttpInterceptorFn = (req, next) => {
   const notificationService = inject(NotificationService);
   const injector = inject(Injector);
 
-  const shouldAttachToken = !isPublicApiRequest(req.url);
-  const token = shouldAttachToken
-    ? storageService.getItem(StorageKey.JWT_TOKEN)
-    : null;
+  const isPublic = isPublicApiRequest(req.url);
+  const token = !isPublic ? storageService.getItem(StorageKey.JWT_TOKEN) : null;
 
   const cloned = token
     ? req.clone({
@@ -58,7 +56,7 @@ export const AuthInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(cloned).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (error.status === 401 && !isPublicAuthRequest(req.url)) {
+      if (error.status === 401 && !isPublic && !isPublicAuthRequest(req.url)) {
         const authService = injector.get(AuthService);
 
         if (authService.isDemo()) {
@@ -103,12 +101,29 @@ export const AuthInterceptor: HttpInterceptorFn = (req, next) => {
   );
 };
 
+function sanitizeReturnUrl(router: Router): string {
+  const rawUrl = router.url || '/home';
+  if (
+    typeof router.parseUrl === 'function' &&
+    typeof router.serializeUrl === 'function'
+  ) {
+    try {
+      const tree = router.parseUrl(rawUrl);
+      delete tree.root.children['modal'];
+      return router.serializeUrl(tree) || '/home';
+    } catch {
+      return rawUrl;
+    }
+  }
+  return rawUrl.replace(/\(modal:[^)]+\)/g, '') || '/home';
+}
+
 function handleSessionExpired(
   authService: AuthService,
   router: Router,
   notificationService: NotificationService,
 ): void {
-  const currentUrl = router.url;
+  const returnUrl = sanitizeReturnUrl(router);
   authService.logOut(false);
   notificationService.addNotification(
     'Session Expired',
@@ -119,7 +134,7 @@ function handleSessionExpired(
   void router.navigate(
     [{ outlets: { primary: ['home'], modal: [AuthModalRoute.SIGN_IN] } }],
     {
-      queryParams: { returnUrl: currentUrl },
+      queryParams: { returnUrl },
     },
   );
 }

@@ -9,6 +9,7 @@ import {
   RefreshResponse,
 } from '../../features/auth/models/login-response.model';
 import { RegisterRequest } from '../../features/auth/models/register-request.model';
+import { PasswordChangeRequest } from '../../features/auth/models/password-change-request.model';
 import { PrivacyNotice } from '../../features/auth/models/privacy-notice.model';
 import { StorageService } from './storage.service';
 import { BaseurlService } from './baseurl.service';
@@ -49,14 +50,16 @@ export class AuthService {
     this.storageService.getItem(StorageKey.USER_EMAIL),
   );
   userRoles = signal<string[]>(this.getInitialRoles());
-  userRole = computed(() => this.userRoles()[0] || null);
+  userRole = computed(() => {
+    const roles = this.userRoles();
+    if (roles.includes(UserRole.SUPER_USER)) return UserRole.SUPER_USER;
+    if (roles.includes(UserRole.USER)) return UserRole.USER;
+    return roles[0] || null;
+  });
   isDemo = computed(
     () => this.isLoggedIn() && this.userEmail() === AuthService.DEMO_EMAIL,
   );
   isSuperUser = computed(() => this.hasRole(UserRole.SUPER_USER));
-  isAdminUser = computed(
-    () => this.hasRole(UserRole.ADMIN) || this.hasRole(UserRole.SUPER_USER),
-  );
 
   constructor() {
     const token = this.storageService.getItem(StorageKey.JWT_TOKEN);
@@ -74,6 +77,19 @@ export class AuthService {
     } else {
       this.isLoggedIn.set(false);
       this.userRoles.set([]);
+
+      // Cold reload with expired 15m access token but valid 14d refresh token:
+      // silently rotate via single-flight refresh so session state restores seamlessly.
+      if (
+        savedEmail !== AuthService.DEMO_EMAIL &&
+        this.getStoredRefreshToken()
+      ) {
+        this.refreshToken().subscribe({
+          error: () => {
+            this.clearLocalSession();
+          },
+        });
+      }
     }
   }
 
@@ -114,7 +130,7 @@ export class AuthService {
       )
       .pipe(
         map((res) => {
-          this.applyAuthTokens(res.access_token, res.refresh_token, res.email);
+          this.applyAuthTokens(res.access_token, res.refresh_token, user.email);
           return res;
         }),
         catchError((error) => {
@@ -125,10 +141,18 @@ export class AuthService {
   }
 
   register(user: RegisterRequest): Observable<string> {
+    const payload: RegisterRequest = {
+      email: user.email,
+      password: user.password,
+      privacyNoticeVersion: user.privacyNoticeVersion,
+    };
+
     return this.http
-      .post(`${this.BASE_URL.getBaseUrl()}/api/v1/public/auth/register`, user, {
-        responseType: 'text',
-      })
+      .post(
+        `${this.BASE_URL.getBaseUrl()}/api/v1/public/auth/register`,
+        payload,
+        { responseType: 'text' },
+      )
       .pipe(
         catchError((error) => {
           console.error('Registration failed:', error);
@@ -189,13 +213,7 @@ export class AuthService {
     const wasDemo = this.isDemo();
     const refreshToken = this.getStoredRefreshToken();
 
-    this.clearLogoutTimer();
-    this.storageService.removeItem(StorageKey.JWT_TOKEN);
-    this.storageService.removeItem(StorageKey.USER_EMAIL);
-    this.clearStoredRefreshToken();
-    this.userEmail.set(null);
-    this.userRoles.set([]);
-    this.isLoggedIn.set(false);
+    this.clearLocalSession();
 
     if (!wasDemo && (refreshToken || this.refreshTokenTransport === 'cookie')) {
       const url = `${this.BASE_URL.getBaseUrl()}/api/v1/public/auth/logout`;
@@ -219,6 +237,15 @@ export class AuthService {
         void this.router.navigate(['/home']);
       }
     }
+  }
+
+  /**
+   * Clears local tokens, timers, and auth signals after a successful password change.
+   * Backend `PUT /api/v1/me/auth/password` already revokes all refresh token families
+   * (`refreshTokens.endAll`), so no additional `/logout` call is made.
+   */
+  clearSessionAfterPasswordChange(): void {
+    this.clearLocalSession();
   }
 
   loginAsDemo(): void {
@@ -252,18 +279,15 @@ export class AuthService {
     return this.userEmail();
   }
 
-  changePassword(
-    email: string,
-    oldPassword: string,
-    newPassword: string,
-  ): Observable<string> {
+  changePassword(oldPassword: string, newPassword: string): Observable<string> {
+    const payload: PasswordChangeRequest = {
+      password: oldPassword,
+      newPassword,
+    };
+
     return this.http.put(
       `${this.BASE_URL.getBaseUrl()}/api/v1/me/auth/password`,
-      {
-        email,
-        password: oldPassword,
-        newPassword,
-      },
+      payload,
       { responseType: 'text' },
     );
   }
@@ -281,12 +305,18 @@ export class AuthService {
     return this.userRoles().includes(normalized);
   }
 
-  isAdmin(): boolean {
-    return this.hasRole(UserRole.ADMIN) || this.hasRole(UserRole.SUPER_USER);
-  }
-
   isSuperUserRole(): boolean {
     return this.hasRole(UserRole.SUPER_USER);
+  }
+
+  private clearLocalSession(): void {
+    this.clearLogoutTimer();
+    this.storageService.removeItem(StorageKey.JWT_TOKEN);
+    this.storageService.removeItem(StorageKey.USER_EMAIL);
+    this.clearStoredRefreshToken();
+    this.userEmail.set(null);
+    this.userRoles.set([]);
+    this.isLoggedIn.set(false);
   }
 
   private applyAuthTokens(
@@ -303,8 +333,8 @@ export class AuthService {
     }
 
     const resolvedEmail =
-      fallbackEmail ||
       this.storageService.getUserEmailFromToken(accessToken) ||
+      fallbackEmail ||
       this.storageService.getItem(StorageKey.USER_EMAIL);
     if (resolvedEmail) {
       this.storageService.setItem(StorageKey.USER_EMAIL, resolvedEmail);

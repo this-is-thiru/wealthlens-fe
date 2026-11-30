@@ -133,7 +133,8 @@ describe('AuthInterceptor (API v1)', () => {
     expect(sessionStorage.getItem(StorageKey.REFRESH_TOKEN)).toBe('rt-2');
   });
 
-  it('logs out and redirects to sign-in when refresh fails on 401', () => {
+  it('logs out, strips modal outlet from returnUrl, and redirects to sign-in when refresh fails on 401', () => {
+    routerSpy.url = '/settings(modal:change-password)';
     localStorage.setItem(StorageKey.JWT_TOKEN, makeJwt('u@test.com', -60));
     sessionStorage.setItem(StorageKey.REFRESH_TOKEN, 'rt-revoked');
 
@@ -171,7 +172,26 @@ describe('AuthInterceptor (API v1)', () => {
       'warning',
       null,
     );
-    expect(routerSpy.navigate).toHaveBeenCalled();
+    expect(routerSpy.navigate).toHaveBeenCalledWith(
+      [{ outlets: { primary: ['home'], modal: ['sign-in'] } }],
+      { queryParams: { returnUrl: '/settings' } },
+    );
+  });
+
+  it('does not trigger session-expired flow on 401 from /api/v1/public/ endpoints', () => {
+    http
+      .get(`${API}/api/v1/public/privacy/rights`)
+      .subscribe({ error: () => undefined });
+
+    httpMock
+      .expectOne(`${API}/api/v1/public/privacy/rights`)
+      .flush(
+        { title: 'Unauthorized' },
+        { status: 401, statusText: 'Unauthorized' },
+      );
+
+    expect(notificationSpy.addNotification).not.toHaveBeenCalled();
+    expect(routerSpy.navigate).not.toHaveBeenCalled();
   });
 
   it('surfaces RFC 9457 ProblemDetail detail on 403 Access Denied', () => {
