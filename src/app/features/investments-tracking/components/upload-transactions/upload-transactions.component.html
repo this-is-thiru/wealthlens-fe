@@ -1,200 +1,846 @@
 <app-expansion-panel
-  [title]="file ? 'Preview & Upload Transactions' : 'Upload Transactions'"
-  [subtitle]="file ? 'Review parsed rows before saving to portfolio' : 'Upload your Excel transaction files to get started'"
-  [titleIcon]="file ? 'Eye' : 'Upload'"
+  [title]="
+    activeMode === 'template' && file
+      ? 'Preview & Upload Transactions'
+      : 'Upload Transactions'
+  "
+  [subtitle]="
+    activeMode === 'template' && file
+      ? 'Review parsed rows before saving to portfolio'
+      : 'Import via WealthLens Excel template or raw broker tradebooks'
+  "
+  [titleIcon]="activeMode === 'template' && file ? 'Eye' : 'Upload'"
   [iconBgClass]="
-    file
+    activeMode === 'template' && file
       ? 'bg-gradient-to-br from-blue-accent to-blue-accent-hover p-2 rounded-lg text-white shadow-md'
       : 'bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg text-white shadow-md'
   "
-  [isExpanded]="expanded || !!file"
+  [isExpanded]="expanded || !!file || !!brokerFile"
   class="animate-fade-in-up stagger-2"
 >
   <div class="space-y-6">
+    <!-- ==================== UNIFIED MODE SWITCHER ==================== -->
+    <div
+      class="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+    >
+      <ui-tabs
+        [items]="importModeTabs"
+        [value]="activeMode"
+        variant="segmented"
+        ariaLabel="Transaction import mode"
+        (valueChange)="onModeChange($event)"
+      ></ui-tabs>
+    </div>
 
-    @if (!file) {
-      <!-- ==================== STEP 1: CONFIGURATION & FILE PICKER ==================== -->
-      <div class="space-y-6 animate-fadeIn">
-        <!-- File selection area -->
-        <div
-          (dragover)="handleDragOver($event)"
-          (drop)="handleDrop($event)"
-          (click)="fileInput.click()"
-          class="border-2 border-dashed border-border rounded-xl p-6 sm:p-12 text-center hover:border-accent/50 hover:bg-accent/5 transition-all cursor-pointer group"
-        >
-          <div class="bg-accent/10 w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform">
-            <lucide-icon
-              name="upload"
-              class="h-8 w-8 text-accent"
-            ></lucide-icon>
-          </div>
-          <p class="text-white mb-2 font-medium">
-            Drag and drop your transaction file here
-          </p>
-          <p class="text-text-secondary text-sm mb-4">or click to browse files</p>
-          <ui-button variant="primary">Select Files</ui-button>
-          <p class="text-xs text-text-muted mt-4">
-            Supported format: XLSX (Max 10MB)
-          </p>
-          <input
-            #fileInput
-            type="file"
-            accept=".xlsx"
-            class="hidden"
-            (change)="onFilePicked($event)"
-          />
-        </div>
+    <!-- ==================== SHARED PRE-UPLOAD BLOCKERS ==================== -->
+    @if (pendingTempCount > 0) {
+      <ui-alert tone="warning" title="Redrive pending transactions first">
+        You have {{ pendingTempCount }} temporary transaction{{
+          pendingTempCount === 1 ? '' : 's'
+        }}. Uploads and broker imports are blocked until they are redriven from
+        the Temporary tab below.
+      </ui-alert>
+    }
 
-        @if (fileError) {
-          <div class="flex items-start justify-between gap-3 bg-red-500/10 border border-red-500/40 rounded-xl px-4 py-3 animate-fade-in">
-            <div class="flex items-start gap-2 min-w-0">
-              <lucide-icon
-                name="alert-circle"
-                class="h-5 w-5 text-red-400 mt-0.5 flex-shrink-0"
-              ></lucide-icon>
-              <p class="text-sm text-red-200 break-words">{{ fileError }}</p>
-            </div>
-            <button
-              type="button"
-              (click)="dismissFileError()"
-              class="text-red-300 hover:text-red-100 transition-colors flex-shrink-0"
-              aria-label="Dismiss error"
-            >
-              <lucide-icon name="x" class="h-4 w-4"></lucide-icon>
-            </button>
-          </div>
-        }
+    @if (openHeldTradesCount > 0) {
+      <ui-alert tone="warning" title="Resolve held trades before importing">
+        You have {{ openHeldTradesCount }} open held trade{{
+          openHeldTradesCount === 1 ? '' : 's'
+        }}
+        waiting for your answer. Uploads and broker imports are blocked until
+        they are resolved.
+      </ui-alert>
+    }
 
-        <!-- Download Template link -->
-        <div class="pt-2">
-          <button
-            type="button"
-            (click)="handleDownloadTemplate()"
-            appTooltip="Download sample Excel transaction template"
-            class="flex items-center gap-2 text-accent hover:text-accent-hover hover:-translate-y-0.5 active:scale-95 transition-all"
+    <!-- ================================================================== -->
+    <!-- MODE 1: EXCEL TEMPLATE UPLOAD                                      -->
+    <!-- ================================================================== -->
+    @if (activeMode === 'template') {
+      @if (!file) {
+        <!-- Step 1: Template file picker & template download -->
+        <div class="space-y-6 animate-fadeIn">
+          <div
+            role="button"
+            tabindex="0"
+            aria-label="Select or drop an Excel template file (.xlsx, max 20 MB)"
+            (dragover)="handleDragOver($event)"
+            (drop)="handleDrop($event)"
+            (click)="fileInput.click()"
+            (keydown.enter)="fileInput.click()"
+            (keydown.space)="$event.preventDefault(); fileInput.click()"
+            class="border-2 border-dashed border-border rounded-xl p-6 sm:p-12 text-center hover:border-accent/50 hover:bg-accent/5 transition-all cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <lucide-icon name="download" class="h-4 w-4"></lucide-icon>
-            <span class="text-sm font-medium">Download Template</span>
-          </button>
-        </div>
-      </div>
-    } @else {
-      <!-- ==================== STEP 2: PREVIEW & ACTION ==================== -->
-      <div class="space-y-6 animate-fadeIn">
-        <!-- File Details Card -->
-        <div class="bg-gradient-to-br from-surface-hover to-surface border border-border rounded-xl p-5 shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div class="flex items-start gap-4 min-w-0">
-            <div class="bg-gradient-to-br from-blue-accent/20 to-blue-accent-hover/20 p-3 rounded-xl border border-blue-accent/30 flex items-center justify-center flex-shrink-0">
-              <lucide-icon name="file-text" class="h-6 w-6 text-blue-accent"></lucide-icon>
+            <div
+              class="bg-accent/10 w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform"
+            >
+              <lucide-icon
+                name="upload"
+                class="h-8 w-8 text-accent"
+              ></lucide-icon>
             </div>
-            <div class="min-w-0">
-              <h4 class="text-white font-semibold text-base break-words">{{ file.name }}</h4>
-              <p class="text-text-secondary text-xs mt-1 flex items-center gap-2">
-                <span>{{ formatFileSize(file.size) }}</span>
-                <span class="inline-block w-1.5 h-1.5 rounded-full bg-border"></span>
-                <span>{{ previewRows.length }} rows parsed</span>
-              </p>
-            </div>
+            <p class="text-white mb-2 font-medium">
+              Drag and drop your Excel template file here
+            </p>
+            <p class="text-text-secondary text-sm mb-4">
+              or click to browse files
+            </p>
+            <ui-button
+              variant="primary"
+              (click)="$event.stopPropagation(); fileInput.click()"
+            >
+              Select File
+            </ui-button>
+            <p class="text-xs text-text-muted mt-4">
+              Supported format: XLSX (Max 20 MB)
+            </p>
+            <input
+              #fileInput
+              type="file"
+              accept=".xlsx"
+              class="hidden"
+              (change)="onFilePicked($event)"
+            />
           </div>
 
-          <div class="flex flex-wrap items-center gap-3">
-            <!-- Quarter + sheet as one control: the backend reads sheet N for quarter N -->
-            <div class="inline-flex items-stretch h-9 max-w-full rounded-lg border border-border bg-surface-alt">
-              <div role="radiogroup" aria-label="Quarter" class="flex items-center gap-0.5 p-1">
-                @for (q of quarters; track q.value) {
-                  <button
-                    type="button"
-                    role="radio"
-                    [attr.aria-checked]="quarter === q.value"
-                    [attr.aria-disabled]="q.disabled"
-                    [appTooltip]="q.hint"
-                    (click)="!q.disabled && onQuarterChange(q.value)"
-                    class="h-full px-2.5 rounded-md text-xs font-semibold tabular-nums transition-colors"
-                    [ngClass]="
-                      quarter === q.value
-                        ? 'bg-accent text-white shadow-sm'
-                        : q.disabled
-                          ? 'text-text-disabled opacity-50 cursor-not-allowed'
-                          : 'text-text-secondary hover:text-white hover:bg-surface-hover'
+          @if (fileError) {
+            <ui-alert
+              tone="danger"
+              title="Invalid file"
+              [dismissible]="true"
+              (dismissed)="dismissFileError()"
+            >
+              {{ fileError }}
+            </ui-alert>
+          }
+
+          <!-- Download Template action -->
+          <div class="pt-2">
+            <ui-button
+              variant="secondary"
+              size="sm"
+              [loading]="isDownloadingTemplate"
+              [disabled]="isDownloadingTemplate"
+              (click)="handleDownloadTemplate()"
+              appTooltip="Download official Excel transaction template"
+            >
+              @if (!isDownloadingTemplate) {
+                <lucide-icon name="download" class="h-4 w-4"></lucide-icon>
+              }
+              Download Template
+            </ui-button>
+          </div>
+        </div>
+      } @else {
+        <!-- Step 2: Preview, Validation & Upload -->
+        <div class="space-y-6 animate-fadeIn">
+          <!-- File Details Card -->
+          <div
+            class="bg-gradient-to-br from-surface-hover to-surface border border-border rounded-xl p-5 shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+          >
+            <div class="flex items-start gap-4 min-w-0">
+              <div
+                class="bg-gradient-to-br from-blue-accent/20 to-blue-accent-hover/20 p-3 rounded-xl border border-blue-accent/30 flex items-center justify-center flex-shrink-0"
+              >
+                <lucide-icon
+                  name="file-text"
+                  class="h-6 w-6 text-blue-accent"
+                ></lucide-icon>
+              </div>
+              <div class="min-w-0">
+                <h4 class="text-white font-semibold text-base break-words">
+                  {{ file.name }}
+                </h4>
+                <p
+                  class="text-text-secondary text-xs mt-1 flex items-center gap-2"
+                >
+                  <span>{{ formatFileSize(file.size) }}</span>
+                  <span
+                    class="inline-block w-1.5 h-1.5 rounded-full bg-border"
+                  ></span>
+                  <span>{{ previewRows.length }} rows parsed</span>
+                </p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+              <!-- Quarter + sheet as one control: the backend reads sheet N for quarter N -->
+              <div
+                class="inline-flex items-stretch h-9 max-w-full rounded-lg border border-border bg-surface-alt"
+              >
+                <div
+                  role="radiogroup"
+                  aria-label="Quarter"
+                  class="flex items-center gap-0.5 p-1"
+                >
+                  @for (q of quarters; track q.value) {
+                    <button
+                      type="button"
+                      role="radio"
+                      [attr.aria-checked]="quarter === q.value"
+                      [attr.aria-disabled]="q.disabled"
+                      [appTooltip]="q.hint"
+                      (click)="!q.disabled && onQuarterChange(q.value)"
+                      class="h-full px-2.5 rounded-md text-xs font-semibold tabular-nums transition-colors"
+                      [ngClass]="
+                        quarter === q.value
+                          ? 'bg-accent text-white shadow-sm'
+                          : q.disabled
+                            ? 'text-text-disabled opacity-50 cursor-not-allowed'
+                            : 'text-text-secondary hover:text-white hover:bg-surface-hover'
+                      "
+                    >
+                      {{ q.label }}
+                    </button>
+                  }
+                </div>
+
+                @if (selectedSheet) {
+                  <div
+                    class="flex items-center gap-2 min-w-0 max-w-[14rem] pl-3 pr-3.5 border-l border-border"
+                    [appTooltip]="
+                      'Sheet ' +
+                      quarter.slice(1) +
+                      ' of ' +
+                      sheetNames.length +
+                      ': ' +
+                      selectedSheet
                     "
                   >
-                    {{ q.label }}
-                  </button>
+                    <lucide-icon
+                      name="file-spreadsheet"
+                      class="h-3.5 w-3.5 text-accent flex-shrink-0"
+                    ></lucide-icon>
+                    <span class="truncate text-xs text-white font-medium">
+                      {{ selectedSheet }}
+                    </span>
+                  </div>
                 }
               </div>
 
-              @if (selectedSheet) {
-                <div class="flex items-center gap-2 min-w-0 max-w-[14rem] pl-3 pr-3.5 border-l border-border"
-                  [appTooltip]="'Sheet ' + quarter.slice(1) + ' of ' + sheetNames.length + ': ' + selectedSheet">
-                  <lucide-icon name="file-spreadsheet" class="h-3.5 w-3.5 text-accent flex-shrink-0"></lucide-icon>
-                  <span class="truncate text-xs text-white font-medium">{{ selectedSheet }}</span>
-                </div>
+              <ui-button
+                variant="secondary"
+                size="sm"
+                (click)="clearFile()"
+                appTooltip="Select a different transaction file"
+              >
+                <lucide-icon
+                  name="arrow-left"
+                  class="h-3.5 w-3.5"
+                ></lucide-icon>
+                Choose Different
+              </ui-button>
+            </div>
+          </div>
+
+          <!-- Validation checks aligned to backend parser & validator -->
+          @if (rowIssues.length) {
+            <ui-alert tone="danger" title="Fix these rows before uploading">
+              <p>
+                The server rejects the file if any row has invalid or missing
+                values. Enum values are case-sensitive.
+              </p>
+              <ul class="mt-2 list-disc pl-5 space-y-0.5 text-xs">
+                @for (issue of rowIssues.slice(0, 5); track $index) {
+                  <li>{{ issue }}</li>
+                }
+              </ul>
+              @if (rowIssues.length > 5) {
+                <p class="mt-1 text-xs">
+                  …and {{ rowIssues.length - 5 }} more.
+                </p>
               }
+            </ui-alert>
+          }
+
+          @if (textDateRows > 0) {
+            <ui-alert tone="danger" title="Dates must be real Excel dates">
+              {{ textDateRows }} row{{ textDateRows === 1 ? ' has' : 's have' }}
+              a Transaction or Maturity Date typed as text. The server rejects
+              the whole file; format those cells as dates in Excel.
+            </ui-alert>
+          }
+
+          @if (sheetNameMismatch) {
+            <ui-alert
+              tone="warning"
+              title="Sheet name doesn't match its position"
+            >
+              "{{ selectedSheet }}" looks like {{ sheetNameMismatch }}, but it
+              is sheet {{ quarter.slice(1) }}, so it will upload as
+              {{ quarter }}. Reorder the sheets in Excel if that's not what you
+              want.
+            </ui-alert>
+          }
+
+          @if (ignoredSheetCount > 0) {
+            <ui-alert
+              tone="info"
+              title="Only the first 4 sheets can be uploaded"
+            >
+              {{ ignoredSheetCount }} extra sheet{{
+                ignoredSheetCount === 1 ? ' is' : 's are'
+              }}
+              ignored.
+            </ui-alert>
+          }
+
+          @if (uploadResult; as result) {
+            <ui-alert
+              [tone]="uploadResultTone"
+              [title]="result.title"
+              [dismissible]="true"
+              (dismissed)="dismissUploadResult()"
+            >
+              <p>{{ result.message }}</p>
+              @if (result.details.length) {
+                <ul class="mt-2 list-disc pl-5 space-y-0.5 text-xs">
+                  @for (detail of result.details; track $index) {
+                    <li>{{ detail }}</li>
+                  }
+                </ul>
+              }
+            </ui-alert>
+          }
+
+          <!-- Upload Progress -->
+          @if (isUploading) {
+            <div
+              class="space-y-3 bg-surface border border-border rounded-xl p-5 shadow-inner"
+            >
+              <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                  <div
+                    class="animate-spin rounded-full h-4 w-4 border-2 border-t-transparent border-accent"
+                  ></div>
+                  <p class="text-sm text-text-primary">
+                    Uploading and importing transactions...
+                  </p>
+                </div>
+                <p class="text-sm text-accent font-bold">{{ progress }}%</p>
+              </div>
+              <div
+                class="bg-surface-hover relative h-2 w-full overflow-hidden rounded-full border border-border-hover"
+              >
+                <div
+                  class="bg-gradient-to-r from-accent to-accent-hover h-full transition-all duration-200"
+                  [style.width.%]="progress"
+                ></div>
+              </div>
+            </div>
+          }
+
+          <!-- Table Card -->
+          <div
+            class="border border-divider rounded-xl bg-background overflow-hidden shadow-xl"
+          >
+            <div
+              class="px-5 py-4 border-b border-divider flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface"
+            >
+              <div class="flex items-center gap-2">
+                <lucide-icon
+                  name="table"
+                  class="w-4 h-4 text-accent"
+                ></lucide-icon>
+                <h3
+                  class="text-sm font-bold text-white uppercase tracking-wider"
+                >
+                  File Preview
+                </h3>
+              </div>
+              <div class="relative flex-1 sm:max-w-xs">
+                <span
+                  class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none"
+                >
+                  <lucide-icon
+                    name="search"
+                    class="w-4 h-4 text-text-disabled"
+                  ></lucide-icon>
+                </span>
+                <input
+                  type="text"
+                  aria-label="Search preview rows"
+                  [(ngModel)]="searchQuery"
+                  (ngModelChange)="applyFilters()"
+                  placeholder="Search rows..."
+                  class="w-full pl-9 pr-3 py-2 text-sm rounded-lg bg-surface-hover border border-border text-white placeholder-text-disabled focus:ring-1 focus:ring-accent focus:outline-none"
+                />
+              </div>
             </div>
 
-            <ui-button variant="secondary" size="sm" (click)="clearFile()" appTooltip="Select a different transaction file">
+            <div class="overflow-x-auto">
+              <p-table
+                [value]="filteredRows"
+                [paginator]="true"
+                [rows]="10"
+                [rowsPerPageOptions]="[5, 10, 20]"
+                paginatorDropdownAppendTo="body"
+                [tableStyle]="{ 'min-width': '64rem' }"
+                responsiveLayout="scroll"
+                styleClass="p-datatable-sm w-full"
+                sortMode="single"
+              >
+                <ng-template pTemplate="header">
+                  <tr>
+                    <th
+                      scope="col"
+                      *ngFor="let col of headers"
+                      [pSortableColumn]="col"
+                      [ngClass]="
+                        isPriceColumn(col) || isQtyColumn(col)
+                          ? 'text-right'
+                          : 'text-left'
+                      "
+                      class="whitespace-nowrap px-4 py-3 bg-surface text-xs font-semibold uppercase tracking-wider text-text-secondary border-b border-border"
+                    >
+                      <div
+                        class="flex items-center gap-1 whitespace-nowrap"
+                        [ngClass]="
+                          isPriceColumn(col) || isQtyColumn(col)
+                            ? 'justify-end'
+                            : 'justify-start'
+                        "
+                      >
+                        {{ col }}
+                        <p-sortIcon [field]="col"></p-sortIcon>
+                      </div>
+                    </th>
+                  </tr>
+                </ng-template>
+                <ng-template pTemplate="body" let-row>
+                  <tr class="hover:bg-surface-input/40 transition-colors">
+                    <td
+                      *ngFor="let col of headers"
+                      class="px-4 py-3 whitespace-nowrap text-sm border-b border-surface-hover"
+                      [ngClass]="{
+                        'text-right tabular-nums':
+                          isPriceColumn(col) || isQtyColumn(col),
+                        'text-text-primary':
+                          !isTypeColumn(col) && !isDateColumn(col),
+                        'text-text-muted text-xs': isDateColumn(col),
+                        'text-white font-medium':
+                          col.toLowerCase() === 'stock' ||
+                          col.toLowerCase() === 'name' ||
+                          col.toLowerCase() === 'stock code',
+                      }"
+                    >
+                      <ng-container
+                        *ngIf="isTypeColumn(col); else checkNumeric"
+                      >
+                        <ui-badge
+                          *ngIf="row[col]"
+                          [tone]="
+                            isBuy(row[col])
+                              ? 'success'
+                              : isSell(row[col])
+                                ? 'danger'
+                                : 'neutral'
+                          "
+                        >
+                          {{ row[col] }}
+                        </ui-badge>
+                      </ng-container>
+
+                      <ng-template #checkNumeric>
+                        <ng-container
+                          *ngIf="
+                            isPriceColumn(col) && isNumber(row[col]);
+                            else checkQty
+                          "
+                        >
+                          ₹{{ row[col] | number: '1.2-2' }}
+                        </ng-container>
+                      </ng-template>
+
+                      <ng-template #checkQty>
+                        <ng-container
+                          *ngIf="
+                            isQtyColumn(col) && isNumber(row[col]);
+                            else checkDate
+                          "
+                        >
+                          {{ row[col] | number: '1.0-4' }}
+                        </ng-container>
+                      </ng-template>
+
+                      <ng-template #checkDate>
+                        <ng-container
+                          *ngIf="isDateColumn(col); else defaultCol"
+                        >
+                          {{ row[col] | date: 'dd-MMM-yyyy' }}
+                        </ng-container>
+                      </ng-template>
+
+                      <ng-template #defaultCol>
+                        {{ row[col] }}
+                      </ng-template>
+                    </td>
+                  </tr>
+                </ng-template>
+                <ng-template pTemplate="emptymessage">
+                  <tr>
+                    <td
+                      [attr.colspan]="headers.length || 10"
+                      class="py-12 px-4 text-center bg-surface-alt"
+                    >
+                      <ui-empty-state
+                        icon="search"
+                        title="No rows match your search"
+                      />
+                    </td>
+                  </tr>
+                </ng-template>
+              </p-table>
+            </div>
+          </div>
+
+          <!-- Actions Footer -->
+          <div
+            class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-4 border-t border-divider"
+          >
+            <ui-button
+              variant="secondary"
+              (click)="clearFile()"
+              [disabled]="isUploading"
+              class="w-full sm:w-auto"
+            >
+              Cancel
+            </ui-button>
+            <ui-button
+              variant="primary"
+              [loading]="isUploading"
+              [disabled]="
+                isUploading ||
+                previewRows.length === 0 ||
+                hasUploadBlockers ||
+                textDateRows > 0 ||
+                rowIssues.length > 0
+              "
+              (click)="startUpload()"
+              class="w-full sm:w-auto"
+            >
+              @if (!isUploading) {
+                <lucide-icon name="upload" class="h-4 w-4"></lucide-icon>
+              }
+              Confirm & Upload to {{ quarter }}
+            </ui-button>
+          </div>
+        </div>
+      }
+    }
+
+    <!-- ================================================================== -->
+    <!-- MODE 2: BROKER TRADEBOOK DIRECT IMPORT                             -->
+    <!-- ================================================================== -->
+    @if (activeMode === 'broker') {
+      <div class="space-y-6 animate-fadeIn">
+        <!-- Broker & Account Metadata -->
+        <div class="bg-surface border border-border rounded-xl p-5 space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Broker Selector -->
+            <div class="space-y-1.5">
+              <span
+                class="block text-xs font-semibold uppercase tracking-wider text-text-secondary"
+              >
+                Broker
+              </span>
+              <div
+                role="radiogroup"
+                aria-label="Broker"
+                class="inline-flex items-center gap-1 p-1 rounded-lg border border-border bg-surface-alt"
+              >
+                @for (b of brokerOptions; track b) {
+                  <button
+                    type="button"
+                    role="radio"
+                    [attr.aria-checked]="brokerName === b"
+                    (click)="onBrokerChange(b)"
+                    class="px-3 py-1.5 rounded-md text-xs font-semibold transition-colors"
+                    [ngClass]="
+                      brokerName === b
+                        ? 'bg-accent text-white shadow-sm'
+                        : 'text-text-secondary hover:text-white hover:bg-surface-hover'
+                    "
+                  >
+                    {{ b }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- Account Type Selector -->
+            <div class="space-y-1.5">
+              <span
+                class="block text-xs font-semibold uppercase tracking-wider text-text-secondary"
+              >
+                Account Type
+              </span>
+              <div
+                role="radiogroup"
+                aria-label="Account type"
+                class="inline-flex items-center gap-1 p-1 rounded-lg border border-border bg-surface-alt"
+              >
+                @for (t of accountTypeOptions; track t) {
+                  <button
+                    type="button"
+                    role="radio"
+                    [attr.aria-checked]="brokerAccountType === t"
+                    (click)="brokerAccountType = t"
+                    class="px-3 py-1.5 rounded-md text-xs font-semibold transition-colors"
+                    [ngClass]="
+                      brokerAccountType === t
+                        ? 'bg-accent text-white shadow-sm'
+                        : 'text-text-secondary hover:text-white hover:bg-surface-hover'
+                    "
+                  >
+                    {{ t }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- Account Holder -->
+            <div class="space-y-1.5">
+              <label
+                for="broker-account-holder"
+                class="block text-xs font-semibold uppercase tracking-wider text-text-secondary"
+              >
+                Account Holder
+              </label>
+              <ui-input
+                id="broker-account-holder"
+                type="text"
+                placeholder="Enter account holder name"
+                [(ngModel)]="brokerAccountHolder"
+              ></ui-input>
+            </div>
+
+            <!-- Conditional Exchange Selector (FYERS only) -->
+            @if (brokerName === 'FYERS') {
+              <div class="space-y-1.5">
+                <span
+                  class="block text-xs font-semibold uppercase tracking-wider text-text-secondary"
+                >
+                  Exchange (Required for Fyers)
+                </span>
+                <div
+                  role="radiogroup"
+                  aria-label="Fyers exchange"
+                  class="inline-flex items-center gap-1 p-1 rounded-lg border border-border bg-surface-alt"
+                >
+                  @for (ex of fyersExchangeOptions; track ex) {
+                    <button
+                      type="button"
+                      role="radio"
+                      [attr.aria-checked]="brokerExchangeName === ex"
+                      (click)="brokerExchangeName = ex"
+                      class="px-3 py-1.5 rounded-md text-xs font-semibold transition-colors"
+                      [ngClass]="
+                        brokerExchangeName === ex
+                          ? 'bg-accent text-white shadow-sm'
+                          : 'text-text-secondary hover:text-white hover:bg-surface-hover'
+                      "
+                    >
+                      {{ ex }}
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+
+          <p class="text-xs text-text-muted">
+            {{ currentBrokerSpec.description }}
+          </p>
+          @if (currentBrokerSpec.note) {
+            <ui-alert tone="info" title="Fyers tradebook note">
+              {{ currentBrokerSpec.note }}
+            </ui-alert>
+          }
+        </div>
+
+        <!-- Collapsible Prerequisite: Broker Import Start Date -->
+        <div
+          class="bg-surface-alt border border-border rounded-xl overflow-hidden"
+        >
+          <button
+            type="button"
+            (click)="toggleImportStartPanel()"
+            [attr.aria-expanded]="showImportStartPanel"
+            class="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-surface-hover/50 transition-colors"
+          >
+            <div class="flex items-center gap-2.5 min-w-0">
+              <lucide-icon
+                name="calendar"
+                class="h-4 w-4 text-accent flex-shrink-0"
+              ></lucide-icon>
+              <span class="text-sm font-medium text-white">
+                First time importing for {{ brokerName }}? Set Import Start Date
+              </span>
+            </div>
+            <lucide-icon
+              [name]="showImportStartPanel ? 'chevron-down' : 'chevron-right'"
+              class="h-4 w-4 text-text-secondary flex-shrink-0"
+            ></lucide-icon>
+          </button>
+
+          @if (showImportStartPanel) {
+            <div class="px-5 pb-5 pt-2 border-t border-divider space-y-4">
+              <p class="text-xs text-text-secondary">
+                Set once per broker and account holder. Trades dated before this
+                start date are refused to avoid duplicating earlier manually
+                entered trades; once saved, changing to a different date is
+                rejected by the server.
+              </p>
+
+              <div class="flex flex-col sm:flex-row sm:items-end gap-3">
+                <div class="flex-1 sm:max-w-xs space-y-1.5">
+                  <label
+                    for="broker-import-start-date"
+                    class="block text-xs font-semibold uppercase tracking-wider text-text-secondary"
+                  >
+                    Start Date (YYYY-MM-DD)
+                  </label>
+                  <ui-input
+                    id="broker-import-start-date"
+                    type="date"
+                    [(ngModel)]="brokerImportStartDate"
+                  ></ui-input>
+                </div>
+
+                <ui-button
+                  variant="secondary"
+                  size="sm"
+                  [loading]="isSavingImportStart"
+                  [disabled]="!canSaveImportStart"
+                  (click)="saveBrokerImportStart()"
+                >
+                  Save Start Date
+                </ui-button>
+              </div>
+
+              @if (importStartResult; as startRes) {
+                <ui-alert [tone]="startRes.tone">
+                  {{ startRes.message }}
+                </ui-alert>
+              }
+            </div>
+          }
+        </div>
+
+        <!-- Broker File Picker / Selected File Card -->
+        @if (!brokerFile) {
+          <div
+            role="button"
+            tabindex="0"
+            [attr.aria-label]="
+              'Select or drop a ' +
+              brokerName +
+              ' tradebook file (' +
+              currentBrokerSpec.extension +
+              ', max 20 MB)'
+            "
+            (dragover)="handleDragOver($event)"
+            (drop)="handleBrokerDrop($event)"
+            (click)="brokerFileInput.click()"
+            (keydown.enter)="brokerFileInput.click()"
+            (keydown.space)="$event.preventDefault(); brokerFileInput.click()"
+            class="border-2 border-dashed border-border rounded-xl p-6 sm:p-10 text-center hover:border-accent/50 hover:bg-accent/5 transition-all cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <div
+              class="bg-accent/10 w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-3 group-hover:scale-110 transition-transform"
+            >
+              <lucide-icon
+                name="upload"
+                class="h-7 w-7 text-accent"
+              ></lucide-icon>
+            </div>
+            <p class="text-white mb-1.5 font-medium">
+              Drag and drop your {{ brokerName }} tradebook here
+            </p>
+            <p class="text-text-secondary text-sm mb-4">
+              or click to browse files
+            </p>
+            <ui-button
+              variant="primary"
+              (click)="$event.stopPropagation(); brokerFileInput.click()"
+            >
+              Select {{ currentBrokerSpec.formatLabel }} File
+            </ui-button>
+            <p class="text-xs text-text-muted mt-4">
+              Supported format for {{ brokerName }}:
+              {{ currentBrokerSpec.formatLabel }} (Max 20 MB)
+            </p>
+            <input
+              #brokerFileInput
+              type="file"
+              [attr.accept]="currentBrokerSpec.accept"
+              class="hidden"
+              (change)="onBrokerFilePicked($event)"
+            />
+          </div>
+        } @else {
+          <div
+            class="bg-gradient-to-br from-surface-hover to-surface border border-border rounded-xl p-5 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
+            <div class="flex items-start gap-4 min-w-0">
+              <div
+                class="bg-gradient-to-br from-blue-accent/20 to-blue-accent-hover/20 p-3 rounded-xl border border-blue-accent/30 flex items-center justify-center flex-shrink-0"
+              >
+                <lucide-icon
+                  name="file-text"
+                  class="h-6 w-6 text-blue-accent"
+                ></lucide-icon>
+              </div>
+              <div class="min-w-0">
+                <h4 class="text-white font-semibold text-base break-words">
+                  {{ brokerFile.name }}
+                </h4>
+                <p
+                  class="text-text-secondary text-xs mt-1 flex items-center gap-2"
+                >
+                  <span>{{ formatFileSize(brokerFile.size) }}</span>
+                  <span
+                    class="inline-block w-1.5 h-1.5 rounded-full bg-border"
+                  ></span>
+                  <span>{{ brokerName }} · {{ brokerAccountType }}</span>
+                </p>
+              </div>
+            </div>
+
+            <ui-button
+              variant="secondary"
+              size="sm"
+              [disabled]="isBrokerImporting"
+              (click)="clearBrokerFile()"
+            >
               <lucide-icon name="arrow-left" class="h-3.5 w-3.5"></lucide-icon>
               Choose Different
             </ui-button>
           </div>
-        </div>
+        }
 
-        <!-- Checks that mirror how the server will read this file -->
-        @if (pendingTempCount > 0) {
-          <ui-alert tone="warning" title="Redrive pending transactions first">
-            You have {{ pendingTempCount }} temporary transaction{{ pendingTempCount === 1 ? '' : 's' }}.
-            Uploads are blocked until they are redriven from the Temporary tab below.
+        @if (brokerFileError) {
+          <ui-alert
+            tone="danger"
+            title="Invalid broker file"
+            [dismissible]="true"
+            (dismissed)="dismissBrokerFileError()"
+          >
+            {{ brokerFileError }}
           </ui-alert>
         }
 
-        @if (rowIssues.length) {
-          <ui-alert tone="danger" title="Fix these rows before uploading">
-            <p>The server rejects the whole file if any of these values are blank or spelled differently. Values are case-sensitive.</p>
-            <ul class="mt-2 list-disc pl-5 space-y-0.5 text-xs">
-              @for (issue of rowIssues.slice(0, 5); track $index) {
-                <li>{{ issue }}</li>
-              }
-            </ul>
-            @if (rowIssues.length > 5) {
-              <p class="mt-1 text-xs">…and {{ rowIssues.length - 5 }} more.</p>
-            }
-          </ui-alert>
-        }
-
-        @if (blankRows.length) {
-          <ui-alert tone="warning" title="Delete the empty rows in this sheet">
-            Row{{ blankRows.length === 1 ? '' : 's' }} {{ formatRowList(blankRows) }} {{ blankRows.length === 1 ? 'looks' : 'look' }} empty but {{ blankRows.length === 1 ? 'is' : 'are' }} still part of the sheet.
-            The server reads {{ blankRows.length === 1 ? 'it' : 'them' }} as transactions with no broker and fails
-            ("No enum constant … BrokerName"). In Excel, select {{ blankRows.length === 1 ? 'that row' : 'those rows' }} → right-click → Delete.
-          </ui-alert>
-        }
-
-        @if (textDateRows > 0) {
-          <ui-alert tone="danger" title="Dates must be real Excel dates">
-            {{ textDateRows }} row{{ textDateRows === 1 ? ' has' : 's have' }} a Transaction or Maturity Date typed as text.
-            The server rejects the whole file; format those cells as dates in Excel.
-          </ui-alert>
-        }
-
-        @if (sheetNameMismatch) {
-          <ui-alert tone="warning" title="Sheet name doesn't match its position">
-            "{{ selectedSheet }}" looks like {{ sheetNameMismatch }}, but it is sheet {{ quarter.slice(1) }}, so it will upload as {{ quarter }}.
-            Reorder the sheets in Excel if that's not what you want.
-          </ui-alert>
-        }
-
-        @if (ignoredSheetCount > 0) {
-          <ui-alert tone="info" title="Only the first 4 sheets can be uploaded">
-            {{ ignoredSheetCount }} extra sheet{{ ignoredSheetCount === 1 ? ' is' : 's are' }} ignored.
-          </ui-alert>
-        }
-
-        @if (uploadResult; as result) {
-          <ui-alert [tone]="uploadResultTone" [title]="result.title" [dismissible]="true" (dismissed)="dismissUploadResult()">
-            <p>{{ result.message }}</p>
-            @if (result.details.length) {
+        @if (brokerResult; as bResult) {
+          <ui-alert
+            [tone]="brokerResultTone"
+            [title]="bResult.title"
+            [dismissible]="true"
+            (dismissed)="dismissBrokerResult()"
+          >
+            <p>{{ bResult.message }}</p>
+            @if (bResult.details.length) {
               <ul class="mt-2 list-disc pl-5 space-y-0.5 text-xs">
-                @for (detail of result.details; track $index) {
+                @for (detail of bResult.details; track $index) {
                   <li>{{ detail }}</li>
                 }
               </ul>
@@ -202,129 +848,58 @@
           </ui-alert>
         }
 
-        <!-- Upload Progress -->
-        @if (isUploading) {
-          <div class="space-y-3 bg-surface border border-border rounded-xl p-5 shadow-inner">
+        @if (isBrokerImporting) {
+          <div
+            class="space-y-3 bg-surface border border-border rounded-xl p-5 shadow-inner"
+          >
             <div class="flex items-center justify-between gap-3">
               <div class="flex items-center gap-2">
-                <div class="animate-spin rounded-full h-4 w-4 border-2 border-t-transparent border-accent"></div>
-                <p class="text-sm text-text-primary">Uploading and importing transactions...</p>
+                <div
+                  class="animate-spin rounded-full h-4 w-4 border-2 border-t-transparent border-accent"
+                ></div>
+                <p class="text-sm text-text-primary">
+                  Importing {{ brokerName }} tradebook via V2...
+                </p>
               </div>
-              <p class="text-sm text-accent font-bold">{{ progress }}%</p>
+              <p class="text-sm text-accent font-bold">{{ brokerProgress }}%</p>
             </div>
-            <div class="bg-surface-hover relative h-2 w-full overflow-hidden rounded-full border border-border-hover">
-              <div class="bg-gradient-to-r from-accent to-accent-hover h-full transition-all duration-200" [style.width.%]="progress"></div>
+            <div
+              class="bg-surface-hover relative h-2 w-full overflow-hidden rounded-full border border-border-hover"
+            >
+              <div
+                class="bg-gradient-to-r from-accent to-accent-hover h-full transition-all duration-200"
+                [style.width.%]="brokerProgress"
+              ></div>
             </div>
           </div>
         }
 
-        <!-- Table Card -->
-        <div class="border border-divider rounded-xl bg-background overflow-hidden shadow-xl">
-          <!-- Table Toolbar -->
-          <div class="px-5 py-4 border-b border-divider flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface">
-            <div class="flex items-center gap-2">
-              <lucide-icon name="table" class="w-4 h-4 text-accent"></lucide-icon>
-              <h3 class="text-sm font-bold text-white uppercase tracking-wider">File Preview</h3>
-            </div>
-            <div class="relative flex-1 sm:max-w-xs">
-              <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-                <lucide-icon name="search" class="w-4 h-4 text-text-disabled"></lucide-icon>
-              </span>
-              <input
-                type="text"
-                [(ngModel)]="searchQuery"
-                (ngModelChange)="applyFilters()"
-                placeholder="Search rows..."
-                class="w-full pl-9 pr-3 py-2 text-sm rounded-lg bg-surface-hover border border-border text-white placeholder-text-disabled focus:ring-1 focus:ring-accent focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <!-- PrimeNG Table Wrapper -->
-          <div class="overflow-x-auto">
-            <p-table
-              [value]="filteredRows"
-              [paginator]="true"
-              [rows]="10"
-              [rowsPerPageOptions]="[5, 10, 20]"
-              paginatorDropdownAppendTo="body"
-              [tableStyle]="{ 'min-width': '64rem' }"
-              responsiveLayout="scroll"
-              styleClass="p-datatable-sm w-full"
-              sortMode="single"
-            >
-              <ng-template pTemplate="header">
-                <tr>
-                  <th *ngFor="let col of headers" [pSortableColumn]="col" 
-                      [ngClass]="(isPriceColumn(col) || isQtyColumn(col)) ? 'text-right' : 'text-left'"
-                      class="whitespace-nowrap px-4 py-3 bg-surface text-xs font-semibold uppercase tracking-wider text-text-secondary border-b border-border">
-                    <div class="flex items-center gap-1 whitespace-nowrap" [ngClass]="(isPriceColumn(col) || isQtyColumn(col)) ? 'justify-end' : 'justify-start'">
-                      {{ col }} <p-sortIcon [field]="col"></p-sortIcon>
-                    </div>
-                  </th>
-                </tr>
-              </ng-template>
-              <ng-template pTemplate="body" let-row>
-                <tr class="hover:bg-surface-input/40 transition-colors">
-                  <td *ngFor="let col of headers" class="px-4 py-3 whitespace-nowrap text-sm border-b border-surface-hover"
-                      [ngClass]="{'text-right tabular-nums': isPriceColumn(col) || isQtyColumn(col), 'text-text-primary': !isTypeColumn(col) && !isDateColumn(col), 'text-text-muted text-xs': isDateColumn(col), 'text-white font-medium': col.toLowerCase() === 'stock' || col.toLowerCase() === 'name'}">
-                    
-                    <ng-container *ngIf="isTypeColumn(col); else checkNumeric">
-                      <ui-badge *ngIf="row[col]" [tone]="isBuy(row[col]) ? 'success' : (isSell(row[col]) ? 'danger' : 'neutral')">
-                        {{ row[col] }}
-                      </ui-badge>
-                    </ng-container>
-
-                    <ng-template #checkNumeric>
-                      <ng-container *ngIf="isPriceColumn(col) && isNumber(row[col]); else checkQty">
-                        ₹{{ row[col] | number:'1.2-2' }}
-                      </ng-container>
-                    </ng-template>
-
-                    <ng-template #checkQty>
-                      <ng-container *ngIf="isQtyColumn(col) && isNumber(row[col]); else checkDate">
-                        {{ row[col] | number:'1.0-4' }}
-                      </ng-container>
-                    </ng-template>
-
-                    <ng-template #checkDate>
-                      <ng-container *ngIf="isDateColumn(col); else defaultCol">
-                        {{ row[col] | date:'dd-MMM-yyyy' }}
-                      </ng-container>
-                    </ng-template>
-
-                    <ng-template #defaultCol>
-                      {{ row[col] }}
-                    </ng-template>
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template pTemplate="emptymessage">
-                <tr>
-                  <td [attr.colspan]="headers.length || 10" class="py-12 px-4 text-center bg-surface-alt">
-                    <ui-empty-state icon="search" title="No rows match your search" />
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          </div>
-        </div>
-
-        <!-- Big Actions Footer -->
-        <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-4 border-t border-divider">
-          <ui-button variant="secondary" (click)="clearFile()" [disabled]="isUploading" class="w-full sm:w-auto">
-            Cancel
+        <!-- Broker Import Footer -->
+        <div
+          class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-4 border-t border-divider"
+        >
+          <ui-button
+            variant="secondary"
+            (click)="clearBrokerFile()"
+            [disabled]="isBrokerImporting || !brokerFile"
+            class="w-full sm:w-auto"
+          >
+            Clear
           </ui-button>
-          <ui-button variant="primary" [loading]="isUploading" [disabled]="isUploading || previewRows.length === 0 || pendingTempCount > 0 || textDateRows > 0 || rowIssues.length > 0" (click)="startUpload()" class="w-full sm:w-auto">
-            @if (!isUploading) {
+          <ui-button
+            variant="primary"
+            [loading]="isBrokerImporting"
+            [disabled]="!canSubmitBrokerImport"
+            (click)="startBrokerImport()"
+            class="w-full sm:w-auto"
+          >
+            @if (!isBrokerImporting) {
               <lucide-icon name="upload" class="h-4 w-4"></lucide-icon>
             }
-            Confirm & Upload to {{ quarter }}
+            Import Broker Tradebook
           </ui-button>
         </div>
       </div>
     }
-
   </div>
 </app-expansion-panel>
-

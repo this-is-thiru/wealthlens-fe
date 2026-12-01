@@ -1,18 +1,25 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, throwError, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { catchError, map } from 'rxjs/operators';
 import {
   HttpClient,
   HttpEvent,
   HttpErrorResponse,
   HttpParams,
+  HttpResponse,
 } from '@angular/common/http';
 import { BaseurlService } from './baseurl.service';
 import { TransactionsResponse } from '../../shared/models/transactions-response.model';
 import { RedriveResult } from '../../shared/models/redrive-result.model';
 import {
+  ALLOWED_ACCOUNT_TYPES,
+  ALLOWED_BROKERS,
+  ALLOWED_FYERS_EXCHANGES,
   ALLOWED_UPLOAD_QUARTERS,
   AssetRequest,
+  BrokerImportRequest,
+  BrokerImportStartRequest,
+  HeldTradeSummary,
   UploadQuarter,
 } from '../../shared/models/asset-request.model';
 import { PagedResponse } from '../models/paged-response.model';
@@ -21,6 +28,11 @@ import {
   extractErrorMessage,
   formatRateLimitMessage,
 } from '../utils/http-error.util';
+
+export interface TemplateDownloadResult {
+  blob: Blob;
+  filename: string;
+}
 
 @Injectable({
   providedIn: 'root',
@@ -121,8 +133,10 @@ export class TransactionService {
   }
 
   /**
-   * D1: Uses `POST /api/v1/me/portfolio/transaction/v2` for authoritative server-side
-   * broker-charge calculation. Returns raw `text/plain`.
+   * Uses `POST /api/v1/me/portfolio/transaction/v2` for authoritative server-side
+   * broker-charge calculation. Supports optional `transactionData.idempotencyKey`
+   * (exact deduplication; when omitted, backend applies a 60s fingerprint window).
+   * Returns raw `text/plain`.
    */
   addTransaction(
     email: string,
@@ -197,10 +211,148 @@ export class TransactionService {
   }
 
   /**
-   * Interprets the plain-text response returned by `POST /api/v1/me/portfolio/transactions/uploads`.
-   * Supports both backend `master` wording ("From <file>, quarter <Q>: <n> recorded...; held back
-   * for a corporate action: [...]") and legacy wording ("No transaction uploaded...",
-   * "Filtered out transactions: [...]").
+   * Imports a raw broker tradebook (`ZERODHA` .xlsx, `UPSTOX` .xlsx, `FYERS` .csv) through V2
+   * via `POST /api/v1/me/portfolio/transactions/broker-imports`. Returns `text/plain`.
+   */
+  importBrokerTradebook(
+    email: string,
+    request: BrokerImportRequest,
+  ): Observable<HttpEvent<string>> {
+    if (email === 'demo@wealthlens.com') {
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 403,
+            error: {
+              message:
+                'Broker tradebook import is disabled in read-only guest session.',
+            },
+          }),
+      );
+    }
+
+    const holder = request.accountHolder?.trim();
+    if (!holder) {
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: { detail: 'Account holder is required.' },
+          }),
+      );
+    }
+
+    if (!ALLOWED_BROKERS.includes(request.brokerName)) {
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: {
+              detail: `Unsupported broker: ${request.brokerName}. Allowed: ${ALLOWED_BROKERS.join(', ')}.`,
+            },
+          }),
+      );
+    }
+
+    if (!ALLOWED_ACCOUNT_TYPES.includes(request.accountType)) {
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: {
+              detail: `Unsupported account type: ${request.accountType}.`,
+            },
+          }),
+      );
+    }
+
+    if (
+      request.brokerName === 'FYERS' &&
+      (!request.exchangeName ||
+        !ALLOWED_FYERS_EXCHANGES.includes(request.exchangeName))
+    ) {
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: {
+              detail: 'Exchange (NSE or BSE) is required for Fyers tradebooks.',
+            },
+          }),
+      );
+    }
+
+    const formData = new FormData();
+    formData.append('file', request.file);
+    formData.append('brokerName', request.brokerName);
+    formData.append('accountHolder', holder);
+    formData.append('accountType', request.accountType);
+    // Backend refuses exchangeName for non-Fyers brokers (their files carry exchange per row).
+    if (request.brokerName === 'FYERS' && request.exchangeName) {
+      formData.append('exchangeName', request.exchangeName);
+    }
+
+    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/portfolio/transactions/broker-imports`;
+    return this.http.post(url, formData, {
+      observe: 'events',
+      reportProgress: true,
+      responseType: 'text',
+    });
+  }
+
+  /**
+   * Sets the one-time broker import start date (`PUT /api/v1/me/portfolio/broker-import-starts`).
+   * Idempotent if the same date is submitted again; returns 400 if already set to a different date.
+   */
+  setBrokerImportStart(
+    email: string,
+    request: BrokerImportStartRequest,
+  ): Observable<string> {
+    if (email === 'demo@wealthlens.com') {
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 403,
+            error: {
+              message:
+                'Setting broker import start date is disabled in read-only guest session.',
+            },
+          }),
+      );
+    }
+    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/portfolio/broker-import-starts`;
+    return this.http.put(
+      url,
+      {
+        brokerName: request.brokerName,
+        accountHolder: request.accountHolder.trim(),
+        startsOn: request.startsOn,
+      },
+      { responseType: 'text' },
+    );
+  }
+
+  /**
+   * Lightweight pre-upload check for open held trades (`GET /api/v1/me/portfolio/held-trades?page=0&size=1`).
+   * Backend returns only OPEN held trades (`HELD` / `WAITING`), so `page.totalElements` is the exact blocker count.
+   */
+  getOpenHeldTradesCount(email: string): Observable<number> {
+    if (email === 'demo@wealthlens.com') {
+      return of(0);
+    }
+    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/portfolio/held-trades`;
+    const params = new HttpParams().set('page', 0).set('size', 1);
+    return this.http
+      .get<PagedResponse<HeldTradeSummary>>(url, { params })
+      .pipe(
+        map((res) => res?.page?.totalElements ?? res?.content?.length ?? 0),
+      );
+  }
+
+  /**
+   * Interprets the plain-text response returned by both `POST /api/v1/me/portfolio/transactions/uploads`
+   * and `POST /api/v1/me/portfolio/transactions/broker-imports`.
+   * Distinguishes clean success, corporate-action holds, held trades awaiting user answer, and errors.
    */
   interpretUploadResponse(body: unknown): {
     tone: 'success' | 'warn' | 'error';
@@ -229,23 +381,39 @@ export class TransactionService {
       };
     }
 
-    if (
+    const heldForAnswerCount = this.extractHeldForAnswerCount(text);
+    const hasCorporateHold =
       text.startsWith('Filtered out transactions') ||
-      text.includes('held back for a corporate action:')
-    ) {
-      const held = listItems(text).length;
+      text.includes('held back for a corporate action:');
+
+    if (hasCorporateHold || heldForAnswerCount > 0) {
+      const details: string[] = [];
+      if (hasCorporateHold) {
+        const corpCount = listItems(text).length;
+        details.push(
+          `${corpCount || 'Some'} transaction${corpCount === 1 ? ' is' : 's are'} held in the Temporary tab until pending corporate actions are applied and redriven.`,
+        );
+      }
+      if (heldForAnswerCount > 0) {
+        details.push(
+          `${heldForAnswerCount} trade${heldForAnswerCount === 1 ? ' is' : 's are'} held for your answer (resembles an existing hand-entered trade or waits behind one). Resolve held trades before your next import.`,
+        );
+      }
       return {
         tone: 'warn',
-        title: 'Uploaded with rows on hold',
-        message: `${held || 'Some'} transaction${held === 1 ? ' is' : 's are'} held in the Temporary tab until pending corporate actions are applied. Apply them, then redrive.`,
-        details: [],
+        title: 'Completed with rows on hold',
+        message: text.startsWith('From ')
+          ? text
+          : details[0] ||
+            'Some transactions were held for review before they can be finalised.',
+        details: text.startsWith('From ') ? details : [],
       };
     }
 
     if (text.startsWith('From ') && text.includes('recorded')) {
       return {
         tone: 'success',
-        title: 'Transactions uploaded',
+        title: 'Transactions imported',
         message: text,
         details: [],
       };
@@ -257,6 +425,20 @@ export class TransactionService {
       message: 'All transactions were added to your portfolio.',
       details: [],
     };
+  }
+
+  /** Linear-time extraction of `<n> held for your answer` count (avoids regex backtracking). */
+  private extractHeldForAnswerCount(text: string): number {
+    const marker = ' held for your answer';
+    const markerIdx = text.toLowerCase().indexOf(marker);
+    if (markerIdx <= 0) return 0;
+    const prefix = text.slice(0, markerIdx).trimEnd();
+    let start = prefix.length;
+    while (start > 0 && prefix[start - 1] >= '0' && prefix[start - 1] <= '9') {
+      start--;
+    }
+    if (start === prefix.length) return 0;
+    return Number(prefix.slice(start));
   }
 
   /**
@@ -309,7 +491,7 @@ export class TransactionService {
         return {
           category: 'too-large',
           title: 'File too large',
-          message: 'Maximum size is 10 MB. Try splitting the file by quarter.',
+          message: 'Maximum size is 20 MB. Try splitting the file by quarter.',
         };
       case 'no-email':
         return {
@@ -375,6 +557,14 @@ export class TransactionService {
             rawServerMessage ||
             "We couldn't find a portfolio for your account. Please contact support.",
         };
+      case 409:
+        return {
+          category: 'conflict',
+          title: 'Concurrent trade collision',
+          message:
+            rawServerMessage ||
+            'Another trade was being recorded at the same moment; this one was not recorded — please try again.',
+        };
       case 413:
         return {
           category: 'payload-too-large',
@@ -387,7 +577,7 @@ export class TransactionService {
           category: 'unsupported-media',
           title: 'Unsupported file',
           message:
-            "The server couldn't read this file. Make sure it's a valid .xlsx.",
+            "The server couldn't read this file. Make sure it's a valid .xlsx or .csv file.",
         };
       case 429:
         return {
@@ -401,7 +591,7 @@ export class TransactionService {
           title: "Couldn't process file",
           message:
             rawServerMessage ||
-            'Please check the file format and quarter, then try again.',
+            'Please check the file format and required fields, then try again.',
         };
       default:
         if (status >= 500) {
@@ -409,6 +599,7 @@ export class TransactionService {
             category: 'server',
             title: 'Server error',
             message:
+              rawServerMessage ||
               'Something went wrong on our side. Please try again in a moment.',
           };
         }
@@ -420,10 +611,45 @@ export class TransactionService {
     }
   }
 
-  /** Priority 5 (WI-6.1): Excel upload template download. */
-  downloadTemplate(): Observable<Blob> {
-    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/templates/excel`;
-    return this.http.get(url, { responseType: 'blob' });
+  /**
+   * Downloads the official Excel upload template from `GET /api/v1/public/templates`
+   * and extracts the attachment filename from `Content-Disposition`.
+   */
+  downloadTemplate(): Observable<TemplateDownloadResult> {
+    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/public/templates`;
+    return this.http
+      .get(url, { observe: 'response', responseType: 'blob' })
+      .pipe(
+        map((response: HttpResponse<Blob>) => ({
+          blob: response.body ?? new Blob(),
+          filename: this.extractFilename(
+            response.headers.get('Content-Disposition'),
+            'transactions-template.xlsx',
+          ),
+        })),
+      );
+  }
+
+  private extractFilename(
+    contentDisposition: string | null,
+    fallback: string,
+  ): string {
+    if (!contentDisposition) return fallback;
+    const utf8Match = contentDisposition.match(
+      /filename\*=UTF-8''([^;\r\n]+)/i,
+    );
+    if (utf8Match?.[1]) {
+      try {
+        return decodeURIComponent(utf8Match[1].trim());
+      } catch {
+        return utf8Match[1].trim();
+      }
+    }
+    const quotedMatch = contentDisposition.match(/filename="([^"]+)"/i);
+    if (quotedMatch?.[1]) return quotedMatch[1].trim();
+    const plainMatch = contentDisposition.match(/filename=([^;\r\n]+)/i);
+    if (plainMatch?.[1]) return plainMatch[1].trim();
+    return fallback;
   }
 
   searchTransactionsPage(

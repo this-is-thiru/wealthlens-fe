@@ -215,33 +215,190 @@ describe('TransactionService (API v1 contracts)', () => {
     expect(msg).toBe('User records deleted successfully');
   });
 
-  it('GETs /api/v1/me/templates/excel as blob for downloadTemplate (WI-6.1)', () => {
-    let blob: Blob | undefined;
-    service.downloadTemplate().subscribe((b) => (blob = b));
+  it('GETs /api/v1/public/templates as blob with Content-Disposition filename for downloadTemplate (B1, G4)', () => {
+    let result: { blob: Blob; filename: string } | undefined;
+    service.downloadTemplate().subscribe((r) => (result = r));
 
-    const req = http.expectOne(`${BASE}/api/v1/me/templates/excel`);
+    const req = http.expectOne(`${BASE}/api/v1/public/templates`);
     expect(req.request.method).toBe('GET');
     expect(req.request.responseType).toBe('blob');
-    req.flush(new Blob(['excel']));
+    req.flush(new Blob(['excel']), {
+      headers: {
+        'Content-Disposition':
+          'attachment; filename="transactions-template.xlsx"',
+      },
+    });
 
-    expect(blob).toBeInstanceOf(Blob);
+    expect(result?.blob).toBeInstanceOf(Blob);
+    expect(result?.filename).toBe('transactions-template.xlsx');
   });
 
-  it('interprets backend master upload summary and held-back corporate-action responses', () => {
+  it('POSTs raw broker tradebook to /api/v1/me/portfolio/transactions/broker-imports (Zerodha omits exchangeName; Fyers includes it)', () => {
+    const zFile = new File(['xlsx'], 'zerodha.xlsx');
+    let zBody: string | null = null;
+    service
+      .importBrokerTradebook(USER_EMAIL, {
+        file: zFile,
+        brokerName: 'ZERODHA',
+        accountHolder: 'Thiru',
+        accountType: 'SELF',
+        exchangeName: 'NSE',
+      })
+      .subscribe((ev) => {
+        if (ev.type === HttpEventType.Response) zBody = ev.body;
+      });
+
+    const zReq = http.expectOne(
+      `${BASE}/api/v1/me/portfolio/transactions/broker-imports`,
+    );
+    expect(zReq.request.method).toBe('POST');
+    expect(zReq.request.responseType).toBe('text');
+    const zForm = zReq.request.body as FormData;
+    expect(zForm.get('brokerName')).toBe('ZERODHA');
+    expect(zForm.get('accountHolder')).toBe('Thiru');
+    expect(zForm.get('accountType')).toBe('SELF');
+    expect(zForm.get('exchangeName')).toBeNull();
+    zReq.flush(
+      'From zerodha.xlsx: 4 recorded, 0 already recorded by an earlier import or upload',
+    );
+    expect(zBody).toContain('4 recorded');
+
+    const fFile = new File(['csv'], 'fyers.csv');
+    service
+      .importBrokerTradebook(USER_EMAIL, {
+        file: fFile,
+        brokerName: 'FYERS',
+        accountHolder: 'Thiru',
+        accountType: 'OUTSOURCED',
+        exchangeName: 'BSE',
+      })
+      .subscribe();
+
+    const fReq = http.expectOne(
+      `${BASE}/api/v1/me/portfolio/transactions/broker-imports`,
+    );
+    const fForm = fReq.request.body as FormData;
+    expect(fForm.get('brokerName')).toBe('FYERS');
+    expect(fForm.get('exchangeName')).toBe('BSE');
+    fReq.flush(
+      'From fyers.csv: 2 recorded, 0 already recorded by an earlier import or upload',
+    );
+  });
+
+  it('rejects broker tradebook import for demo user with 403 and Fyers without exchange with 400', async () => {
+    const file = new File(['csv'], 'fyers.csv');
+    let demoErr: HttpErrorResponse | undefined;
+    try {
+      await firstValueFrom(
+        service.importBrokerTradebook(DEMO_EMAIL, {
+          file,
+          brokerName: 'ZERODHA',
+          accountHolder: 'Demo',
+          accountType: 'SELF',
+        }),
+      );
+    } catch (e) {
+      demoErr = e as HttpErrorResponse;
+    }
+    expect(demoErr?.status).toBe(403);
+
+    let fyersErr: HttpErrorResponse | undefined;
+    try {
+      await firstValueFrom(
+        service.importBrokerTradebook(USER_EMAIL, {
+          file,
+          brokerName: 'FYERS',
+          accountHolder: 'Thiru',
+          accountType: 'SELF',
+        }),
+      );
+    } catch (e) {
+      fyersErr = e as HttpErrorResponse;
+    }
+    expect(fyersErr?.status).toBe(400);
+  });
+
+  it('PUTs /api/v1/me/portfolio/broker-import-starts and refuses demo user with 403', async () => {
+    let response = '';
+    service
+      .setBrokerImportStart(USER_EMAIL, {
+        brokerName: 'ZERODHA',
+        accountHolder: ' Thiru ',
+        startsOn: '2025-04-01',
+      })
+      .subscribe((r) => (response = r));
+
+    const req = http.expectOne(
+      `${BASE}/api/v1/me/portfolio/broker-import-starts`,
+    );
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.responseType).toBe('text');
+    expect(req.request.body).toEqual({
+      brokerName: 'ZERODHA',
+      accountHolder: 'Thiru',
+      startsOn: '2025-04-01',
+    });
+    req.flush('Imports from ZERODHA for Thiru start on 2025-04-01');
+    expect(response).toContain('2025-04-01');
+
+    let demoErr: HttpErrorResponse | undefined;
+    try {
+      await firstValueFrom(
+        service.setBrokerImportStart(DEMO_EMAIL, {
+          brokerName: 'ZERODHA',
+          accountHolder: 'Demo',
+          startsOn: '2025-04-01',
+        }),
+      );
+    } catch (e) {
+      demoErr = e as HttpErrorResponse;
+    }
+    expect(demoErr?.status).toBe(403);
+  });
+
+  it('GETs open held-trades count from /api/v1/me/portfolio/held-trades?page=0&size=1 (0 in demo mode)', async () => {
+    const demoCount = await firstValueFrom(
+      service.getOpenHeldTradesCount(DEMO_EMAIL),
+    );
+    expect(demoCount).toBe(0);
+
+    let count = -1;
+    service.getOpenHeldTradesCount(USER_EMAIL).subscribe((c) => (count = c));
+    const req = http.expectOne(
+      `${BASE}/api/v1/me/portfolio/held-trades?page=0&size=1`,
+    );
+    expect(req.request.method).toBe('GET');
+    req.flush({
+      content: [{ id: 'ht-1', status: 'HELD' }],
+      page: { number: 0, size: 1, totalElements: 3, totalPages: 3 },
+    });
+    expect(count).toBe(3);
+  });
+
+  it('interprets backend upload & broker-import summaries including corporate-action holds and held trades (B5)', () => {
     const ok = service.interpretUploadResponse(
       'From trades.xlsx, quarter Q1: 12 recorded, 2 already recorded by an earlier send of this file',
     );
     expect(ok.tone).toBe('success');
     expect(ok.message).toContain('12 recorded');
 
-    const held = service.interpretUploadResponse(
+    const corpHeld = service.interpretUploadResponse(
       'From trades.xlsx, quarter Q1: 8 recorded, 0 already recorded by an earlier send of this file; held back for a corporate action: [tx-1, tx-2]',
     );
-    expect(held.tone).toBe('warn');
-    expect(held.message).toContain('2 transactions are held');
+    expect(corpHeld.tone).toBe('warn');
+    expect(corpHeld.details[0]).toContain('2 transactions are held');
+
+    const heldForAnswer = service.interpretUploadResponse(
+      'From zerodha.xlsx: 3 recorded, 1 already recorded by an earlier import or upload, 2 held for your answer at GET /api/v1/me/portfolio/held-trades',
+    );
+    expect(heldForAnswer.tone).toBe('warn');
+    expect(heldForAnswer.title).toBe('Completed with rows on hold');
+    expect(heldForAnswer.details[0]).toContain(
+      '2 trades are held for your answer',
+    );
   });
 
-  it('classifies RFC 9457 ProblemDetail and 429 upload errors cleanly', () => {
+  it('classifies RFC 9457 ProblemDetail, 409 collision (G2), 20 MB too-large (D3), and 5xx request ID (G7)', () => {
     const pdErr = new HttpErrorResponse({
       status: 400,
       error: JSON.stringify({
@@ -254,5 +411,34 @@ describe('TransactionService (API v1 contracts)', () => {
       category: 'bad-request',
       message: 'Invalid quarter: Q5',
     });
+
+    const conflictErr = new HttpErrorResponse({
+      status: 409,
+      error: JSON.stringify({
+        status: 409,
+        detail:
+          'Another trade was being recorded at the same moment; this one was not recorded — send it again',
+      }),
+    });
+    expect(service.classifyUploadError(conflictErr)).toMatchObject({
+      category: 'conflict',
+      title: 'Concurrent trade collision',
+    });
+
+    const serverErr = new HttpErrorResponse({
+      status: 500,
+      error: JSON.stringify({
+        status: 500,
+        detail: 'Internal error. Quote X-Request-Id req-abc-123',
+      }),
+    });
+    expect(service.classifyUploadError(serverErr)).toMatchObject({
+      category: 'server',
+      message: 'Internal error. Quote X-Request-Id req-abc-123',
+    });
+
+    expect(
+      service.classifyUploadError({ category: 'too-large' }).message,
+    ).toContain('20 MB');
   });
 });
