@@ -28,11 +28,13 @@ let nextId = 0;
   ],
 })
 export class InputComponent implements ControlValueAccessor {
-  @Input() type: 'text' | 'email' | 'password' | 'number' | 'search' | 'date' = 'text';
+  @Input() type: 'text' | 'email' | 'password' | 'number' | 'search' | 'date' =
+    'text';
   @Input() placeholder = '';
   @Input() error = false;
   @Input() disabled = false;
   @Input() id = `ui-input-${nextId++}`;
+  @Input() autocomplete?: string;
 
   value = '';
 

@@ -30,4 +30,15 @@ describe('InputComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('omits autocomplete attribute by default and forwards it when provided', () => {
+    const inputEl = fixture.nativeElement.querySelector(
+      'input',
+    ) as HTMLInputElement;
+    expect(inputEl.getAttribute('autocomplete')).toBeNull();
+
+    fixture.componentRef.setInput('autocomplete', 'current-password');
+    fixture.detectChanges();
+    expect(inputEl.getAttribute('autocomplete')).toBe('current-password');
+  });
 });
