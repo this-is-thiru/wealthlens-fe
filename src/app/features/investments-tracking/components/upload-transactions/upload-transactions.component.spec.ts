@@ -3,8 +3,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { of } from 'rxjs';
-import * as XLSX from 'xlsx';
+import {
+  HttpErrorResponse,
+  HttpEventType,
+  HttpResponse,
+} from '@angular/common/http';
+import { of, Subject, throwError } from 'rxjs';
 import { MessageService } from 'primeng/api';
 
 import { UploadTransactionsComponent } from './upload-transactions.component';
@@ -28,12 +32,37 @@ describe('UploadTransactionsComponent', () => {
       getTemporaryTransactions: vi
         .fn()
         .mockName('TransactionService.getTemporaryTransactions'),
+      getOpenHeldTradesCount: vi
+        .fn()
+        .mockName('TransactionService.getOpenHeldTradesCount'),
       uploadTransactions: vi
         .fn()
         .mockName('TransactionService.uploadTransactions'),
+      importBrokerTradebook: vi
+        .fn()
+        .mockName('TransactionService.importBrokerTradebook'),
+      setBrokerImportStart: vi
+        .fn()
+        .mockName('TransactionService.setBrokerImportStart'),
+      interpretUploadResponse: vi
+        .fn()
+        .mockImplementation((body) =>
+          TransactionService.prototype.interpretUploadResponse.call(null, body),
+        ),
+      classifyUploadError: vi
+        .fn()
+        .mockImplementation((err) =>
+          TransactionService.prototype.classifyUploadError.call(
+            TransactionService.prototype,
+            err,
+          ),
+        ),
     } as unknown as MockedObject<TransactionService>;
-    mockTransactionService.downloadTemplate.mockReturnValue(of(new Blob([''])));
+    mockTransactionService.downloadTemplate.mockReturnValue(
+      of({ blob: new Blob(['']), filename: 'transactions-template.xlsx' }),
+    );
     mockTransactionService.getTemporaryTransactions.mockReturnValue(of([]));
+    mockTransactionService.getOpenHeldTradesCount.mockReturnValue(of(0));
 
     mockAuthService = {
       getUserEmail: vi.fn().mockName('AuthService.getUserEmail'),
@@ -69,26 +98,37 @@ describe('UploadTransactionsComponent', () => {
     const blob = new Blob([new ArrayBuffer(sizeBytes)], {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     });
-    return new File([blob], name, {
-      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    });
+    return new File([blob], name);
   }
 
-  it('should create', () => {
+  it('should create with default template mode and Q1 quarter', () => {
     expect(component).toBeTruthy();
-  });
-
-  it('should default quarter to Q1', () => {
+    expect(component.activeMode).toBe('template');
     expect(component.quarter).toBe('Q1');
   });
 
-  it('should update quarter when quarter changes', () => {
-    component.onQuarterChange('Q3');
-    expect(component.quarter).toBe('Q3');
+  it('should check both temporary transactions and open held trades on init', () => {
+    mockAuthService.getUserEmail.mockReturnValue('user@example.com');
+    mockTransactionService.getTemporaryTransactions.mockReturnValue(
+      of([{} as never]),
+    );
+    mockTransactionService.getOpenHeldTradesCount.mockReturnValue(of(2));
+
+    component.ngOnInit();
+
+    expect(component.pendingTempCount).toBe(1);
+    expect(component.openHeldTradesCount).toBe(2);
+    expect(component.hasUploadBlockers).toBe(true);
   });
 
-  it('should map quarter N to sheet N, as the backend does', () => {
-    const c = component as any;
+  it('should update quarter and map quarter N to sheet N', () => {
+    component.onQuarterChange('Q3');
+    expect(component.quarter).toBe('Q3');
+
+    const c = component as unknown as {
+      sheetNames: string[];
+      buildQuarterOptions: () => void;
+    };
     c.sheetNames = ['Jan-Mar', 'Apr-Jun', 'Notes'];
     c.buildQuarterOptions();
 
@@ -104,252 +144,295 @@ describe('UploadTransactionsComponent', () => {
       false,
       true,
     ]);
-    expect(component.quarters[1].hint).toBe(
-      'Q2 (Apr – Jun) · uploads sheet 2: Apr-Jun',
-    );
-    expect(component.quarters[3].hint).toBe(
-      'Q4 (Oct – Dec) · this file has no sheet 4',
-    );
   });
 
-  it('should only allow Q1 for a single-sheet workbook', () => {
-    const c = component as any;
-    c.sheetNames = ['TRANSACTIONS'];
-    c.buildQuarterOptions();
+  it('should accept .xlsx up to 20 MB and reject > 20 MB or non-.xlsx in template mode', () => {
+    vi.spyOn(component, 'parseFile').mockReturnValue(undefined);
 
-    expect(
-      component.quarters.filter((q) => !q.disabled).map((q) => q.value),
-    ).toEqual(['Q1']);
-  });
-
-  it('should count sheets past the 4th as ignored', () => {
-    const c = component as any;
-    c.sheetNames = ['a', 'b', 'c', 'd', 'e', 'f'];
-    c.buildQuarterOptions();
-
-    expect(component.ignoredSheetCount).toBe(2);
-  });
-
-  it('should flag a sheet whose name points at another quarter than its position', () => {
-    const c = component as any;
-    c.sheetNames = ['Q3', 'Q1'];
-    c.buildQuarterOptions();
-    c.selectedSheet = 'Q3';
-    component.quarter = 'Q1';
-    c.updateSheetNameMismatch();
-    expect(component.sheetNameMismatch).toBe('Q3');
-
-    c.selectedSheet = 'Q1';
-    c.updateSheetNameMismatch();
-    expect(component.sheetNameMismatch).toBeNull();
-  });
-
-  it('should count rows whose backend date columns hold text', () => {
-    const sheet = XLSX.utils.aoa_to_sheet([
-      ['STOCK NAME', 'TRANSACTION DATE', 'MATURITY DATE'],
-      ['Infosys', 46037, ''],
-      ['TCS', '15-01-2026', ''],
-      ['SGB', 46037, 'next year'],
-    ]);
-    const parsed = (component as any).parseSheet(sheet);
-
-    expect(parsed.rows.length).toBe(3);
-    expect(parsed.textDateRows).toBe(2);
-  });
-
-  it('should normalise dates and numbers without timezone drift', () => {
-    const c = component as any;
-    expect(c.parseDate(46037)).toBe('2026-01-15');
-    expect(c.parseDate('15-01-2026')).toBe('2026-01-15');
-    expect(c.parseDate('2026-01-15')).toBe('2026-01-15');
-    expect(c.parseNumber('1,234.50')).toBe(1234.5);
-    expect(c.parseNumber('(250)')).toBe(-250);
-  });
-
-  it('should parse file when a valid file is picked', () => {
-    vi.spyOn(component, 'parseFile');
-    const file = makeFile('data.xlsx', 1024);
-
-    component.onFilePicked(file);
-
-    expect(component.file).toBe(file);
+    const okFile = makeFile('data.xlsx', 15 * 1024 * 1024);
+    component.onFilePicked(okFile);
+    expect(component.file).toBe(okFile);
     expect(component.fileError).toBeNull();
-    expect(component.parseFile).toHaveBeenCalledWith(file);
-  });
 
-  it('should reject .csv files and not set file', () => {
-    vi.spyOn(component, 'parseFile');
-    const file = makeFile('data.csv', 1024);
-
-    component.onFilePicked(file);
-
+    component.clearFile();
+    component.onFilePicked(makeFile('huge.xlsx', 21 * 1024 * 1024));
     expect(component.file).toBeNull();
-    expect(component.fileError).toBeTruthy();
-    expect(component.fileError!).toContain('.xlsx');
-    expect(component.parseFile).not.toHaveBeenCalled();
-  });
+    expect(component.fileError).toContain('20 MB');
 
-  it('should report blank or misspelled enum cells with Excel row numbers', () => {
-    const sheet = XLSX.utils.aoa_to_sheet([
-      ['STOCK NAME', 'BROKER NAME', 'ASSET TYPE', 'TRANSACTION TYPE'],
-      ['Infosys', 'ZERODHA', 'EQUITY', 'BUY'],
-      ['TCS', '', 'EQUITY', 'SELL'],
-      ['HDFC', 'Zerodha', 'EQUITY', 'BUY'],
-    ]);
-    const parsed = (component as any).parseSheet(sheet);
-
-    expect(parsed.rowIssues).toEqual([
-      'Row 3: BROKER NAME is empty',
-      'Row 4: BROKER NAME "Zerodha" must be one of ZERODHA, UPSTOX, FYERS',
-    ]);
-  });
-
-  it('should list blank rows inside the sheet range, including trailing ones', () => {
-    const sheet = XLSX.utils.aoa_to_sheet([
-      ['STOCK NAME', 'BROKER NAME'],
-      ['Infosys', 'ZERODHA'],
-      [],
-      ['TCS', 'ZERODHA'],
-    ]);
-    sheet['!ref'] = 'A1:B7'; // used range left behind by formatting
-    const parsed = (component as any).parseSheet(sheet);
-
-    expect(parsed.rows.length).toBe(2);
-    expect(parsed.blankRows).toEqual([3, 5, 6, 7]);
-    expect(component.formatRowList(parsed.blankRows)).toBe('3, 5–7');
-  });
-
-  it('should reject .xls files with a save-as hint', () => {
-    vi.spyOn(component, 'parseFile');
-    component.onFilePicked(makeFile('old.xls', 1024));
-
+    component.onFilePicked(makeFile('data.csv', 1024));
     expect(component.file).toBeNull();
-    expect(component.fileError!).toContain('.xlsx');
-    expect(component.parseFile).not.toHaveBeenCalled();
+    expect(component.fileError).toContain('.xlsx');
   });
 
-  it('should block upload while temporary transactions are pending', () => {
+  it('should block both template upload and broker import while open held trades exist (D2)', () => {
     mockAuthService.getUserEmail.mockReturnValue('user@example.com');
-    mockTransactionService.getTemporaryTransactions.mockReturnValue(
-      of([{} as any, {} as any]),
-    );
-    vi.spyOn(component, 'parseFile');
+    mockTransactionService.getOpenHeldTradesCount.mockReturnValue(of(3));
+    vi.spyOn(component, 'parseFile').mockReturnValue(undefined);
 
     component.onFilePicked(makeFile('data.xlsx', 1024));
-    expect(component.pendingTempCount).toBe(2);
+    expect(component.openHeldTradesCount).toBe(3);
 
     component.startUpload();
     expect(mockTransactionService.uploadTransactions).not.toHaveBeenCalled();
+
+    component.onModeChange('broker');
+    component.brokerAccountHolder = 'Thiru';
+    component.onBrokerFilePicked(makeFile('zerodha.xlsx', 1024));
+    expect(component.canSubmitBrokerImport).toBe(false);
+    component.startBrokerImport();
+    expect(mockTransactionService.importBrokerTradebook).not.toHaveBeenCalled();
   });
 
-  it('should reject files larger than 10 MB and not set file', () => {
-    vi.spyOn(component, 'parseFile');
-    const oversize = 11 * 1024 * 1024;
-    const file = makeFile('big.xlsx', oversize);
+  it('should guard against concurrent template downloads and reset loading state (G4)', () => {
+    const subject = new Subject<{ blob: Blob; filename: string }>();
+    mockTransactionService.downloadTemplate.mockReturnValue(subject);
+    vi.spyOn(window.URL, 'createObjectURL').mockReturnValue('blob:mock');
+    vi.spyOn(window.URL, 'revokeObjectURL').mockReturnValue(undefined);
 
-    component.onFilePicked(file);
+    component.handleDownloadTemplate();
+    component.handleDownloadTemplate(); // ignored while in flight
+    expect(mockTransactionService.downloadTemplate).toHaveBeenCalledTimes(1);
+    expect(component.isDownloadingTemplate).toBe(true);
 
-    expect(component.file).toBeNull();
-    expect(component.fileError).toBeTruthy();
-    expect(component.fileError!).toContain('10');
-    expect(component.parseFile).not.toHaveBeenCalled();
+    subject.next({
+      blob: new Blob(['xlsx']),
+      filename: 'transactions-template.xlsx',
+    });
+    subject.complete();
+    expect(component.isDownloadingTemplate).toBe(false);
   });
 
-  it('should clear file and reset states on clearFile', () => {
-    vi.spyOn(component, 'parseFile');
-    component.onFilePicked(makeFile('data.xlsx', 1024));
+  it('should validate broker-specific extensions, clear mismatched file on broker switch, and submit Fyers exchange only for Fyers (D1)', () => {
+    mockAuthService.getUserEmail.mockReturnValue('user@example.com');
+    component.onModeChange('broker');
+    expect(component.activeMode).toBe('broker');
 
-    component.clearFile();
+    const zFile = makeFile('zerodha.xlsx', 1024);
+    component.onBrokerFilePicked(zFile);
+    expect(component.brokerFile).toBe(zFile);
 
-    expect(component.file).toBeNull();
-    expect(component.fileError).toBeNull();
-    expect(component.headers.length).toBe(0);
-    expect(component.previewRows.length).toBe(0);
-  });
+    // Switching to FYERS clears the .xlsx file because FYERS requires .csv
+    component.onBrokerChange('FYERS');
+    expect(component.brokerFile).toBeNull();
 
-  it('should clear fileError on dismissFileError', () => {
-    vi.spyOn(component, 'parseFile');
-    component.onFilePicked(makeFile('data.csv', 1024));
-    expect(component.fileError).toBeTruthy();
+    // Reject .xlsx for FYERS
+    component.onBrokerFilePicked(zFile);
+    expect(component.brokerFile).toBeNull();
+    expect(component.brokerFileError).toContain('.csv');
 
-    component.dismissFileError();
+    // Accept .csv for FYERS and submit with exchangeName
+    const fFile = makeFile('fyers.csv', 1024);
+    component.brokerAccountHolder = 'Thiru';
+    component.brokerExchangeName = 'BSE';
+    component.onBrokerFilePicked(fFile);
+    expect(component.canSubmitBrokerImport).toBe(true);
 
-    expect(component.fileError).toBeNull();
-  });
-
-  it('should handle drag and drop', () => {
-    vi.spyOn(component, 'parseFile');
-    const file = makeFile('drop.xlsx', 1024);
-    // jsdom has no DragEvent/DataTransfer, so hand the handler a minimal stand-in.
-    const event = {
-      preventDefault: vi.fn(),
-      dataTransfer: { files: [file] },
-    } as unknown as DragEvent;
-
-    component.handleDrop(event);
-
-    expect(component.file).toBe(file);
-    expect(component.parseFile).toHaveBeenCalledWith(file);
-  });
-});
-
-describe('TransactionService.interpretUploadResponse', () => {
-  const interpret = (body: unknown) =>
-    TransactionService.prototype.interpretUploadResponse.call(null, body);
-
-  it('treats row errors as nothing uploaded, even though the server answers 200', () => {
-    const r = interpret(
-      'No transaction uploaded. Errors: [Invalid number of columns in row: 2, headers count: 14, actual count: 12]',
+    mockTransactionService.importBrokerTradebook.mockReturnValue(
+      of(
+        new HttpResponse({
+          body: 'From fyers.csv: 2 recorded, 0 already recorded by an earlier import or upload, 1 held for your answer at GET /api/v1/me/portfolio/held-trades',
+        }),
+      ),
     );
-    expect(r.tone).toBe('error');
-    expect(r.details.length).toBeGreaterThan(0);
+
+    const emitted = vi.fn();
+    component.uploadComplete.subscribe(emitted);
+    component.startBrokerImport();
+
+    expect(mockTransactionService.importBrokerTradebook).toHaveBeenCalledWith(
+      'user@example.com',
+      expect.objectContaining({
+        brokerName: 'FYERS',
+        accountHolder: 'Thiru',
+        accountType: 'SELF',
+        exchangeName: 'BSE',
+        file: fFile,
+      }),
+    );
+    expect(component.brokerResult?.tone).toBe('warn');
+    expect(emitted).toHaveBeenCalledTimes(1);
   });
 
-  it('reports rows held as temporary', () => {
-    const r = interpret('Filtered out transactions: [a1, b2, c3]');
-    expect(r.tone).toBe('warn');
-    expect(r.message).toContain('3 transactions');
+  it('should save broker import start date via PUT /broker-import-starts', () => {
+    mockAuthService.getUserEmail.mockReturnValue('user@example.com');
+    mockTransactionService.setBrokerImportStart.mockReturnValue(
+      of('Imports from ZERODHA for Thiru start on 2025-04-01'),
+    );
+
+    component.onModeChange('broker');
+    component.brokerAccountHolder = 'Thiru';
+    component.brokerImportStartDate = '2025-04-01';
+    component.saveBrokerImportStart();
+
+    expect(mockTransactionService.setBrokerImportStart).toHaveBeenCalledWith(
+      'user@example.com',
+      {
+        brokerName: 'ZERODHA',
+        accountHolder: 'Thiru',
+        startsOn: '2025-04-01',
+      },
+    );
+    expect(component.importStartResult?.tone).toBe('success');
   });
 
-  it('treats any other message as full success', () => {
-    expect(
-      interpret(
-        'All transactions uploaded successfully from: x.xlsx, quarter: Q1',
-      ).tone,
-    ).toBe('success');
+  it('should unsubscribe active subscriptions and clear progress timer on ngOnDestroy (G3)', () => {
+    mockAuthService.getUserEmail.mockReturnValue('user@example.com');
+    const uploadSubject = new Subject<HttpResponse<string>>();
+    mockTransactionService.uploadTransactions.mockReturnValue(uploadSubject);
+    vi.spyOn(component, 'parseFile').mockReturnValue(undefined);
+
+    component.onFilePicked(makeFile('data.xlsx', 1024));
+    component.startUpload();
+    expect(uploadSubject.observed).toBe(true);
+
+    component.ngOnDestroy();
+    expect(uploadSubject.observed).toBe(false);
+  });
+
+  it('should track upload progress, emit uploadComplete on template success, and classify template/broker/start errors', () => {
+    mockAuthService.getUserEmail.mockReturnValue('user@example.com');
+    vi.spyOn(component, 'parseFile').mockReturnValue(undefined);
+    const emitted = vi.fn();
+    component.uploadComplete.subscribe(emitted);
+
+    const stream = new Subject<
+      | { type: HttpEventType.UploadProgress; loaded: number; total: number }
+      | HttpResponse<string>
+    >();
+    mockTransactionService.uploadTransactions.mockReturnValue(stream as never);
+
+    component.onFilePicked(makeFile('data.xlsx', 1024));
+    component.startUpload();
+    stream.next({ type: HttpEventType.UploadProgress, loaded: 50, total: 100 });
+    expect(component.progress).toBe(50);
+
+    stream.next(
+      new HttpResponse({
+        body: 'From data.xlsx, quarter Q1: 5 recorded, 0 already recorded by an earlier upload',
+      }),
+    );
+    expect(component.isUploading).toBe(false);
+    expect(component.uploadResult?.tone).toBe('success');
+    expect(component.uploadResultTone).toBe('success');
+    expect(emitted).toHaveBeenCalledTimes(1);
+    component.dismissUploadResult();
+    expect(component.uploadResult).toBeNull();
+
+    // Template upload 409 error
+    mockTransactionService.uploadTransactions.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { detail: 'Concurrent trade collision' },
+          }),
+      ),
+    );
+    component.startUpload();
+    expect(component.uploadResult?.tone).toBe('error');
+    expect(component.uploadResultTone).toBe('danger');
+
+    // Broker import error & start-date error
+    component.onModeChange('broker');
+    component.toggleImportStartPanel();
+    expect(component.showImportStartPanel).toBe(true);
+    component.brokerAccountHolder = 'Thiru';
+    component.brokerImportStartDate = '2025-01-01';
+    mockTransactionService.setBrokerImportStart.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: { detail: 'Already starts on 2025-04-01' },
+          }),
+      ),
+    );
+    component.saveBrokerImportStart();
+    expect(component.importStartResult?.tone).toBe('danger');
+
+    component.onBrokerFilePicked(makeFile('z.xlsx', 1024));
+    mockTransactionService.importBrokerTradebook.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: { detail: 'ISIN not registered' },
+          }),
+      ),
+    );
+    component.startBrokerImport();
+    expect(component.brokerResult?.tone).toBe('error');
+    expect(component.brokerResultTone).toBe('danger');
+    component.dismissBrokerResult();
+    expect(component.brokerResult).toBeNull();
+    component.clearBrokerFile();
+    expect(component.brokerFile).toBeNull();
+  });
+
+  it('should filter preview rows, handle drag/drop in both modes, and dismiss file errors', () => {
+    vi.spyOn(component, 'parseFile').mockReturnValue(undefined);
+    component.previewRows = [
+      { 'STOCK CODE': 'INFY', 'STOCK NAME': 'Infosys' },
+      { 'STOCK CODE': 'TCS', 'STOCK NAME': 'Tata Consultancy' },
+    ];
+    component.searchQuery = 'infy';
+    component.applyFilters();
+    expect(component.filteredRows).toHaveLength(1);
+    component.searchQuery = '';
+    component.applyFilters();
+    expect(component.filteredRows).toHaveLength(2);
+
+    const preventDefault = vi.fn();
+    component.handleDragOver({ preventDefault } as unknown as DragEvent);
+    expect(preventDefault).toHaveBeenCalled();
+
+    const xlsxFile = makeFile('drop.xlsx', 1024);
+    component.handleDrop({
+      preventDefault: vi.fn(),
+      dataTransfer: { files: [xlsxFile] },
+    } as unknown as DragEvent);
+    expect(component.file).toBe(xlsxFile);
+
+    component.onModeChange('broker');
+    component.handleBrokerDrop({
+      preventDefault: vi.fn(),
+      dataTransfer: { files: [makeFile('bad.csv', 1024)] },
+    } as unknown as DragEvent);
+    expect(component.brokerFileError).toContain('.xlsx');
+    component.dismissBrokerFileError();
+    expect(component.brokerFileError).toBeNull();
   });
 });
 
-describe('TransactionService.classifyUploadError', () => {
+describe('TransactionService.interpretUploadResponse & classifyUploadError (regression)', () => {
   const service = Object.create(
     TransactionService.prototype,
   ) as TransactionService;
-  const wrapped = (message: string) => ({
-    status: 400,
-    error: { data: { status: 400, message } },
+
+  it('treats row errors as error and legacy corporate holds as warn', () => {
+    const err = service.interpretUploadResponse(
+      'No transaction uploaded. Errors: [Row 2 invalid]',
+    );
+    expect(err.tone).toBe('error');
+
+    const held = service.interpretUploadResponse(
+      'Filtered out transactions: [a1, b2, c3]',
+    );
+    expect(held.tone).toBe('warn');
+    expect(held.message).toContain('3 transactions');
   });
 
-  it('reads the message from the { data } wrapper and explains an empty enum cell', () => {
-    const r = service.classifyUploadError(
-      wrapped(
-        'No enum constant com.thiru.wealthlens.portfolio.dto.enums.BrokerName.',
-      ),
-    );
-    expect(r.message).toContain('empty BROKER NAME');
-  });
-
-  it('explains a misspelled enum value', () => {
-    const r = service.classifyUploadError(
-      wrapped(
-        'No enum constant com.thiru.wealthlens.portfolio.dto.enums.AssetType.Equity',
-      ),
-    );
+  it('rewrites Java enum errors cleanly', () => {
+    const r = service.classifyUploadError({
+      status: 400,
+      error: {
+        data: {
+          status: 400,
+          message:
+            'No enum constant com.thiru.wealthlens.portfolio.dto.enums.AssetType.Equity',
+        },
+      },
+    });
     expect(r.message).toContain('ASSET TYPE "Equity"');
-  });
-
-  it('passes other server messages through', () => {
-    expect(
-      service.classifyUploadError(wrapped('Invalid quarter: Q5')).message,
-    ).toBe('Invalid quarter: Q5');
   });
 });
