@@ -9,6 +9,7 @@ Every feature and chore, in priority order. Updated by the agent at each phase c
 | 3 | api-v1-migration | API v1 migration (align existing UI services, auth/refresh/DPDP consent, pagination, RFC 9457 errors & validation to backend `master`) | Feature | 6 — Commit & Push | IN PROGRESS | — | `docs/features/api-v1-migration/` |
 | 4 | auth-backend-alignment | Auth UI & Backend Alignment (`src/app/features/auth` + auth plumbing aligned to backend `master`) | Feature | 6 — Commit & Push | DONE | — | `docs/features/auth-backend-alignment/` |
 | 5 | auth-ui-hardening | Auth UI Production Hardening (cross-tab session sync, `autocomplete`, live `429` countdown, modal focus trap & focus restoration) | Feature | 6 — Commit & Push | DONE | — | `docs/features/auth-ui-hardening/` |
+| 6 | upload-transactions-alignment | Upload Transactions UI & Backend Alignment (`upload-transactions`, `TransactionService`, templates, manual/bulk transaction contracts) | Feature | 6 — Commit & Push | DONE | — | `docs/features/upload-transactions-alignment/` |
 
 **Phase values:** 0 Intake · 1 Discovery · 2 Planning · 3 Design · 4 Development · 5 Test Checklist · 6 Commit & Push
 **Status values:** NOT STARTED · IN PROGRESS · AWAITING APPROVAL · BLOCKED · DONE
