@@ -294,7 +294,7 @@
       "count": 2
     },
     "@angular-eslint/template/interactive-supports-focus": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/shared/ui/toggle/toggle.component.ts": {
