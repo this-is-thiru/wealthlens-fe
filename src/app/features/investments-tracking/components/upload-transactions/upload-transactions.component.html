@@ -382,6 +382,7 @@
                 <ng-template pTemplate="header">
                   <tr>
                     <th
+                      scope="col"
                       *ngFor="let col of headers"
                       [pSortableColumn]="col"
                       [ngClass]="

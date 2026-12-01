@@ -129,9 +129,6 @@
     }
   },
   "src/app/features/investments-tracking/components/upload-transactions/upload-transactions.component.ts": {
-    "@angular-eslint/no-input-rename": {
-      "count": 1
-    },
     "@angular-eslint/prefer-inject": {
       "count": 4
     }

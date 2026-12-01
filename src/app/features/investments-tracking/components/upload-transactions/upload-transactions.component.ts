@@ -83,10 +83,7 @@ export interface UploadResultState {
 })
 export class UploadTransactionsComponent implements OnInit, OnDestroy {
   @Output() uploadComplete = new EventEmitter<void>();
-  @Input('showToast') showToastInput?: (
-    message: string,
-    type: ToastType,
-  ) => void;
+  @Input() showToast?: (message: string, type: ToastType) => void;
 
   @Input() quarter = 'Q1';
   @Input() expanded = true;
@@ -237,9 +234,9 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
   }
 
   // ========== Notifications ==========
-  showToast(message: string, type: ToastType): void {
-    if (this.showToastInput) {
-      this.showToastInput(message, type);
+  private notify(message: string, type: ToastType): void {
+    if (this.showToast) {
+      this.showToast(message, type);
       return;
     }
     const title =
@@ -323,7 +320,7 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
     if (q) return `Q${q[1]}`;
 
     const range = name.match(
-      /\b(jan|apr|jul|oct)[a-z]*[\s_.-]*(?:to|-|–)?[\s_.-]*(mar|jun|sep|dec)/,
+      /\b(jan|apr|jul|oct)[a-z]{0,6}(?:[\s_.-]+(?:to[\s_.-]+)?|[-–])(mar|jun|sep|dec)\b/,
     );
     if (range) {
       const starts = ['jan', 'apr', 'jul', 'oct'];
@@ -382,7 +379,7 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
     const validationError = validateTemplateFile(file);
     if (validationError) {
       this.fileError = validationError;
-      this.showToast(validationError, 'error');
+      this.notify(validationError, 'error');
       return;
     }
 
@@ -451,12 +448,12 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
         a.click();
         window.URL.revokeObjectURL(url);
         this.isDownloadingTemplate = false;
-        this.showToast('Template download started', 'success');
+        this.notify('Template download started', 'success');
         this.cdr.markForCheck();
       },
       error: () => {
         this.isDownloadingTemplate = false;
-        this.showToast('Failed to download template', 'error');
+        this.notify('Failed to download template', 'error');
         this.cdr.markForCheck();
       },
     });
@@ -507,7 +504,7 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
         this.clearFile();
         this.fileError =
           'This file could not be read. Make sure it is a valid Excel workbook.';
-        this.showToast(this.fileError, 'error');
+        this.notify(this.fileError, 'error');
         this.cdr.markForCheck();
         return;
       }
@@ -572,10 +569,7 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
 
     const email = this.authService.getUserEmail();
     if (!email) {
-      this.showToast(
-        'You need to be signed in to upload transactions.',
-        'error',
-      );
+      this.notify('You need to be signed in to upload transactions.', 'error');
       return;
     }
 
@@ -597,7 +591,7 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
               event.body,
             );
             this.uploadResult = result;
-            this.showToast(result.message, result.tone);
+            this.notify(result.message, result.tone);
             if (result.tone !== 'error') {
               this.uploadComplete.emit();
               this.checkPreUploadBlockers();
@@ -619,7 +613,7 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
             message: classified.message,
             details: [],
           };
-          this.showToast(classified.message, 'error');
+          this.notify(classified.message, 'error');
           this.checkPreUploadBlockers();
           this.cdr.markForCheck();
         },
@@ -654,7 +648,7 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
     const validationError = validateBrokerFile(file, this.brokerName);
     if (validationError) {
       this.brokerFileError = validationError;
-      this.showToast(validationError, 'error');
+      this.notify(validationError, 'error');
       return;
     }
 
@@ -698,7 +692,7 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
 
     const email = this.authService.getUserEmail();
     if (!email) {
-      this.showToast(
+      this.notify(
         'You need to be signed in to save import start date.',
         'error',
       );
@@ -722,7 +716,7 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
             tone: 'success',
             message: message || 'Broker import start date saved.',
           };
-          this.showToast(this.importStartResult.message, 'success');
+          this.notify(this.importStartResult.message, 'success');
           this.cdr.markForCheck();
         },
         error: (err) => {
@@ -732,7 +726,7 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
             tone: 'danger',
             message: classified.message,
           };
-          this.showToast(classified.message, 'error');
+          this.notify(classified.message, 'error');
           this.cdr.markForCheck();
         },
       });
@@ -744,7 +738,7 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
 
     const email = this.authService.getUserEmail();
     if (!email) {
-      this.showToast(
+      this.notify(
         'You need to be signed in to import broker tradebooks.',
         'error',
       );
@@ -778,7 +772,7 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
               event.body,
             );
             this.brokerResult = result;
-            this.showToast(result.message, result.tone);
+            this.notify(result.message, result.tone);
             if (result.tone !== 'error') {
               this.uploadComplete.emit();
               this.checkPreUploadBlockers();
@@ -800,7 +794,7 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
             message: classified.message,
             details: [],
           };
-          this.showToast(classified.message, 'error');
+          this.notify(classified.message, 'error');
           this.checkPreUploadBlockers();
           this.cdr.markForCheck();
         },

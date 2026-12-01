@@ -47,7 +47,10 @@ describe('UploadTransactionsComponent', () => {
       interpretUploadResponse: vi
         .fn()
         .mockImplementation((body) =>
-          TransactionService.prototype.interpretUploadResponse.call(null, body),
+          TransactionService.prototype.interpretUploadResponse.call(
+            TransactionService.prototype,
+            body,
+          ),
         ),
       classifyUploadError: vi
         .fn()

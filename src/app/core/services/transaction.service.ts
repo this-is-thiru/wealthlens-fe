@@ -381,10 +381,7 @@ export class TransactionService {
       };
     }
 
-    const heldForAnswerMatch = text.match(/(\d+)\s+held for your answer/i);
-    const heldForAnswerCount = heldForAnswerMatch
-      ? Number(heldForAnswerMatch[1])
-      : 0;
+    const heldForAnswerCount = this.extractHeldForAnswerCount(text);
     const hasCorporateHold =
       text.startsWith('Filtered out transactions') ||
       text.includes('held back for a corporate action:');
@@ -428,6 +425,20 @@ export class TransactionService {
       message: 'All transactions were added to your portfolio.',
       details: [],
     };
+  }
+
+  /** Linear-time extraction of `<n> held for your answer` count (avoids regex backtracking). */
+  private extractHeldForAnswerCount(text: string): number {
+    const marker = ' held for your answer';
+    const markerIdx = text.toLowerCase().indexOf(marker);
+    if (markerIdx <= 0) return 0;
+    const prefix = text.slice(0, markerIdx).trimEnd();
+    let start = prefix.length;
+    while (start > 0 && prefix[start - 1] >= '0' && prefix[start - 1] <= '9') {
+      start--;
+    }
+    if (start === prefix.length) return 0;
+    return Number(prefix.slice(start));
   }
 
   /**
