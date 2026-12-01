@@ -170,27 +170,40 @@ describe('SignUpComponent (DPDP consent & API v1 alignment)', () => {
     expect(component.noticeUpdatedMessage).toBeTruthy();
   });
 
-  it('sets inline rateLimitMessage on 429 Too Many Requests', () => {
-    authServiceMock.register.mockReturnValueOnce(
-      throwError(
-        () =>
-          new HttpErrorResponse({
-            status: 429,
-            error: {
-              detail: 'Too many attempts; try again in 45 seconds',
-            },
-          }),
-      ),
-    );
+  it('starts a live 429 countdown, disables canSubmit until 0s, and clears timer on destroy', () => {
+    vi.useFakeTimers();
+    try {
+      authServiceMock.register.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 429,
+              error: {
+                detail: 'Too many attempts; try again in 2 seconds',
+              },
+            }),
+        ),
+      );
 
-    component.registrationForm.patchValue({
-      email: 'user@example.com',
-      password: 'password123',
-      confirmPassword: 'password123',
-      acceptPrivacyNotice: true,
-    });
+      component.registrationForm.patchValue({
+        email: 'user@example.com',
+        password: 'password123',
+        confirmPassword: 'password123',
+        acceptPrivacyNotice: true,
+      });
 
-    component.onRegistration();
-    expect(component.rateLimitMessage).toContain('45 seconds');
+      component.onRegistration();
+      expect(component.rateLimitSecondsRemaining).toBe(2);
+      expect(component.rateLimitMessage).toContain('2 seconds');
+      expect(component.canSubmit).toBe(false);
+
+      vi.advanceTimersByTime(2000);
+      expect(component.rateLimitSecondsRemaining).toBe(0);
+      expect(component.rateLimitMessage).toBeNull();
+      expect(component.canSubmit).toBe(true);
+    } finally {
+      component.ngOnDestroy();
+      vi.useRealTimers();
+    }
   });
 });

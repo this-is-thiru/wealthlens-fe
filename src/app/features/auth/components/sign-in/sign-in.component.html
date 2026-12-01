@@ -23,6 +23,7 @@
       <ui-input
         id="login-email"
         type="email"
+        autocomplete="email"
         formControlName="email"
         placeholder="Email Address"
         [error]="
@@ -63,6 +64,7 @@
         <ui-input
           id="login-password"
           [type]="hideLoginP ? 'password' : 'text'"
+          autocomplete="current-password"
           formControlName="password"
           placeholder="Enter your password"
           [error]="
@@ -109,10 +111,16 @@
       type="submit"
       variant="primary"
       [fullWidth]="true"
-      [disabled]="loginForm.invalid || isLoading"
+      [disabled]="
+        loginForm.invalid || isLoading || rateLimitSecondsRemaining > 0
+      "
       [loading]="isLoading"
     >
-      Sign in
+      @if (rateLimitSecondsRemaining > 0) {
+        Try again in {{ rateLimitSecondsRemaining }}s
+      } @else {
+        Sign in
+      }
     </ui-button>
 
     <p class="mt-4 text-center text-xs text-text-secondary">

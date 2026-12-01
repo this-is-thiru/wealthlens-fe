@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  OnDestroy,
   OnInit,
 } from '@angular/core';
 import {
@@ -29,6 +30,7 @@ import { PrivacyNoticeModalComponent } from '../privacy-notice-modal/privacy-not
 import {
   extractErrorMessage,
   formatRateLimitMessage,
+  parseRetryAfterSeconds,
 } from '@core/utils/http-error.util';
 
 function nonBlankValidator(control: AbstractControl): ValidationErrors | null {
@@ -61,7 +63,7 @@ function nonBlankValidator(control: AbstractControl): ValidationErrors | null {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SignUpComponent implements OnInit {
+export class SignUpComponent implements OnInit, OnDestroy {
   registrationForm: FormGroup;
   isLoading = false;
   hideRegistrationP = true;
@@ -74,7 +76,10 @@ export class SignUpComponent implements OnInit {
   isPrivacyModalOpen = false;
 
   rateLimitMessage: string | null = null;
+  rateLimitSecondsRemaining = 0;
   noticeUpdatedMessage: string | null = null;
+
+  private rateLimitTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
     public router: Router,
@@ -90,12 +95,17 @@ export class SignUpComponent implements OnInit {
     this.loadPrivacyNotice();
   }
 
+  ngOnDestroy(): void {
+    this.clearRateLimitCountdown();
+  }
+
   get canSubmit(): boolean {
     return (
       this.registrationForm.valid &&
       !!this.privacyNoticeVersion &&
       !this.isLoadingPrivacyNotice &&
-      !this.isLoading
+      !this.isLoading &&
+      this.rateLimitSecondsRemaining === 0
     );
   }
 
@@ -177,6 +187,9 @@ export class SignUpComponent implements OnInit {
   }
 
   onRegistration(): void {
+    if (this.rateLimitSecondsRemaining > 0) {
+      return;
+    }
     if (this.registrationForm.invalid || !this.privacyNoticeVersion) {
       Object.values(this.registrationForm.controls).forEach((ctrl) =>
         ctrl.markAsTouched(),
@@ -185,6 +198,7 @@ export class SignUpComponent implements OnInit {
     }
 
     this.isLoading = true;
+    this.clearRateLimitCountdown();
     this.rateLimitMessage = null;
     this.noticeUpdatedMessage = null;
     this.cd.markForCheck();
@@ -228,6 +242,10 @@ export class SignUpComponent implements OnInit {
           if (err?.status === 429) {
             message = formatRateLimitMessage(err);
             this.rateLimitMessage = message;
+            const retryAfter = parseRetryAfterSeconds(err);
+            if (retryAfter && retryAfter > 0) {
+              this.startRateLimitCountdown(retryAfter);
+            }
           } else if (
             err?.status === 400 &&
             (lowerDetail.includes('privacy notice') ||
@@ -256,6 +274,38 @@ export class SignUpComponent implements OnInit {
           this.cd.markForCheck();
         },
       });
+  }
+
+  private startRateLimitCountdown(seconds: number): void {
+    this.clearRateLimitCountdown();
+    this.rateLimitSecondsRemaining = seconds;
+    this.rateLimitMessage = this.formatCountdownMessage(seconds);
+
+    this.rateLimitTimer = setInterval(() => {
+      this.rateLimitSecondsRemaining -= 1;
+      if (this.rateLimitSecondsRemaining <= 0) {
+        this.clearRateLimitCountdown();
+        this.rateLimitMessage = null;
+      } else {
+        this.rateLimitMessage = this.formatCountdownMessage(
+          this.rateLimitSecondsRemaining,
+        );
+      }
+      this.cd.markForCheck();
+    }, 1000);
+  }
+
+  private clearRateLimitCountdown(): void {
+    if (this.rateLimitTimer) {
+      clearInterval(this.rateLimitTimer);
+      this.rateLimitTimer = null;
+    }
+    this.rateLimitSecondsRemaining = 0;
+  }
+
+  private formatCountdownMessage(seconds: number): string {
+    const unit = seconds === 1 ? 'second' : 'seconds';
+    return `Too many attempts. Please try again in ${seconds} ${unit}.`;
   }
 
   goToSignIn(): void {

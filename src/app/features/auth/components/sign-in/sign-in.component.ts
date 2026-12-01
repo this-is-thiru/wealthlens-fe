@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  OnDestroy,
 } from '@angular/core';
 import {
   AbstractControl,
@@ -27,6 +28,7 @@ import { AlertComponent } from '@shared/ui/alert/alert.component';
 import {
   extractErrorMessage,
   formatRateLimitMessage,
+  parseRetryAfterSeconds,
 } from '@core/utils/http-error.util';
 
 function nonBlankValidator(control: AbstractControl): ValidationErrors | null {
@@ -59,11 +61,14 @@ function nonBlankValidator(control: AbstractControl): ValidationErrors | null {
   styleUrls: ['./sign-in.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SignInComponent {
+export class SignInComponent implements OnDestroy {
   loginForm: FormGroup;
   isLoading = false;
   hideLoginP = true;
   rateLimitMessage: string | null = null;
+  rateLimitSecondsRemaining = 0;
+
+  private rateLimitTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
     public router: Router,
@@ -85,7 +90,14 @@ export class SignInComponent {
     });
   }
 
+  ngOnDestroy(): void {
+    this.clearRateLimitCountdown();
+  }
+
   onLogin(): void {
+    if (this.rateLimitSecondsRemaining > 0) {
+      return;
+    }
     if (this.loginForm.invalid) {
       Object.values(this.loginForm.controls).forEach((ctrl) =>
         ctrl.markAsTouched(),
@@ -93,6 +105,7 @@ export class SignInComponent {
       return;
     }
     this.isLoading = true;
+    this.clearRateLimitCountdown();
     this.rateLimitMessage = null;
     this.cd.markForCheck();
 
@@ -133,6 +146,10 @@ export class SignInComponent {
           if (err?.status === 429) {
             message = formatRateLimitMessage(err);
             this.rateLimitMessage = message;
+            const retryAfter = parseRetryAfterSeconds(err);
+            if (retryAfter && retryAfter > 0) {
+              this.startRateLimitCountdown(retryAfter);
+            }
           } else if (err?.status === 401) {
             message = extractErrorMessage(
               err,
@@ -174,6 +191,38 @@ export class SignInComponent {
       [{ outlets: { modal: [AuthModalRoute.SIGN_UP] } }],
       { queryParamsHandling: 'preserve' },
     );
+  }
+
+  private startRateLimitCountdown(seconds: number): void {
+    this.clearRateLimitCountdown();
+    this.rateLimitSecondsRemaining = seconds;
+    this.rateLimitMessage = this.formatCountdownMessage(seconds);
+
+    this.rateLimitTimer = setInterval(() => {
+      this.rateLimitSecondsRemaining -= 1;
+      if (this.rateLimitSecondsRemaining <= 0) {
+        this.clearRateLimitCountdown();
+        this.rateLimitMessage = null;
+      } else {
+        this.rateLimitMessage = this.formatCountdownMessage(
+          this.rateLimitSecondsRemaining,
+        );
+      }
+      this.cd.markForCheck();
+    }, 1000);
+  }
+
+  private clearRateLimitCountdown(): void {
+    if (this.rateLimitTimer) {
+      clearInterval(this.rateLimitTimer);
+      this.rateLimitTimer = null;
+    }
+    this.rateLimitSecondsRemaining = 0;
+  }
+
+  private formatCountdownMessage(seconds: number): string {
+    const unit = seconds === 1 ? 'second' : 'seconds';
+    return `Too many attempts. Please try again in ${seconds} ${unit}.`;
   }
 
   // Only allow in-app paths, never protocol-relative or absolute URLs

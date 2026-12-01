@@ -92,4 +92,17 @@ describe('http-error.util', () => {
       'Rate limit exceeded. Please try again in 45 seconds.',
     );
   });
+
+  it('falls back to parsing seconds from ProblemDetail.detail when Retry-After header is absent', () => {
+    const err = new HttpErrorResponse({
+      status: 429,
+      error: {
+        title: 'Too Many Requests',
+        status: 429,
+        detail: 'Too many attempts; try again in 120 seconds',
+      },
+    });
+
+    expect(parseRetryAfterSeconds(err)).toBe(120);
+  });
 });
