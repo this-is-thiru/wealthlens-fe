@@ -2,13 +2,15 @@ import type { MockedObject } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { CommonModule, DecimalPipe } from '@angular/common';
-import { of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { of, throwError } from 'rxjs';
 import { MessageService } from 'primeng/api';
 
 import {
   PortfolioStocksComponent,
   PortfolioStockRow,
 } from './portfolio-stocks.component';
+import { TransactionsResponse } from '@models/transactions-response.model';
 import { TransactionService } from '@services/transaction.service';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
@@ -21,7 +23,9 @@ describe('PortfolioStocksComponent', () => {
 
   beforeEach(async () => {
     mockTransactionService = {
-      getAllHoldings: vi.fn().mockName('TransactionService.getAllHoldings'),
+      getAllHoldingsWithMeta: vi
+        .fn()
+        .mockName('TransactionService.getAllHoldingsWithMeta'),
       getTransactionsByStock: vi
         .fn()
         .mockName('TransactionService.getTransactionsByStock'),
@@ -51,32 +55,51 @@ describe('PortfolioStocksComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should load holdings on init', async () => {
-    const holdings = [
-      {
-        stockCode: 'AAPL',
-        stockName: 'Apple Inc',
-        assetType: 'EQUITY',
-        totalQuantity: 10,
-        quantity: 10,
-        totalValue: 1000,
-        price: 100,
-        brokerCharges: 0,
-        miscCharges: 0,
-      },
-    ];
-    mockTransactionService.getAllHoldings.mockReturnValue(of(holdings));
+  it('should load holdings and X-Held-Trades count on init (P3, Q3)', () => {
+    mockTransactionService.getAllHoldingsWithMeta.mockReturnValue(
+      of({
+        holdings: [
+          {
+            stockCode: 'AAPL',
+            stockName: 'Apple Inc',
+            assetType: 'EQUITY',
+            brokerName: 'ZERODHA',
+            totalQuantity: 10,
+            quantity: 10,
+            totalValue: 1000,
+            price: 100,
+            brokerCharges: 5,
+            miscCharges: 2,
+          },
+          {
+            stockCode: 'NO_BROKER',
+            stockName: 'No Broker Ltd',
+            assetType: 'EQUITY',
+            totalQuantity: 5,
+            quantity: 5,
+            totalValue: 500,
+            price: 100,
+          },
+        ],
+        heldTradesCount: 3,
+      }),
+    );
     component.userEmail = 'user@example.com';
 
     component.ngOnInit();
 
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(component.holdings).toHaveLength(2);
+    expect(component.heldTradesHeaderCount).toBe(3);
 
-    expect(component.holdings.length).toBe(1);
-    expect(component.holdings[0].stockCode).toBe('AAPL');
+    // P2: Strict broker filter must exclude rows with empty brokerName
+    component.filterBroker = 'ZERODHA';
+    component.applyFilters();
+    expect(component.filteredHoldings.map((h) => h.stockCode)).toEqual([
+      'AAPL',
+    ]);
   });
 
-  it('should fetch transactions when row expands', async () => {
+  it('should fetch transactions on expand and clear cache on refresh (P1)', () => {
     const holding: PortfolioStockRow = {
       stockCode: 'AAPL',
       stockName: 'Apple Inc',
@@ -94,30 +117,49 @@ describe('PortfolioStocksComponent', () => {
     };
     component.userEmail = 'user@example.com';
     component.holdings = [holding];
-    const txns = [
-      {
-        stockCode: 'AAPL',
-        transactionType: 'BUY',
-        quantity: 10,
-        price: 100,
-        totalValue: 1000,
-        transactionDate: '2024-01-01',
-        brokerName: 'Groww',
-        brokerCharges: 0,
-        miscCharges: 0,
-      },
-    ];
+    component.expandedRows = { AAPL: true };
     mockTransactionService.getTransactionsByStock.mockReturnValue(
-      of(txns as any),
+      of([
+        {
+          stockCode: 'AAPL',
+          transactionType: 'BUY',
+          quantity: 10,
+          price: 100,
+          totalValue: 1000,
+          transactionDate: '2024-01-01',
+          brokerName: 'ZERODHA',
+          brokerCharges: 0,
+          miscCharges: 0,
+        },
+      ] as unknown as TransactionsResponse[]),
+    );
+    mockTransactionService.getAllHoldingsWithMeta.mockReturnValue(
+      of({ holdings: [], heldTradesCount: 0 }),
     );
 
     component.onRowExpand({ data: holding });
+    expect(component.stockTransactions['AAPL']).toHaveLength(1);
 
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    component.refresh();
+    expect(component.stockTransactions).toEqual({});
+    expect(component.expandedRows).toEqual({});
+  });
 
-    expect(
-      mockTransactionService.getTransactionsByStock,
-    ).toHaveBeenCalledWith('user@example.com', 'AAPL');
-    expect(component.stockTransactions['AAPL'].length).toBe(1);
+  it('should surface inline loadError when holdings fail to load (P4)', () => {
+    mockTransactionService.getAllHoldingsWithMeta.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 500,
+            error: { detail: 'Holdings service unavailable' },
+          }),
+      ),
+    );
+    component.userEmail = 'user@example.com';
+
+    component.loadHoldings();
+
+    expect(component.loadError).toBe('Holdings service unavailable');
+    expect(component.loading).toBe(false);
   });
 });
