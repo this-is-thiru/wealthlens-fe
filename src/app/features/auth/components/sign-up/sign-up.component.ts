@@ -32,6 +32,7 @@ import {
   formatRateLimitMessage,
   parseRetryAfterSeconds,
 } from '@core/utils/http-error.util';
+import { RateLimitCountdown } from '../../utils/rate-limit-countdown.util';
 
 function nonBlankValidator(control: AbstractControl): ValidationErrors | null {
   const value = control.value;
@@ -75,11 +76,16 @@ export class SignUpComponent implements OnInit, OnDestroy {
   privacyNoticeError = false;
   isPrivacyModalOpen = false;
 
-  rateLimitMessage: string | null = null;
-  rateLimitSecondsRemaining = 0;
   noticeUpdatedMessage: string | null = null;
+  private readonly rateLimit: RateLimitCountdown;
 
-  private rateLimitTimer: ReturnType<typeof setInterval> | null = null;
+  get rateLimitMessage(): string | null {
+    return this.rateLimit.message;
+  }
+
+  get rateLimitSecondsRemaining(): number {
+    return this.rateLimit.secondsRemaining;
+  }
 
   constructor(
     public router: Router,
@@ -89,6 +95,7 @@ export class SignUpComponent implements OnInit, OnDestroy {
     private notificationService: NotificationService,
   ) {
     this.registrationForm = this.initForm();
+    this.rateLimit = new RateLimitCountdown(() => this.cd.markForCheck());
   }
 
   ngOnInit(): void {
@@ -96,7 +103,7 @@ export class SignUpComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.clearRateLimitCountdown();
+    this.rateLimit.clear();
   }
 
   get canSubmit(): boolean {
@@ -198,8 +205,8 @@ export class SignUpComponent implements OnInit, OnDestroy {
     }
 
     this.isLoading = true;
-    this.clearRateLimitCountdown();
-    this.rateLimitMessage = null;
+    this.rateLimit.clear();
+    this.rateLimit.message = null;
     this.noticeUpdatedMessage = null;
     this.cd.markForCheck();
 
@@ -241,10 +248,10 @@ export class SignUpComponent implements OnInit, OnDestroy {
 
           if (err?.status === 429) {
             message = formatRateLimitMessage(err);
-            this.rateLimitMessage = message;
+            this.rateLimit.message = message;
             const retryAfter = parseRetryAfterSeconds(err);
             if (retryAfter && retryAfter > 0) {
-              this.startRateLimitCountdown(retryAfter);
+              this.rateLimit.start(retryAfter);
             }
           } else if (
             err?.status === 400 &&
@@ -274,38 +281,6 @@ export class SignUpComponent implements OnInit, OnDestroy {
           this.cd.markForCheck();
         },
       });
-  }
-
-  private startRateLimitCountdown(seconds: number): void {
-    this.clearRateLimitCountdown();
-    this.rateLimitSecondsRemaining = seconds;
-    this.rateLimitMessage = this.formatCountdownMessage(seconds);
-
-    this.rateLimitTimer = setInterval(() => {
-      this.rateLimitSecondsRemaining -= 1;
-      if (this.rateLimitSecondsRemaining <= 0) {
-        this.clearRateLimitCountdown();
-        this.rateLimitMessage = null;
-      } else {
-        this.rateLimitMessage = this.formatCountdownMessage(
-          this.rateLimitSecondsRemaining,
-        );
-      }
-      this.cd.markForCheck();
-    }, 1000);
-  }
-
-  private clearRateLimitCountdown(): void {
-    if (this.rateLimitTimer) {
-      clearInterval(this.rateLimitTimer);
-      this.rateLimitTimer = null;
-    }
-    this.rateLimitSecondsRemaining = 0;
-  }
-
-  private formatCountdownMessage(seconds: number): string {
-    const unit = seconds === 1 ? 'second' : 'seconds';
-    return `Too many attempts. Please try again in ${seconds} ${unit}.`;
   }
 
   goToSignIn(): void {
