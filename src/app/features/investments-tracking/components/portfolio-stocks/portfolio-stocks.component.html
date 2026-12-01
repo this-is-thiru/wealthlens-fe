@@ -33,6 +33,9 @@
     <div class="flex flex-col lg:flex-row lg:items-center gap-2.5">
       <!-- Search Input -->
       <div class="relative w-full lg:flex-1 lg:min-w-[200px]">
+        <label for="portfolio-stocks-search" class="sr-only">
+          Search portfolio stocks
+        </label>
         <span
           class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none"
         >
@@ -42,6 +45,7 @@
           ></lucide-icon>
         </span>
         <input
+          id="portfolio-stocks-search"
           type="text"
           [(ngModel)]="searchQuery"
           (ngModelChange)="applyFilters()"
@@ -593,36 +597,43 @@
                           <ng-template pTemplate="header">
                             <tr class="border-b border-divider bg-surface-alt">
                               <th
+                                scope="col"
                                 class="px-4 py-2 text-2xs font-bold text-gray-400 uppercase tracking-wider text-left"
                               >
                                 Type
                               </th>
                               <th
+                                scope="col"
                                 class="px-4 py-2 text-2xs font-bold text-gray-400 uppercase tracking-wider text-right"
                               >
                                 Qty
                               </th>
                               <th
+                                scope="col"
                                 class="px-4 py-2 text-2xs font-bold text-gray-400 uppercase tracking-wider text-right"
                               >
                                 Price
                               </th>
                               <th
+                                scope="col"
                                 class="px-4 py-2 text-2xs font-bold text-gray-400 uppercase tracking-wider text-right"
                               >
                                 Total
                               </th>
                               <th
+                                scope="col"
                                 class="px-4 py-2 text-2xs font-bold text-gray-400 uppercase tracking-wider text-left"
                               >
                                 Date
                               </th>
                               <th
+                                scope="col"
                                 class="px-4 py-2 text-2xs font-bold text-gray-400 uppercase tracking-wider text-left"
                               >
                                 Broker
                               </th>
                               <th
+                                scope="col"
                                 class="px-4 py-2 text-2xs font-bold text-gray-400 uppercase tracking-wider text-right"
                               >
                                 Charges
