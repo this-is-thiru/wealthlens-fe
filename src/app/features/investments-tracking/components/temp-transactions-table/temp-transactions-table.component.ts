@@ -4,15 +4,20 @@ import {
   Output,
   EventEmitter,
   OnInit,
+  OnDestroy,
   ChangeDetectorRef,
   inject,
 } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs/operators';
 import { TransactionsResponse } from '@models/transactions-response.model';
 import { TransactionService } from '@services/transaction.service';
-import { CorporateActionService, describeHttpError } from '../../services/corporate-action.service';
+import {
+  CorporateActionService,
+  describeHttpError,
+} from '../../services/corporate-action.service';
 import { AuthService } from '@services/auth.service';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { PrimeNgModule } from '@core/prime-ng.module';
@@ -50,7 +55,7 @@ const QUARTERS = [
   ],
   templateUrl: './temp-transactions-table.component.html',
 })
-export class TempTransactionsTableComponent implements OnInit {
+export class TempTransactionsTableComponent implements OnInit, OnDestroy {
   @Input() userEmail = '';
   /** Holdings changed (corporate actions applied or transactions redriven) */
   @Output() actionApplied = new EventEmitter<void>();
@@ -63,6 +68,7 @@ export class TempTransactionsTableComponent implements OnInit {
   private corporateActionService = inject(CorporateActionService);
   private authService = inject(AuthService);
   private cdr = inject(ChangeDetectorRef);
+  private readonly subscriptions = new Subscription();
 
   transactions: TransactionsResponse[] = [];
   loading = false;
@@ -74,7 +80,8 @@ export class TempTransactionsTableComponent implements OnInit {
   performYear = new Date().getFullYear();
   performBroker: BrokerChoice = 'ALL';
   isPerforming = false;
-  performOutcome: { tone: AlertTone; title: string; message: string } | null = null;
+  performOutcome: { tone: AlertTone; title: string; message: string } | null =
+    null;
 
   // Step 2: redrive held transactions
   isRedriving = false;
@@ -97,6 +104,10 @@ export class TempTransactionsTableComponent implements OnInit {
     this.loadTransactions();
   }
 
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
+  }
+
   refresh(): void {
     this.loadTransactions();
   }
@@ -105,26 +116,32 @@ export class TempTransactionsTableComponent implements OnInit {
     if (!this.userEmail) return;
     this.loading = true;
     this.loadError = null;
-    this.transactionService
+    const sub = this.transactionService
       .getTemporaryTransactions(this.userEmail)
       .pipe(
         finalize(() => {
           this.loading = false;
           this.cdr.markForCheck();
-        })
+        }),
       )
       .subscribe({
         next: (data) => {
           this.transactions = (data || []).map((t, i) => ({
             ...t,
-            rowId: t.rowId || `temp-${i}-${t.stockCode || 'unknown'}-${t.transactionDate || ''}`,
+            rowId:
+              t.rowId ||
+              `temp-${i}-${t.stockCode || 'unknown'}-${t.transactionDate || ''}`,
           }));
           this.countChange.emit(this.transactions.length);
         },
         error: (err) => {
-          this.loadError = describeHttpError(err, 'Pending transactions could not be loaded.');
+          this.loadError = describeHttpError(
+            err,
+            'Pending transactions could not be loaded.',
+          );
         },
       });
+    this.subscriptions.add(sub);
   }
 
   get quarterLabel(): string {
@@ -133,7 +150,9 @@ export class TempTransactionsTableComponent implements OnInit {
   }
 
   get brokerLabel(): string {
-    return this.brokers.find((b) => b.value === this.performBroker)?.label ?? '';
+    return (
+      this.brokers.find((b) => b.value === this.performBroker)?.label ?? ''
+    );
   }
 
   performActions(): void {
@@ -150,13 +169,13 @@ export class TempTransactionsTableComponent implements OnInit {
 
     this.isPerforming = true;
     this.performOutcome = null;
-    this.corporateActionService
+    const sub = this.corporateActionService
       .performBatchCorporateActions(email, payload, allBrokers)
       .pipe(
         finalize(() => {
           this.isPerforming = false;
           this.cdr.markForCheck();
-        })
+        }),
       )
       .subscribe({
         next: () => {
@@ -171,13 +190,22 @@ export class TempTransactionsTableComponent implements OnInit {
           this.loadTransactions();
         },
         error: (err) => {
+          const isConflict = (err as { status?: number })?.status === 409;
           this.performOutcome = {
             tone: 'danger',
-            title: 'Corporate actions were not applied',
-            message: describeHttpError(err, 'Check the quarter, year and broker, then try again.'),
+            title: isConflict
+              ? 'Concurrent trade collision'
+              : 'Corporate actions were not applied',
+            message: describeHttpError(
+              err,
+              isConflict
+                ? 'Another trade was being recorded at the same moment — please try again.'
+                : 'Check the quarter, year and broker, then try again.',
+            ),
           };
         },
       });
+    this.subscriptions.add(sub);
   }
 
   redriveTransactions(): void {
@@ -187,13 +215,13 @@ export class TempTransactionsTableComponent implements OnInit {
     this.isRedriving = true;
     this.redriveResult = null;
     this.redriveError = null;
-    this.transactionService
+    const sub = this.transactionService
       .redriveTemporaryTransactions(email)
       .pipe(
         finalize(() => {
           this.isRedriving = false;
           this.cdr.markForCheck();
-        })
+        }),
       )
       .subscribe({
         next: (result) => {
@@ -211,15 +239,24 @@ export class TempTransactionsTableComponent implements OnInit {
           this.loadTransactions();
         },
         error: (err) => {
-          this.redriveError = describeHttpError(err, 'Pending transactions could not be redriven. Please try again.');
+          const isConflict = (err as { status?: number })?.status === 409;
+          this.redriveError = describeHttpError(
+            err,
+            isConflict
+              ? 'Another trade was being recorded at the same moment — please try redriving again.'
+              : 'Pending transactions could not be redriven. Please try again.',
+          );
         },
       });
+    this.subscriptions.add(sub);
   }
 
   // Redrive result helpers
 
   get failedEntries(): { id: string; reason: string }[] {
-    return Object.entries(this.redriveResult?.failed ?? {}).map(([id, reason]) => ({ id, reason }));
+    return Object.entries(this.redriveResult?.failed ?? {}).map(
+      ([id, reason]) => ({ id, reason }),
+    );
   }
 
   get redriveTone(): AlertTone {

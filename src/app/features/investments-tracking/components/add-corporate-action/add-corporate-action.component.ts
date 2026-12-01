@@ -1,8 +1,20 @@
-import { Component, OnInit, Output, EventEmitter, ChangeDetectorRef, inject } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  OnDestroy,
+  Output,
+  EventEmitter,
+  ChangeDetectorRef,
+  inject,
+} from '@angular/core';
+import { Subscription } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { CorporateActionService, describeHttpError } from '../../services/corporate-action.service';
+import {
+  CorporateActionService,
+  describeHttpError,
+} from '../../services/corporate-action.service';
 import { NotificationService } from '@services/notification.service';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { PrimeNgModule } from '@core/prime-ng.module';
@@ -10,7 +22,12 @@ import { ButtonComponent } from '@shared/ui/button/button.component';
 import { BadgeComponent, BadgeTone } from '@shared/ui/badge/badge.component';
 import { AlertComponent } from '@shared/ui/alert/alert.component';
 import { TooltipDirective } from '@shared/directives/tooltip/tooltip.directive';
-import { DemergerStock } from '@models/corporate-action.model';
+import {
+  CorporateActionDto,
+  CorporateActionType,
+  DemergerStock,
+} from '@models/corporate-action.model';
+import { AssetType } from '@models/asset-request.model';
 
 @Component({
   selector: 'app-add-corporate-action',
@@ -27,16 +44,17 @@ import { DemergerStock } from '@models/corporate-action.model';
   ],
   templateUrl: './add-corporate-action.component.html',
 })
-export class AddCorporateActionComponent implements OnInit {
+export class AddCorporateActionComponent implements OnInit, OnDestroy {
   @Output() actionAdded = new EventEmitter<void>();
   @Output() viewActions = new EventEmitter<void>();
 
   private corporateActionService = inject(CorporateActionService);
   private cdr = inject(ChangeDetectorRef);
   private notificationService = inject(NotificationService);
+  private readonly subscriptions = new Subscription();
 
   isLoading = false;
-  existingActions: any[] = [];
+  existingActions: CorporateActionDto[] = [];
   successMessage: string | null = null;
   validationError: string | null = null;
   errorTitle = 'Check the form';
@@ -44,13 +62,13 @@ export class AddCorporateActionComponent implements OnInit {
   // Form Fields
   stockCode = '';
   stockName = '';
-  type = 'BONUS';
-  assetType = 'EQUITY';
+  type: CorporateActionType = 'BONUS';
+  assetType: AssetType = 'EQUITY';
   description = '';
   priority = 0;
   exDate = '';
   recordDate = '';
-  date = '';
+  allotmentDate = '';
 
   // Conditional Fields
   ratio = '';
@@ -69,7 +87,7 @@ export class AddCorporateActionComponent implements OnInit {
   demergerStocks: DemergerStock[] = [];
 
   // Dropdown lists
-  actionTypes = [
+  actionTypes: { label: string; value: CorporateActionType }[] = [
     { label: 'Bonus Issue', value: 'BONUS' },
     { label: 'Stock Split', value: 'STOCK_SPLIT' },
     { label: 'Demerger', value: 'DEMERGER' },
@@ -79,11 +97,13 @@ export class AddCorporateActionComponent implements OnInit {
     { label: 'Name / Symbol Change', value: 'NAME_OR_SYMBOL_CHANGE' },
   ];
 
-  assetTypes = [
+  assetTypes: { label: string; value: AssetType }[] = [
     { label: 'Equity / Stock', value: 'EQUITY' },
     { label: 'Mutual Fund', value: 'MUTUAL_FUND' },
     { label: 'Bond', value: 'BOND' },
-    { label: 'Other', value: 'OTHER' },
+    { label: 'Gold Bond', value: 'GOLD_BOND' },
+    { label: 'Fixed Deposit', value: 'FD' },
+    { label: 'Insurance', value: 'INSURANCE' },
   ];
 
   onViewActionsClick(): void {
@@ -94,7 +114,8 @@ export class AddCorporateActionComponent implements OnInit {
     if (!this.stockCode || !this.recordDate) return null;
     const code = this.stockCode.trim().toUpperCase();
     const match = this.existingActions.find(
-      (a) => a.stockCode?.toUpperCase() === code && a.recordDate === this.recordDate
+      (a) =>
+        a.stockCode?.toUpperCase() === code && a.recordDate === this.recordDate,
     );
     return match
       ? `${code} already has a ${this.typeLabel(match.type)} (priority ${match.priority ?? 0}) on ${this.recordDate}. Use a different priority.`
@@ -103,14 +124,16 @@ export class AddCorporateActionComponent implements OnInit {
 
   get ratioHelpText(): string {
     if (this.type === 'STOCK_SPLIT') {
+      const parts = this.ratio.split(':');
       return this.ratio
-        ? 'Split ratio ' + this.ratio + ': Each share divides into ' + (this.ratio.split(':')[1] || '?') + ' new shares.'
-        : 'Old shares : New shares (e.g. 1:10 means 1 ₹10 FV share splits into 10 ₹1 FV shares).';
+        ? `Split ratio ${this.ratio} (new:old): every ${parts[1]?.trim() || '?'} old share becomes ${parts[0]?.trim() || '?'} new shares.`
+        : 'New shares : Old shares as whole numbers (e.g. 2:1 doubles shares; 10:1 turns 1 share into 10).';
     }
     if (this.type === 'BONUS') {
+      const parts = this.ratio.split(':');
       return this.ratio
-        ? 'Bonus ratio ' + this.ratio + ': ' + (this.ratio.split(':')[0] || '?') + ' bonus shares for every ' + (this.ratio.split(':')[1] || '?') + ' held.'
-        : 'Bonus shares : Existing shares held (e.g. 1:1 for 1 bonus per 1 held).';
+        ? `Bonus ratio ${this.ratio}: ${parts[0]?.trim() || '?'} bonus shares for every ${parts[1]?.trim() || '?'} held.`
+        : 'Bonus shares : Existing shares held as whole numbers (e.g. 1:1 for 1 bonus per 1 held).';
     }
     return 'Ratio of new shares to existing shares held.';
   }
@@ -119,8 +142,15 @@ export class AddCorporateActionComponent implements OnInit {
     this.loadExistingActions();
   }
 
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
+  }
+
   typeLabel(type: string): string {
-    return this.actionTypes.find((o) => o.value === type)?.label ?? (type || 'Corporate action');
+    return (
+      this.actionTypes.find((o) => o.value === type)?.label ??
+      (type || 'Corporate action')
+    );
   }
 
   getBadgeTone(type: string): BadgeTone {
@@ -146,18 +176,19 @@ export class AddCorporateActionComponent implements OnInit {
   }
 
   loadExistingActions(): void {
-    this.corporateActionService.getAllCorporateActions().subscribe({
+    const sub = this.corporateActionService.getAllCorporateActions().subscribe({
       next: (data) => {
         this.existingActions = data || [];
         this.cdr.markForCheck();
       },
-      error: (err) => {
-        console.warn('Could not prefetch existing actions for conflict checking', err);
+      error: () => {
+        this.cdr.markForCheck();
       },
     });
+    this.subscriptions.add(sub);
   }
 
-  onTypeChange(val: string): void {
+  onTypeChange(val: CorporateActionType): void {
     this.type = val;
     this.validationError = null;
     // A demerger always needs its resulting company, so start with that row open
@@ -191,15 +222,18 @@ export class AddCorporateActionComponent implements OnInit {
     if (!this.recordDate) {
       this.recordDate = val;
     }
-    if (!this.date) {
-      this.date = val;
+    if (!this.allotmentDate) {
+      this.allotmentDate = val;
     }
   }
 
   // The reconciliation engine allocates to a single resulting company per demerger
   addDemergerStock(): void {
     if (this.demergerStocks.length >= 1) return;
-    this.demergerStocks = [...this.demergerStocks, { stockCode: '', stockName: '' }];
+    this.demergerStocks = [
+      ...this.demergerStocks,
+      { stockCode: '', stockName: '' },
+    ];
   }
 
   removeDemergerStock(index: number): void {
@@ -208,16 +242,29 @@ export class AddCorporateActionComponent implements OnInit {
 
   syncDates(): void {
     if (!this.exDate) {
-      this.showValidationError('Pick the ex-date first, then copy it to the other dates.');
+      this.showValidationError(
+        'Pick the ex-date first, then copy it to the other dates.',
+      );
       return;
     }
     this.recordDate = this.exDate;
-    this.date = this.exDate;
+    this.allotmentDate = this.exDate;
     this.validationError = null;
   }
 
+  private isWholeRatio(value: string): boolean {
+    return /^[1-9]\d{0,8}:[1-9]\d{0,8}$/.test(value.replace(/\s/g, ''));
+  }
+
   private isRatio(value: string): boolean {
-    return /^\d+(\.\d+)?\s*:\s*\d+(\.\d+)?$/.test(value.trim());
+    return /^\d+(?:\.\d+)?:\d+(?:\.\d+)?$/.test(value.replace(/\s/g, ''));
+  }
+
+  private isValidDemergerPriceRatio(value: string): boolean {
+    const cleaned = value.replace(/\s/g, '');
+    if (!this.isRatio(cleaned)) return false;
+    const [main, child] = cleaned.split(':').map(Number);
+    return main > 0 && child > 0 && Math.abs(main + child - 100) <= 0.01;
   }
 
   submitForm(): void {
@@ -245,36 +292,52 @@ export class AddCorporateActionComponent implements OnInit {
       return;
     }
 
+    if (this.type === 'BONUS' && !this.allotmentDate) {
+      this.showValidationError(
+        'Pick the allotment date (required for bonus shares).',
+      );
+      return;
+    }
+
     const targetPriority = Number(this.priority);
-    if (!Number.isInteger(targetPriority) || targetPriority < 0 || targetPriority > 999) {
-      this.showValidationError('Priority must be a whole number from 0 to 999.');
+    if (
+      !Number.isInteger(targetPriority) ||
+      targetPriority < 0 ||
+      targetPriority > 999
+    ) {
+      this.showValidationError(
+        'Priority must be a whole number from 0 to 999.',
+      );
       return;
     }
 
     // Pre-flight duplicate check against known registry actions
     const existingSameStockAndDate = this.existingActions.filter(
-      (a) => a.stockCode?.toUpperCase() === stockCode && a.recordDate === recDate
+      (a) =>
+        a.stockCode?.toUpperCase() === stockCode && a.recordDate === recDate,
     );
 
-    const duplicateType = existingSameStockAndDate.find((a) => a.type === this.type);
+    const duplicateType = existingSameStockAndDate.find(
+      (a) => a.type === this.type,
+    );
     if (duplicateType) {
       this.showValidationError(
-        `A ${this.typeLabel(this.type)} for ${stockCode} on record date ${recDate} is already registered.`
+        `A ${this.typeLabel(this.type)} for ${stockCode} on record date ${recDate} is already registered.`,
       );
       return;
     }
 
     const duplicatePriority = existingSameStockAndDate.find(
-      (a) => Number(a.priority ?? 0) === targetPriority
+      (a) => Number(a.priority ?? 0) === targetPriority,
     );
     if (duplicatePriority) {
       this.showValidationError(
-        `Priority ${targetPriority} is already used by the ${this.typeLabel(duplicatePriority.type)} for ${stockCode} on ${recDate}. Pick another priority.`
+        `Priority ${targetPriority} is already used by the ${this.typeLabel(duplicatePriority.type)} for ${stockCode} on ${recDate}. Pick another priority.`,
       );
       return;
     }
 
-    const payload: any = {
+    const payload: CorporateActionDto = {
       stockCode,
       stockName: this.stockName.trim(),
       type: this.type,
@@ -283,18 +346,33 @@ export class AddCorporateActionComponent implements OnInit {
       priority: targetPriority,
       exDate: this.exDate,
       recordDate: recDate,
-      date: this.date || this.exDate,
+      ...(this.allotmentDate ? { allotmentDate: this.allotmentDate } : {}),
     };
 
-    if (['BONUS', 'STOCK_SPLIT', 'BUYBACK', 'RIGHTS_ISSUANCE'].includes(this.type)) {
+    if (this.type === 'BONUS' || this.type === 'STOCK_SPLIT') {
+      if (!this.isWholeRatio(this.ratio)) {
+        this.showValidationError(
+          this.type === 'STOCK_SPLIT'
+            ? 'Enter the split ratio as two whole numbers (new:old), like 2:1 or 10:1.'
+            : 'Enter the bonus ratio as two whole numbers (bonus:held), like 1:1.',
+        );
+        return;
+      }
+      payload.ratio = this.ratio.replace(/\s/g, '');
+    } else if (this.type === 'BUYBACK' || this.type === 'RIGHTS_ISSUANCE') {
       if (!this.isRatio(this.ratio)) {
-        this.showValidationError('Enter the ratio as two numbers, like 1:1 or 1:10.');
+        this.showValidationError(
+          'Enter the ratio as two numbers, like 1:1 or 1:10.',
+        );
         return;
       }
       payload.ratio = this.ratio.replace(/\s/g, '');
     }
 
-    if (['BUYBACK', 'RIGHTS_ISSUANCE'].includes(this.type) && this.actionPrice.trim()) {
+    if (
+      (this.type === 'BUYBACK' || this.type === 'RIGHTS_ISSUANCE') &&
+      this.actionPrice.trim()
+    ) {
       const price = Number(this.actionPrice.trim());
       if (!(price > 0)) {
         this.showValidationError('The offer price must be a positive number.');
@@ -310,7 +388,9 @@ export class AddCorporateActionComponent implements OnInit {
         return;
       }
       if (toStockCode === stockCode && !this.toStockName.trim()) {
-        this.showValidationError('The new stock code is the same as the current one. Change the code or enter a new name.');
+        this.showValidationError(
+          'The new stock code is the same as the current one. Change the code or enter a new name.',
+        );
         return;
       }
       payload.toStockCode = toStockCode;
@@ -319,19 +399,25 @@ export class AddCorporateActionComponent implements OnInit {
 
     if (this.type === 'DIVIDEND') {
       if (this.dividendAmount === null || !(Number(this.dividendAmount) > 0)) {
-        this.showValidationError('Enter the dividend per share as a positive amount.');
+        this.showValidationError(
+          'Enter the dividend per share as a positive amount.',
+        );
         return;
       }
-      payload.dividendAmount = Number(this.dividendAmount);
+      payload.actionPrice = String(Number(this.dividendAmount));
     }
 
     if (this.type === 'DEMERGER') {
-      if (!this.isRatio(this.demergerRatio)) {
-        this.showValidationError('Enter the demerger share ratio as two numbers, like 1:1.');
+      if (!this.isWholeRatio(this.demergerRatio)) {
+        this.showValidationError(
+          'Enter the demerger share ratio as two whole numbers (new:held), like 1:10.',
+        );
         return;
       }
-      if (!this.isRatio(this.demergerPriceRatio)) {
-        this.showValidationError('Enter the cost split as two numbers, like 90:10.');
+      if (!this.isValidDemergerPriceRatio(this.demergerPriceRatio)) {
+        this.showValidationError(
+          'Enter the cost split as two percentages adding up to 100 (main first), like 86.49:13.51.',
+        );
         return;
       }
 
@@ -343,39 +429,53 @@ export class AddCorporateActionComponent implements OnInit {
         .filter((s) => s.stockCode && s.stockName);
 
       if (validDemergerStocks.length === 0) {
-        this.showValidationError('Enter the code and name of the resulting company.');
+        this.showValidationError(
+          'Enter the code and name of the resulting company.',
+        );
         return;
       }
 
       payload.demergerDetail = {
         demergerRatio: this.demergerRatio.replace(/\s/g, ''),
         demergerPriceRatio: this.demergerPriceRatio.replace(/\s/g, ''),
-        mainStockCode: this.mainStockCode.trim().toUpperCase() || payload.stockCode,
-        mainStockName: this.mainStockName.trim() || payload.stockName,
+        mainStockCode:
+          this.mainStockCode.trim().toUpperCase() || payload.stockCode,
+        mainStockName:
+          this.mainStockName.trim() || payload.stockName || payload.stockCode,
         demergerStocks: validDemergerStocks,
       };
     }
 
     this.isLoading = true;
-    this.corporateActionService
+    const sub = this.corporateActionService
       .addCorporateAction(payload)
-      .pipe(finalize(() => {
-        this.isLoading = false;
-        this.cdr.markForCheck();
-      }))
+      .pipe(
+        finalize(() => {
+          this.isLoading = false;
+          this.cdr.markForCheck();
+        }),
+      )
       .subscribe({
         next: () => {
           this.successMessage = `${this.typeLabel(payload.type)} for ${payload.stockCode} (record date ${recDate}) is now in the registry.`;
-          this.notificationService.addNotification('Corporate action added', this.successMessage, 'success');
+          this.notificationService.addNotification(
+            'Corporate action added',
+            this.successMessage,
+            'success',
+          );
           this.actionAdded.emit();
           this.loadExistingActions();
           this.resetForm(false);
         },
         error: (err) => {
           this.errorTitle = 'Corporate action not saved';
-          this.validationError = describeHttpError(err, 'Check the details and make sure the type and priority are unique, then try again.');
+          this.validationError = describeHttpError(
+            err,
+            'Check the details and make sure the type and priority are unique, then try again.',
+          );
         },
       });
+    this.subscriptions.add(sub);
   }
 
   private showValidationError(message: string): void {
@@ -383,7 +483,7 @@ export class AddCorporateActionComponent implements OnInit {
     this.validationError = message;
   }
 
-  resetForm(clearSuccess: boolean = true): void {
+  resetForm(clearSuccess = true): void {
     this.stockCode = '';
     this.stockName = '';
     this.type = 'BONUS';
@@ -392,7 +492,7 @@ export class AddCorporateActionComponent implements OnInit {
     this.priority = 0;
     this.exDate = '';
     this.recordDate = '';
-    this.date = '';
+    this.allotmentDate = '';
     this.ratio = '';
     this.dividendAmount = null;
     this.actionPrice = '';

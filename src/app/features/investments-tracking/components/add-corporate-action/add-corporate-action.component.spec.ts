@@ -57,10 +57,10 @@ describe('AddCorporateActionComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should sync recordDate and executionDate when exDate changes', () => {
+  it('should sync recordDate and allotmentDate when exDate changes (C1)', () => {
     component.onExDateChange('2026-05-28');
     expect(component.recordDate).toBe('2026-05-28');
-    expect(component.date).toBe('2026-05-28');
+    expect(component.allotmentDate).toBe('2026-05-28');
   });
 
   it('should validate required fields before submitting', () => {
@@ -71,21 +71,19 @@ describe('AddCorporateActionComponent', () => {
     ).not.toHaveBeenCalled();
   });
 
-  it('should call addCorporateAction API with correct payload on submit', async () => {
+  it('should call addCorporateAction API with allotmentDate (not date) on BONUS submit (C1)', async () => {
     vi.spyOn(component.actionAdded, 'emit');
     component.stockCode = 'RELIANCE';
     component.stockName = 'Reliance Industries Ltd';
     component.type = 'BONUS';
     component.ratio = '1:1';
-    component.exDate = '2026-05-28';
+    component.onExDateChange('2026-05-28');
 
     component.submitForm();
 
     await new Promise((resolve) => setTimeout(resolve, 50));
 
-    expect(
-      mockCorporateActionService.addCorporateAction,
-    ).toHaveBeenCalledWith({
+    expect(mockCorporateActionService.addCorporateAction).toHaveBeenCalledWith({
       stockCode: 'RELIANCE',
       stockName: 'Reliance Industries Ltd',
       type: 'BONUS',
@@ -94,10 +92,50 @@ describe('AddCorporateActionComponent', () => {
       priority: 0,
       exDate: '2026-05-28',
       recordDate: '2026-05-28',
-      date: '2026-05-28',
+      allotmentDate: '2026-05-28',
       ratio: '1:1',
     });
     expect(component.actionAdded.emit).toHaveBeenCalled();
+  });
+
+  it('should send actionPrice (not dividendAmount) for DIVIDEND and enforce whole ratios / demerger sum=100 (C1, C2, C3)', () => {
+    component.stockCode = 'ITC';
+    component.stockName = 'ITC Ltd';
+    component.type = 'DIVIDEND';
+    component.dividendAmount = 8.5;
+    component.exDate = '2026-05-28';
+    component.submitForm();
+
+    expect(mockCorporateActionService.addCorporateAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'DIVIDEND',
+        actionPrice: '8.5',
+      }),
+    );
+
+    mockCorporateActionService.addCorporateAction.mockClear();
+    component.type = 'STOCK_SPLIT';
+    component.stockCode = 'INFY';
+    component.stockName = 'Infosys';
+    component.exDate = '2026-05-28';
+    component.ratio = '1.5:1';
+    component.submitForm();
+    expect(
+      mockCorporateActionService.addCorporateAction,
+    ).not.toHaveBeenCalled();
+    expect(component.validationError).toContain('new:old');
+
+    component.onTypeChange('DEMERGER');
+    component.demergerRatio = '1:10';
+    component.demergerPriceRatio = '80:10'; // sums to 90, not 100
+    component.demergerStocks = [
+      { stockCode: 'ITCHOTELS', stockName: 'ITC Hotels' },
+    ];
+    component.submitForm();
+    expect(
+      mockCorporateActionService.addCorporateAction,
+    ).not.toHaveBeenCalled();
+    expect(component.validationError).toContain('100');
   });
 
   it('should reject a malformed ratio', () => {
@@ -105,7 +143,7 @@ describe('AddCorporateActionComponent', () => {
     component.stockName = 'Reliance Industries Ltd';
     component.type = 'BONUS';
     component.ratio = 'one to one';
-    component.exDate = '2026-05-28';
+    component.onExDateChange('2026-05-28');
 
     component.submitForm();
 

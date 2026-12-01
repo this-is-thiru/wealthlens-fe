@@ -21,7 +21,9 @@ export interface ActionEffect {
 export const EXAMPLE_SHARES = 100;
 export const EXAMPLE_COST = 100;
 
-export function parseRatio(value: string | null | undefined): [number, number] | null {
+export function parseRatio(
+  value: string | null | undefined,
+): [number, number] | null {
   const m = /^\s*(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)\s*$/.exec(value || '');
   if (!m) return null;
   const a = Number(m[1]);
@@ -53,18 +55,32 @@ export function describeEffect(action: any): ActionEffect | null {
       const shares = round(n + (n * bonus) / held);
       return {
         before,
-        after: [{ label: code, shares, costPerShare: round((n * cost) / shares), tone: 'accent' }],
+        after: [
+          {
+            label: code,
+            shares,
+            costPerShare: round((n * cost) / shares),
+            tone: 'accent',
+          },
+        ],
         summary: `${bonus} free share${bonus === 1 ? '' : 's'} for every ${held} held. Total cost stays the same, so the average cost falls.`,
       };
     }
     case 'STOCK_SPLIT':
     case 'SPLIT': {
       if (!ratio) return null;
-      const [oldShares, newShares] = ratio;
+      const [newShares, oldShares] = ratio;
       const shares = round((n * newShares) / oldShares);
       return {
         before,
-        after: [{ label: code, shares, costPerShare: round((n * cost) / shares), tone: 'accent' }],
+        after: [
+          {
+            label: code,
+            shares,
+            costPerShare: round((n * cost) / shares),
+            tone: 'accent',
+          },
+        ],
         summary: `Every ${oldShares} share${oldShares === 1 ? '' : 's'} become${oldShares === 1 ? 's' : ''} ${newShares}. Total value is unchanged.`,
       };
     }
@@ -81,7 +97,12 @@ export function describeEffect(action: any): ActionEffect | null {
       return {
         before,
         after: [
-          { label: d?.mainStockCode || code, shares: n, costPerShare: round((total * parentPart) / n), caption: `${round(parentPart * 100)}% of cost` },
+          {
+            label: d?.mainStockCode || code,
+            shares: n,
+            costPerShare: round((total * parentPart) / n),
+            caption: `${round(parentPart * 100)}% of cost`,
+          },
           {
             label: child?.stockCode || 'New company',
             shares: childShares,
@@ -94,11 +115,19 @@ export function describeEffect(action: any): ActionEffect | null {
       };
     }
     case 'DIVIDEND': {
-      const amount = Number(action.dividendAmount);
+      const amount = Number(action.actionPrice ?? action.dividendAmount);
       if (!(amount > 0)) return null;
       return {
         before,
-        after: [{ label: code, shares: n, costPerShare: cost, caption: `+ ₹${round(amount * n).toLocaleString('en-IN')} cash`, tone: 'success' }],
+        after: [
+          {
+            label: code,
+            shares: n,
+            costPerShare: cost,
+            caption: `+ ₹${round(amount * n).toLocaleString('en-IN')} cash`,
+            tone: 'success',
+          },
+        ],
         summary: `₹${amount} paid for every share held on the record date. Shares and cost are unchanged.`,
       };
     }
@@ -106,7 +135,14 @@ export function describeEffect(action: any): ActionEffect | null {
       if (!action.toStockCode) return null;
       return {
         before,
-        after: [{ label: action.toStockCode, shares: n, costPerShare: cost, tone: 'accent' }],
+        after: [
+          {
+            label: action.toStockCode,
+            shares: n,
+            costPerShare: cost,
+            tone: 'accent',
+          },
+        ],
         summary: `${code} is renamed${action.toStockName ? ' to ' + action.toStockName : ''}. Quantity and cost carry over unchanged.`,
       };
     }
@@ -141,7 +177,10 @@ export function describeEffect(action: any): ActionEffect | null {
             label: 'Cash',
             shares: tendered,
             costPerShare: price > 0 ? price : undefined,
-            caption: price > 0 ? `≈ ₹${round(tendered * price).toLocaleString('en-IN')} if accepted` : 'if accepted',
+            caption:
+              price > 0
+                ? `≈ ₹${round(tendered * price).toLocaleString('en-IN')} if accepted`
+                : 'if accepted',
             tone: 'success',
           },
         ],

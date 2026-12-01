@@ -1,35 +1,56 @@
 <div class="space-y-4 animate-fade-in">
   <p class="text-sm text-text-secondary">
-    Register a bonus, split, demerger, dividend, buyback or symbol change so the quantities and cost bases
-    of affected holdings are adjusted correctly.
+    Register a bonus, split, demerger, dividend, buyback or symbol change so the
+    quantities and cost bases of affected holdings are adjusted correctly.
   </p>
 
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
     <!-- Dates guidance -->
-    <div class="bg-surface-alt border border-border rounded-xl p-4 flex flex-col gap-4">
+    <div
+      class="bg-surface-alt border border-border rounded-xl p-4 flex flex-col gap-4"
+    >
       <div class="flex items-start gap-3">
-        <span class="w-6 h-6 shrink-0 rounded-full bg-accent/15 text-accent flex items-center justify-center">
+        <span
+          class="w-6 h-6 shrink-0 rounded-full bg-accent/15 text-accent flex items-center justify-center"
+        >
           <lucide-icon name="calendar" class="w-3.5 h-3.5"></lucide-icon>
         </span>
         <div>
-          <h4 class="text-sm font-semibold text-white">Getting the dates right</h4>
-          <p class="text-xs text-text-muted mt-0.5">Wrong dates are the most common reason transactions get held back.</p>
+          <h4 class="text-sm font-semibold text-white">
+            Getting the dates right
+          </h4>
+          <p class="text-xs text-text-muted mt-0.5">
+            Wrong dates are the most common reason transactions get held back.
+          </p>
         </div>
       </div>
 
       <ul class="text-xs text-text-secondary space-y-2">
         <li class="flex items-start gap-2">
-          <span class="font-mono text-accent font-semibold shrink-0">Record date</span>
-          <span>decides who is eligible and which quarter the action is applied in.</span>
+          <span class="font-mono text-accent font-semibold shrink-0">
+            Record date
+          </span>
+          <span>
+            decides who is eligible and which quarter the action is applied in.
+          </span>
         </li>
         <li class="flex items-start gap-2">
-          <span class="font-mono text-text-muted font-semibold shrink-0">Ex-date</span>
-          <span>fills in the other dates automatically; change them only if they differ.</span>
+          <span class="font-mono text-text-muted font-semibold shrink-0">
+            Ex-date
+          </span>
+          <span>
+            fills in the other dates automatically; change them only if they
+            differ.
+          </span>
         </li>
       </ul>
 
-      <div class="mt-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <span class="text-xs text-text-muted">Check what's already registered first.</span>
+      <div
+        class="mt-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+      >
+        <span class="text-xs text-text-muted">
+          Check what's already registered first.
+        </span>
         <ui-button variant="secondary" size="sm" (click)="onViewActionsClick()">
           <lucide-icon name="file-text" class="w-3.5 h-3.5"></lucide-icon>
           View all actions
@@ -38,49 +59,86 @@
     </div>
 
     <!-- Registry check -->
-    <div class="bg-surface-alt border border-border rounded-xl p-4 flex flex-col gap-4">
+    <div
+      class="bg-surface-alt border border-border rounded-xl p-4 flex flex-col gap-4"
+    >
       <div class="flex items-start gap-3">
-        <span class="w-6 h-6 shrink-0 rounded-full bg-accent/15 text-accent flex items-center justify-center">
+        <span
+          class="w-6 h-6 shrink-0 rounded-full bg-accent/15 text-accent flex items-center justify-center"
+        >
           <lucide-icon name="shield" class="w-3.5 h-3.5"></lucide-icon>
         </span>
         <div>
           <h4 class="text-sm font-semibold text-white">Duplicate check</h4>
-          <p class="text-xs text-text-muted mt-0.5">Compared live against the registry as you fill the form.</p>
+          <p class="text-xs text-text-muted mt-0.5">
+            Compared live against the registry as you fill the form.
+          </p>
         </div>
       </div>
 
       <div class="flex items-baseline gap-2">
-        <span class="text-2xl font-bold text-white font-mono">{{ existingActions.length }}</span>
-        <span class="text-sm text-text-secondary">{{ existingActions.length === 1 ? 'action' : 'actions' }} registered</span>
+        <span class="text-2xl font-bold text-white font-mono">
+          {{ existingActions.length }}
+        </span>
+        <span class="text-sm text-text-secondary">
+          {{ existingActions.length === 1 ? 'action' : 'actions' }} registered
+        </span>
       </div>
 
       <div class="mt-auto text-xs">
         @if (conflictWarning) {
           <p class="flex items-start gap-1.5 text-warning">
-            <lucide-icon name="alert-triangle" class="w-3.5 h-3.5 shrink-0 mt-px"></lucide-icon>
+            <lucide-icon
+              name="alert-triangle"
+              class="w-3.5 h-3.5 shrink-0 mt-px"
+            ></lucide-icon>
             <span>{{ conflictWarning }}</span>
           </p>
         } @else if (stockCode && recordDate) {
           <p class="flex items-start gap-1.5 text-success">
-            <lucide-icon name="check-circle-2" class="w-3.5 h-3.5 shrink-0 mt-px"></lucide-icon>
-            <span>Nothing else is registered for {{ stockCode }} on {{ recordDate }}.</span>
+            <lucide-icon
+              name="check-circle-2"
+              class="w-3.5 h-3.5 shrink-0 mt-px"
+            ></lucide-icon>
+            <span>
+              Nothing else is registered for {{ stockCode }} on
+              {{ recordDate }}.
+            </span>
           </p>
         } @else {
-          <p class="text-text-muted">Enter a stock code and record date to check for clashes.</p>
+          <p class="text-text-muted">
+            Enter a stock code and record date to check for clashes.
+          </p>
         }
       </div>
     </div>
   </div>
 
   @if (successMessage) {
-    <ui-alert tone="success" title="Corporate action added" [dismissible]="true" (dismissed)="successMessage = null">
+    <ui-alert
+      tone="success"
+      title="Corporate action added"
+      [dismissible]="true"
+      (dismissed)="successMessage = null"
+    >
       {{ successMessage }}
-      <button type="button" class="ml-1 text-accent hover:text-accent-hover font-medium hover:underline" (click)="onViewActionsClick()">View all actions</button>
+      <button
+        type="button"
+        class="ml-1 text-accent hover:text-accent-hover font-medium hover:underline"
+        (click)="onViewActionsClick()"
+      >
+        View all actions
+      </button>
     </ui-alert>
   }
 
   @if (validationError) {
-    <ui-alert tone="danger" [title]="errorTitle" [dismissible]="true" (dismissed)="validationError = null">
+    <ui-alert
+      tone="danger"
+      [title]="errorTitle"
+      [dismissible]="true"
+      (dismissed)="validationError = null"
+    >
       {{ validationError }}
     </ui-alert>
   }
@@ -90,51 +148,123 @@
       New corporate action
       <ui-badge [tone]="getBadgeTone(type)">{{ typeLabel(type) }}</ui-badge>
     </h4>
-    <span class="text-xs text-text-muted"><span class="text-danger">*</span> Required</span>
+    <span class="text-xs text-text-muted">
+      <span class="text-danger">*</span>
+      Required
+    </span>
   </div>
 
-  <form class="bg-surface-alt border border-border rounded-xl p-4 sm:p-5 space-y-5" (ngSubmit)="submitForm()" novalidate>
+  <form
+    class="bg-surface-alt border border-border rounded-xl p-4 sm:p-5 space-y-5"
+    (ngSubmit)="submitForm()"
+    novalidate
+  >
     <!-- Stock -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div>
-        <label for="reg-stock-code" class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5">
-          Stock code <span class="text-danger">*</span>
+        <label
+          for="reg-stock-code"
+          class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+        >
+          Stock code
+          <span class="text-danger">*</span>
         </label>
-        <input id="reg-stock-code" name="stockCode" type="text" autocomplete="off"
-          [ngModel]="stockCode" (ngModelChange)="onStockCodeChange($event)" placeholder="RELIANCE"
-          class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono uppercase" />
+        <input
+          id="reg-stock-code"
+          name="stockCode"
+          type="text"
+          autocomplete="off"
+          [ngModel]="stockCode"
+          (ngModelChange)="onStockCodeChange($event)"
+          placeholder="RELIANCE"
+          class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono uppercase"
+        />
         <p class="text-2xs text-text-muted mt-1">NSE or BSE ticker.</p>
       </div>
 
       <div>
-        <label for="reg-stock-name" class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5">
-          Stock name <span class="text-danger">*</span>
+        <label
+          for="reg-stock-name"
+          class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+        >
+          Stock name
+          <span class="text-danger">*</span>
         </label>
-        <input id="reg-stock-name" name="stockName" type="text" autocomplete="off"
-          [ngModel]="stockName" (ngModelChange)="onStockNameChange($event)" placeholder="Reliance Industries Ltd"
-          class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none" />
-        <p class="text-2xs text-text-muted mt-1">Company name as your broker shows it.</p>
+        <input
+          id="reg-stock-name"
+          name="stockName"
+          type="text"
+          autocomplete="off"
+          [ngModel]="stockName"
+          (ngModelChange)="onStockNameChange($event)"
+          placeholder="Reliance Industries Ltd"
+          class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none"
+        />
+        <p class="text-2xs text-text-muted mt-1">
+          Company name as your broker shows it.
+        </p>
       </div>
     </div>
 
     <!-- Type, asset, priority -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
       <div>
-        <label for="reg-action-type" class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5">Action type</label>
-        <p-select inputId="reg-action-type" name="type" [options]="actionTypes" [ngModel]="type" (ngModelChange)="onTypeChange($event)"
-          optionLabel="label" optionValue="value" styleClass="w-full text-sm" appendTo="body"></p-select>
+        <label
+          for="reg-action-type"
+          class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+        >
+          Action type
+        </label>
+        <p-select
+          inputId="reg-action-type"
+          name="type"
+          [options]="actionTypes"
+          [ngModel]="type"
+          (ngModelChange)="onTypeChange($event)"
+          optionLabel="label"
+          optionValue="value"
+          styleClass="w-full text-sm"
+          appendTo="body"
+        ></p-select>
       </div>
 
       <div>
-        <label for="reg-asset-type" class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5">Asset type</label>
-        <p-select inputId="reg-asset-type" name="assetType" [options]="assetTypes" [(ngModel)]="assetType"
-          optionLabel="label" optionValue="value" styleClass="w-full text-sm" appendTo="body"></p-select>
+        <label
+          for="reg-asset-type"
+          class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+        >
+          Asset type
+        </label>
+        <p-select
+          inputId="reg-asset-type"
+          name="assetType"
+          [options]="assetTypes"
+          [(ngModel)]="assetType"
+          optionLabel="label"
+          optionValue="value"
+          styleClass="w-full text-sm"
+          appendTo="body"
+        ></p-select>
       </div>
 
       <div>
-        <label for="reg-priority" class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5">Priority</label>
-        <input id="reg-priority" name="priority" type="number" [(ngModel)]="priority" min="0" max="999" step="1" placeholder="0"
-          class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono" />
+        <label
+          for="reg-priority"
+          class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+        >
+          Priority
+        </label>
+        <input
+          id="reg-priority"
+          name="priority"
+          type="number"
+          [(ngModel)]="priority"
+          min="0"
+          max="999"
+          step="1"
+          placeholder="0"
+          class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono"
+        />
         <p class="text-2xs text-text-muted mt-1">0 runs first.</p>
       </div>
     </div>
@@ -143,10 +273,18 @@
     <div class="bg-surface/50 border border-border rounded-xl p-4 space-y-3">
       <div class="flex items-center justify-between gap-3">
         <h5 class="text-xs font-semibold text-white flex items-center gap-1.5">
-          <lucide-icon name="calendar" class="w-3.5 h-3.5 text-accent"></lucide-icon>
+          <lucide-icon
+            name="calendar"
+            class="w-3.5 h-3.5 text-accent"
+          ></lucide-icon>
           Dates
         </h5>
-        <ui-button variant="ghost" size="sm" (click)="syncDates()" [disabled]="!exDate">
+        <ui-button
+          variant="ghost"
+          size="sm"
+          (click)="syncDates()"
+          [disabled]="!exDate"
+        >
           <lucide-icon name="rotate-cw" class="w-3.5 h-3.5"></lucide-icon>
           Copy ex-date to all
         </ui-button>
@@ -154,51 +292,121 @@
 
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
-          <label for="reg-ex-date" class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5">
-            Ex-date <span class="text-danger">*</span>
+          <label
+            for="reg-ex-date"
+            class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+          >
+            Ex-date
+            <span class="text-danger">*</span>
           </label>
-          <input id="reg-ex-date" name="exDate" type="date" [ngModel]="exDate" (ngModelChange)="onExDateChange($event)"
-            class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono" />
+          <input
+            id="reg-ex-date"
+            name="exDate"
+            type="date"
+            [ngModel]="exDate"
+            (ngModelChange)="onExDateChange($event)"
+            class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono"
+          />
         </div>
 
         <div>
-          <label for="reg-record-date" class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5">Record date</label>
-          <input id="reg-record-date" name="recordDate" type="date" [(ngModel)]="recordDate" [min]="exDate"
-            class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono" />
+          <label
+            for="reg-record-date"
+            class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+          >
+            Record date
+          </label>
+          <input
+            id="reg-record-date"
+            name="recordDate"
+            type="date"
+            [(ngModel)]="recordDate"
+            [min]="exDate"
+            class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono"
+          />
           <p class="text-2xs text-text-muted mt-1">Defaults to the ex-date.</p>
         </div>
 
         <div>
-          <label for="reg-effective-date" class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5">Effective date</label>
-          <input id="reg-effective-date" name="date" type="date" [(ngModel)]="date"
-            class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono" />
-          <p class="text-2xs text-text-muted mt-1">Defaults to the ex-date.</p>
+          <label
+            for="reg-allotment-date"
+            class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+          >
+            Allotment date
+            @if (type === 'BONUS') {
+              <span class="text-danger">*</span>
+            }
+          </label>
+          <input
+            id="reg-allotment-date"
+            name="allotmentDate"
+            type="date"
+            [(ngModel)]="allotmentDate"
+            class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono"
+          />
+          <p class="text-2xs text-text-muted mt-1">
+            {{
+              type === 'BONUS'
+                ? 'Required for bonus holding-period tax rules.'
+                : 'Optional allotment date.'
+            }}
+          </p>
         </div>
       </div>
     </div>
 
     <!-- Bonus, split, buyback, rights -->
-    @if (type === 'BONUS' || type === 'STOCK_SPLIT' || type === 'BUYBACK' || type === 'RIGHTS_ISSUANCE') {
-      <div class="bg-surface/50 border border-border rounded-xl p-4 animate-fade-in">
+    @if (
+      type === 'BONUS' ||
+      type === 'STOCK_SPLIT' ||
+      type === 'BUYBACK' ||
+      type === 'RIGHTS_ISSUANCE'
+    ) {
+      <div
+        class="bg-surface/50 border border-border rounded-xl p-4 animate-fade-in"
+      >
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label for="reg-ratio" class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5">
-              Ratio <span class="text-danger">*</span>
+            <label
+              for="reg-ratio"
+              class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+            >
+              Ratio
+              <span class="text-danger">*</span>
             </label>
-            <input id="reg-ratio" name="ratio" type="text" autocomplete="off" [(ngModel)]="ratio"
-              [placeholder]="type === 'STOCK_SPLIT' ? '1:10' : '1:1'"
-              class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono" />
+            <input
+              id="reg-ratio"
+              name="ratio"
+              type="text"
+              autocomplete="off"
+              [(ngModel)]="ratio"
+              [placeholder]="type === 'STOCK_SPLIT' ? '10:1' : '1:1'"
+              class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono"
+            />
             <p class="text-2xs text-text-muted mt-1">{{ ratioHelpText }}</p>
           </div>
 
           @if (type === 'BUYBACK' || type === 'RIGHTS_ISSUANCE') {
             <div>
-              <label for="reg-action-price" class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5">
+              <label
+                for="reg-action-price"
+                class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+              >
                 {{ type === 'BUYBACK' ? 'Buyback price' : 'Issue price' }} (₹)
               </label>
-              <input id="reg-action-price" name="actionPrice" type="text" inputmode="decimal" autocomplete="off" [(ngModel)]="actionPrice" placeholder="450.00"
-                class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono" />
-              <p class="text-2xs text-text-muted mt-1">Price per share, if announced.</p>
+              <input
+                id="reg-action-price"
+                name="actionPrice"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                [(ngModel)]="actionPrice"
+                placeholder="450.00"
+                class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono"
+              />
+              <p class="text-2xs text-text-muted mt-1">
+                Price per share, if announced.
+              </p>
             </div>
           }
         </div>
@@ -207,23 +415,51 @@
 
     <!-- Name / symbol change -->
     @if (type === 'NAME_OR_SYMBOL_CHANGE') {
-      <div class="bg-surface/50 border border-border rounded-xl p-4 space-y-3 animate-fade-in">
+      <div
+        class="bg-surface/50 border border-border rounded-xl p-4 space-y-3 animate-fade-in"
+      >
         <h5 class="text-xs font-semibold text-white flex items-center gap-1.5">
-          <lucide-icon name="arrow-right" class="w-3.5 h-3.5 text-warning"></lucide-icon>
+          <lucide-icon
+            name="arrow-right"
+            class="w-3.5 h-3.5 text-warning"
+          ></lucide-icon>
           Renamed to
         </h5>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label for="reg-to-stock-code" class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5">
-              New stock code <span class="text-danger">*</span>
+            <label
+              for="reg-to-stock-code"
+              class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+            >
+              New stock code
+              <span class="text-danger">*</span>
             </label>
-            <input id="reg-to-stock-code" name="toStockCode" type="text" autocomplete="off" [(ngModel)]="toStockCode" placeholder="TMPV"
-              class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono uppercase" />
+            <input
+              id="reg-to-stock-code"
+              name="toStockCode"
+              type="text"
+              autocomplete="off"
+              [(ngModel)]="toStockCode"
+              placeholder="TMPV"
+              class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono uppercase"
+            />
           </div>
           <div>
-            <label for="reg-to-stock-name" class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5">New stock name</label>
-            <input id="reg-to-stock-name" name="toStockName" type="text" autocomplete="off" [(ngModel)]="toStockName" placeholder="Same as current if blank"
-              class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none" />
+            <label
+              for="reg-to-stock-name"
+              class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+            >
+              New stock name
+            </label>
+            <input
+              id="reg-to-stock-name"
+              name="toStockName"
+              type="text"
+              autocomplete="off"
+              [(ngModel)]="toStockName"
+              placeholder="Same as current if blank"
+              class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none"
+            />
           </div>
         </div>
       </div>
@@ -231,64 +467,142 @@
 
     <!-- Dividend -->
     @if (type === 'DIVIDEND') {
-      <div class="bg-surface/50 border border-border rounded-xl p-4 animate-fade-in">
+      <div
+        class="bg-surface/50 border border-border rounded-xl p-4 animate-fade-in"
+      >
         <div class="md:w-1/2">
-          <label for="reg-dividend-amount" class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5">
-            Dividend per share (₹) <span class="text-danger">*</span>
+          <label
+            for="reg-dividend-amount"
+            class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+          >
+            Dividend per share (₹)
+            <span class="text-danger">*</span>
           </label>
-          <input id="reg-dividend-amount" name="dividendAmount" type="number" [(ngModel)]="dividendAmount" placeholder="8.50" min="0" step="0.01"
-            class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono" />
-          <p class="text-2xs text-text-muted mt-1">Paid on every share held on the record date.</p>
+          <input
+            id="reg-dividend-amount"
+            name="dividendAmount"
+            type="number"
+            [(ngModel)]="dividendAmount"
+            placeholder="8.50"
+            min="0"
+            step="0.01"
+            class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono"
+          />
+          <p class="text-2xs text-text-muted mt-1">
+            Paid on every share held on the record date.
+          </p>
         </div>
       </div>
     }
 
     <!-- Demerger -->
     @if (type === 'DEMERGER') {
-      <div class="bg-surface/50 border border-border rounded-xl p-4 space-y-4 animate-fade-in">
+      <div
+        class="bg-surface/50 border border-border rounded-xl p-4 space-y-4 animate-fade-in"
+      >
         <h5 class="text-xs font-semibold text-white flex items-center gap-1.5">
-          <lucide-icon name="git-branch" class="w-3.5 h-3.5 text-purple"></lucide-icon>
+          <lucide-icon
+            name="git-branch"
+            class="w-3.5 h-3.5 text-purple"
+          ></lucide-icon>
           Demerger terms
         </h5>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label for="reg-demerger-ratio" class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5">
-              Share ratio <span class="text-danger">*</span>
+            <label
+              for="reg-demerger-ratio"
+              class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+            >
+              Share ratio
+              <span class="text-danger">*</span>
             </label>
-            <input id="reg-demerger-ratio" name="demergerRatio" type="text" autocomplete="off" [(ngModel)]="demergerRatio" placeholder="1:1"
-              class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono" />
-            <p class="text-2xs text-text-muted mt-1">New company shares for each parent share held.</p>
+            <input
+              id="reg-demerger-ratio"
+              name="demergerRatio"
+              type="text"
+              autocomplete="off"
+              [(ngModel)]="demergerRatio"
+              placeholder="1:1"
+              class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono"
+            />
+            <p class="text-2xs text-text-muted mt-1">
+              New company shares for each parent share held.
+            </p>
           </div>
 
           <div>
-            <label for="reg-demerger-price-ratio" class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5">
-              Cost split <span class="text-danger">*</span>
+            <label
+              for="reg-demerger-price-ratio"
+              class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+            >
+              Cost split
+              <span class="text-danger">*</span>
             </label>
-            <input id="reg-demerger-price-ratio" name="demergerPriceRatio" type="text" autocomplete="off" [(ngModel)]="demergerPriceRatio" placeholder="90:10"
-              class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono" />
-            <p class="text-2xs text-text-muted mt-1">How the original cost divides between parent and new company.</p>
+            <input
+              id="reg-demerger-price-ratio"
+              name="demergerPriceRatio"
+              type="text"
+              autocomplete="off"
+              [(ngModel)]="demergerPriceRatio"
+              placeholder="90:10"
+              class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono"
+            />
+            <p class="text-2xs text-text-muted mt-1">
+              How the original cost divides between parent and new company.
+            </p>
           </div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label for="reg-main-stock-code" class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5">Parent stock code</label>
-            <input id="reg-main-stock-code" name="mainStockCode" type="text" autocomplete="off" [(ngModel)]="mainStockCode" placeholder="Same as stock code"
-              class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono uppercase" />
+            <label
+              for="reg-main-stock-code"
+              class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+            >
+              Parent stock code
+            </label>
+            <input
+              id="reg-main-stock-code"
+              name="mainStockCode"
+              type="text"
+              autocomplete="off"
+              [(ngModel)]="mainStockCode"
+              placeholder="Same as stock code"
+              class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono uppercase"
+            />
           </div>
           <div>
-            <label for="reg-main-stock-name" class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5">Parent stock name</label>
-            <input id="reg-main-stock-name" name="mainStockName" type="text" autocomplete="off" [(ngModel)]="mainStockName" placeholder="Same as stock name"
-              class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none" />
+            <label
+              for="reg-main-stock-name"
+              class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+            >
+              Parent stock name
+            </label>
+            <input
+              id="reg-main-stock-name"
+              name="mainStockName"
+              type="text"
+              autocomplete="off"
+              [(ngModel)]="mainStockName"
+              placeholder="Same as stock name"
+              class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none"
+            />
           </div>
         </div>
 
         <div class="border-t border-border pt-4 space-y-3">
           <div class="flex items-center justify-between gap-3">
             <div>
-              <p class="text-2xs font-semibold text-text-secondary uppercase tracking-wider">Resulting company <span class="text-danger">*</span></p>
-              <p class="text-2xs text-text-muted mt-0.5">One new company per demerger.</p>
+              <p
+                class="text-2xs font-semibold text-text-secondary uppercase tracking-wider"
+              >
+                Resulting company
+                <span class="text-danger">*</span>
+              </p>
+              <p class="text-2xs text-text-muted mt-0.5">
+                One new company per demerger.
+              </p>
             </div>
             @if (demergerStocks.length === 0) {
               <ui-button variant="ghost" size="sm" (click)="addDemergerStock()">
@@ -299,12 +613,35 @@
           </div>
 
           @for (stock of demergerStocks; track $index) {
-            <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
-              <input type="text" [name]="'childCode' + $index" autocomplete="off" [(ngModel)]="stock.stockCode" placeholder="Code, e.g. JIOFIN" aria-label="Resulting company code"
-                class="sm:w-48 px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono uppercase" />
-              <input type="text" [name]="'childName' + $index" autocomplete="off" [(ngModel)]="stock.stockName" placeholder="Name, e.g. Jio Financial Services Ltd" aria-label="Resulting company name"
-                class="flex-1 px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none" />
-              <ui-button variant="icon" size="sm" class="self-end sm:self-auto" (click)="removeDemergerStock($index)" appTooltip="Remove" ariaLabel="Remove resulting company">
+            <div
+              class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3"
+            >
+              <input
+                type="text"
+                [name]="'childCode' + $index"
+                autocomplete="off"
+                [(ngModel)]="stock.stockCode"
+                placeholder="Code, e.g. JIOFIN"
+                aria-label="Resulting company code"
+                class="sm:w-48 px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono uppercase"
+              />
+              <input
+                type="text"
+                [name]="'childName' + $index"
+                autocomplete="off"
+                [(ngModel)]="stock.stockName"
+                placeholder="Name, e.g. Jio Financial Services Ltd"
+                aria-label="Resulting company name"
+                class="flex-1 px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none"
+              />
+              <ui-button
+                variant="icon"
+                size="sm"
+                class="self-end sm:self-auto"
+                (click)="removeDemergerStock($index)"
+                appTooltip="Remove"
+                ariaLabel="Remove resulting company"
+              >
                 <lucide-icon name="trash" class="w-3.5 h-3.5"></lucide-icon>
               </ui-button>
             </div>
@@ -315,20 +652,44 @@
 
     <!-- Notes -->
     <div>
-      <label for="reg-description" class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5">Notes</label>
-      <textarea id="reg-description" name="description" rows="2" [(ngModel)]="description"
+      <label
+        for="reg-description"
+        class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+      >
+        Notes
+      </label>
+      <textarea
+        id="reg-description"
+        name="description"
+        rows="2"
+        [(ngModel)]="description"
         placeholder="Optional: link or reference to the exchange announcement"
-        class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none resize-none"></textarea>
+        class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none resize-none"
+      ></textarea>
     </div>
 
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-border">
-      <span class="text-xs text-text-muted">Applied to holdings when its quarter is processed.</span>
+    <div
+      class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-border"
+    >
+      <span class="text-xs text-text-muted">
+        Applied to holdings when its quarter is processed.
+      </span>
       <div class="flex items-center gap-2 self-end sm:self-auto">
-        <ui-button variant="secondary" size="sm" (click)="resetForm()" [disabled]="isLoading">
+        <ui-button
+          variant="secondary"
+          size="sm"
+          (click)="resetForm()"
+          [disabled]="isLoading"
+        >
           <lucide-icon name="rotate-ccw" class="w-3.5 h-3.5"></lucide-icon>
           Clear
         </ui-button>
-        <ui-button type="submit" variant="primary" size="sm" [loading]="isLoading">
+        <ui-button
+          type="submit"
+          variant="primary"
+          size="sm"
+          [loading]="isLoading"
+        >
           @if (!isLoading) {
             <lucide-icon name="check" class="w-3.5 h-3.5"></lucide-icon>
           }

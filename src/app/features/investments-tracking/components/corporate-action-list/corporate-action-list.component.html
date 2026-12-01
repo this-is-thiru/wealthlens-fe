@@ -43,17 +43,19 @@
         }
       </div>
 
-      <div
-        class="mt-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-      >
-        <span class="text-xs text-text-muted">
-          Missing an event for one of your stocks?
-        </span>
-        <ui-button variant="primary" size="sm" (click)="onAddActionClick()">
-          <lucide-icon name="plus" class="w-3.5 h-3.5"></lucide-icon>
-          Add action
-        </ui-button>
-      </div>
+      @if (authService.isSuperUserRole()) {
+        <div
+          class="mt-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+        >
+          <span class="text-xs text-text-muted">
+            Missing an event for one of your stocks?
+          </span>
+          <ui-button variant="primary" size="sm" (click)="onAddActionClick()">
+            <lucide-icon name="plus" class="w-3.5 h-3.5"></lucide-icon>
+            Add action
+          </ui-button>
+        </div>
+      }
     </div>
 
     <!-- Execution rules -->
@@ -227,22 +229,22 @@
       >
         <ng-template pTemplate="header">
           <tr>
-            <th pSortableColumn="stockName">
+            <th scope="col" pSortableColumn="stockName">
               <div class="flex items-center gap-1 whitespace-nowrap">
                 Stock
                 <p-sortIcon field="stockName"></p-sortIcon>
               </div>
             </th>
-            <th pSortableColumn="type">
+            <th scope="col" pSortableColumn="type">
               <div class="flex items-center gap-1 whitespace-nowrap">
                 Type
                 <p-sortIcon field="type"></p-sortIcon>
               </div>
             </th>
-            <th>
+            <th scope="col">
               <div class="flex items-center whitespace-nowrap">Terms</div>
             </th>
-            <th pSortableColumn="priority" class="text-center">
+            <th scope="col" pSortableColumn="priority" class="text-center">
               <div
                 class="flex items-center justify-center gap-1 whitespace-nowrap"
               >
@@ -250,19 +252,19 @@
                 <p-sortIcon field="priority"></p-sortIcon>
               </div>
             </th>
-            <th pSortableColumn="exDate">
+            <th scope="col" pSortableColumn="exDate">
               <div class="flex items-center gap-1 whitespace-nowrap">
                 Ex-date
                 <p-sortIcon field="exDate"></p-sortIcon>
               </div>
             </th>
-            <th pSortableColumn="recordDate">
+            <th scope="col" pSortableColumn="recordDate">
               <div class="flex items-center gap-1 whitespace-nowrap">
                 Record date
                 <p-sortIcon field="recordDate"></p-sortIcon>
               </div>
             </th>
-            <th class="text-right">
+            <th scope="col" class="text-right">
               <div class="flex items-center justify-end whitespace-nowrap">
                 Actions
               </div>
@@ -303,9 +305,16 @@
                     {{ action.toStockCode || '—' }}
                   </span>
                 </span>
-              } @else if (action.type === 'DIVIDEND' && action.dividendAmount) {
+              } @else if (
+                action.type === 'DIVIDEND' &&
+                (action.actionPrice || action.dividendAmount)
+              ) {
                 <span class="font-mono text-success tabular-nums">
-                  ₹{{ action.dividendAmount | number: '1.2-2' }} / share
+                  ₹{{
+                    action.actionPrice || action.dividendAmount
+                      | number: '1.2-2'
+                  }}
+                  / share
                 </span>
               } @else if (
                 action.type === 'DEMERGER' &&
@@ -456,19 +465,21 @@
                   title="No corporate actions yet"
                   message="Register bonuses, splits, demergers and symbol changes so your holdings stay accurate."
                 >
-                  <div class="mt-3">
-                    <ui-button
-                      variant="primary"
-                      size="sm"
-                      (click)="onAddActionClick()"
-                    >
-                      <lucide-icon
-                        name="plus"
-                        class="w-3.5 h-3.5"
-                      ></lucide-icon>
-                      Add action
-                    </ui-button>
-                  </div>
+                  @if (authService.isSuperUserRole()) {
+                    <div class="mt-3">
+                      <ui-button
+                        variant="primary"
+                        size="sm"
+                        (click)="onAddActionClick()"
+                      >
+                        <lucide-icon
+                          name="plus"
+                          class="w-3.5 h-3.5"
+                        ></lucide-icon>
+                        Add action
+                      </ui-button>
+                    </div>
+                  }
                 </ui-empty-state>
               }
             </td>

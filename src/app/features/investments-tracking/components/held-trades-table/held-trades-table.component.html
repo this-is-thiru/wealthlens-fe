@@ -1,0 +1,283 @@
+<div class="space-y-4">
+  <!-- Header toolbar -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="space-y-1">
+      <div class="flex items-center gap-2">
+        <lucide-icon
+          name="alert-triangle"
+          class="h-4 w-4 text-warning"
+        ></lucide-icon>
+        <h3 class="text-sm font-semibold text-white uppercase tracking-wider">
+          Held Trades ({{ totalElements }} open)
+        </h3>
+      </div>
+      <p class="text-xs text-text-secondary">
+        Trades resembling an earlier entry wait for your answer in execution
+        order.
+        <span class="text-white font-medium">WAITING</span>
+        rows release automatically once the
+        <span class="text-white font-medium">HELD</span>
+        row ahead of them is answered.
+      </p>
+    </div>
+
+    <ui-button
+      variant="secondary"
+      size="sm"
+      [loading]="loading"
+      [disabled]="loading || !!answeringId"
+      (click)="refresh()"
+    >
+      <lucide-icon name="rotate-cw" class="h-3.5 w-3.5"></lucide-icon>
+      Refresh
+    </ui-button>
+  </div>
+
+  <!-- Answer outcome banner -->
+  @if (answerOutcome; as outcome) {
+    <ui-alert
+      [tone]="outcome.tone"
+      [title]="outcome.title"
+      [dismissible]="true"
+      (dismissed)="dismissOutcome()"
+    >
+      {{ outcome.message }}
+    </ui-alert>
+  }
+
+  <!-- Load error banner -->
+  @if (loadError) {
+    <ui-alert tone="danger" title="Could not load held trades">
+      <div
+        class="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      >
+        <span>{{ loadError }}</span>
+        <ui-button variant="secondary" size="sm" (click)="refresh()">
+          Retry
+        </ui-button>
+      </div>
+    </ui-alert>
+  }
+
+  <!-- Loading state -->
+  @if (loading && heldTrades.length === 0) {
+    <div
+      class="flex items-center justify-center gap-2.5 py-12 bg-surface-alt border border-divider rounded-xl text-sm text-text-secondary"
+    >
+      <div
+        class="animate-spin rounded-full h-4 w-4 border-2 border-t-transparent border-accent"
+      ></div>
+      <span>Loading held trades...</span>
+    </div>
+  } @else if (!loadError && heldTrades.length === 0) {
+    <div
+      class="bg-surface-alt border border-divider rounded-xl py-10 px-4 text-center"
+    >
+      <ui-empty-state
+        icon="check-circle-2"
+        title="No held trades"
+        description="All imported and uploaded trades are clear. New uploads and broker imports are unblocked."
+      />
+    </div>
+  } @else if (heldTrades.length > 0) {
+    <div class="border border-divider rounded-xl bg-background overflow-hidden">
+      <div class="overflow-x-auto">
+        <p-table
+          [value]="heldTrades"
+          [tableStyle]="{ 'min-width': '64rem' }"
+          responsiveLayout="scroll"
+          styleClass="p-datatable-sm w-full"
+        >
+          <ng-template pTemplate="header">
+            <tr>
+              <th
+                scope="col"
+                class="px-4 py-3 bg-surface text-left text-xs font-semibold uppercase tracking-wider text-text-secondary border-b border-border"
+              >
+                Instrument & Reason
+              </th>
+              <th
+                scope="col"
+                class="px-4 py-3 bg-surface text-left text-xs font-semibold uppercase tracking-wider text-text-secondary border-b border-border"
+              >
+                Side
+              </th>
+              <th
+                scope="col"
+                class="px-4 py-3 bg-surface text-left text-xs font-semibold uppercase tracking-wider text-text-secondary border-b border-border"
+              >
+                Date
+              </th>
+              <th
+                scope="col"
+                class="px-4 py-3 bg-surface text-right text-xs font-semibold uppercase tracking-wider text-text-secondary border-b border-border"
+              >
+                Qty
+              </th>
+              <th
+                scope="col"
+                class="px-4 py-3 bg-surface text-right text-xs font-semibold uppercase tracking-wider text-text-secondary border-b border-border"
+              >
+                Price
+              </th>
+              <th
+                scope="col"
+                class="px-4 py-3 bg-surface text-left text-xs font-semibold uppercase tracking-wider text-text-secondary border-b border-border"
+              >
+                Broker / Holder
+              </th>
+              <th
+                scope="col"
+                class="px-4 py-3 bg-surface text-left text-xs font-semibold uppercase tracking-wider text-text-secondary border-b border-border"
+              >
+                Status
+              </th>
+              <th
+                scope="col"
+                class="px-4 py-3 bg-surface text-right text-xs font-semibold uppercase tracking-wider text-text-secondary border-b border-border"
+              >
+                Action
+              </th>
+            </tr>
+          </ng-template>
+          <ng-template pTemplate="body" let-trade>
+            <tr class="hover:bg-surface-input/40 transition-colors">
+              <td
+                class="px-4 py-3 border-b border-surface-hover align-top max-w-sm"
+              >
+                <div class="text-sm font-semibold text-white">
+                  {{ trade.stockCode }}
+                  @if (trade.stockName) {
+                    <span class="font-normal text-text-secondary">
+                      · {{ trade.stockName }}
+                    </span>
+                  }
+                </div>
+                <div class="text-xs text-text-muted mt-0.5">
+                  {{ sourceLabel(trade.source) }}
+                  @if (trade.fileName) {
+                    <span>· {{ trade.fileName }}</span>
+                  }
+                  @if (trade.fileRow) {
+                    <span>(row {{ trade.fileRow }})</span>
+                  }
+                </div>
+                @if (trade.reason) {
+                  <p
+                    class="text-xs text-text-secondary mt-1 whitespace-normal break-words"
+                  >
+                    {{ trade.reason }}
+                  </p>
+                }
+              </td>
+              <td
+                class="px-4 py-3 border-b border-surface-hover align-top whitespace-nowrap"
+              >
+                <ui-badge
+                  [tone]="
+                    trade.transactionType === 'BUY' ? 'success' : 'danger'
+                  "
+                >
+                  {{ trade.transactionType }}
+                </ui-badge>
+              </td>
+              <td
+                class="px-4 py-3 border-b border-surface-hover align-top whitespace-nowrap text-xs text-text-muted tabular-nums"
+              >
+                {{ trade.transactionDate }}
+              </td>
+              <td
+                class="px-4 py-3 border-b border-surface-hover align-top whitespace-nowrap text-right text-sm text-text-primary tabular-nums"
+              >
+                {{ trade.quantity | number: '1.0-4' }}
+              </td>
+              <td
+                class="px-4 py-3 border-b border-surface-hover align-top whitespace-nowrap text-right text-sm text-text-primary tabular-nums"
+              >
+                ₹{{ trade.price | number: '1.2-2' }}
+              </td>
+              <td
+                class="px-4 py-3 border-b border-surface-hover align-top whitespace-nowrap text-xs text-text-secondary"
+              >
+                <div class="text-text-primary font-medium">
+                  {{ trade.brokerName }}
+                </div>
+                @if (trade.accountHolder) {
+                  <div class="text-text-muted">{{ trade.accountHolder }}</div>
+                }
+              </td>
+              <td
+                class="px-4 py-3 border-b border-surface-hover align-top whitespace-nowrap"
+              >
+                <ui-badge
+                  [tone]="trade.status === 'HELD' ? 'warning' : 'neutral'"
+                >
+                  {{ trade.status }}
+                </ui-badge>
+              </td>
+              <td
+                class="px-4 py-3 border-b border-surface-hover align-top whitespace-nowrap text-right"
+              >
+                @if (trade.status === 'HELD') {
+                  <div class="inline-flex flex-wrap justify-end gap-2">
+                    <ui-button
+                      variant="secondary"
+                      size="sm"
+                      [loading]="answeringId === trade.id"
+                      [disabled]="!!answeringId"
+                      (click)="answerTrade(trade, 'SAME_TRADE')"
+                    >
+                      Same Trade
+                    </ui-button>
+                    <ui-button
+                      variant="primary"
+                      size="sm"
+                      [loading]="answeringId === trade.id"
+                      [disabled]="!!answeringId"
+                      (click)="answerTrade(trade, 'DIFFERENT_TRADE')"
+                    >
+                      Different Trade
+                    </ui-button>
+                  </div>
+                } @else {
+                  <span class="text-xs text-text-muted italic">
+                    Waiting behind earlier row
+                  </span>
+                }
+              </td>
+            </tr>
+          </ng-template>
+        </p-table>
+      </div>
+
+      <!-- Server pagination footer -->
+      @if (totalPages > 1) {
+        <div
+          class="px-4 py-3 bg-surface border-t border-divider flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-text-secondary"
+        >
+          <span>
+            Page {{ page + 1 }} of {{ totalPages }} ({{ totalElements }} open)
+          </span>
+          <div class="flex items-center gap-2">
+            <ui-button
+              variant="secondary"
+              size="sm"
+              [disabled]="loading || page <= 0"
+              (click)="loadPage(page - 1)"
+            >
+              Previous
+            </ui-button>
+            <ui-button
+              variant="secondary"
+              size="sm"
+              [disabled]="loading || page + 1 >= totalPages"
+              (click)="loadPage(page + 1)"
+            >
+              Next
+            </ui-button>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</div>

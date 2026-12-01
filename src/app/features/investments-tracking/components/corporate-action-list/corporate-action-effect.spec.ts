@@ -10,13 +10,21 @@ describe('corporate action effect', () => {
   });
 
   it('doubles shares and halves cost for a 1:1 bonus', () => {
-    const e = describeEffect({ type: 'BONUS', stockCode: 'INFY', ratio: '1:1' })!;
+    const e = describeEffect({
+      type: 'BONUS',
+      stockCode: 'INFY',
+      ratio: '1:1',
+    })!;
     expect(e.after[0].shares).toBe(200);
     expect(e.after[0].costPerShare).toBe(50);
   });
 
-  it('multiplies shares by ten for a 1:10 split', () => {
-    const e = describeEffect({ type: 'STOCK_SPLIT', stockCode: 'X', ratio: '1:10' })!;
+  it('multiplies shares by ten for a 10:1 (new:old) split (C2)', () => {
+    const e = describeEffect({
+      type: 'STOCK_SPLIT',
+      stockCode: 'X',
+      ratio: '10:1',
+    })!;
     expect(e.after[0].shares).toBe(1000);
     expect(e.after[0].costPerShare).toBe(10);
   });
@@ -39,14 +47,22 @@ describe('corporate action effect', () => {
     expect(child.costPerShare).toBe(10);
   });
 
-  it('adds cash for a dividend without touching shares', () => {
-    const e = describeEffect({ type: 'DIVIDEND', stockCode: 'ITC', dividendAmount: 8.5 })!;
+  it('adds cash for a dividend using actionPrice without touching shares (C1)', () => {
+    const e = describeEffect({
+      type: 'DIVIDEND',
+      stockCode: 'ITC',
+      actionPrice: '8.5',
+    })!;
     expect(e.after[0].shares).toBe(100);
     expect(e.after[0].caption).toContain('850');
   });
 
   it('carries the holding over on a symbol change', () => {
-    const e = describeEffect({ type: 'NAME_OR_SYMBOL_CHANGE', stockCode: 'OLD', toStockCode: 'NEW' })!;
+    const e = describeEffect({
+      type: 'NAME_OR_SYMBOL_CHANGE',
+      stockCode: 'OLD',
+      toStockCode: 'NEW',
+    })!;
     expect(e.after[0].label).toBe('NEW');
     expect(e.after[0].shares).toBe(100);
   });
