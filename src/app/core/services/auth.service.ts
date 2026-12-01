@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
 import { EMPTY, Observable, throwError } from 'rxjs';
 import { catchError, finalize, map, shareReplay, tap } from 'rxjs/operators';
 import { HttpClient } from '@angular/common/http';
@@ -26,7 +26,7 @@ export type RefreshTokenTransport = 'session-storage' | 'cookie';
 @Injectable({
   providedIn: 'root',
 })
-export class AuthService {
+export class AuthService implements OnDestroy {
   static readonly DEMO_EMAIL = 'demo@wealthlens.com';
   private static readonly PROACTIVE_REFRESH_LEAD_MS = 60_000;
 
@@ -44,6 +44,9 @@ export class AuthService {
   private logoutTimer: ReturnType<typeof setTimeout> | null = null;
   private warningTimer: ReturnType<typeof setTimeout> | null = null;
   private proactiveRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly handleStorageBound = (event: StorageEvent): void => {
+    this.handleStorageEvent(event);
+  };
 
   isLoggedIn = signal(this.isUserAuthenticated());
   userEmail = signal<string | null>(
@@ -90,6 +93,47 @@ export class AuthService {
           },
         });
       }
+    }
+
+    if (this.storageService.isBrowser()) {
+      window.addEventListener('storage', this.handleStorageBound);
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.clearLogoutTimer();
+    if (this.storageService.isBrowser()) {
+      window.removeEventListener('storage', this.handleStorageBound);
+    }
+  }
+
+  private handleStorageEvent(event: StorageEvent): void {
+    if (event.key !== StorageKey.JWT_TOKEN && event.key !== null) {
+      return;
+    }
+
+    if (!event.newValue) {
+      if (this.isLoggedIn()) {
+        this.clearLocalSession();
+        if (this.router.url !== '/home') {
+          void this.router.navigate(['/home']);
+        }
+      }
+      return;
+    }
+
+    if (this.storageService.isTokenValid(event.newValue)) {
+      const email =
+        this.storageService.getUserEmailFromToken(event.newValue) ||
+        this.storageService.getItem(StorageKey.USER_EMAIL);
+      if (email) {
+        this.userEmail.set(email);
+      }
+      this.userRoles.set(
+        this.storageService.getUserAuthoritiesFromToken(event.newValue),
+      );
+      this.isLoggedIn.set(true);
+      this.startAutoLogout(event.newValue);
     }
   }
 

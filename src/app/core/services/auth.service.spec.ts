@@ -32,7 +32,7 @@ describe('AuthService (API v1)', () => {
   const BASE = 'http://api.test';
   let service: AuthService;
   let httpMock: HttpTestingController;
-  let routerSpy: { navigate: ReturnType<typeof vi.fn> };
+  let routerSpy: { url: string; navigate: ReturnType<typeof vi.fn> };
 
   function initService(): void {
     TestBed.configureTestingModule({
@@ -56,7 +56,7 @@ describe('AuthService (API v1)', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
-    routerSpy = { navigate: vi.fn() };
+    routerSpy = { url: '/portfolio-analytics', navigate: vi.fn() };
     initService();
   });
 
@@ -227,5 +227,84 @@ describe('AuthService (API v1)', () => {
     expect(service.userEmail()).toBe('reload@example.com');
     expect(service.userRole()).toBe(UserRole.SUPER_USER);
     expect(service.isSuperUser()).toBe(true);
+  });
+
+  it('syncs cross-tab logout via storage event without firing duplicate /logout HTTP calls', () => {
+    const jwt = makeJwt('tab@example.com');
+    service.login({ email: 'tab@example.com', password: 'secret' }).subscribe();
+    httpMock.expectOne(`${BASE}/api/v1/public/auth/login`).flush({
+      access_token: jwt,
+      expires_in: 900,
+      refresh_token: 'rt-tab',
+      tokenType: 'Bearer',
+      privacy_notice: '/privacy',
+      privacy_notice_version: 'a'.repeat(64),
+    });
+    expect(service.isLoggedIn()).toBe(true);
+
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: StorageKey.JWT_TOKEN,
+        oldValue: jwt,
+        newValue: null,
+      }),
+    );
+
+    httpMock.expectNone(`${BASE}/api/v1/public/auth/logout`);
+    expect(service.isLoggedIn()).toBe(false);
+    expect(service.userEmail()).toBeNull();
+    expect(service.userRoles()).toEqual([]);
+    expect(sessionStorage.getItem(StorageKey.REFRESH_TOKEN)).toBeNull();
+    expect(routerSpy.navigate).toHaveBeenCalledWith(['/home']);
+  });
+
+  it('syncs cross-tab login when another tab writes a valid JWT to localStorage', () => {
+    expect(service.isLoggedIn()).toBe(false);
+    const otherTabJwt = makeJwt('other@example.com', 900, [
+      'FACTOR_PASSWORD',
+      'ROLE_SUPER_USER',
+    ]);
+
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: StorageKey.JWT_TOKEN,
+        oldValue: null,
+        newValue: otherTabJwt,
+      }),
+    );
+
+    expect(service.isLoggedIn()).toBe(true);
+    expect(service.userEmail()).toBe('other@example.com');
+    expect(service.userRole()).toBe(UserRole.SUPER_USER);
+  });
+
+  it('clears local session on cross-tab localStorage.clear() (key === null) and removes listener on destroy', () => {
+    const jwt = makeJwt('clear@example.com');
+    service
+      .login({ email: 'clear@example.com', password: 'secret' })
+      .subscribe();
+    httpMock.expectOne(`${BASE}/api/v1/public/auth/login`).flush({
+      access_token: jwt,
+      expires_in: 900,
+      refresh_token: 'rt-clear',
+      tokenType: 'Bearer',
+      privacy_notice: '/privacy',
+      privacy_notice_version: 'a'.repeat(64),
+    });
+
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: null, newValue: null }),
+    );
+    expect(service.isLoggedIn()).toBe(false);
+
+    service.ngOnDestroy();
+    const afterDestroyJwt = makeJwt('ignored@example.com');
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: StorageKey.JWT_TOKEN,
+        newValue: afterDestroyJwt,
+      }),
+    );
+    expect(service.isLoggedIn()).toBe(false);
   });
 });
