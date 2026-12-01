@@ -1,9 +1,21 @@
-import { Component, OnInit, Output, EventEmitter, ChangeDetectorRef, HostListener, inject } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  OnDestroy,
+  Output,
+  EventEmitter,
+  ChangeDetectorRef,
+  HostListener,
+  inject,
+} from '@angular/core';
 import { Subscription } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { CorporateActionService, describeHttpError } from '../../services/corporate-action.service';
+import {
+  CorporateActionService,
+  describeHttpError,
+} from '../../services/corporate-action.service';
 import { AuthService } from '@services/auth.service';
 import { NotificationService } from '@services/notification.service';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
@@ -15,7 +27,12 @@ import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.componen
 import { ModalComponent } from '@shared/ui/modal/modal.component';
 import { AlertComponent } from '@shared/ui/alert/alert.component';
 import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
-import { ActionEffect, EXAMPLE_COST, EXAMPLE_SHARES, describeEffect } from './corporate-action-effect';
+import {
+  ActionEffect,
+  EXAMPLE_COST,
+  EXAMPLE_SHARES,
+  describeEffect,
+} from './corporate-action-effect';
 
 export interface TimelineStep {
   label: string;
@@ -41,7 +58,7 @@ export interface TimelineStep {
   ],
   templateUrl: './corporate-action-list.component.html',
 })
-export class CorporateActionListComponent implements OnInit {
+export class CorporateActionListComponent implements OnInit, OnDestroy {
   @Output() addAction = new EventEmitter<void>();
   /** A registered action was applied to holdings from the detail modal */
   @Output() actionExecuted = new EventEmitter<void>();
@@ -51,6 +68,7 @@ export class CorporateActionListComponent implements OnInit {
   private notificationService = inject(NotificationService);
   private confirmDialog = inject(ConfirmDialogService);
   public authService = inject(AuthService);
+  private readonly subscriptions = new Subscription();
 
   actions: any[] = [];
   filteredActions: any[] = [];
@@ -93,7 +111,9 @@ export class CorporateActionListComponent implements OnInit {
     return this.actions.filter((a) => a.type === 'BONUS').length;
   }
   get splitCount(): number {
-    return this.actions.filter((a) => a.type === 'STOCK_SPLIT' || a.type === 'SPLIT').length;
+    return this.actions.filter(
+      (a) => a.type === 'STOCK_SPLIT' || a.type === 'SPLIT',
+    ).length;
   }
   get demergerCount(): number {
     return this.actions.filter((a) => a.type === 'DEMERGER').length;
@@ -102,7 +122,13 @@ export class CorporateActionListComponent implements OnInit {
     return this.actions.filter((a) => a.type === 'DIVIDEND').length;
   }
   get otherCount(): number {
-    return this.actions.length - (this.bonusCount + this.splitCount + this.demergerCount + this.dividendCount);
+    return (
+      this.actions.length -
+      (this.bonusCount +
+        this.splitCount +
+        this.demergerCount +
+        this.dividendCount)
+    );
   }
 
   get hasFilters(): boolean {
@@ -121,8 +147,16 @@ export class CorporateActionListComponent implements OnInit {
     this.loadActions();
   }
 
+  ngOnDestroy(): void {
+    this.detailRequest?.unsubscribe();
+    this.subscriptions.unsubscribe();
+  }
+
   typeLabel(type: string): string {
-    return this.typeOptions.find((o) => o.value === type)?.label ?? (type || 'Corporate action');
+    return (
+      this.typeOptions.find((o) => o.value === type)?.label ??
+      (type || 'Corporate action')
+    );
   }
 
   assetTypeLabel(assetType: string | null | undefined): string {
@@ -131,15 +165,22 @@ export class CorporateActionListComponent implements OnInit {
         return 'Mutual fund';
       case 'BOND':
         return 'Bond';
-      case 'OTHER':
-        return 'Other';
+      case 'GOLD_BOND':
+        return 'Gold bond';
+      case 'FD':
+        return 'Fixed deposit';
+      case 'INSURANCE':
+        return 'Insurance';
       default:
         return 'Equity';
     }
   }
 
   canExecuteDirectly(action: any): boolean {
-    return action?.type === 'NAME_OR_SYMBOL_CHANGE';
+    return (
+      this.authService.isSuperUserRole() &&
+      action?.type === 'NAME_OR_SYMBOL_CHANGE'
+    );
   }
 
   getBadgeTone(type: string): BadgeTone {
@@ -169,7 +210,11 @@ export class CorporateActionListComponent implements OnInit {
     const d = new Date(value);
     return isNaN(d.getTime())
       ? value
-      : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+      : d.toLocaleDateString('en-IN', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        });
   }
 
   applyFilters(): void {
@@ -180,7 +225,15 @@ export class CorporateActionListComponent implements OnInit {
         const stockCode = action.stockCode || '';
         const actionType = action.type || '';
         const toStockCode = action.toStockCode || '';
-        const haystack = (stockName + ' ' + stockCode + ' ' + actionType + ' ' + toStockCode).toLowerCase();
+        const haystack = (
+          stockName +
+          ' ' +
+          stockCode +
+          ' ' +
+          actionType +
+          ' ' +
+          toStockCode
+        ).toLowerCase();
         if (!haystack.includes(q)) return false;
       }
       if (this.filterType !== 'ALL' && action.type !== this.filterType) {
@@ -205,7 +258,7 @@ export class CorporateActionListComponent implements OnInit {
         finalize(() => {
           this.isLoading = false;
           this.cdr.markForCheck();
-        })
+        }),
       )
       .subscribe({
         next: (data) => {
@@ -213,7 +266,10 @@ export class CorporateActionListComponent implements OnInit {
           this.applyFilters();
         },
         error: (err) => {
-          this.loadError = describeHttpError(err, 'Corporate actions could not be loaded. Please try again.');
+          this.loadError = describeHttpError(
+            err,
+            'Corporate actions could not be loaded. Please try again.',
+          );
         },
       });
   }
@@ -233,7 +289,11 @@ export class CorporateActionListComponent implements OnInit {
 
     const priority = Number(this.editPriorityValue);
     if (!Number.isInteger(priority) || priority < 0 || priority > 999) {
-      this.notificationService.addNotification('Invalid priority', 'Priority must be a whole number from 0 to 999.', 'error');
+      this.notificationService.addNotification(
+        'Invalid priority',
+        'Priority must be a whole number from 0 to 999.',
+        'error',
+      );
       return;
     }
     if (priority === (action.priority ?? 0)) {
@@ -248,7 +308,7 @@ export class CorporateActionListComponent implements OnInit {
         finalize(() => {
           this.isSavingPriority = false;
           this.cdr.markForCheck();
-        })
+        }),
       )
       .subscribe({
         next: () => {
@@ -257,14 +317,17 @@ export class CorporateActionListComponent implements OnInit {
           this.notificationService.addNotification(
             'Priority updated',
             `${action.stockName || action.stockCode} will now run at priority ${priority}.`,
-            'success'
+            'success',
           );
         },
         error: (err) => {
           this.notificationService.addNotification(
             'Priority not updated',
-            describeHttpError(err, 'The priority could not be saved. Please try again.'),
-            'error'
+            describeHttpError(
+              err,
+              'The priority could not be saved. Please try again.',
+            ),
+            'error',
           );
         },
       });
@@ -286,7 +349,7 @@ export class CorporateActionListComponent implements OnInit {
         finalize(() => {
           this.isDetailLoading = false;
           this.cdr.markForCheck();
-        })
+        }),
       )
       .subscribe({
         next: (data) => {
@@ -303,7 +366,9 @@ export class CorporateActionListComponent implements OnInit {
   /** Position of the open action within the current (filtered, sorted) list */
   get selectedIndex(): number {
     const key = this.actionKey(this.selectedAction);
-    return key ? this.filteredActions.findIndex((a) => this.actionKey(a) === key) : -1;
+    return key
+      ? this.filteredActions.findIndex((a) => this.actionKey(a) === key)
+      : -1;
   }
 
   showAdjacent(step: 1 | -1): void {
@@ -334,7 +399,7 @@ export class CorporateActionListComponent implements OnInit {
     this.selectedTimeline = [
       { label: 'Ex-date', date: action.exDate },
       { label: 'Record date', date: action.recordDate },
-      { label: 'Effective', date: action.date },
+      { label: 'Allotment date', date: action.allotmentDate ?? action.date },
     ]
       .filter((s) => !!s.date)
       .map((s) => ({ ...s, reached: s.date <= today }));
@@ -346,7 +411,12 @@ export class CorporateActionListComponent implements OnInit {
   }
 
   async executeSingleAction(action: any): Promise<void> {
-    if (!action || this.isExecutingAction) return;
+    if (
+      !this.authService.isSuperUserRole() ||
+      !action ||
+      this.isExecutingAction
+    )
+      return;
     const stockDisplayName = action.stockName || action.stockCode;
     const ok = await this.confirmDialog.confirm({
       title: 'Apply corporate action?',
@@ -366,14 +436,14 @@ export class CorporateActionListComponent implements OnInit {
         finalize(() => {
           this.isExecutingAction = false;
           this.cdr.markForCheck();
-        })
+        }),
       )
       .subscribe({
         next: () => {
           this.notificationService.addNotification(
             'Corporate action applied',
             `${this.typeLabel(action.type)} applied for ${stockDisplayName}.`,
-            'success'
+            'success',
           );
           this.closeModal();
           this.actionExecuted.emit();
@@ -382,8 +452,11 @@ export class CorporateActionListComponent implements OnInit {
         error: (err) => {
           this.notificationService.addNotification(
             'Corporate action not applied',
-            describeHttpError(err, 'The action could not be applied. Please try again.'),
-            'error'
+            describeHttpError(
+              err,
+              'The action could not be applied. Please try again.',
+            ),
+            'error',
           );
         },
       });
@@ -394,7 +467,7 @@ export class CorporateActionListComponent implements OnInit {
       this.notificationService.addNotification(
         'Permission denied',
         'Only super users can delete corporate actions.',
-        'error'
+        'error',
       );
       return;
     }
@@ -419,16 +492,19 @@ export class CorporateActionListComponent implements OnInit {
         finalize(() => {
           this.deletingId = null;
           this.cdr.markForCheck();
-        })
+        }),
       )
       .subscribe({
         next: () => {
           this.notificationService.addNotification(
             'Corporate action deleted',
             `The ${this.typeLabel(action.type)} for ${stockDisplayName} was removed.`,
-            'success'
+            'success',
           );
-          if (this.showDetailModal && this.actionKey(this.selectedAction) === actionId) {
+          if (
+            this.showDetailModal &&
+            this.actionKey(this.selectedAction) === actionId
+          ) {
             this.closeModal();
           }
           this.loadActions();
@@ -436,8 +512,11 @@ export class CorporateActionListComponent implements OnInit {
         error: (err) => {
           this.notificationService.addNotification(
             'Corporate action not deleted',
-            describeHttpError(err, 'The action could not be deleted. Please try again.'),
-            'error'
+            describeHttpError(
+              err,
+              'The action could not be deleted. Please try again.',
+            ),
+            'error',
           );
         },
       });

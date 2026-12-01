@@ -45,7 +45,7 @@ describe('CorporateActionListComponent', () => {
           stockCode: 'DUMMY',
           stockName: 'Dummy stock',
           type: 'STOCK_SPLIT',
-          ratio: '1:2',
+          ratio: '2:1',
           exDate: '2024-10-27',
           recordDate: '2024-10-27',
         },
@@ -57,7 +57,7 @@ describe('CorporateActionListComponent', () => {
         stockCode: 'DUMMY',
         stockName: 'Dummy stock',
         type: 'STOCK_SPLIT',
-        ratio: '1:2',
+        ratio: '2:1',
         exDate: '2024-10-27',
         recordDate: '2024-10-27',
         description: 'Mock detail',
@@ -270,10 +270,19 @@ describe('CorporateActionListComponent', () => {
     ]);
   });
 
-  it('should clear detail state on close', () => {
+  it('should clear detail state on close and gate direct execution to SUPER_USER (C4)', () => {
     component.viewDetails(component.actions[0]);
     component.closeModal();
     expect(component.showDetailModal).toBe(false);
     expect(component.selectedEffect).toBeNull();
+
+    mockAuthService.isSuperUserRole.mockReturnValue(false);
+    expect(
+      component.canExecuteDirectly({ type: 'NAME_OR_SYMBOL_CHANGE' }),
+    ).toBe(false);
+    mockAuthService.isSuperUserRole.mockReturnValue(true);
+    expect(
+      component.canExecuteDirectly({ type: 'NAME_OR_SYMBOL_CHANGE' }),
+    ).toBe(true);
   });
 });

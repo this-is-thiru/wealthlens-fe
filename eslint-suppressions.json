@@ -68,17 +68,6 @@
       "count": 1
     }
   },
-  "src/app/features/investments-tracking/components/add-corporate-action/add-corporate-action.component.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
-    "@typescript-eslint/no-inferrable-types": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 1
-    }
-  },
   "src/app/features/investments-tracking/components/corporate-action-list/corporate-action-effect.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -94,27 +83,6 @@
       "count": 11
     },
     "@typescript-eslint/no-inferrable-types": {
-      "count": 1
-    }
-  },
-  "src/app/features/investments-tracking/components/portfolio-stocks/portfolio-stocks.component.spec.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/app/features/investments-tracking/components/portfolio-stocks/portfolio-stocks.component.ts": {
-    "@typescript-eslint/consistent-indexed-object-style": {
-      "count": 3
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
-    },
-    "no-console": {
-      "count": 2
-    }
-  },
-  "src/app/features/investments-tracking/components/temp-corporate-tabs/temp-corporate-tabs.component.ts": {
-    "@typescript-eslint/no-empty-function": {
       "count": 1
     }
   },
