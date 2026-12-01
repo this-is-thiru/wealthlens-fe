@@ -117,28 +117,46 @@ describe('SignInComponent', () => {
     );
   });
 
-  it('sets inline rateLimitMessage and shows toast on 429 Too Many Requests', () => {
-    authSpy.login.mockReturnValueOnce(
-      throwError(
-        () =>
-          new HttpErrorResponse({
-            status: 429,
-            error: { detail: 'Too many attempts; try again in 120 seconds' },
-          }),
-      ),
-    );
+  it('starts a live 429 countdown, locks submit until 0s, and clears timer on destroy', () => {
+    vi.useFakeTimers();
+    try {
+      authSpy.login.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 429,
+              error: { detail: 'Too many attempts; try again in 3 seconds' },
+            }),
+        ),
+      );
 
-    component.loginForm.setValue({
-      email: 'user@example.com',
-      password: 'wrong',
-    });
-    component.onLogin();
+      component.loginForm.setValue({
+        email: 'user@example.com',
+        password: 'wrong',
+      });
+      component.onLogin();
 
-    expect(component.rateLimitMessage).toContain('120 seconds');
-    expect(notificationSpy.addNotification).toHaveBeenCalledWith(
-      'Login Failed',
-      expect.stringContaining('120 seconds'),
-      'error',
-    );
+      expect(component.rateLimitSecondsRemaining).toBe(3);
+      expect(component.rateLimitMessage).toContain('3 seconds');
+      expect(notificationSpy.addNotification).toHaveBeenCalledWith(
+        'Login Failed',
+        expect.stringContaining('3 seconds'),
+        'error',
+      );
+
+      // Submit blocked while locked out
+      component.onLogin();
+      expect(authSpy.login).toHaveBeenCalledTimes(1);
+
+      vi.advanceTimersByTime(1000);
+      expect(component.rateLimitSecondsRemaining).toBe(2);
+
+      vi.advanceTimersByTime(2000);
+      expect(component.rateLimitSecondsRemaining).toBe(0);
+      expect(component.rateLimitMessage).toBeNull();
+    } finally {
+      component.ngOnDestroy();
+      vi.useRealTimers();
+    }
   });
 });

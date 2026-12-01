@@ -3,6 +3,7 @@
   [type]="type"
   [placeholder]="placeholder"
   [disabled]="disabled"
+  [attr.autocomplete]="autocomplete ?? null"
   [value]="value"
   (input)="handleInput($event)"
   (blur)="handleBlur()"

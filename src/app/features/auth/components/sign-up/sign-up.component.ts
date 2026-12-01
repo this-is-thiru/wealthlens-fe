@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  OnDestroy,
   OnInit,
 } from '@angular/core';
 import {
@@ -29,7 +30,9 @@ import { PrivacyNoticeModalComponent } from '../privacy-notice-modal/privacy-not
 import {
   extractErrorMessage,
   formatRateLimitMessage,
+  parseRetryAfterSeconds,
 } from '@core/utils/http-error.util';
+import { RateLimitCountdown } from '../../utils/rate-limit-countdown.util';
 
 function nonBlankValidator(control: AbstractControl): ValidationErrors | null {
   const value = control.value;
@@ -61,7 +64,7 @@ function nonBlankValidator(control: AbstractControl): ValidationErrors | null {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SignUpComponent implements OnInit {
+export class SignUpComponent implements OnInit, OnDestroy {
   registrationForm: FormGroup;
   isLoading = false;
   hideRegistrationP = true;
@@ -73,8 +76,16 @@ export class SignUpComponent implements OnInit {
   privacyNoticeError = false;
   isPrivacyModalOpen = false;
 
-  rateLimitMessage: string | null = null;
   noticeUpdatedMessage: string | null = null;
+  private readonly rateLimit: RateLimitCountdown;
+
+  get rateLimitMessage(): string | null {
+    return this.rateLimit.message;
+  }
+
+  get rateLimitSecondsRemaining(): number {
+    return this.rateLimit.secondsRemaining;
+  }
 
   constructor(
     public router: Router,
@@ -84,10 +95,15 @@ export class SignUpComponent implements OnInit {
     private notificationService: NotificationService,
   ) {
     this.registrationForm = this.initForm();
+    this.rateLimit = new RateLimitCountdown(() => this.cd.markForCheck());
   }
 
   ngOnInit(): void {
     this.loadPrivacyNotice();
+  }
+
+  ngOnDestroy(): void {
+    this.rateLimit.clear();
   }
 
   get canSubmit(): boolean {
@@ -95,7 +111,8 @@ export class SignUpComponent implements OnInit {
       this.registrationForm.valid &&
       !!this.privacyNoticeVersion &&
       !this.isLoadingPrivacyNotice &&
-      !this.isLoading
+      !this.isLoading &&
+      this.rateLimitSecondsRemaining === 0
     );
   }
 
@@ -177,6 +194,9 @@ export class SignUpComponent implements OnInit {
   }
 
   onRegistration(): void {
+    if (this.rateLimitSecondsRemaining > 0) {
+      return;
+    }
     if (this.registrationForm.invalid || !this.privacyNoticeVersion) {
       Object.values(this.registrationForm.controls).forEach((ctrl) =>
         ctrl.markAsTouched(),
@@ -185,7 +205,8 @@ export class SignUpComponent implements OnInit {
     }
 
     this.isLoading = true;
-    this.rateLimitMessage = null;
+    this.rateLimit.clear();
+    this.rateLimit.message = null;
     this.noticeUpdatedMessage = null;
     this.cd.markForCheck();
 
@@ -227,7 +248,11 @@ export class SignUpComponent implements OnInit {
 
           if (err?.status === 429) {
             message = formatRateLimitMessage(err);
-            this.rateLimitMessage = message;
+            this.rateLimit.message = message;
+            const retryAfter = parseRetryAfterSeconds(err);
+            if (retryAfter && retryAfter > 0) {
+              this.rateLimit.start(retryAfter);
+            }
           } else if (
             err?.status === 400 &&
             (lowerDetail.includes('privacy notice') ||

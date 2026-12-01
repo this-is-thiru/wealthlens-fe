@@ -103,27 +103,36 @@ export function extractErrorMessage(err: unknown, fallback: string): string {
 }
 
 /**
- * Parses the HTTP `Retry-After` response header (either integer seconds or HTTP-date)
- * into a positive number of seconds remaining, or `null` if absent/unparseable.
+ * Parses the HTTP `Retry-After` response header (either integer seconds or HTTP-date),
+ * falling back to parsing seconds from RFC 9457 `ProblemDetail.detail` (e.g.
+ * `"Too many attempts; try again in 45 seconds"`) when CORS does not expose `Retry-After`.
  */
 export function parseRetryAfterSeconds(err: unknown): number | null {
-  if (!(err instanceof HttpErrorResponse) || !err.headers) {
-    return null;
+  if (err instanceof HttpErrorResponse && err.headers) {
+    const header = err.headers.get('Retry-After');
+    if (header) {
+      const trimmed = header.trim();
+      if (/^\d+$/.test(trimmed)) {
+        const seconds = Number.parseInt(trimmed, 10);
+        if (Number.isFinite(seconds) && seconds > 0) return seconds;
+      } else {
+        const targetMs = Date.parse(trimmed);
+        if (!Number.isNaN(targetMs)) {
+          const diffSeconds = Math.ceil((targetMs - Date.now()) / 1000);
+          if (diffSeconds > 0) return diffSeconds;
+        }
+      }
+    }
   }
 
-  const header = err.headers.get('Retry-After');
-  if (!header) return null;
-
-  const trimmed = header.trim();
-  if (/^\d+$/.test(trimmed)) {
-    const seconds = Number.parseInt(trimmed, 10);
-    return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
-  }
-
-  const targetMs = Date.parse(trimmed);
-  if (!Number.isNaN(targetMs)) {
-    const diffSeconds = Math.ceil((targetMs - Date.now()) / 1000);
-    return diffSeconds > 0 ? diffSeconds : null;
+  const problem = parseProblemDetail(err);
+  const detail = problem?.detail?.trim();
+  if (detail) {
+    const match = /\b(\d+)\s+seconds?\b/i.exec(detail);
+    if (match) {
+      const seconds = Number.parseInt(match[1], 10);
+      if (Number.isFinite(seconds) && seconds > 0) return seconds;
+    }
   }
 
   return null;

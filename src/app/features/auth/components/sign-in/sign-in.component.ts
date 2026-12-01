@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  OnDestroy,
 } from '@angular/core';
 import {
   AbstractControl,
@@ -27,7 +28,9 @@ import { AlertComponent } from '@shared/ui/alert/alert.component';
 import {
   extractErrorMessage,
   formatRateLimitMessage,
+  parseRetryAfterSeconds,
 } from '@core/utils/http-error.util';
+import { RateLimitCountdown } from '../../utils/rate-limit-countdown.util';
 
 function nonBlankValidator(control: AbstractControl): ValidationErrors | null {
   const value = control.value;
@@ -59,11 +62,19 @@ function nonBlankValidator(control: AbstractControl): ValidationErrors | null {
   styleUrls: ['./sign-in.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SignInComponent {
+export class SignInComponent implements OnDestroy {
   loginForm: FormGroup;
   isLoading = false;
   hideLoginP = true;
-  rateLimitMessage: string | null = null;
+  private readonly rateLimit: RateLimitCountdown;
+
+  get rateLimitMessage(): string | null {
+    return this.rateLimit.message;
+  }
+
+  get rateLimitSecondsRemaining(): number {
+    return this.rateLimit.secondsRemaining;
+  }
 
   constructor(
     public router: Router,
@@ -73,6 +84,7 @@ export class SignInComponent {
     private notificationService: NotificationService,
   ) {
     this.loginForm = this.initLoginForm();
+    this.rateLimit = new RateLimitCountdown(() => this.cd.markForCheck());
   }
 
   private initLoginForm(): FormGroup {
@@ -85,7 +97,14 @@ export class SignInComponent {
     });
   }
 
+  ngOnDestroy(): void {
+    this.rateLimit.clear();
+  }
+
   onLogin(): void {
+    if (this.rateLimitSecondsRemaining > 0) {
+      return;
+    }
     if (this.loginForm.invalid) {
       Object.values(this.loginForm.controls).forEach((ctrl) =>
         ctrl.markAsTouched(),
@@ -93,7 +112,8 @@ export class SignInComponent {
       return;
     }
     this.isLoading = true;
-    this.rateLimitMessage = null;
+    this.rateLimit.clear();
+    this.rateLimit.message = null;
     this.cd.markForCheck();
 
     const rawEmail = String(this.loginForm.get('email')?.value ?? '');
@@ -132,7 +152,11 @@ export class SignInComponent {
           let message = 'Something went wrong. Please try again later.';
           if (err?.status === 429) {
             message = formatRateLimitMessage(err);
-            this.rateLimitMessage = message;
+            this.rateLimit.message = message;
+            const retryAfter = parseRetryAfterSeconds(err);
+            if (retryAfter && retryAfter > 0) {
+              this.rateLimit.start(retryAfter);
+            }
           } else if (err?.status === 401) {
             message = extractErrorMessage(
               err,

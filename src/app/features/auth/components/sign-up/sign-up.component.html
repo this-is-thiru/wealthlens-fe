@@ -37,6 +37,7 @@
       <ui-input
         id="register-email"
         type="email"
+        autocomplete="email"
         formControlName="email"
         placeholder="Enter your email"
         [error]="
@@ -74,6 +75,7 @@
         <ui-input
           id="register-password"
           [type]="hideRegistrationP ? 'password' : 'text'"
+          autocomplete="new-password"
           formControlName="password"
           placeholder="Create a password"
           [error]="
@@ -135,6 +137,7 @@
         <ui-input
           id="register-confirm-password"
           [type]="hideRegistrationCP ? 'password' : 'text'"
+          autocomplete="new-password"
           formControlName="confirmPassword"
           placeholder="Re-enter Password"
           [error]="
@@ -238,7 +241,11 @@
       [disabled]="!canSubmit"
       [loading]="isLoading"
     >
-      Sign up
+      @if (rateLimitSecondsRemaining > 0) {
+        Try again in {{ rateLimitSecondsRemaining }}s
+      } @else {
+        Sign up
+      }
     </ui-button>
 
     <!-- Switch to Sign In Link -->
