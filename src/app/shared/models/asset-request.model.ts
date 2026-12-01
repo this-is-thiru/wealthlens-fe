@@ -117,10 +117,67 @@ export interface BrokerImportStartRequest {
   startsOn: string;
 }
 
-/** Minimal summary item returned in `PagedResponse` by `GET /api/v1/me/portfolio/held-trades`. */
-export interface HeldTradeSummary {
+export type HeldTradeStatus = 'HELD' | 'WAITING' | 'SAME_TRADE';
+
+export type HeldTradeSource = 'BROKER_IMPORT' | 'BY_HAND';
+
+export type HeldTradeAnswer = 'SAME_TRADE' | 'DIFFERENT_TRADE';
+
+/** Held trade item returned in `PagedResponse` by `GET /api/v1/me/portfolio/held-trades`. */
+export interface HeldTradeResponse {
   id: string;
-  status?: string;
-  stockCode?: string;
-  brokerName?: string;
+  status: HeldTradeStatus;
+  source: HeldTradeSource;
+  reason: string;
+  resemblesId?: string | null;
+  fileName?: string | null;
+  fileRow?: number | null;
+  stockCode: string;
+  stockName?: string | null;
+  brokerName: BrokerName | string;
+  accountHolder?: string | null;
+  transactionType: TransactionType | string;
+  /** `yyyy-MM-dd` */
+  transactionDate: string;
+  quantity: number;
+  price: number;
+}
+
+/** Alias kept for backwards compatibility with existing imports. */
+export type HeldTradeSummary = Pick<
+  HeldTradeResponse,
+  'id' | 'status' | 'stockCode' | 'brokerName'
+>;
+
+/** Request body for `POST /api/v1/me/portfolio/held-trades/{id}/answers`. */
+export interface HeldTradeAnswerRequest {
+  answer: HeldTradeAnswer;
+}
+
+/** Typed holding item returned by `GET /api/v1/me/portfolio/stocks` (`AssetResponse.java`). */
+export interface AssetHoldingResponse {
+  stockCode: string;
+  stockName: string;
+  exchangeName?: string;
+  brokerName?: BrokerName | string;
+  assetType: AssetType | string;
+  price: number;
+  quantity: number;
+  totalQuantity?: number;
+  totalValue: number;
+  brokerCharges?: number;
+  miscCharges?: number;
+  allocatedBuyCharges?: number;
+  allocatedBuyMiscCharges?: number;
+  buyTransactionIds?: string[];
+  sellTransactionIds?: string[];
+  transactionQuantities?: Record<string, number>;
+  daysHeld?: Record<string, number>;
+  segment?: TradeSegment;
+}
+
+/** Holdings payload paired with backend `X-Held-Trades` response header count. */
+export interface HoldingsWithMeta {
+  holdings: AssetHoldingResponse[];
+  heldTradesCount: number;
 }

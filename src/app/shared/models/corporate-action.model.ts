@@ -1,3 +1,7 @@
+import { AssetType, BrokerName } from './asset-request.model';
+
+export type { BrokerName };
+
 export type CorporateActionType =
   | 'DIVIDEND'
   | 'BONUS'
@@ -6,8 +10,6 @@ export type CorporateActionType =
   | 'RIGHTS_ISSUANCE'
   | 'DEMERGER'
   | 'NAME_OR_SYMBOL_CHANGE';
-
-export type BrokerName = 'UPSTOX' | 'FYERS' | 'ZERODHA';
 
 export interface DemergerStock {
   stockCode: string;
@@ -22,6 +24,11 @@ export interface DemergerDetail {
   demergerStocks: DemergerStock[];
 }
 
+/**
+ * Matches backend `CorporateActionDto.java` & `CorporateActionResponse.java`
+ * (`fail-on-unknown-properties: true`). Note: backend uses `allotmentDate` (NOT `date`)
+ * and `actionPrice` (NOT `dividendAmount`).
+ */
 export interface CorporateActionDto {
   id?: string;
   stockCode: string;
@@ -29,7 +36,7 @@ export interface CorporateActionDto {
   toStockCode?: string;
   toStockName?: string;
   type: CorporateActionType;
-  assetType?: string;
+  assetType?: AssetType | string;
   description?: string;
   actionPrice?: string;
   ratio?: string;
@@ -37,7 +44,7 @@ export interface CorporateActionDto {
   demergerDetail?: DemergerDetail;
   exDate: string;
   recordDate: string;
-  date?: string;
+  allotmentDate?: string;
 }
 
 export interface CorporateActionPerformDto {

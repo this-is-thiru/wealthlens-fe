@@ -16,10 +16,14 @@ import {
   ALLOWED_BROKERS,
   ALLOWED_FYERS_EXCHANGES,
   ALLOWED_UPLOAD_QUARTERS,
+  AssetHoldingResponse,
   AssetRequest,
   BrokerImportRequest,
   BrokerImportStartRequest,
+  HeldTradeAnswer,
+  HeldTradeResponse,
   HeldTradeSummary,
+  HoldingsWithMeta,
   UploadQuarter,
 } from '../../shared/models/asset-request.model';
 import { PagedResponse } from '../models/paged-response.model';
@@ -330,6 +334,52 @@ export class TransactionService {
       },
       { responseType: 'text' },
     );
+  }
+
+  /**
+   * Paginated list of open held trades (`GET /api/v1/me/portfolio/held-trades?page=<p>&size=<s>`).
+   * Returns empty page in demo mode.
+   */
+  getHeldTradesPage(
+    email: string,
+    page = 0,
+    size = 20,
+  ): Observable<PagedResponse<HeldTradeResponse>> {
+    if (email === 'demo@wealthlens.com') {
+      return of({
+        content: [],
+        page: { number: page, size, totalElements: 0, totalPages: 0 },
+      });
+    }
+    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/portfolio/held-trades`;
+    const params = new HttpParams().set('page', page).set('size', size);
+    return this.http.get<PagedResponse<HeldTradeResponse>>(url, { params });
+  }
+
+  /**
+   * Answers an open `HELD` trade (`POST /api/v1/me/portfolio/held-trades/{id}/answers`).
+   * `SAME_TRADE` drops the duplicate while retaining its key; `DIFFERENT_TRADE` records it
+   * and auto-releases `WAITING` rows behind it. Returns `text/plain` summary.
+   */
+  answerHeldTrade(
+    email: string,
+    id: string,
+    answer: HeldTradeAnswer,
+  ): Observable<string> {
+    if (email === 'demo@wealthlens.com') {
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 403,
+            error: {
+              message:
+                'Resolving held trades is disabled in read-only guest session.',
+            },
+          }),
+      );
+    }
+    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/portfolio/held-trades/${encodeURIComponent(id)}/answers`;
+    return this.http.post(url, { answer }, { responseType: 'text' });
   }
 
   /**
@@ -710,6 +760,33 @@ export class TransactionService {
     }
     const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/portfolio/stocks`;
     return this.http.get<Record<string, unknown>[]>(url);
+  }
+
+  /**
+   * Fetch holdings along with backend `X-Held-Trades` response header count (`P3`, `Q3`).
+   */
+  getAllHoldingsWithMeta(email: string): Observable<HoldingsWithMeta> {
+    if (email === 'demo@wealthlens.com') {
+      return of({
+        holdings:
+          this.mockApiHoldingsData() as unknown as AssetHoldingResponse[],
+        heldTradesCount: 0,
+      });
+    }
+    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/portfolio/stocks`;
+    return this.http
+      .get<AssetHoldingResponse[]>(url, { observe: 'response' })
+      .pipe(
+        map((response: HttpResponse<AssetHoldingResponse[]>) => {
+          const rawHeader = response.headers.get('X-Held-Trades');
+          const parsedCount = rawHeader ? Number(rawHeader) : 0;
+          return {
+            holdings: Array.isArray(response.body) ? response.body : [],
+            heldTradesCount:
+              Number.isFinite(parsedCount) && parsedCount > 0 ? parsedCount : 0,
+          };
+        }),
+      );
   }
 
   /** Fetch transactions for a single stock */
