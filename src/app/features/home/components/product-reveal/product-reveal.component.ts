@@ -1,4 +1,13 @@
-import { Component, DestroyRef, ElementRef, NgZone, afterNextRender, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  NgZone,
+  afterNextRender,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const smooth = (a: number, b: number, v: number) => {
@@ -39,11 +48,15 @@ export class ProductRevealComponent {
     afterNextRender(() => {
       const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
       let ticking = false;
+      let rafId: number | null = null;
 
       const frame = () => {
         ticking = false;
+        rafId = null;
         const r = this.host.nativeElement.getBoundingClientRect();
-        const p = reduced ? 1 : clamp(-r.top / Math.max(1, r.height - innerHeight));
+        const p = reduced
+          ? 1
+          : clamp(-r.top / Math.max(1, r.height - innerHeight));
         const explode = smooth(0.08, 0.38, p) * (1 - smooth(0.58, 0.85, p));
         const tilt = 1 - smooth(0.55, 0.92, p);
         const style = this.device().nativeElement.style;
@@ -58,7 +71,7 @@ export class ProductRevealComponent {
       const onScroll = () => {
         if (!ticking) {
           ticking = true;
-          requestAnimationFrame(frame);
+          rafId = requestAnimationFrame(frame);
         }
       };
 
@@ -69,6 +82,10 @@ export class ProductRevealComponent {
       this.destroyRef.onDestroy(() => {
         removeEventListener('scroll', onScroll);
         removeEventListener('resize', onScroll);
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
       });
       frame();
     });

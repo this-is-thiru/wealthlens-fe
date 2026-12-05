@@ -1,4 +1,14 @@
-import { Component, DestroyRef, ElementRef, NgZone, afterNextRender, inject, output, signal, viewChildren } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  NgZone,
+  afterNextRender,
+  inject,
+  output,
+  signal,
+  viewChildren,
+} from '@angular/core';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { StoryStep } from '../../models/story-step.model';
 
@@ -37,7 +47,11 @@ export class FeatureStoryComponent {
       icon: 'help-circle',
       title: 'Your money is scattered everywhere.',
       body: 'Shares in one app, mutual funds in another, FDs at the bank, and a spreadsheet you stopped updating months ago. Nobody shows you the full picture.',
-      points: ['Where is all my money?', 'Am I really making a profit?', 'How much am I losing to fees?'],
+      points: [
+        'Where is all my money?',
+        'Am I really making a profit?',
+        'How much am I losing to fees?',
+      ],
       screen: 'Before WealthLens',
       color: 'var(--color-warning)',
       callout: { value: '5 → 1', label: 'places, now one screen' },
@@ -47,7 +61,11 @@ export class FeatureStoryComponent {
       icon: 'pie-chart',
       title: 'See all of it on one screen.',
       body: 'Add your investments once. See what you own, what it is worth today and how fast it is growing.',
-      points: ['Shares, mutual funds, gold, FDs and bonds', 'Today\'s value with live prices', 'Your real yearly return'],
+      points: [
+        'Shares, mutual funds, gold, FDs and bonds',
+        "Today's value with live prices",
+        'Your real yearly return',
+      ],
       screen: 'My portfolio',
       color: 'var(--color-blue-accent)',
       callout: { value: '+22.9%', label: 'growth so far' },
@@ -59,7 +77,11 @@ export class FeatureStoryComponent {
       icon: 'receipt',
       title: 'Spot the fees in every trade.',
       body: 'Every buy and sell carries small charges: brokerage, government tax, stamp duty, exchange fees. They look tiny, but they add up. We show every rupee.',
-      points: ['Fees for each trade', 'What you paid this year', 'The price you need to break even'],
+      points: [
+        'Fees for each trade',
+        'What you paid this year',
+        'The price you need to break even',
+      ],
       screen: 'Fees on one trade',
       color: 'var(--color-warning)',
       callout: { value: '₹89.93', label: 'fees on a ₹75,600 buy' },
@@ -83,7 +105,11 @@ export class FeatureStoryComponent {
       icon: 'trending-up',
       title: 'Know what you actually earned.',
       body: 'See your profit after fees, month by month. Gains are split into short-term and long-term, the way the tax department sees them, so filing is no guesswork.',
-      points: ['Profit after fees', 'Short-term and long-term gains', 'Reports ready for tax time'],
+      points: [
+        'Profit after fees',
+        'Short-term and long-term gains',
+        'Reports ready for tax time',
+      ],
       screen: 'This financial year',
       color: 'var(--color-accent)',
       callout: { value: '98%', label: 'of your profit you keep' },
@@ -105,25 +131,108 @@ export class FeatureStoryComponent {
 
   /** Scattered across apps first, then gathered into one grid. x/y in px, r in degrees. */
   readonly tiles = [
-    { icon: 'trending-up', name: 'Shares', where: 'Broker app', value: '₹13.10L', color: 'var(--color-accent)', x: -46, y: -38, r: -9 },
-    { icon: 'pie-chart', name: 'Mutual funds', where: 'Another app', value: '₹5.40L', color: 'var(--color-blue-accent)', x: 52, y: -22, r: 8 },
-    { icon: 'crown', name: 'Gold', where: 'Locker papers', value: '₹1.80L', color: 'var(--color-warning)', x: -30, y: 34, r: 6 },
-    { icon: 'landmark', name: 'Fixed deposits', where: 'Bank', value: '₹1.40L', color: 'var(--color-purple-accent)', x: 40, y: 30, r: -7 },
-    { icon: 'file-text', name: 'Bonds', where: 'Email PDFs', value: '₹0.91L', color: 'var(--color-text-secondary)', x: -54, y: 46, r: 11 },
+    {
+      icon: 'trending-up',
+      name: 'Shares',
+      where: 'Broker app',
+      value: '₹13.10L',
+      color: 'var(--color-accent)',
+      x: -46,
+      y: -38,
+      r: -9,
+    },
+    {
+      icon: 'pie-chart',
+      name: 'Mutual funds',
+      where: 'Another app',
+      value: '₹5.40L',
+      color: 'var(--color-blue-accent)',
+      x: 52,
+      y: -22,
+      r: 8,
+    },
+    {
+      icon: 'crown',
+      name: 'Gold',
+      where: 'Locker papers',
+      value: '₹1.80L',
+      color: 'var(--color-warning)',
+      x: -30,
+      y: 34,
+      r: 6,
+    },
+    {
+      icon: 'landmark',
+      name: 'Fixed deposits',
+      where: 'Bank',
+      value: '₹1.40L',
+      color: 'var(--color-purple-accent)',
+      x: 40,
+      y: 30,
+      r: -7,
+    },
+    {
+      icon: 'file-text',
+      name: 'Bonds',
+      where: 'Email PDFs',
+      value: '₹0.91L',
+      color: 'var(--color-text-secondary)',
+      x: -54,
+      y: 46,
+      r: 11,
+    },
   ];
 
   readonly fees = [
-    { name: 'Brokerage', note: 'free on delivery', amount: 0, color: 'var(--color-accent)' },
-    { name: 'Securities tax (STT)', note: 'paid to the government', amount: 76, color: 'var(--color-warning)' },
-    { name: 'Stamp duty', note: 'on every buy', amount: 11, color: 'var(--color-purple-accent)' },
-    { name: 'Exchange fee', note: 'NSE / BSE', amount: 2.32, color: 'var(--color-blue-accent)' },
-    { name: 'GST and others', note: 'small, but real', amount: 0.61, color: 'var(--color-text-muted)' },
+    {
+      name: 'Brokerage',
+      note: 'free on delivery',
+      amount: 0,
+      color: 'var(--color-accent)',
+    },
+    {
+      name: 'Securities tax (STT)',
+      note: 'paid to the government',
+      amount: 76,
+      color: 'var(--color-warning)',
+    },
+    {
+      name: 'Stamp duty',
+      note: 'on every buy',
+      amount: 11,
+      color: 'var(--color-purple-accent)',
+    },
+    {
+      name: 'Exchange fee',
+      note: 'NSE / BSE',
+      amount: 2.32,
+      color: 'var(--color-blue-accent)',
+    },
+    {
+      name: 'GST and others',
+      note: 'small, but real',
+      amount: 0.61,
+      color: 'var(--color-text-muted)',
+    },
   ];
   readonly feeTotal = 89.93;
 
   readonly dots = Array.from({ length: 60 }, (_, i) => i);
 
-  readonly months = ['A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D', 'J', 'F', 'M'];
+  readonly months = [
+    'A',
+    'M',
+    'J',
+    'J',
+    'A',
+    'S',
+    'O',
+    'N',
+    'D',
+    'J',
+    'F',
+    'M',
+  ];
   readonly gains = [34, 52, 18, 61, 44, 72, 28, 90, 56, 40, 66, 100];
   readonly charges = [6, 8, 4, 9, 7, 10, 5, 12, 8, 6, 9, 13];
 
@@ -135,27 +244,51 @@ export class FeatureStoryComponent {
     { label: 'Bonds', pct: 4, color: 'var(--color-text-muted)' },
   ];
   readonly donut = `conic-gradient(${this.allocation
-    .reduce<{ stops: string[]; at: number }>(
-      (acc, a) => ({ stops: [...acc.stops, `${a.color} ${acc.at}% ${acc.at + a.pct}%`], at: acc.at + a.pct }),
+    .reduce<{
+      stops: string[];
+      at: number;
+    }>(
+      (acc, a) => ({
+        stops: [...acc.stops, `${a.color} ${acc.at}% ${acc.at + a.pct}%`],
+        at: acc.at + a.pct,
+      }),
       { stops: [], at: 0 },
     )
     .stops.join(', ')})`;
 
   readonly roadmap = [
-    { icon: 'calculator', title: 'Tax planner', text: 'Old regime or new? We tell you which one saves more.' },
-    { icon: 'heart-pulse', title: 'Insurance', text: 'Health, term, life and vehicle policies in one list.' },
-    { icon: 'landmark', title: 'Loans & EMI', text: 'Know your EMI before you borrow.' },
-    { icon: 'target', title: 'SIP goals', text: 'See how a growing monthly SIP builds your future.' },
+    {
+      icon: 'calculator',
+      title: 'Tax planner',
+      text: 'Old regime or new? We tell you which one saves more.',
+    },
+    {
+      icon: 'heart-pulse',
+      title: 'Insurance',
+      text: 'Health, term, life and vehicle policies in one list.',
+    },
+    {
+      icon: 'landmark',
+      title: 'Loans & EMI',
+      text: 'Know your EMI before you borrow.',
+    },
+    {
+      icon: 'target',
+      title: 'SIP goals',
+      text: 'See how a growing monthly SIP builds your future.',
+    },
   ];
 
   constructor() {
     afterNextRender(() => {
       const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
       let ticking = false;
+      let rafId: number | null = null;
 
       const frame = () => {
         ticking = false;
-        const els = this.stepEls().map(s => s.nativeElement);
+        rafId = null;
+        const els = this.stepEls().map((s) => s.nativeElement);
         if (!els.length) return;
 
         // The step nearest the middle of the viewport owns the screen
@@ -171,7 +304,9 @@ export class FeatureStoryComponent {
         });
         // 0 when the step's top reaches mid-screen, 1 a little before the next step takes over
         const r = els[best].getBoundingClientRect();
-        const p = reduced ? 1 : clamp((innerHeight * 0.5 - r.top) / (r.height * 0.85));
+        const p = reduced
+          ? 1
+          : clamp((innerHeight * 0.5 - r.top) / (r.height * 0.85));
         const rounded = Math.round(p * 100) / 100;
 
         if (best !== this.active() || rounded !== this.progress()) {
@@ -184,7 +319,7 @@ export class FeatureStoryComponent {
       const onScroll = () => {
         if (!ticking) {
           ticking = true;
-          requestAnimationFrame(frame);
+          rafId = requestAnimationFrame(frame);
         }
       };
 
@@ -195,6 +330,10 @@ export class FeatureStoryComponent {
       this.destroyRef.onDestroy(() => {
         removeEventListener('scroll', onScroll);
         removeEventListener('resize', onScroll);
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
       });
       frame();
     });
@@ -216,7 +355,10 @@ export class FeatureStoryComponent {
 
   count(scene: number, value: number, from: number, decimals = 0): string {
     const v = value * smooth(from, Math.min(1, from + 0.35), this.p(scene));
-    return v.toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    return v.toLocaleString('en-IN', {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    });
   }
 
   /** Gentle 3D sway of the pinned screen as the visitor reads through a step */
