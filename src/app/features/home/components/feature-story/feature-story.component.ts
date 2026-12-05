@@ -11,12 +11,11 @@ import {
 } from '@angular/core';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { StoryStep } from '../../models/story-step.model';
-
-const clamp = (v: number) => Math.min(1, Math.max(0, v));
-const smooth = (a: number, b: number, v: number) => {
-  const t = clamp((v - a) / (b - a));
-  return t * t * (3 - 2 * t);
-};
+import {
+  bindScrollFrame,
+  clamp,
+  smooth,
+} from '../../utils/scroll-animation.util';
 
 /**
  * Scrollytelling in plain words: the problem, what WealthLens does about it, and what is
@@ -281,13 +280,7 @@ export class FeatureStoryComponent {
 
   constructor() {
     afterNextRender(() => {
-      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let ticking = false;
-      let rafId: number | null = null;
-
-      const frame = () => {
-        ticking = false;
-        rafId = null;
+      bindScrollFrame(this.zone, this.destroyRef, (reduced) => {
         const els = this.stepEls().map((s) => s.nativeElement);
         if (!els.length) return;
 
@@ -315,27 +308,7 @@ export class FeatureStoryComponent {
             this.progress.set(rounded);
           });
         }
-      };
-      const onScroll = () => {
-        if (!ticking) {
-          ticking = true;
-          rafId = requestAnimationFrame(frame);
-        }
-      };
-
-      this.zone.runOutsideAngular(() => {
-        addEventListener('scroll', onScroll, { passive: true });
-        addEventListener('resize', onScroll);
       });
-      this.destroyRef.onDestroy(() => {
-        removeEventListener('scroll', onScroll);
-        removeEventListener('resize', onScroll);
-        if (rafId !== null) {
-          cancelAnimationFrame(rafId);
-          rafId = null;
-        }
-      });
-      frame();
     });
   }
 
