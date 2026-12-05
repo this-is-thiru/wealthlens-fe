@@ -2,21 +2,31 @@
   [ngClass]="{ 'flow-page-enter': isLoaded, 'opacity-0': !isLoaded }"
   class="w-full"
 >
-  <app-hero-scene (start)="onNavigate('investments-tracking')" (demo)="exploreDemo()"></app-hero-scene>
+  <app-hero-scene
+    (start)="onNavigate('investments-tracking')"
+    (demo)="exploreDemo()"
+  ></app-hero-scene>
 
   <!-- Crossing ribbons of everyday money questions -->
   <div class="ribbons" aria-label="Questions WealthLens answers">
+    <ul class="sr-only">
+      @for (q of questions; track q) {
+        <li>{{ q }}</li>
+      }
+    </ul>
     <div class="ribbon ribbon-back" aria-hidden="true">
       <div class="track reverse">
         @for (q of answerLoop; track $index) {
-          <span>{{ q }}</span><i>✦</i>
+          <span>{{ q }}</span>
+          <i>✦</i>
         }
       </div>
     </div>
-    <div class="ribbon ribbon-front">
+    <div class="ribbon ribbon-front" aria-hidden="true">
       <div class="track">
         @for (q of questionLoop; track $index) {
-          <span>{{ q }}</span><i>✦</i>
+          <span>{{ q }}</span>
+          <i>✦</i>
         }
       </div>
     </div>
@@ -29,65 +39,117 @@
   <app-feature-story (navigate)="onNavigate($event)"></app-feature-story>
 
   <!-- How it works -->
-  <section class="w-full max-w-[1180px] mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-12">
+  <section
+    class="w-full max-w-[1180px] mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-12"
+  >
     <div class="text-center scroll-reveal">
-      <div class="text-xs font-semibold uppercase tracking-[.14em] text-accent">How it works</div>
-      <h2 class="text-3xl md:text-5xl font-semibold text-white tracking-tight leading-[1.05] mt-4">
+      <div class="text-xs font-semibold uppercase tracking-[.14em] text-accent">
+        How it works
+      </div>
+      <h2
+        class="text-3xl md:text-5xl font-semibold text-white tracking-tight leading-[1.05] mt-4"
+      >
         Up and running in three steps.
       </h2>
     </div>
 
-    <ol class="relative grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 mt-12">
-      <div class="hidden md:block absolute top-[58px] left-[16%] right-[16%] h-[2px] draw" aria-hidden="true"></div>
-      @for (h of howSteps; track h.title; let i = $index) {
-        <li class="premium-card spot-card relative p-6 text-center scroll-reveal" [style.--c]="h.color" [style.transitionDelay]="i * 0.15 + 's'">
-          <span class="step-icon mx-auto mb-5" [style.color]="h.color">
-            <lucide-icon [name]="h.icon" class="h-6 w-6"></lucide-icon>
-            <b>{{ i + 1 }}</b>
-          </span>
-          <h3 class="text-lg font-semibold text-white mb-2">{{ h.title }}</h3>
-          <p class="text-sm text-text-secondary leading-relaxed">{{ h.text }}</p>
-        </li>
-      }
-    </ol>
+    <div class="relative mt-12">
+      <div
+        class="hidden md:block absolute top-[58px] left-[16%] right-[16%] h-[2px] draw"
+        aria-hidden="true"
+      ></div>
+      <ol class="relative grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
+        @for (h of howSteps; track h.title; let i = $index) {
+          <li
+            class="premium-card spot-card relative p-6 text-center scroll-reveal"
+            [style.--c]="h.color"
+            [style.transitionDelay]="i * 0.15 + 's'"
+          >
+            <span class="step-icon mx-auto mb-5" [style.color]="h.color">
+              <lucide-icon [name]="h.icon" class="h-6 w-6"></lucide-icon>
+              <b>{{ i + 1 }}</b>
+            </span>
+            <h3 class="text-lg font-semibold text-white mb-2">{{ h.title }}</h3>
+            <p class="text-sm text-text-secondary leading-relaxed">
+              {{ h.text }}
+            </p>
+          </li>
+        }
+      </ol>
+    </div>
   </section>
 
   <!-- Who it's for -->
-  <section class="w-full max-w-[1180px] mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-8">
+  <section
+    class="w-full max-w-[1180px] mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-8"
+  >
     <div class="scroll-reveal">
-      <div class="text-xs font-semibold uppercase tracking-[.14em] text-accent">Who it's for</div>
-      <h2 class="text-3xl md:text-5xl font-semibold text-white tracking-tight leading-[1.05] max-w-4xl mt-4 mb-10">
+      <div class="text-xs font-semibold uppercase tracking-[.14em] text-accent">
+        Who it's for
+      </div>
+      <h2
+        class="text-3xl md:text-5xl font-semibold text-white tracking-tight leading-[1.05] max-w-4xl mt-4 mb-10"
+      >
         Whether you invest ₹500 or
-        <span class="bg-gradient-to-r from-accent to-blue-accent bg-clip-text text-transparent">₹50 lakh.</span>
+        <span
+          class="bg-gradient-to-r from-accent to-blue-accent bg-clip-text text-transparent"
+        >
+          ₹50 lakh.
+        </span>
       </h2>
     </div>
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       @for (a of audiences; track a.title; let i = $index) {
-        <div class="premium-card spot-card p-6 scroll-reveal group" [style.--c]="a.color" [style.transitionDelay]="(i % 4) * 0.08 + 's'">
-          <span class="w-12 h-12 rounded-2xl grid place-items-center mb-5 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6"
-            [style.background]="'color-mix(in srgb, ' + a.color + ' 15%, transparent)'" [style.color]="a.color">
+        <div
+          class="premium-card spot-card p-6 scroll-reveal group"
+          [style.--c]="a.color"
+          [style.transitionDelay]="(i % 4) * 0.08 + 's'"
+        >
+          <span
+            class="w-12 h-12 rounded-2xl grid place-items-center mb-5 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6"
+            [style.background]="
+              'color-mix(in srgb, ' + a.color + ' 15%, transparent)'
+            "
+            [style.color]="a.color"
+          >
             <lucide-icon [name]="a.icon" class="h-5 w-5"></lucide-icon>
           </span>
           <h3 class="font-semibold text-white mb-2">{{ a.title }}</h3>
-          <p class="text-sm text-text-secondary leading-relaxed">{{ a.text }}</p>
+          <p class="text-sm text-text-secondary leading-relaxed">
+            {{ a.text }}
+          </p>
         </div>
       }
     </div>
   </section>
 
   <!-- CTA -->
-  <section class="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-20">
+  <section
+    class="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-20"
+  >
     <div class="cta-ring scroll-reveal">
       <div class="cta-inner p-6 sm:p-12 md:p-16 text-center">
-        <div class="absolute -top-10 -left-10 w-72 h-72 bg-accent/15 rounded-full blur-3xl animate-blob-1"></div>
-        <div class="absolute -bottom-10 -right-10 w-72 h-72 bg-purple-accent/15 rounded-full blur-3xl animate-blob-2"></div>
+        <div
+          class="absolute -top-10 -left-10 w-72 h-72 bg-accent/15 rounded-full blur-3xl animate-blob-1"
+        ></div>
+        <div
+          class="absolute -bottom-10 -right-10 w-72 h-72 bg-purple-accent/15 rounded-full blur-3xl animate-blob-2"
+        ></div>
 
         <div class="relative z-10">
-          <h2 class="text-3xl sm:text-4xl md:text-6xl font-semibold text-white tracking-tight mb-4 sm:mb-6">
+          <h2
+            class="text-3xl sm:text-4xl md:text-6xl font-semibold text-white tracking-tight mb-4 sm:mb-6"
+          >
             Take charge of your money
-            <span class="bg-gradient-to-r from-accent via-blue-accent to-purple-accent bg-clip-text text-transparent animate-gradient">today.</span>
+            <span
+              class="bg-gradient-to-r from-accent via-blue-accent to-purple-accent bg-clip-text text-transparent animate-gradient"
+            >
+              today.
+            </span>
           </h2>
-          <p class="text-base sm:text-xl text-text-secondary mb-8 sm:mb-10 max-w-2xl mx-auto">
+          <p
+            class="text-base sm:text-xl text-text-secondary mb-8 sm:mb-10 max-w-2xl mx-auto"
+          >
             Try the demo in one click. No setup, no spreadsheets.
           </p>
           <div class="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center">
@@ -98,7 +160,7 @@
               (click)="onNavigate('investments-tracking')"
             >
               <div
-                class="absolute inset-0 bg-gradient-to-r from-[#0D8A6B] to-[#0B7A5E] translate-x-[-100%] group-hover:translate-x-0 transition-transform duration-300"
+                class="absolute inset-0 bg-gradient-to-r from-accent-hover to-accent translate-x-[-100%] group-hover:translate-x-0 transition-transform duration-300"
               ></div>
               <span class="relative z-10">Start Free Today</span>
               <lucide-icon
@@ -106,11 +168,20 @@
                 class="h-5 w-5 sm:h-6 sm:w-6 relative z-10 group-hover:translate-x-1 transition-transform"
               ></lucide-icon>
             </ui-button>
-            <ui-button variant="ghost" size="lg" class="w-full sm:w-auto" (click)="exploreDemo()">
-              <span class="relative z-10 font-semibold">Explore Demo Dashboard</span>
+            <ui-button
+              variant="ghost"
+              size="lg"
+              class="w-full sm:w-auto"
+              (click)="exploreDemo()"
+            >
+              <span class="relative z-10 font-semibold">
+                Explore Demo Dashboard
+              </span>
             </ui-button>
           </div>
-          <p class="mt-8 text-xs text-text-muted">Figures on this page are illustrative.</p>
+          <p class="mt-8 text-xs text-text-muted">
+            Figures on this page are illustrative.
+          </p>
         </div>
       </div>
     </div>

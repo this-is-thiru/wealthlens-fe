@@ -23,17 +23,6 @@
       "count": 1
     }
   },
-  "src/app/core/services/notification.service.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 2
-    }
-  },
   "src/app/core/services/transaction.service.ts": {
     "no-console": {
       "count": 2
@@ -180,24 +169,8 @@
       "count": 2
     }
   },
-  "src/app/shared/components/notification-toast/notification-toast.component.html": {
-    "@angular-eslint/template/prefer-control-flow": {
-      "count": 4
-    }
-  },
-  "src/app/shared/components/notification-toast/notification-toast.component.spec.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/app/shared/components/notification-toast/notification-toast.component.ts": {
     "@angular-eslint/no-output-native": {
-      "count": 1
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "@typescript-eslint/no-inferrable-types": {
       "count": 1
     }
   },

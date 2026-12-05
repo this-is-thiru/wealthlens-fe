@@ -76,6 +76,7 @@ export class AuthService implements OnDestroy {
         this.storageService.getUserAuthoritiesFromToken(token),
       );
       this.isLoggedIn.set(true);
+      this.notificationService.syncForUser(email);
       this.startAutoLogout(token);
     } else {
       this.isLoggedIn.set(false);
@@ -92,6 +93,8 @@ export class AuthService implements OnDestroy {
             this.clearLocalSession();
           },
         });
+      } else {
+        this.notificationService.clearSessionNotifications();
       }
     }
 
@@ -133,6 +136,7 @@ export class AuthService implements OnDestroy {
         this.storageService.getUserAuthoritiesFromToken(event.newValue),
       );
       this.isLoggedIn.set(true);
+      this.notificationService.syncForUser(email);
       this.startAutoLogout(event.newValue);
     }
   }
@@ -311,6 +315,7 @@ export class AuthService implements OnDestroy {
     this.userRoles.set([UserRole.USER]);
     this.startAutoLogout(token);
     this.isLoggedIn.set(true);
+    this.notificationService.syncForUser(AuthService.DEMO_EMAIL);
     void this.router.navigate(['/portfolio-analytics']);
   }
 
@@ -361,6 +366,7 @@ export class AuthService implements OnDestroy {
     this.userEmail.set(null);
     this.userRoles.set([]);
     this.isLoggedIn.set(false);
+    this.notificationService.clearSessionNotifications();
   }
 
   private applyAuthTokens(
@@ -389,6 +395,7 @@ export class AuthService implements OnDestroy {
       this.storageService.getUserAuthoritiesFromToken(accessToken);
     this.userRoles.set(authorities);
     this.isLoggedIn.set(true);
+    this.notificationService.syncForUser(resolvedEmail);
     this.startAutoLogout(accessToken);
   }
 

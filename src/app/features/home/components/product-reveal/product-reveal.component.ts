@@ -1,10 +1,18 @@
-import { Component, DestroyRef, ElementRef, NgZone, afterNextRender, inject, signal, viewChild } from '@angular/core';
-
-const clamp = (v: number) => Math.min(1, Math.max(0, v));
-const smooth = (a: number, b: number, v: number) => {
-  const t = clamp((v - a) / (b - a));
-  return t * t * (3 - 2 * t);
-};
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  NgZone,
+  afterNextRender,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import {
+  bindScrollFrame,
+  clamp,
+  smooth,
+} from '../../utils/scroll-animation.util';
 
 /**
  * Pinned "exploded view" of the dashboard: a tilted stack that separates into its four
@@ -37,13 +45,11 @@ export class ProductRevealComponent {
 
   constructor() {
     afterNextRender(() => {
-      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let ticking = false;
-
-      const frame = () => {
-        ticking = false;
+      bindScrollFrame(this.zone, this.destroyRef, (reduced) => {
         const r = this.host.nativeElement.getBoundingClientRect();
-        const p = reduced ? 1 : clamp(-r.top / Math.max(1, r.height - innerHeight));
+        const p = reduced
+          ? 1
+          : clamp(-r.top / Math.max(1, r.height - innerHeight));
         const explode = smooth(0.08, 0.38, p) * (1 - smooth(0.58, 0.85, p));
         const tilt = 1 - smooth(0.55, 0.92, p);
         const style = this.device().nativeElement.style;
@@ -54,23 +60,7 @@ export class ProductRevealComponent {
         if (caption !== this.caption()) {
           this.zone.run(() => this.caption.set(caption));
         }
-      };
-      const onScroll = () => {
-        if (!ticking) {
-          ticking = true;
-          requestAnimationFrame(frame);
-        }
-      };
-
-      this.zone.runOutsideAngular(() => {
-        addEventListener('scroll', onScroll, { passive: true });
-        addEventListener('resize', onScroll);
       });
-      this.destroyRef.onDestroy(() => {
-        removeEventListener('scroll', onScroll);
-        removeEventListener('resize', onScroll);
-      });
-      frame();
     });
   }
 }

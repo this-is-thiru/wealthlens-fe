@@ -31,13 +31,21 @@ describe('AuthInterceptor (API v1)', () => {
   let http: HttpClient;
   let httpMock: HttpTestingController;
   let routerSpy: { url: string; navigate: ReturnType<typeof vi.fn> };
-  let notificationSpy: { addNotification: ReturnType<typeof vi.fn> };
+  let notificationSpy: {
+    addNotification: ReturnType<typeof vi.fn>;
+    syncForUser: ReturnType<typeof vi.fn>;
+    clearSessionNotifications: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
     routerSpy = { url: '/portfolio-analytics', navigate: vi.fn() };
-    notificationSpy = { addNotification: vi.fn() };
+    notificationSpy = {
+      addNotification: vi.fn(),
+      syncForUser: vi.fn(),
+      clearSessionNotifications: vi.fn(),
+    };
 
     TestBed.configureTestingModule({
       providers: [
