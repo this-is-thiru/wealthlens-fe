@@ -33,6 +33,11 @@ describe('AuthService (API v1)', () => {
   let service: AuthService;
   let httpMock: HttpTestingController;
   let routerSpy: { url: string; navigate: ReturnType<typeof vi.fn> };
+  let notificationServiceSpy: {
+    addNotification: ReturnType<typeof vi.fn>;
+    syncForUser: ReturnType<typeof vi.fn>;
+    clearSessionNotifications: ReturnType<typeof vi.fn>;
+  };
 
   function initService(): void {
     TestBed.configureTestingModule({
@@ -44,7 +49,7 @@ describe('AuthService (API v1)', () => {
         { provide: Router, useValue: routerSpy },
         {
           provide: NotificationService,
-          useValue: { addNotification: vi.fn() },
+          useValue: notificationServiceSpy,
         },
       ],
     });
@@ -57,6 +62,11 @@ describe('AuthService (API v1)', () => {
     localStorage.clear();
     sessionStorage.clear();
     routerSpy = { url: '/portfolio-analytics', navigate: vi.fn() };
+    notificationServiceSpy = {
+      addNotification: vi.fn(),
+      syncForUser: vi.fn(),
+      clearSessionNotifications: vi.fn(),
+    };
     initService();
   });
 
@@ -306,5 +316,71 @@ describe('AuthService (API v1)', () => {
       }),
     );
     expect(service.isLoggedIn()).toBe(false);
+  });
+
+  it('syncs and clears notifications across login, demo login, logout, password change, and cross-tab events', () => {
+    // Signed-out boot clears any leftover notifications
+    expect(
+      notificationServiceSpy.clearSessionNotifications,
+    ).toHaveBeenCalledTimes(1);
+
+    // Login syncs notifications for the authenticated user
+    const jwt = makeJwt('alice@example.com');
+    service
+      .login({ email: 'alice@example.com', password: 'secret' })
+      .subscribe();
+    httpMock.expectOne(`${BASE}/api/v1/public/auth/login`).flush({
+      access_token: jwt,
+      expires_in: 900,
+      refresh_token: 'rt-alice',
+      tokenType: 'Bearer',
+      privacy_notice: '/privacy',
+      privacy_notice_version: 'a'.repeat(64),
+    });
+    expect(notificationServiceSpy.syncForUser).toHaveBeenCalledWith(
+      'alice@example.com',
+    );
+
+    // Password change clears session notifications
+    service.clearSessionAfterPasswordChange();
+    expect(
+      notificationServiceSpy.clearSessionNotifications,
+    ).toHaveBeenCalledTimes(2);
+
+    // Demo login binds notifications to the demo account
+    service.loginAsDemo();
+    expect(notificationServiceSpy.syncForUser).toHaveBeenCalledWith(
+      AuthService.DEMO_EMAIL,
+    );
+
+    // Logout clears session notifications
+    service.logOut(false);
+    expect(
+      notificationServiceSpy.clearSessionNotifications,
+    ).toHaveBeenCalledTimes(3);
+
+    // Cross-tab login binds notifications to the new tab's user
+    const bobJwt = makeJwt('bob@example.com');
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: StorageKey.JWT_TOKEN,
+        newValue: bobJwt,
+      }),
+    );
+    expect(notificationServiceSpy.syncForUser).toHaveBeenCalledWith(
+      'bob@example.com',
+    );
+
+    // Cross-tab logout clears notifications
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: StorageKey.JWT_TOKEN,
+        oldValue: bobJwt,
+        newValue: null,
+      }),
+    );
+    expect(
+      notificationServiceSpy.clearSessionNotifications,
+    ).toHaveBeenCalledTimes(4);
   });
 });
