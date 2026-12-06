@@ -182,15 +182,16 @@ describe('ItrWorkspacePanelComponent', () => {
     );
   });
 
-  it('exposes the four section sub-tabs and syncs external draft updates', () => {
+  it('exposes the five section sub-tabs and syncs external draft updates', () => {
     expect(component.sectionTabs.map((s) => s.id)).toEqual([
       'drafts',
       'references',
       'salary-import',
       'documents',
+      'diagnostics',
     ]);
-    component.setActiveSection('salary-import');
-    expect(component.activeSection()).toBe('salary-import');
+    component.setActiveSection('diagnostics');
+    expect(component.activeSection()).toBe('diagnostics');
 
     component.onExternalDraftApplied({
       draft: { ...draftRev3, revision: 5 },
