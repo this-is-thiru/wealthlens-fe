@@ -12,6 +12,7 @@ Every feature and chore, in priority order. Updated by the agent at each phase c
 | 6 | upload-transactions-alignment | Upload Transactions UI & Backend Alignment (`upload-transactions`, `TransactionService`, templates, manual/bulk transaction contracts) | Feature | 6 — Commit & Push | DONE | — | `docs/features/upload-transactions-alignment/` |
 | 7 | investments-tracking-alignment | Investments Tracking Components & Held Trades Alignment (`portfolio-stocks`, `temp-corporate-tabs`, `temp-transactions-table`, `add-corporate-action`, `corporate-action-list`, Held Trades UI) | Feature | 6 — Commit & Push | DONE | — | `docs/features/investments-tracking-alignment/` |
 | 8 | home-notifications-alignment | Home & Notifications Alignment (`home`, `hero-scene`, `feature-story`, `product-reveal`, `notifications`, `NotificationService`, `NotificationToastComponent`) | Feature | 6 — Commit & Push | DONE | — | `docs/features/home-notifications-alignment/` |
+| 9 | portfolio-analytics-alignment | Portfolio Analytics Alignment (`portfolio-analytics`, `/api/v1/me/portfolio/analytics/*`, XIRR, Export, Holdings Reconciliation, demo vs. real-user isolation) | Feature | 6 — Commit & Push | DONE | — | `docs/features/portfolio-analytics-alignment/` |
 
 **Phase values:** 0 Intake · 1 Discovery · 2 Planning · 3 Design · 4 Development · 5 Test Checklist · 6 Commit & Push
 **Status values:** NOT STARTED · IN PROGRESS · AWAITING APPROVAL · BLOCKED · DONE
