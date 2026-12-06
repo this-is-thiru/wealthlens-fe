@@ -90,19 +90,8 @@
       "count": 4
     }
   },
-  "src/app/features/portfolio-analytics/pages/portfolio-analytics/portfolio-analytics.component.html": {
-    "@angular-eslint/template/prefer-control-flow": {
-      "count": 1
-    }
-  },
   "src/app/features/portfolio-analytics/pages/portfolio-analytics/portfolio-analytics.component.ts": {
     "@typescript-eslint/consistent-generic-constructors": {
-      "count": 1
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 13
-    },
-    "@typescript-eslint/no-unused-vars": {
       "count": 1
     }
   },

@@ -1,42 +1,68 @@
-import { SampleDataNoticeComponent } from '@shared/ui/sample-data-notice/sample-data-notice.component';
-import { TabsComponent } from '@shared/ui/tabs/tabs.component';
-import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import {
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  OnInit,
+  inject,
+} from '@angular/core';
 import { CommonModule, DecimalPipe } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { TransactionService } from '@services/transaction.service';
-import { TransactionsResponse } from '@models/transactions-response.model';
+import { RouterLink } from '@angular/router';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { PrimeNgModule } from '@core/prime-ng.module';
-import { FooterComponent } from '@shared/components/footer/footer.component';
+import { extractErrorMessage } from '@core/utils/http-error.util';
 import {
-  PortfolioAnalyticsService,
-  MergedTransaction,
+  CapitalGainsSummary,
   HoldingRow,
   PerStockPnl,
+  PortfolioAnalyticsService,
+  RealizedGain,
 } from '@features/portfolio-analytics/services/portfolio-analytics.service';
+import { AssetHoldingResponse } from '@models/asset-request.model';
+import { TransactionsResponse } from '@models/transactions-response.model';
+import { AuthService } from '@services/auth.service';
+import { NotificationService } from '@services/notification.service';
+import { TransactionService } from '@services/transaction.service';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
+import { FooterComponent } from '@shared/components/footer/footer.component';
 import { TooltipDirective } from '@shared/directives/tooltip/tooltip.directive';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
+import { SampleDataNoticeComponent } from '@shared/ui/sample-data-notice/sample-data-notice.component';
+import { TabsComponent } from '@shared/ui/tabs/tabs.component';
+import { HoldingsReconciliationPanelComponent } from '../../components/holdings-reconciliation-panel/holdings-reconciliation-panel.component';
+import { XirrCalculatorPanelComponent } from '../../components/xirr-calculator-panel/xirr-calculator-panel.component';
+import {
+  AssetAllocationResponse,
+  PerformanceMetricsResponse,
+  PortfolioSummaryResponse,
+  StockPerformance,
+} from '../../models/portfolio-analytics-api.models';
+import { PortfolioAnalyticsApiService } from '../../services/portfolio-analytics-api.service';
 
 type DatePreset = 'all' | '7d' | '30d' | '90d' | 'ytd' | 'custom';
+type AnalyticsTab = 'overview' | 'tax' | 'holdings' | 'reconcile';
+type MetricTone = 'success' | 'warning' | 'danger' | 'neutral';
 
 interface FilterChip {
   kind: 'preset' | 'custom';
   label: string;
 }
 
-// Fixed on-theme palette cycled with modulo (per spec).
+// Approved Chart.js canvas palette (canvas API requires resolved color strings).
 const PALETTE = [
-  '#10A37F', // accent green
-  '#3B82F6', // blue
-  '#FACC15', // warning yellow
-  '#EF4444', // danger red
-  '#8B5CF6', // purple
-  '#EC4899', // pink
-  '#14B8A6', // teal
+  '#10A37F',
+  '#3B82F6',
+  '#FACC15',
+  '#EF4444',
+  '#8B5CF6',
+  '#EC4899',
+  '#14B8A6',
 ];
 
 const TOOLTIP_STYLE = {
@@ -57,12 +83,40 @@ const SCALES_AXIS_STYLE = {
   },
 };
 
+const TONE_CLASSES: Record<
+  MetricTone,
+  { text: string; badge: string; bar: string }
+> = {
+  success: {
+    text: 'text-success',
+    badge: 'bg-success/10 text-success border-success/30',
+    bar: 'bg-success',
+  },
+  warning: {
+    text: 'text-warning',
+    badge: 'bg-warning/10 text-warning border-warning/30',
+    bar: 'bg-warning',
+  },
+  danger: {
+    text: 'text-danger',
+    badge: 'bg-danger/10 text-danger border-danger/30',
+    bar: 'bg-danger',
+  },
+  neutral: {
+    text: 'text-text-muted',
+    badge: 'bg-surface-hover text-text-secondary border-border',
+    bar: 'bg-text-muted',
+  },
+};
+
 @Component({
   selector: 'app-portfolio-analytics',
+  standalone: true,
   imports: [
     CommonModule,
     FormsModule,
     DecimalPipe,
+    RouterLink,
     LucideIconsModule,
     PrimeNgModule,
     FooterComponent,
@@ -74,18 +128,32 @@ const SCALES_AXIS_STYLE = {
     EmptyStateComponent,
     SampleDataNoticeComponent,
     TabsComponent,
+    XirrCalculatorPanelComponent,
+    HoldingsReconciliationPanelComponent,
   ],
   templateUrl: './portfolio-analytics.component.html',
   styleUrls: ['./portfolio-analytics.component.css'],
 })
 export class PortfolioAnalyticsComponent implements OnInit {
-  private transactionService = inject(TransactionService);
-  private analytics = inject(PortfolioAnalyticsService);
-  private cdr = inject(ChangeDetectorRef);
+  private readonly transactionService = inject(TransactionService);
+  private readonly analytics = inject(PortfolioAnalyticsService);
+  private readonly analyticsApi = inject(PortfolioAnalyticsApiService);
+  private readonly authService = inject(AuthService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   // ----- raw data -----
   portfolioTransactions: TransactionsResponse[] = [];
-  apiHoldings: any[] = [];
+  apiHoldings: HoldingRow[] = [];
+  knownAccountHolders: string[] = [];
+  heldTradesCount = 0;
+
+  // ----- authoritative server analytics -----
+  portfolioSummary: PortfolioSummaryResponse | null = null;
+  serverAssetAllocation: AssetAllocationResponse[] = [];
+  performanceMetrics: PerformanceMetricsResponse | null = null;
+  analyticsError: string | null = null;
 
   // ----- derived -----
   filteredRows: TransactionsResponse[] = [];
@@ -100,39 +168,47 @@ export class PortfolioAnalyticsComponent implements OnInit {
   // ----- summary cards -----
   totalInvested = 0;
   realizedPnl = 0;
+  currentPortfolioValue: number | null = null;
   holdingsCount = 0;
   totalCharges = 0;
   biggestPosition: { name: string; pct: number } | null = null;
 
-  // ----- advanced states -----
-  activeTab: 'overview' | 'tax' | 'holdings' = 'overview';
+  // ----- tab & export state -----
+  activeTab: AnalyticsTab = 'overview';
+  exportingEntity: 'assets' | 'transactions' | null = null;
+  exportError: string | null = null;
+  lastFailedExport: 'assets' | 'transactions' | null = null;
 
   // HHI diversification state
   hhiScore = 0;
   hhiCategory: 'low' | 'moderate' | 'high' = 'low';
   hhiLabel = 'Well Diversified';
-  hhiColor = '#22C55E';
+  hhiTone: MetricTone = 'success';
   hhiPercentWidth = 0;
 
   // Charges leakage
   chargesLeakage = 0;
   chargesImpactLabel = 'Low Impact';
-  chargesImpactColor = '#22C55E';
+  chargesTone: MetricTone = 'success';
   chargesLeakagePercent = 0;
 
-  // Capital gains summaries
-  taxGainsSummary: any = null;
-  fifoGainsList: any[] = [];
+  // Capital gains summaries (transitional client FIFO)
+  taxGainsSummary: CapitalGainsSummary | null = null;
+  fifoGainsList: RealizedGain[] = [];
 
-  // ----- chart data (class fields, reassigned by recompute) -----
-  assetAllocData: any = { labels: [], datasets: [{ data: [] }] };
-  brokerData: any = { labels: [], datasets: [] };
-  activityData: any = { labels: [], datasets: [] };
-  exchangeData: any = { labels: [], datasets: [{ data: [] }] };
+  // ----- chart data -----
+  assetAllocData: Record<string, unknown> = {
+    labels: [],
+    datasets: [{ data: [] }],
+  };
+  brokerData: Record<string, unknown> = { labels: [], datasets: [] };
+  activityData: Record<string, unknown> = { labels: [], datasets: [] };
+  exchangeData: Record<string, unknown> = {
+    labels: [],
+    datasets: [{ data: [] }],
+  };
 
-  // ----- chart options (theme tokens) -----
-  /** Single shared base options for all charts (responsive + theme). */
-  readonly chartOptions: any = {
+  readonly chartOptions: Record<string, unknown> = {
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
@@ -140,23 +216,25 @@ export class PortfolioAnalyticsComponent implements OnInit {
       tooltip: { ...TOOLTIP_STYLE },
     },
   };
-  /** Doughnut/pie: legend on right for desktop, bottom for mobile + cutout 60%. */
-  get circularChartOptions(): any {
+
+  get circularChartOptions(): Record<string, unknown> {
     const isMobile = typeof window !== 'undefined' && window.innerWidth < 640;
+    const basePlugins = this.chartOptions['plugins'] as Record<string, unknown>;
+    const baseLegend = basePlugins['legend'] as Record<string, unknown>;
     return {
       ...this.chartOptions,
       cutout: '60%',
       plugins: {
-        ...this.chartOptions.plugins,
+        ...basePlugins,
         legend: {
-          ...this.chartOptions.plugins.legend,
+          ...baseLegend,
           position: isMobile ? 'bottom' : 'right',
         },
       },
     };
   }
-  /** Bar/line: configure axes (Chart.js ignores `scales` for non-axis charts). */
-  readonly axisChartOptions: any = {
+
+  readonly axisChartOptions: Record<string, unknown> = {
     ...this.chartOptions,
     scales: {
       x: { ...SCALES_AXIS_STYLE },
@@ -164,12 +242,10 @@ export class PortfolioAnalyticsComponent implements OnInit {
     },
   };
 
-  // ----- loading / error -----
+  // ----- loading / error / demo isolation -----
   loading = true;
-  usingMock = false;
-  private tempLoaded = false;
-  private portLoaded = false;
-  private holdingsLoaded = false;
+  loadError: string | null = null;
+  isDemo = false;
   userEmail = '';
 
   // ----- filter state -----
@@ -197,6 +273,25 @@ export class PortfolioAnalyticsComponent implements OnInit {
     { label: 'Custom range', value: 'custom' },
   ];
 
+  readonly tabItems = [
+    { label: 'Overview & Charts', value: 'overview', icon: 'BarChart3' },
+    { label: 'Tax & Capital Gains', value: 'tax', icon: 'FileText' },
+    { label: 'Current Holdings', value: 'holdings', icon: 'Briefcase' },
+    { label: 'Reconcile Holdings', value: 'reconcile', icon: 'Shield' },
+  ];
+
+  get isUsingServerOverview(): boolean {
+    return this.selectedPreset === 'all' && this.portfolioSummary !== null;
+  }
+
+  get hhiClasses(): { text: string; badge: string; bar: string } {
+    return TONE_CLASSES[this.hhiTone];
+  }
+
+  get chargesClasses(): { text: string; badge: string; bar: string } {
+    return TONE_CLASSES[this.chargesTone];
+  }
+
   ngOnInit(): void {
     if (typeof window !== 'undefined') {
       window.scrollTo({
@@ -205,68 +300,199 @@ export class PortfolioAnalyticsComponent implements OnInit {
         behavior: 'instant' as ScrollBehavior,
       });
     }
-    this.userEmail = localStorage.getItem('userEmail') || '';
+    this.userEmail = this.authService.getUserEmail() ?? '';
+    this.isDemo = this.authService.isDemo();
     this.refresh();
   }
 
   refresh(): void {
-    this.usingMock = false;
-    this.portLoaded = false;
-    this.holdingsLoaded = false;
+    this.userEmail = this.authService.getUserEmail() ?? '';
+    this.isDemo = this.authService.isDemo();
     this.loading = true;
-    this.loadPortfolioTransactions();
-    this.loadApiHoldings();
+    this.loadError = null;
+    this.analyticsError = null;
+
+    let coreError: string | null = null;
+    let analyticsErr: string | null = null;
+
+    forkJoin({
+      transactions: this.transactionService
+        .getCurrentTransactions(this.userEmail)
+        .pipe(
+          catchError((err) => {
+            coreError =
+              coreError ??
+              extractErrorMessage(
+                err,
+                'Unable to load your transactions. Please try again.',
+              );
+            return of(null);
+          }),
+        ),
+      holdingsMeta: this.transactionService
+        .getAllHoldingsWithMeta(this.userEmail)
+        .pipe(
+          catchError((err) => {
+            coreError =
+              coreError ??
+              extractErrorMessage(
+                err,
+                'Unable to load your holdings. Please try again.',
+              );
+            return of(null);
+          }),
+        ),
+      summary: this.analyticsApi.getPortfolioSummary().pipe(
+        catchError((err) => {
+          analyticsErr =
+            analyticsErr ??
+            extractErrorMessage(
+              err,
+              'Some server analytics metrics could not be loaded.',
+            );
+          return of(null);
+        }),
+      ),
+      allocation: this.analyticsApi.getAssetAllocation().pipe(
+        catchError((err) => {
+          analyticsErr =
+            analyticsErr ??
+            extractErrorMessage(
+              err,
+              'Some server analytics metrics could not be loaded.',
+            );
+          return of(null);
+        }),
+      ),
+      performance: this.analyticsApi.getPerformanceMetrics().pipe(
+        catchError((err) => {
+          analyticsErr =
+            analyticsErr ??
+            extractErrorMessage(
+              err,
+              'Some server analytics metrics could not be loaded.',
+            );
+          return of(null);
+        }),
+      ),
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((res) => {
+        this.loadError = coreError;
+        this.analyticsError = analyticsErr;
+
+        this.portfolioTransactions = res.transactions ?? [];
+        const rawHoldings = res.holdingsMeta?.holdings ?? [];
+        this.heldTradesCount = res.holdingsMeta?.heldTradesCount ?? 0;
+        this.apiHoldings = rawHoldings.map((d) => this.toHoldingRow(d));
+        this.knownAccountHolders = Array.from(
+          new Set(
+            rawHoldings
+              .map((h) =>
+                ((h as { accountHolder?: string }).accountHolder ?? '').trim(),
+              )
+              .filter((v) => v.length > 0),
+          ),
+        ).sort();
+
+        this.portfolioSummary = res.summary;
+        this.serverAssetAllocation = res.allocation ?? [];
+        this.performanceMetrics = res.performance;
+
+        this.enrichApiHoldings();
+        this.applyFilters();
+        this.loading = false;
+        this.cdr.detectChanges();
+      });
   }
 
-  // ============================================================
-  // DATA LOADING
-  // ============================================================
+  exportData(entity: 'assets' | 'transactions'): void {
+    if (this.isDemo || this.exportingEntity) {
+      return;
+    }
+    this.exportingEntity = entity;
+    this.exportError = null;
+    this.lastFailedExport = null;
 
-  loadPortfolioTransactions(): void {
-    this.transactionService.getCurrentTransactions(this.userEmail).subscribe({
-      next: (data) => {
-        this.portfolioTransactions = data ?? [];
-        this.portLoaded = true;
-        this.afterLoad();
-      },
-      error: () => {
-        this.portfolioTransactions = this.mockPortfolioData();
-        this.usingMock = true;
-        this.portLoaded = true;
-        this.afterLoad();
-      },
-    });
+    this.analyticsApi
+      .exportPortfolio(entity)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ blob, filename }) => {
+          this.triggerBrowserDownload(blob, filename);
+          this.exportingEntity = null;
+          this.notificationService.addNotification(
+            'Export ready',
+            `Downloaded ${filename}`,
+            'success',
+            '/portfolio-analytics',
+          );
+        },
+        error: (err) => {
+          const message = extractErrorMessage(
+            err,
+            'Failed to export Excel report. Please try again.',
+          );
+          this.exportError = message;
+          this.lastFailedExport = entity;
+          this.exportingEntity = null;
+          this.notificationService.addNotification(
+            'Export failed',
+            message,
+            'error',
+            '/portfolio-analytics',
+          );
+        },
+      });
   }
 
-  loadApiHoldings(): void {
-    this.transactionService.getAllHoldings(this.userEmail).subscribe({
-      next: (res) => {
-        const data = Array.isArray(res) ? res : [];
-        this.apiHoldings = data.map((d: any) => this.toHoldingRow(d));
-        this.holdingsLoaded = true;
-        this.afterLoad();
-      },
-      error: () => {
-        this.apiHoldings = this.mockApiHoldingsData().map((d) =>
-          this.toHoldingRow(d),
-        );
-        this.usingMock = true;
-        this.holdingsLoaded = true;
-        this.afterLoad();
-      },
-    });
+  private triggerBrowserDownload(blob: Blob, filename: string): void {
+    if (typeof window === 'undefined' || typeof document === 'undefined') {
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    try {
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = filename;
+      anchor.style.display = 'none';
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
   }
 
-  private toHoldingRow(d: any): HoldingRow {
+  resolveStockName(perf: StockPerformance | null): string {
+    if (!perf) {
+      return '—';
+    }
+    if (perf.stockName && perf.stockName.trim().length > 0) {
+      return perf.stockName;
+    }
+    const fromHolding = this.apiHoldings.find(
+      (h) => h.stockCode === perf.stockCode,
+    );
+    if (fromHolding?.stockName) {
+      return fromHolding.stockName;
+    }
+    const fromTxn = this.portfolioTransactions.find(
+      (t) => t.stockCode === perf.stockCode,
+    );
+    return fromTxn?.stockName || perf.stockCode;
+  }
+
+  private toHoldingRow(d: AssetHoldingResponse): HoldingRow {
     const totalBought = d.totalQuantity || 0;
     const netHeld = d.quantity || 0;
     const totalInvested = d.totalValue || 0;
     return {
-      stockCode: d.stockCode,
-      stockName: d.stockName,
-      assetType: d.assetType,
+      stockCode: d.stockCode ?? '',
+      stockName: d.stockName ?? d.stockCode ?? '',
+      assetType: d.assetType ?? '',
       totalBought,
-      totalSold: totalBought - netHeld,
+      totalSold: Math.max(0, totalBought - netHeld),
       netHeld,
       totalInvested,
       totalSoldValue: 0,
@@ -283,18 +509,9 @@ export class PortfolioAnalyticsComponent implements OnInit {
     };
   }
 
-  private afterLoad(): void {
-    if (!this.portLoaded || !this.holdingsLoaded) return;
-    this.enrichApiHoldings();
-    this.applyFilters();
-    this.loading = false;
-    this.cdr.detectChanges();
-  }
-
   private enrichApiHoldings(): void {
     if (!this.apiHoldings.length) return;
 
-    // Share of invested + largest-first order don't depend on transactions
     const totalAllInvested = this.apiHoldings.reduce(
       (sum, h) => sum + (h.totalInvested || 0),
       0,
@@ -343,6 +560,7 @@ export class PortfolioAnalyticsComponent implements OnInit {
   onDateFromChange(): void {
     this.applyFilters();
   }
+
   onDateToChange(): void {
     this.applyFilters();
   }
@@ -375,32 +593,28 @@ export class PortfolioAnalyticsComponent implements OnInit {
       this.inDateRange(r.transactionDate, from, to),
     );
     this.recompute();
-    this.first = 0; // reset pagination when filters change
+    this.first = 0;
     this.updateActiveChips();
   }
 
   // ============================================================
-  // DERIVED DATA — called on init and on every filter change
+  // DERIVED DATA
   // ============================================================
 
   private recompute(): void {
-    // Summary cards
     const stats = this.analytics.computeStats(this.filteredRows);
-    this.totalInvested = stats.totalInvested;
     this.totalCharges = stats.totalCharges;
 
-    // Capital gains & tax computation
+    // Transitional client FIFO capital gains (Tax tab + date-filtered fallback)
     this.taxGainsSummary = this.analytics.computeCapitalGainsSummary(
       this.filteredRows,
     );
-    this.realizedPnl = this.taxGainsSummary.totalGain;
     this.fifoGainsList = this.analytics.computeFifoRealizedGains(
       this.filteredRows,
     );
 
     // Holdings + biggest position
     this.holdings = [...this.apiHoldings];
-    this.holdingsCount = this.holdings.length;
     this.biggestPosition =
       this.holdings.length > 0
         ? {
@@ -409,11 +623,22 @@ export class PortfolioAnalyticsComponent implements OnInit {
           }
         : null;
 
-    // Diversification Metrics
+    // Authoritative server KPIs for All-time; client-filtered when date filter active
+    if (this.isUsingServerOverview && this.portfolioSummary) {
+      this.totalInvested = this.portfolioSummary.totalInvested;
+      this.realizedPnl = this.portfolioSummary.totalRealizedProfit;
+      this.currentPortfolioValue = this.portfolioSummary.currentPortfolioValue;
+      this.holdingsCount = this.portfolioSummary.holdingCount;
+    } else {
+      this.totalInvested = stats.totalInvested;
+      this.realizedPnl = this.taxGainsSummary.totalGain;
+      this.currentPortfolioValue = null;
+      this.holdingsCount = this.holdings.length;
+    }
+
+    // Diversification & charges leakage
     this.computeHHI(this.holdings);
     this.hhiPercentWidth = Math.min((this.hhiScore / 10000) * 100, 100);
-
-    // Charges Impact Leakage
     this.computeChargesLeakage();
     this.chargesLeakagePercent = Math.min(this.chargesLeakage * 100, 100);
 
@@ -422,7 +647,6 @@ export class PortfolioAnalyticsComponent implements OnInit {
     this.winners = movers.winners;
     this.losers = movers.losers;
 
-    // Sell count per stock (for top-movers #Sells column)
     this.sellCountByCode = new Map();
     for (const r of this.filteredRows) {
       if (r.transactionType === 'SELL') {
@@ -444,7 +668,6 @@ export class PortfolioAnalyticsComponent implements OnInit {
     this.applyHoldingsFilters();
   }
 
-  // holdings tab filters
   applyHoldingsFilters(): void {
     const query = (this.searchQuery || '').toLowerCase().trim();
     this.filteredHoldings = this.holdings.filter((h) => {
@@ -465,13 +688,12 @@ export class PortfolioAnalyticsComponent implements OnInit {
     this.applyHoldingsFilters();
   }
 
-  // Advanced calculations
   computeHHI(holdingsList: HoldingRow[]): void {
     if (!holdingsList || holdingsList.length === 0) {
       this.hhiScore = 0;
       this.hhiCategory = 'low';
       this.hhiLabel = 'No holdings';
-      this.hhiColor = '#B3B3B3';
+      this.hhiTone = 'neutral';
       return;
     }
     let sumSquares = 0;
@@ -482,15 +704,15 @@ export class PortfolioAnalyticsComponent implements OnInit {
     if (this.hhiScore < 1500) {
       this.hhiCategory = 'low';
       this.hhiLabel = 'Well Diversified';
-      this.hhiColor = '#22C55E';
+      this.hhiTone = 'success';
     } else if (this.hhiScore <= 2500) {
       this.hhiCategory = 'moderate';
       this.hhiLabel = 'Moderately Concentrated';
-      this.hhiColor = '#FACC15';
+      this.hhiTone = 'warning';
     } else {
       this.hhiCategory = 'high';
       this.hhiLabel = 'Highly Concentrated';
-      this.hhiColor = '#EF4444';
+      this.hhiTone = 'danger';
     }
   }
 
@@ -499,43 +721,68 @@ export class PortfolioAnalyticsComponent implements OnInit {
       this.chargesLeakage = (this.totalCharges / this.totalInvested) * 100;
       if (this.chargesLeakage < 0.2) {
         this.chargesImpactLabel = 'Negligible Impact';
-        this.chargesImpactColor = '#22C55E';
+        this.chargesTone = 'success';
       } else if (this.chargesLeakage <= 0.8) {
         this.chargesImpactLabel = 'Moderate Impact';
-        this.chargesImpactColor = '#FACC15';
+        this.chargesTone = 'warning';
       } else {
         this.chargesImpactLabel = 'High Impact';
-        this.chargesImpactColor = '#EF4444';
+        this.chargesTone = 'danger';
       }
     } else {
       this.chargesLeakage = 0;
       this.chargesImpactLabel = 'No investments';
-      this.chargesImpactColor = '#B3B3B3';
+      this.chargesTone = 'neutral';
     }
   }
 
-  // Tax calculations
+  // Transitional client FIFO tax estimates (labeled "Estimated (client FIFO)" in UI)
   get stcgTaxEstimate(): number {
     const stcg = this.taxGainsSummary?.stcg || 0;
-    return stcg > 0 ? stcg * 0.2 : 0; // 20% flat STCG rate
+    return stcg > 0 ? stcg * 0.2 : 0;
   }
 
   get ltcgTaxEstimate(): number {
     const ltcg = this.taxGainsSummary?.ltcg || 0;
-    // Exemption of 1.25 Lakhs (125,000)
-    return ltcg > 125000 ? (ltcg - 125000) * 0.125 : 0; // 12.5% rate on excess
+    return ltcg > 125000 ? (ltcg - 125000) * 0.125 : 0;
   }
 
   get totalTaxEstimate(): number {
     return this.stcgTaxEstimate + this.ltcgTaxEstimate;
   }
 
-  // Toggles & tab actions
-  setActiveTab(tab: 'overview' | 'tax' | 'holdings'): void {
-    this.activeTab = tab;
+  setActiveTab(tab: string): void {
+    if (
+      tab === 'overview' ||
+      tab === 'tax' ||
+      tab === 'holdings' ||
+      tab === 'reconcile'
+    ) {
+      this.activeTab = tab;
+    }
   }
 
   private buildAssetAllocChart(): void {
+    if (
+      this.selectedPreset === 'all' &&
+      this.serverAssetAllocation.length > 0
+    ) {
+      this.assetAllocData = {
+        labels: this.serverAssetAllocation.map((s) => s.assetType),
+        datasets: [
+          {
+            data: this.serverAssetAllocation.map((s) => s.investedValue),
+            backgroundColor: this.serverAssetAllocation.map(
+              (_, i) => PALETTE[i % PALETTE.length],
+            ),
+            borderColor: '#191919',
+            borderWidth: 2,
+          },
+        ],
+      };
+      return;
+    }
+
     const slices = this.analytics.computeAssetAllocation(this.filteredRows);
     this.assetAllocData = {
       labels: slices.map((s) => s.label),
@@ -615,10 +862,6 @@ export class PortfolioAnalyticsComponent implements OnInit {
     return this.sellCountByCode.get(stockCode) ?? 0;
   }
 
-  // ============================================================
-  // HELPERS
-  // ============================================================
-
   inDateRange(date: string, from: Date | null, to: Date | null): boolean {
     if (!date) return !from && !to;
     const d = new Date(date);
@@ -672,77 +915,5 @@ export class PortfolioAnalyticsComponent implements OnInit {
       if (opt)
         this.activeChips.push({ kind: 'preset', label: `Date: ${opt.label}` });
     }
-  }
-
-  // ============================================================
-  // MOCK DATA (matches transactions-table fallback)
-  // ============================================================
-
-  private mockTempData(): TransactionsResponse[] {
-    return Array.from({ length: 3 }, (_, i) => ({
-      id: i + 100,
-      rowId: `temp-${i}`,
-      email: 'test@gmail.com',
-      stockName: `Mock Temp Stock ${i + 1}`,
-      stockCode: `MOCKT${i + 1}`,
-      assetType: 'MUTUAL_FUND',
-      exchangeName: 'NSE',
-      brokerName: 'Groww',
-      quantity: 5 * (i + 1),
-      transactionType: 'BUY',
-      price: 150 * (i + 1),
-      totalValue: 150 * 5 * (i + 1) * (i + 1),
-      transactionDate: '2023-09-10',
-    }));
-  }
-
-  private mockPortfolioData(): TransactionsResponse[] {
-    return Array.from({ length: 19 }, (_, i) => ({
-      id: i,
-      rowId: `port-${i}`,
-      email: 'test@gmail.com',
-      stockName:
-        i % 2 === 0
-          ? 'QUANT SMALL CAP FUND - DIRECT'
-          : 'SBI BLUECHIP FUND - DIRECT',
-      stockCode: i % 2 === 0 ? 'QUANT_SMALL' : 'SBI_BLUE',
-      assetType: 'MUTUAL_FUND',
-      exchangeName: i % 3 === 0 ? 'BSE' : 'NSE',
-      brokerName: i % 2 === 0 ? 'Zerodha' : 'Groww',
-      quantity: 5 + i * 0.1,
-      transactionType: i % 4 === 0 ? 'SELL' : 'BUY',
-      price: 195.76,
-      totalValue: 1000 + i * 100,
-      brokerCharges: 5,
-      miscCharges: 2,
-      transactionDate: `2023-${String((i % 12) + 1).padStart(2, '0')}-15`,
-    }));
-  }
-
-  private mockApiHoldingsData(): any[] {
-    return [
-      {
-        stockCode: 'QUANT_SMALL',
-        stockName: 'QUANT SMALL CAP FUND - DIRECT',
-        assetType: 'MUTUAL_FUND',
-        totalQuantity: 100,
-        quantity: 80,
-        totalValue: 15000,
-        price: 150,
-        brokerCharges: 20,
-        miscCharges: 10,
-      },
-      {
-        stockCode: 'SBI_BLUE',
-        stockName: 'SBI BLUECHIP FUND - DIRECT',
-        assetType: 'MUTUAL_FUND',
-        totalQuantity: 150,
-        quantity: 120,
-        totalValue: 24000,
-        price: 160,
-        brokerCharges: 25,
-        miscCharges: 15,
-      },
-    ];
   }
 }
