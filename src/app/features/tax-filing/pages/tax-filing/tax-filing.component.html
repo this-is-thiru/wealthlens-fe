@@ -1,595 +1,1309 @@
 <div class="w-full min-h-screen flex flex-col bg-background">
-
   <!-- ============================================================== -->
-  <!-- HEADER STRIP                                                     -->
+  <!-- HEADER STRIP                                                   -->
   <!-- ============================================================== -->
-  <section class="relative bg-background overflow-hidden border-b border-divider">
+  <section
+    class="relative bg-background overflow-hidden border-b border-divider"
+  >
     <div class="absolute inset-0 opacity-30 pointer-events-none">
-      <div class="relative bg-gradient-to-br from-[#0F0F0F] via-[#121212] to-background w-full h-full"></div>
+      <div
+        class="relative bg-gradient-to-br from-surface-alt via-background to-background w-full h-full"
+      ></div>
     </div>
 
-    <div class="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-10 md:py-14 relative z-10">
+    <div
+      class="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-10 md:py-14 relative z-10"
+    >
       <div
-        class="inline-flex items-center gap-2 bg-accent/10 border border-accent/20 rounded-full px-3 py-1.5 mb-4">
-        <lucide-icon name="FileText" class="w-4 h-4 text-accent"></lucide-icon>
-        <span class="text-xs text-accent font-semibold uppercase tracking-wider">Tax Filing</span>
+        class="inline-flex items-center gap-2 bg-accent/10 border border-accent/20 rounded-full px-3 py-1.5 mb-4"
+      >
+        <lucide-icon
+          name="FileText"
+          class="w-4 h-4 text-accent"
+          aria-hidden="true"
+        ></lucide-icon>
+        <span
+          class="text-xs text-accent font-semibold uppercase tracking-wider"
+        >
+          Tax Filing
+        </span>
       </div>
 
       <h1 class="text-3xl md:text-4xl text-white mb-2 font-semibold">
         Capital gains &amp; tax
-        <span class="text-transparent bg-clip-text bg-gradient-to-r from-accent to-accent-hover">summary</span>
-        @if (usingMockTemp || usingMockPort) {
-          <span class="align-middle ml-2 text-xs font-semibold uppercase tracking-wider text-warning bg-warning/10 border border-warning/40 rounded-full px-2.5 py-1">Sample data</span>
+        <span
+          class="text-transparent bg-clip-text bg-gradient-to-r from-accent to-accent-hover"
+        >
+          summary
+        </span>
+        @if (isDemo()) {
+          <span
+            class="align-middle ml-2 text-xs font-semibold uppercase tracking-wider text-warning bg-warning/10 border border-warning/40 rounded-full px-2.5 py-1"
+          >
+            Demo data
+          </span>
         }
       </h1>
-      <p class="text-sm text-text-secondary max-w-2xl flex items-center flex-wrap gap-1">
-        FIFO-based
-        <lucide-icon name="info" class="inline-block w-4 h-4 text-text-secondary hover:text-white cursor-pointer transition-colors"
-          appTooltip="First-In, First-Out: An accounting method where the assets bought first are assumed to be sold first when calculating capital gains."
-          appTooltipVariant="info" appTooltipPosition="top"></lucide-icon>
-        realized gains across all your BUY/SELL transactions, grouped by financial year and asset type.
+      <p
+        class="text-sm text-text-secondary max-w-2xl flex items-center flex-wrap gap-1"
+      >
+        Server-computed capital gains, taxpayer profiles, held assets by term,
+        and FIFO realized-gain estimates across your transactions.
       </p>
     </div>
   </section>
 
   <!-- ============================================================== -->
-  <!-- MAIN BODY                                                        -->
+  <!-- MAIN BODY                                                      -->
   <!-- ============================================================== -->
-  <main class="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-8 flex-1 space-y-8">
-
-    <!-- MOCK-DATA BANNER -->
-    @if (usingMockTemp || usingMockPort) {
-      <ui-sample-data-notice context="tax figures" [retrying]="loading" (retry)="refresh()" />
-    }
+  <main
+    class="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-8 flex-1 space-y-6"
+  >
+    <!-- 3-TAB NAVIGATION (Q3) -->
+    <ui-tabs
+      variant="underline"
+      ariaLabel="Tax filing sections"
+      [items]="tabItems"
+      [value]="activeTab"
+      (valueChange)="setActiveTab($event)"
+    />
 
     <!-- ============================================================== -->
-    <section
-      class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-surface-alt/60 backdrop-blur-sm px-4 py-3 border border-divider">
-      <div class="flex items-center gap-2 text-text-muted">
-        <lucide-icon name="Filter" class="w-4 h-4 text-accent"></lucide-icon>
-        <span class="text-xs font-semibold text-text-secondary uppercase tracking-wider">Filter</span>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-3 w-full sm:w-auto">
-        <!-- FY Select -->
-        <p-select [options]="availableFys" [ngModel]="selectedFy" (ngModelChange)="setFy($event)" optionLabel="label"
-          optionValue="value" appendTo="body" styleClass="text-sm w-full sm:w-auto"></p-select>
-
-        <!-- Asset Type SelectButton wrapped in scroll container -->
-        <div class="overflow-x-auto max-w-full pb-1 -mb-1 scrollbar-none w-full sm:w-auto">
-          <p-selectButton [options]="assetTypeOptions" [ngModel]="selectedAssetType"
-            (ngModelChange)="setAssetType($event)" optionLabel="label" optionValue="value"
-            styleClass="text-sm flex-nowrap"></p-selectButton>
-        </div>
-
-        <!-- Active filter chips -->
-        @if (activeFilterChips.length > 0) {
-        <div class="flex flex-wrap gap-1.5">
-          @for (chip of activeFilterChips; track chip.label) {
-          <span
-            class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-accent/10 text-accent border border-accent/20 text-2xs font-medium">
-            {{ chip.label }}
-            <button (click)="removeFilterChip(chip)" class="hover:text-white focus:outline-none"
-              aria-label="Remove filter">
-              <lucide-icon name="X" class="w-3 h-3"></lucide-icon>
-            </button>
-          </span>
-          }
-        </div>
+    <!-- TAB 1: CAPITAL GAINS & TAX SUMMARY                             -->
+    <!-- ============================================================== -->
+    @if (activeTab === 'summary') {
+      <div class="space-y-8 animate-fade-in">
+        @if (isDemo()) {
+          <ui-sample-data-notice
+            context="tax figures"
+            [retrying]="loading"
+            (retry)="refresh()"
+          />
         }
 
-        <!-- Reset -->
-        @if (hasActiveFilters()) {
-        <ui-button variant="secondary" size="sm" (click)="resetFilters()">
-          <lucide-icon name="RotateCw" class="w-3 h-3"></lucide-icon>
-          Reset
-        </ui-button>
-        }
-      </div>
-    </section>
-
-    <!-- ============================================================== -->
-    <!-- PANEL A — TAX SUMMARY                                            -->
-    <!-- ============================================================== -->
-    <section>
-      <!-- <div class="px-4 pt-4 pb-3 border-b border-divider">
-        <div class="flex items-center gap-2">
-          <lucide-icon name="BarChart3" class="w-4 h-4 text-accent"></lucide-icon>
-          <h3 class="text-sm font-bold text-white uppercase tracking-wider">Summary</h3>
-          <span class="text-2xs text-text-muted">(currently visible transactions)</span>
-        </div>
-      </div> -->
-
-      @if (!loading) {
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-
-        <!-- Total Realized P&L -->
-        <div
-          class="bg-surface-alt border border-border rounded-lg p-3 flex flex-col gap-1 hover:border-border-hover transition-colors"
-          [ngClass]="capitalGains.totalGain >= 0 ? 'border-l-4 border-l-success' : 'border-l-4 border-l-danger'">
-          <div class="flex items-center justify-between">
-            <span class="text-2xs text-text-secondary font-semibold uppercase tracking-wider">Total Realized
-              P&amp;L</span>
-            <lucide-icon name="TrendingUp" class="w-3.5 h-3.5"
-              [ngClass]="capitalGains.totalGain >= 0 ? 'text-success' : 'text-danger'"></lucide-icon>
-          </div>
-          <div class="text-xl font-bold" [ngClass]="capitalGains.totalGain >= 0 ? 'text-success' : 'text-danger'">
-            ₹{{ capitalGains.totalGain | number:'1.2-2' }}
-          </div>
-          <div class="text-2xs text-text-muted">across {{ capitalGains.byFy.length }} FY(s)</div>
-        </div>
-
-        <!-- STCG -->
-        <div
-          class="bg-surface-alt border border-border rounded-lg p-3 flex flex-col gap-1 hover:border-border-hover transition-colors"
-          [ngClass]="capitalGains.stcg >= 0 ? 'border-l-4 border-l-warning' : 'border-l-4 border-l-danger'">
-          <div class="flex items-center justify-between">
-            <span class="text-2xs text-text-secondary font-semibold uppercase tracking-wider flex items-center gap-1">
-              STCG
-              <lucide-icon name="info" class="w-3.5 h-3.5 text-text-secondary hover:text-white cursor-pointer transition-colors"
-                appTooltip="Short-Term Capital Gains: Gains made on assets held for less than 1 year (3 years for debt). Taxed at 20% for equities/equity mutual funds in India."
-                appTooltipVariant="warning" appTooltipPosition="top"></lucide-icon>
-            </span>
-            <lucide-icon name="Clock" class="w-3.5 h-3.5 text-warning"></lucide-icon>
-          </div>
-          <div class="text-xl font-bold text-warning">
-            ₹{{ capitalGains.stcg | number:'1.2-2' }}
-          </div>
-          <div class="text-2xs text-text-muted">short-term capital gains</div>
-        </div>
-
-        <!-- LTCG -->
-        <div
-          class="bg-surface-alt border border-border rounded-lg p-3 flex flex-col gap-1 hover:border-border-hover transition-colors"
-          [ngClass]="capitalGains.ltcg >= 0 ? 'border-l-4 border-l-accent' : 'border-l-4 border-l-danger'">
-          <div class="flex items-center justify-between">
-            <span class="text-2xs text-text-secondary font-semibold uppercase tracking-wider flex items-center gap-1">
-              LTCG
-              <lucide-icon name="info" class="w-3.5 h-3.5 text-text-secondary hover:text-white cursor-pointer transition-colors"
-                appTooltip="Long-Term Capital Gains: Gains made on assets held for 1 year or longer (3 years for debt). Exempt up to ₹1.25L for equities/equity mutual funds, then taxed at 12.5% in India."
-                appTooltipVariant="success" appTooltipPosition="top"></lucide-icon>
-            </span>
-            <lucide-icon name="Calendar" class="w-3.5 h-3.5 text-accent"></lucide-icon>
-          </div>
-          <div class="text-xl font-bold text-accent">
-            ₹{{ capitalGains.ltcg | number:'1.2-2' }}
-          </div>
-          <div class="text-2xs text-text-muted">long-term capital gains</div>
-        </div>
-
-        <!-- Estimated Tax -->
-        <div
-          class="bg-surface-alt border border-border border-l-4 border-l-accent rounded-lg p-3 flex flex-col gap-1 hover:border-border-hover transition-colors">
-          <div class="flex items-center justify-between">
-            <span class="text-2xs text-text-secondary font-semibold uppercase tracking-wider">Estimated Tax</span>
-            <lucide-icon name="Info" class="w-3.5 h-3.5 text-accent cursor-pointer"
-              [appTooltip]="taxTooltip" appTooltipVariant="success" appTooltipPosition="top"></lucide-icon>
-          </div>
-          <div class="text-xl font-bold text-accent">
-            ₹{{ estimatedTax | number:'1.2-2' }}
-          </div>
-          <div class="text-2xs text-text-muted">rough estimate — see tooltip</div>
-        </div>
-      </div>
-      } @else {
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div *ngFor="let i of [1, 2, 3, 4]"
-          class="bg-surface-alt border border-border rounded-lg p-3 flex flex-col gap-2">
-          <p-skeleton width="50%" height="12px" styleClass="bg-surface-hover"></p-skeleton>
-          <p-skeleton width="70%" height="24px" styleClass="bg-surface-hover"></p-skeleton>
-          <p-skeleton width="40%" height="10px" styleClass="bg-surface-hover"></p-skeleton>
-        </div>
-      </div>
-      }
-    </section>
-
-    <!-- ============================================================== -->
-    <!-- EMPTY STATE (outside Panel C, before it)                         -->
-    <!-- ============================================================== -->
-    @if (!loading && !hasRows) {
-    <ui-card padding="lg">
-      <ui-empty-state
-        icon="file-spreadsheet"
-        title="No transactions found"
-        message="Upload transactions on the Investment Tracking page to see your tax summary.">
-      </ui-empty-state>
-    </ui-card>
-    }
-
-    <!-- ============================================================== -->
-    <!-- PANEL C — CAPITAL GAINS REPORTS                                  -->
-    <!-- ============================================================== -->
-    <app-expansion-panel [title]="'Capital Gains Reports'" [subtitle]="'FY-wise totals and per-stock realized P&L'"
-      [titleIcon]="'FileSpreadsheet'"
-      [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg text-white'" [isExpanded]="true">
-
-      @if (loading) {
-      <div class="space-y-4">
-        <p-skeleton width="100%" height="180px" styleClass="bg-surface-hover" borderRadius="12px"></p-skeleton>
-        <p-skeleton width="100%" height="220px" styleClass="bg-surface-hover" borderRadius="12px"></p-skeleton>
-      </div>
-      } @else if (hasRows) {
-
-      <!-- PER-STOCK TAX REPORT TABLE -->
-      <section class="border border-border rounded-xl bg-background overflow-hidden">
-        <div
-          class="px-4 py-3 border-b border-divider flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-          <div class="flex items-center gap-2">
-            <lucide-icon name="FileSpreadsheet" class="w-4 h-4 text-accent"></lucide-icon>
-            <h3 class="text-sm font-bold text-white uppercase tracking-wider">Per-stock Tax Report</h3>
-            <span class="text-2xs text-text-muted">{{ perStockRows.length }} stocks</span>
-          </div>
-
-          <!-- Export controls -->
-          <div class="relative">
-            <ui-button variant="secondary" size="sm" (click)="toggleExportMenu()">
-              <lucide-icon name="Download" class="w-3.5 h-3.5"></lucide-icon>
-              Export
-              <lucide-icon name="ChevronDown" class="w-3 h-3"></lucide-icon>
+        @if (loadError) {
+          <div
+            role="alert"
+            class="p-4 rounded-xl border border-danger/40 bg-danger/10 text-sm text-danger flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <div class="flex items-start gap-2">
+              <lucide-icon
+                name="AlertTriangle"
+                class="w-4 h-4 shrink-0 mt-0.5"
+                aria-hidden="true"
+              ></lucide-icon>
+              <span>{{ loadError }}</span>
+            </div>
+            <ui-button variant="secondary" size="sm" (click)="refresh()">
+              Retry
             </ui-button>
-            @if (exportMenuOpen) {
-            <ui-card padding="sm" class="absolute right-0 mt-1 w-44 z-30 block">
-              <button (click)="exportCsv()"
-                class="w-full flex items-center gap-2 px-2 py-1.5 hover:bg-surface-input rounded text-xs text-text-secondary hover:text-white focus:outline-none text-left">
-                <lucide-icon name="FileText" class="w-3.5 h-3.5"></lucide-icon>
-                Export CSV
-              </button>
-              <button (click)="exportExcel()"
-                class="w-full flex items-center gap-2 px-2 py-1.5 hover:bg-surface-input rounded text-xs text-text-secondary hover:text-white focus:outline-none text-left">
-                <lucide-icon name="Upload" class="w-3.5 h-3.5"></lucide-icon>
-                Export Excel
-              </button>
-            </ui-card>
-            }
           </div>
-        </div>
+        }
 
-        <div class="p-4">
-          <div class="table-scroll-container">
-            <p-table [value]="perStockRows" [paginator]="true" [rows]="10" [rowsPerPageOptions]="[5, 10, 20, 50]"
-              paginatorDropdownAppendTo="body" [tableStyle]="{ 'min-width': '70rem' }" responsiveLayout="scroll"
-              styleClass="p-datatable-sm w-full" [rowHover]="true">
-              <ng-template pTemplate="header">
-                <tr>
-                  <th pSortableColumn="stockName" class="text-left cursor-pointer whitespace-nowrap">
-                    <div class="flex items-center gap-1 whitespace-nowrap">Stock <p-sortIcon
-                        field="stockName"></p-sortIcon></div>
-                  </th>
-                  <th pSortableColumn="sellQty" class="text-right cursor-pointer whitespace-nowrap">
-                    <div class="flex items-center justify-end gap-1 whitespace-nowrap">Sell Qty <p-sortIcon
-                        field="sellQty"></p-sortIcon></div>
-                  </th>
-                  <th pSortableColumn="costBasis" class="text-right cursor-pointer whitespace-nowrap">
-                    <div class="flex items-center justify-end gap-1 whitespace-nowrap">Cost Basis <p-sortIcon
-                        field="costBasis"></p-sortIcon></div>
-                  </th>
-                  <th pSortableColumn="sellValue" class="text-right cursor-pointer whitespace-nowrap">
-                    <div class="flex items-center justify-end gap-1 whitespace-nowrap">Sell Value <p-sortIcon
-                        field="sellValue"></p-sortIcon></div>
-                  </th>
-                  <th pSortableColumn="gain" class="text-right cursor-pointer whitespace-nowrap">
-                    <div class="flex items-center justify-end gap-1 whitespace-nowrap">Realized P&amp;L <p-sortIcon
-                        field="gain"></p-sortIcon></div>
-                  </th>
-                  <th pSortableColumn="period" class="text-left cursor-pointer whitespace-nowrap">
-                    <div class="flex items-center gap-1 whitespace-nowrap">Period <p-sortIcon
-                        field="period"></p-sortIcon></div>
-                  </th>
-                  <th pSortableColumn="percentOfTotalGain" class="text-right cursor-pointer whitespace-nowrap">
-                    <div class="flex items-center justify-end gap-1 whitespace-nowrap">% Total <p-sortIcon
-                        field="percentOfTotalGain"></p-sortIcon></div>
-                  </th>
-                </tr>
-              </ng-template>
-
-              <ng-template pTemplate="body" let-r>
-                <tr>
-                  <td class="px-4 py-3">
-                    <div class="font-medium text-white truncate max-w-[220px] cursor-default" [appTooltip]="r.stockCode">{{
-                      r.stockName }}
-                    </div>
-                  </td>
-                  <td class="px-4 py-3 text-right text-text-secondary tabular-nums whitespace-nowrap">{{ r.sellQty |
-                    number:'1.0-4' }}</td>
-                  <td class="px-4 py-3 text-right text-text-secondary tabular-nums whitespace-nowrap">₹{{ r.costBasis |
-                    number:'1.2-2' }}</td>
-                  <td class="px-4 py-3 text-right text-text-secondary tabular-nums whitespace-nowrap">₹{{ r.sellValue |
-                    number:'1.2-2' }}</td>
-                  <td class="px-4 py-3 text-right font-semibold tabular-nums whitespace-nowrap"
-                    [ngClass]="r.gain >= 0 ? 'text-success' : 'text-danger'">
-                    ₹{{ r.gain | number:'1.2-2' }}
-                  </td>
-                  <td class="px-4 py-3 whitespace-nowrap">
-                    @if (r.period === 'ST') {
-                    <ui-badge tone="warning">ST</ui-badge>
-                    } @else if (r.period === 'LT') {
-                    <ui-badge tone="accent">LT</ui-badge>
-                    } @else {
-                    <ui-badge tone="accent">Mixed</ui-badge>
+        <!-- SERVER-COMPUTED CAPITAL GAINS (/api/v1/me/tax) -->
+        <app-expansion-panel
+          [title]="'Server-Computed Capital Gains'"
+          [subtitle]="'Authoritative tax-engine capital gains buckets per taxpayer profile and tax year'"
+          [titleIcon]="'FileText'"
+          [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg text-white'"
+          [isExpanded]="true"
+        >
+          @if (profiles().length === 0) {
+            <div
+              class="p-5 rounded-xl bg-surface-alt border border-dashed border-border text-center space-y-3"
+            >
+              <p class="text-sm text-text-secondary">
+                Create a Taxpayer Profile linked to an Account Holder to view
+                server-computed capital gains.
+              </p>
+              <ui-button
+                variant="primary"
+                size="sm"
+                (click)="setActiveTab('profiles')"
+              >
+                Manage Taxpayer Profiles
+                <lucide-icon
+                  name="ArrowRight"
+                  class="w-3.5 h-3.5 ml-1"
+                  aria-hidden="true"
+                ></lucide-icon>
+              </ui-button>
+            </div>
+          } @else {
+            <div class="space-y-4">
+              <div
+                class="p-3 rounded-xl bg-surface-alt border border-border grid grid-cols-1 sm:grid-cols-3 gap-3 items-end text-xs"
+              >
+                <div>
+                  <label
+                    for="server-cg-profile"
+                    class="block text-text-secondary font-medium mb-1"
+                  >
+                    Taxpayer Profile
+                  </label>
+                  <select
+                    id="server-cg-profile"
+                    [ngModel]="selectedProfileId()"
+                    (ngModelChange)="
+                      selectedProfileId.set($event); loadServerCapitalGains()
+                    "
+                    class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white focus:outline-none focus:border-accent"
+                  >
+                    @for (p of profiles(); track p.id) {
+                      <option [value]="p.id">
+                        {{ p.name }} ({{ p.kind }})
+                      </option>
                     }
-                  </td>
-                  <td class="px-4 py-3 text-right text-text-secondary tabular-nums whitespace-nowrap">{{ r.percentOfTotalGain
-                    | number:'1.2-2' }}%</td>
-                </tr>
-              </ng-template>
+                  </select>
+                </div>
 
-              <ng-template pTemplate="footer">
-                <tr class="border-t border-border bg-surface-alt">
-                  <td class="px-4 py-3 font-bold text-white uppercase text-2xs tracking-wider" colspan="2">Total</td>
-                  <td class="px-4 py-3 text-right font-semibold text-text-secondary tabular-nums whitespace-nowrap">{{
-                    perStockTotals.sellQty | number:'1.0-4' }}</td>
-                  <td class="px-4 py-3 text-right font-semibold text-text-secondary tabular-nums whitespace-nowrap">₹{{
-                    perStockTotals.costBasis | number:'1.2-2' }}</td>
-                  <td class="px-4 py-3 text-right font-semibold text-text-secondary tabular-nums whitespace-nowrap">₹{{
-                    perStockTotals.sellValue | number:'1.2-2' }}</td>
-                  <td class="px-4 py-3 text-right font-bold tabular-nums whitespace-nowrap"
-                    [ngClass]="perStockTotals.gain >= 0 ? 'text-success' : 'text-danger'">
-                    ₹{{ perStockTotals.gain | number:'1.2-2' }}
-                  </td>
-                  <td class="px-4 py-3" colspan="2"></td>
-                </tr>
-              </ng-template>
+                <div>
+                  <label
+                    for="server-cg-year"
+                    class="block text-text-secondary font-medium mb-1"
+                  >
+                    Tax Year
+                  </label>
+                  <select
+                    id="server-cg-year"
+                    [ngModel]="selectedTaxYear()"
+                    (ngModelChange)="
+                      selectedTaxYear.set(+$event); loadServerCapitalGains()
+                    "
+                    class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white font-mono focus:outline-none focus:border-accent"
+                  >
+                    @for (yr of taxYearOptions; track yr) {
+                      <option [value]="yr">{{ yr }}</option>
+                    }
+                  </select>
+                </div>
 
-              <ng-template pTemplate="emptymessage">
-                <tr>
-                  <td colspan="8" class="py-12 px-4 text-center">
-                    <div class="flex flex-col items-center justify-center space-y-2 py-6">
-                      <lucide-icon name="FileSpreadsheet" class="w-10 h-10 text-text-muted"></lucide-icon>
-                      <h4 class="text-sm font-semibold text-white">No realized P&amp;L for this filter</h4>
-                      <p class="text-xs text-text-secondary">No SELLs matched the current FY or asset type filter.</p>
-                    </div>
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          </div>
-        </div>
-      </section>
-
-      <!-- ACCRUAL/RECEIPT (TABLE F) REPORT TABLE -->
-      <section class="border border-border rounded-xl bg-background overflow-hidden mt-6">
-        <div
-          class="px-4 py-3 border-b border-divider flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div class="flex items-center gap-2">
-            <lucide-icon name="Calendar" class="w-4 h-4 text-accent"></lucide-icon>
-            <h3 class="text-sm font-bold text-white uppercase tracking-wider">Accrual/Receipt of Capital Gains (Table F)
-            </h3>
-            <span class="text-2xs text-text-muted" *ngIf="accrualTargetFy">FY {{ accrualTargetFy }}</span>
-          </div>
-          <div *ngIf="selectedFy === ALL"
-            class="text-xs text-warning bg-warning/10 border border-warning/20 rounded-md px-2 py-1 flex items-center gap-1.5 self-start sm:self-auto">
-            <lucide-icon name="Info" class="w-3.5 h-3.5"></lucide-icon>
-            <span>Showing latest FY {{ accrualTargetFy }} by default</span>
-          </div>
-        </div>
-
-        <div class="p-4">
-          <div class="table-scroll-container">
-            <p-table [value]="accrualRows" styleClass="p-datatable-sm w-full" [tableStyle]="{ 'min-width': '64rem' }">
-              <ng-template pTemplate="header">
-                <tr>
-                  <th class="text-left whitespace-nowrap min-w-[12rem] sm:min-w-[20rem]">Computation / Category</th>
-                  <th class="text-right whitespace-nowrap">Upto 15/6</th>
-                  <th class="text-right whitespace-nowrap">16/6 to 15/9</th>
-                  <th class="text-right whitespace-nowrap">16/9 to 15/12</th>
-                  <th class="text-right whitespace-nowrap">16/12 to 15/3</th>
-                  <th class="text-right whitespace-nowrap">16/3 to 31/3</th>
-                  <th class="text-right whitespace-nowrap">Total</th>
-                </tr>
-              </ng-template>
-              <ng-template pTemplate="body" let-row>
-                <tr>
-                  <td class="px-4 py-3 font-medium text-white whitespace-nowrap">
-                    <div class="flex items-center gap-2.5">
-                      <ui-badge [tone]="row.category === 'Short Term' ? 'warning' : 'accent'">
-                        {{ row.category === 'Short Term' ? 'ST' : 'LT' }}
-                      </ui-badge>
-                      <span class="text-xs text-text-secondary">{{ row.label }}</span>
-                    </div>
-                  </td>
-                  <td *ngFor="let periodVal of row.periods"
-                    class="px-4 py-3 text-right font-mono tabular-nums whitespace-nowrap"
-                    [ngClass]="periodVal > 0 ? 'text-success' : periodVal < 0 ? 'text-danger' : 'text-text-disabled'">
-                    ₹{{ periodVal | number:'1.2-2' }}
-                  </td>
-                  <td class="px-4 py-3 text-right font-bold font-mono tabular-nums whitespace-nowrap"
-                    [ngClass]="row.total > 0 ? 'text-success' : row.total < 0 ? 'text-danger' : 'text-text-secondary'">
-                    ₹{{ row.total | number:'1.2-2' }}
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template pTemplate="footer">
-                <tr class="border-t border-border bg-surface-alt">
-                  <td class="px-4 py-3 font-bold text-white uppercase text-2xs tracking-wider">Total</td>
-                  <td *ngFor="let colTotal of accrualRowTotals"
-                    class="px-4 py-3 text-right font-bold font-mono tabular-nums whitespace-nowrap"
-                    [ngClass]="colTotal > 0 ? 'text-success' : colTotal < 0 ? 'text-danger' : 'text-text-secondary'">
-                    ₹{{ colTotal | number:'1.2-2' }}
-                  </td>
-                  <td class="px-4 py-3 text-right font-black font-mono tabular-nums whitespace-nowrap"
-                    [ngClass]="accrualGrandTotal > 0 ? 'text-success' : accrualGrandTotal < 0 ? 'text-danger' : 'text-white'">
-                    ₹{{ accrualGrandTotal | number:'1.2-2' }}
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          </div>
-        </div>
-      </section>
-      }
-    </app-expansion-panel>
-
-    <!-- ============================================================== -->
-    <!-- PANEL E — TAX LOSS HARVESTING OPTIMIZER                           -->
-    <!-- ============================================================== -->
-    <app-expansion-panel [title]="'Tax Loss Harvesting Optimizer'"
-      subtitle="Offset realized capital gains by selling underperforming assets" [titleIcon]="'TrendingDown'"
-      [iconBgClass]="'bg-gradient-to-br from-warning to-[#D8B4FE] p-2 rounded-lg text-black'" [isExpanded]="false"
-      class="mt-6">
-
-      @if (loading) {
-      <p-skeleton width="100%" height="150px" styleClass="bg-surface-hover" borderRadius="12px"></p-skeleton>
-      } @else {
-      <div class="space-y-6 mt-2">
-
-        <!-- Summary Alert/Card -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <!-- Potential Savings -->
-          <ui-card padding="md">
-            <div class="flex items-center gap-3">
-              <div class="p-3 rounded-lg bg-success/10 border border-success/20 text-success">
-                <lucide-icon name="Sparkles" class="w-6 h-6"></lucide-icon>
+                <div class="flex justify-start sm:justify-end">
+                  <ui-button
+                    variant="secondary"
+                    size="sm"
+                    (click)="loadServerCapitalGains()"
+                    [loading]="serverCgLoading()"
+                  >
+                    <lucide-icon
+                      name="RotateCw"
+                      class="w-3.5 h-3.5 mr-1"
+                      aria-hidden="true"
+                    ></lucide-icon>
+                    Refresh
+                  </ui-button>
+                </div>
               </div>
-              <div>
-                <span class="text-2xs text-text-secondary font-semibold uppercase tracking-wider">Potential Tax
-                  Savings</span>
-                <div class="text-xl font-bold text-success">₹{{ potentialTaxSavings | number:'1.2-2' }}</div>
-              </div>
-            </div>
-          </ui-card>
 
-          <!-- Total Harvestable Loss -->
-          <ui-card padding="md">
-            <div class="flex items-center gap-3">
-              <div class="p-3 rounded-lg bg-danger/10 border border-danger/20 text-danger">
-                <lucide-icon name="TrendingDown" class="w-6 h-6"></lucide-icon>
-              </div>
-              <div>
-                <span class="text-2xs text-text-secondary font-semibold uppercase tracking-wider">Total Harvestable
-                  Loss</span>
-                <div class="text-xl font-bold text-white">₹{{ totalHarvestableLoss | number:'1.2-2' }}</div>
-              </div>
-            </div>
-          </ui-card>
-
-          <!-- Opportunities Count -->
-          <ui-card padding="md">
-            <div class="flex items-center gap-3">
-              <div class="p-3 rounded-lg bg-blue-accent/10 border border-blue-accent/20 text-blue-accent">
-                <lucide-icon name="AlertCircle" class="w-6 h-6"></lucide-icon>
-              </div>
-              <div>
-                <span class="text-2xs text-text-secondary font-semibold uppercase tracking-wider">Harvesting
-                  Candidates</span>
-                <div class="text-xl font-bold text-white">{{ harvestOpportunities.length }} holding(s)</div>
-              </div>
-            </div>
-          </ui-card>
-        </div>
-
-        <!-- Live Price Status Banner -->
-        <ui-card padding="sm" class="block text-xs">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="flex items-center gap-2.5">
-            <div class="p-1.5 rounded-md" [ngClass]="{
-              'bg-accent/10 border border-accent/20 text-accent': livePriceStatus === 'success',
-              'bg-warning/10 border border-warning/20 text-warning': livePriceStatus === 'not_configured',
-              'bg-danger/10 border border-danger/20 text-danger': livePriceStatus === 'failed'
-            }">
-              <lucide-icon name="Globe" class="w-4 h-4"></lucide-icon>
-            </div>
-            <div>
-              <span class="text-text-secondary font-semibold">Live Stock Pricing: </span>
-              @if (livePriceStatus === 'success') {
-                <span class="text-accent font-bold">Connected</span> ({{ loadedSymbolsCount }} symbols loaded from Google Sheet)
-              } @else if (livePriceStatus === 'failed') {
-                <span class="text-danger font-bold">Connection Failed</span> (Using Mock Price Fallback)
-              } @else {
-                <span class="text-warning font-bold">Not Configured</span> (Using Mock Price Fallback)
+              @if (serverCgError()) {
+                <div
+                  role="alert"
+                  class="p-3 rounded-lg border border-danger/40 bg-danger/10 text-xs text-danger flex items-center justify-between gap-2"
+                >
+                  <span>{{ serverCgError() }}</span>
+                  <ui-button
+                    variant="secondary"
+                    size="sm"
+                    (click)="loadServerCapitalGains()"
+                  >
+                    Retry
+                  </ui-button>
+                </div>
+              } @else if (serverCapitalGains(); as cgView) {
+                <div
+                  class="border border-border rounded-xl bg-surface-alt overflow-hidden"
+                >
+                  <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr
+                          class="border-b border-divider text-text-muted bg-surface/60"
+                        >
+                          <th scope="col" class="py-2.5 px-4">Asset Kind</th>
+                          <th scope="col" class="py-2.5 px-3">Term</th>
+                          <th scope="col" class="py-2.5 px-3">
+                            Acquired &rarr; Sold
+                          </th>
+                          <th scope="col" class="py-2.5 px-3 text-right">
+                            Realised Gain
+                          </th>
+                          <th scope="col" class="py-2.5 px-3">Rule / Months</th>
+                          <th scope="col" class="py-2.5 px-4">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-border/50">
+                        @for (
+                          bucket of cgView.realised;
+                          track bucket.facts.assetKind +
+                            '-' +
+                            bucket.facts.transferredOn +
+                            '-' +
+                            $index
+                        ) {
+                          <tr
+                            class="hover:bg-surface-hover/40 transition-colors"
+                          >
+                            <td class="py-2.5 px-4 font-semibold text-white">
+                              {{ bucket.facts.assetKind }}
+                            </td>
+                            <td class="py-2.5 px-3">
+                              <ui-badge
+                                [tone]="
+                                  bucket.term === 'LONG_TERM'
+                                    ? 'accent'
+                                    : 'warning'
+                                "
+                                styleVariant="soft"
+                              >
+                                {{ bucket.term || 'Unclassified' }}
+                              </ui-badge>
+                            </td>
+                            <td
+                              class="py-2.5 px-3 font-mono text-text-secondary"
+                            >
+                              {{ bucket.facts.acquiredOn }} &rarr;
+                              {{ bucket.facts.transferredOn }}
+                            </td>
+                            <td
+                              class="py-2.5 px-3 text-right font-mono font-semibold"
+                              [ngClass]="
+                                moneyToNumber(bucket.gain) >= 0
+                                  ? 'text-success'
+                                  : 'text-danger'
+                              "
+                            >
+                              ₹{{
+                                moneyToNumber(bucket.gain) | number: '1.2-2'
+                              }}
+                            </td>
+                            <td
+                              class="py-2.5 px-3 font-mono text-text-secondary"
+                            >
+                              {{ bucket.termRow || '—' }}
+                              @if (bucket.monthsRead !== null) {
+                                ({{ bucket.monthsRead }}m)
+                              }
+                            </td>
+                            <td class="py-2.5 px-4 text-text-muted">
+                              {{ bucket.leftOutBy || 'Included' }}
+                            </td>
+                          </tr>
+                        }
+                        @if (cgView.realised.length === 0) {
+                          <tr>
+                            <td
+                              colspan="6"
+                              class="py-6 text-center text-text-muted"
+                            >
+                              No realised capital gains recorded for tax year
+                              {{ selectedTaxYear() }}.
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
               }
             </div>
-          </div>
-          @if (livePriceStatus === 'not_configured' || livePriceStatus === 'failed') {
-            <ui-button variant="ghost" size="sm" class="self-start sm:self-auto" (click)="onNavigateSettings()">
-              Configure Google Sheet URL
-              <lucide-icon name="ArrowRight" class="w-3.5 h-3.5"></lucide-icon>
-            </ui-button>
           }
-        </div>
-        </ui-card>
+        </app-expansion-panel>
 
-        <!-- Info alert -->
-        <div
-          class="flex gap-2.5 px-4 py-3 bg-blue-accent/10 border border-blue-accent/20 rounded-xl text-xs text-text-secondary leading-relaxed">
-          <lucide-icon name="Info" class="w-4 h-4 text-blue-accent shrink-0 mt-0.5"></lucide-icon>
-          <div>
-            <span class="text-white font-semibold">What is Tax Loss Harvesting?</span> You can sell assets currently
-            sitting at an unrealized loss before the end of the financial year to offset your realized capital gains. In
-            India, short-term capital losses (STCL) can offset both STCG and LTCG, while long-term capital losses (LTCL)
-            can only offset LTCG.
+        <!-- CLIENT FIFO FILTER BAR -->
+        <section
+          class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-surface-alt/60 backdrop-blur-sm px-4 py-3 border border-divider"
+        >
+          <div class="flex items-center gap-2 text-text-muted">
+            <lucide-icon
+              name="Filter"
+              class="w-4 h-4 text-accent"
+              aria-hidden="true"
+            ></lucide-icon>
+            <span
+              class="text-xs font-semibold text-text-secondary uppercase tracking-wider"
+            >
+              Client FIFO Filter
+            </span>
           </div>
-        </div>
 
-        <!-- Opportunities Table -->
-        @if (harvestOpportunities.length > 0) {
-        <div class="border border-border rounded-xl overflow-hidden bg-background">
-          <div class="table-scroll-container">
-            <p-table [value]="harvestOpportunities" styleClass="p-datatable-sm w-full"
-              [tableStyle]="{ 'min-width': '60rem' }">
-              <ng-template pTemplate="header">
-                <tr>
-                  <th class="text-left whitespace-nowrap">Stock</th>
-                  <th class="text-right whitespace-nowrap">Qty</th>
-                  <th class="text-right whitespace-nowrap">Avg Cost</th>
-                  <th class="text-right whitespace-nowrap">Market Price</th>
-                  <th class="text-right whitespace-nowrap">Unrealized Loss</th>
-                  <th class="text-center whitespace-nowrap">Term</th>
-                  <th class="text-right whitespace-nowrap text-success">Est. Tax Saved</th>
-                </tr>
-              </ng-template>
-              <ng-template pTemplate="body" let-op>
-                <tr>
-                  <td class="px-4 py-3 font-semibold text-white whitespace-nowrap">{{ op.stockName }}</td>
-                  <td class="px-4 py-3 text-right text-text-secondary tabular-nums whitespace-nowrap">{{ op.netHeld |
-                    number:'1.0-4' }}</td>
-                  <td class="px-4 py-3 text-right text-text-secondary tabular-nums whitespace-nowrap">₹{{ op.avgPrice |
-                    number:'1.2-2' }}</td>
-                  <td class="px-4 py-3 text-right text-text-secondary tabular-nums whitespace-nowrap">₹{{ op.currentPrice |
-                    number:'1.2-2' }}</td>
-                  <td class="px-4 py-3 text-right font-semibold text-danger tabular-nums whitespace-nowrap">
-                    ₹{{ op.unrealizedLoss | number:'1.2-2' }}
-                  </td>
-                  <td class="px-4 py-3 text-center whitespace-nowrap">
-                    @if (op.holdingPeriod === 'ST') {
-                    <ui-badge tone="warning">ST</ui-badge>
-                    } @else {
-                    <ui-badge tone="accent">LT</ui-badge>
-                    }
-                  </td>
-                  <td class="px-4 py-3 text-right font-bold text-success tabular-nums whitespace-nowrap">
-                    ₹{{ op.potentialSavings | number:'1.2-2' }}
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
+          <div class="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+            <p-select
+              [options]="availableFys"
+              [ngModel]="selectedFy"
+              (ngModelChange)="setFy($event)"
+              optionLabel="label"
+              optionValue="value"
+              appendTo="body"
+              styleClass="text-sm w-full sm:w-auto"
+            ></p-select>
+
+            <div
+              class="overflow-x-auto max-w-full pb-1 -mb-1 scrollbar-none w-full sm:w-auto"
+            >
+              <p-selectButton
+                [options]="assetTypeOptions"
+                [ngModel]="selectedAssetType"
+                (ngModelChange)="setAssetType($event)"
+                optionLabel="label"
+                optionValue="value"
+                styleClass="text-sm flex-nowrap"
+              ></p-selectButton>
+            </div>
+
+            @if (activeFilterChips.length > 0) {
+              <div class="flex flex-wrap gap-1.5">
+                @for (chip of activeFilterChips; track chip.label) {
+                  <span
+                    class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-accent/10 text-accent border border-accent/20 text-2xs font-medium"
+                  >
+                    {{ chip.label }}
+                    <button
+                      type="button"
+                      (click)="removeFilterChip(chip)"
+                      class="hover:text-white focus:outline-none"
+                      aria-label="Remove filter"
+                    >
+                      <lucide-icon name="X" class="w-3 h-3"></lucide-icon>
+                    </button>
+                  </span>
+                }
+              </div>
+            }
+
+            @if (hasActiveFilters()) {
+              <ui-button variant="secondary" size="sm" (click)="resetFilters()">
+                <lucide-icon name="RotateCw" class="w-3 h-3"></lucide-icon>
+                Reset
+              </ui-button>
+            }
           </div>
-        </div>
-        } @else {
-        <div class="text-center py-8 border border-dashed border-border rounded-xl text-sm text-text-muted">
-          <lucide-icon name="CheckCircle2" class="w-8 h-8 mx-auto text-success mb-2"></lucide-icon>
-          <span>No tax-loss harvesting candidates found. All active positions are in profit!</span>
-        </div>
+        </section>
+
+        <!-- SUMMARY KPI CARDS (CLIENT FIFO) -->
+        <section>
+          @if (!loading) {
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div
+                class="bg-surface-alt border border-border rounded-lg p-3 flex flex-col gap-1 hover:border-border-hover transition-colors"
+                [ngClass]="
+                  capitalGains.totalGain >= 0
+                    ? 'border-l-4 border-l-success'
+                    : 'border-l-4 border-l-danger'
+                "
+              >
+                <div class="flex items-center justify-between">
+                  <span
+                    class="text-2xs text-text-secondary font-semibold uppercase tracking-wider"
+                  >
+                    Total Realized P&amp;L
+                  </span>
+                  <lucide-icon
+                    name="TrendingUp"
+                    class="w-3.5 h-3.5"
+                    [ngClass]="
+                      capitalGains.totalGain >= 0
+                        ? 'text-success'
+                        : 'text-danger'
+                    "
+                  ></lucide-icon>
+                </div>
+                <div
+                  class="text-xl font-bold"
+                  [ngClass]="
+                    capitalGains.totalGain >= 0 ? 'text-success' : 'text-danger'
+                  "
+                >
+                  ₹{{ capitalGains.totalGain | number: '1.2-2' }}
+                </div>
+                <div class="text-2xs text-text-muted">
+                  across {{ capitalGains.byFy.length }} FY(s) (client FIFO)
+                </div>
+              </div>
+
+              <div
+                class="bg-surface-alt border border-border rounded-lg p-3 flex flex-col gap-1 hover:border-border-hover transition-colors"
+                [ngClass]="
+                  capitalGains.stcg >= 0
+                    ? 'border-l-4 border-l-warning'
+                    : 'border-l-4 border-l-danger'
+                "
+              >
+                <div class="flex items-center justify-between">
+                  <span
+                    class="text-2xs text-text-secondary font-semibold uppercase tracking-wider flex items-center gap-1"
+                  >
+                    STCG
+                    <lucide-icon
+                      name="Info"
+                      class="w-3.5 h-3.5 text-text-secondary hover:text-white cursor-pointer transition-colors"
+                      appTooltip="Short-Term Capital Gains: Equity/equity MF taxed at 20% from 23 Jul 2024 (15% for prior FYs)."
+                      appTooltipVariant="warning"
+                      appTooltipPosition="top"
+                    ></lucide-icon>
+                  </span>
+                  <lucide-icon
+                    name="Clock"
+                    class="w-3.5 h-3.5 text-warning"
+                  ></lucide-icon>
+                </div>
+                <div class="text-xl font-bold text-warning">
+                  ₹{{ capitalGains.stcg | number: '1.2-2' }}
+                </div>
+                <div class="text-2xs text-text-muted">
+                  short-term capital gains
+                </div>
+              </div>
+
+              <div
+                class="bg-surface-alt border border-border rounded-lg p-3 flex flex-col gap-1 hover:border-border-hover transition-colors"
+                [ngClass]="
+                  capitalGains.ltcg >= 0
+                    ? 'border-l-4 border-l-accent'
+                    : 'border-l-4 border-l-danger'
+                "
+              >
+                <div class="flex items-center justify-between">
+                  <span
+                    class="text-2xs text-text-secondary font-semibold uppercase tracking-wider flex items-center gap-1"
+                  >
+                    LTCG
+                    <lucide-icon
+                      name="Info"
+                      class="w-3.5 h-3.5 text-text-secondary hover:text-white cursor-pointer transition-colors"
+                      appTooltip="Long-Term Capital Gains: Equity/equity MF exempt up to ₹1.25L then taxed at 12.5% from 23 Jul 2024 (₹1L / 10% for prior FYs)."
+                      appTooltipVariant="success"
+                      appTooltipPosition="top"
+                    ></lucide-icon>
+                  </span>
+                  <lucide-icon
+                    name="Calendar"
+                    class="w-3.5 h-3.5 text-accent"
+                  ></lucide-icon>
+                </div>
+                <div class="text-xl font-bold text-accent">
+                  ₹{{ capitalGains.ltcg | number: '1.2-2' }}
+                </div>
+                <div class="text-2xs text-text-muted">
+                  long-term capital gains
+                </div>
+              </div>
+
+              <div
+                class="bg-surface-alt border border-border border-l-4 border-l-accent rounded-lg p-3 flex flex-col gap-1 hover:border-border-hover transition-colors"
+              >
+                <div class="flex items-center justify-between">
+                  <span
+                    class="text-2xs text-text-secondary font-semibold uppercase tracking-wider"
+                  >
+                    Estimated Tax (client FIFO)
+                  </span>
+                  <lucide-icon
+                    name="Info"
+                    class="w-3.5 h-3.5 text-accent cursor-pointer"
+                    [appTooltip]="taxTooltip"
+                    appTooltipVariant="success"
+                    appTooltipPosition="top"
+                  ></lucide-icon>
+                </div>
+                <div class="text-xl font-bold text-accent">
+                  ₹{{ estimatedTax | number: '1.2-2' }}
+                </div>
+                <div class="text-2xs text-text-muted">
+                  client estimate — not tax advice
+                </div>
+              </div>
+            </div>
+          } @else {
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              @for (i of [1, 2, 3, 4]; track i) {
+                <div
+                  class="bg-surface-alt border border-border rounded-lg p-3 flex flex-col gap-2"
+                >
+                  <p-skeleton
+                    width="50%"
+                    height="12px"
+                    styleClass="bg-surface-hover"
+                  ></p-skeleton>
+                  <p-skeleton
+                    width="70%"
+                    height="24px"
+                    styleClass="bg-surface-hover"
+                  ></p-skeleton>
+                  <p-skeleton
+                    width="40%"
+                    height="10px"
+                    styleClass="bg-surface-hover"
+                  ></p-skeleton>
+                </div>
+              }
+            </div>
+          }
+        </section>
+
+        <!-- EMPTY STATE -->
+        @if (!loading && !hasRows && !loadError) {
+          <ui-card padding="lg">
+            <ui-empty-state
+              icon="FileSpreadsheet"
+              title="No transactions found"
+              message="Upload transactions on the Investment Tracking page to see your tax summary."
+            ></ui-empty-state>
+          </ui-card>
         }
+
+        <!-- CAPITAL GAINS REPORTS (CLIENT FIFO) -->
+        <app-expansion-panel
+          [title]="'Capital Gains Reports (Client FIFO)'"
+          [subtitle]="'FY-wise accrual schedule (Table F) and per-stock realized P&L'"
+          [titleIcon]="'FileSpreadsheet'"
+          [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg text-white'"
+          [isExpanded]="true"
+        >
+          @if (loading) {
+            <div class="space-y-4">
+              <p-skeleton
+                width="100%"
+                height="180px"
+                styleClass="bg-surface-hover"
+                borderRadius="12px"
+              ></p-skeleton>
+              <p-skeleton
+                width="100%"
+                height="220px"
+                styleClass="bg-surface-hover"
+                borderRadius="12px"
+              ></p-skeleton>
+            </div>
+          } @else if (hasRows) {
+            <section
+              class="border border-border rounded-xl bg-background overflow-hidden"
+            >
+              <div
+                class="px-4 py-3 border-b border-divider flex flex-col md:flex-row md:items-center md:justify-between gap-3"
+              >
+                <div class="flex items-center gap-2">
+                  <lucide-icon
+                    name="FileSpreadsheet"
+                    class="w-4 h-4 text-accent"
+                  ></lucide-icon>
+                  <h3
+                    class="text-sm font-bold text-white uppercase tracking-wider"
+                  >
+                    Per-stock Tax Report
+                  </h3>
+                  <span class="text-2xs text-text-muted">
+                    {{ perStockRows.length }} stocks
+                  </span>
+                </div>
+
+                <div class="relative">
+                  <ui-button
+                    variant="secondary"
+                    size="sm"
+                    (click)="toggleExportMenu()"
+                  >
+                    <lucide-icon
+                      name="Download"
+                      class="w-3.5 h-3.5"
+                    ></lucide-icon>
+                    Export
+                    <lucide-icon
+                      name="ChevronDown"
+                      class="w-3 h-3"
+                    ></lucide-icon>
+                  </ui-button>
+                  @if (exportMenuOpen) {
+                    <ui-card
+                      padding="sm"
+                      class="absolute right-0 mt-1 w-44 z-30 block"
+                    >
+                      <button
+                        type="button"
+                        (click)="exportCsv()"
+                        class="w-full flex items-center gap-2 px-2 py-1.5 hover:bg-surface-input rounded text-xs text-text-secondary hover:text-white focus:outline-none text-left"
+                      >
+                        <lucide-icon
+                          name="FileText"
+                          class="w-3.5 h-3.5"
+                        ></lucide-icon>
+                        Export CSV
+                      </button>
+                      <button
+                        type="button"
+                        (click)="exportExcel()"
+                        class="w-full flex items-center gap-2 px-2 py-1.5 hover:bg-surface-input rounded text-xs text-text-secondary hover:text-white focus:outline-none text-left"
+                      >
+                        <lucide-icon
+                          name="Upload"
+                          class="w-3.5 h-3.5"
+                        ></lucide-icon>
+                        Export Excel
+                      </button>
+                    </ui-card>
+                  }
+                </div>
+              </div>
+
+              <div class="p-4">
+                <div class="table-scroll-container">
+                  <p-table
+                    [value]="perStockRows"
+                    [paginator]="true"
+                    [rows]="10"
+                    [rowsPerPageOptions]="[5, 10, 20, 50]"
+                    paginatorDropdownAppendTo="body"
+                    [tableStyle]="{ 'min-width': '70rem' }"
+                    responsiveLayout="scroll"
+                    styleClass="p-datatable-sm w-full"
+                    [rowHover]="true"
+                  >
+                    <ng-template pTemplate="header">
+                      <tr>
+                        <th
+                          scope="col"
+                          pSortableColumn="stockName"
+                          class="text-left cursor-pointer whitespace-nowrap"
+                        >
+                          <div
+                            class="flex items-center gap-1 whitespace-nowrap"
+                          >
+                            Stock
+                            <p-sortIcon field="stockName"></p-sortIcon>
+                          </div>
+                        </th>
+                        <th
+                          scope="col"
+                          pSortableColumn="sellQty"
+                          class="text-right cursor-pointer whitespace-nowrap"
+                        >
+                          <div
+                            class="flex items-center justify-end gap-1 whitespace-nowrap"
+                          >
+                            Sell Qty
+                            <p-sortIcon field="sellQty"></p-sortIcon>
+                          </div>
+                        </th>
+                        <th
+                          scope="col"
+                          pSortableColumn="costBasis"
+                          class="text-right cursor-pointer whitespace-nowrap"
+                        >
+                          <div
+                            class="flex items-center justify-end gap-1 whitespace-nowrap"
+                          >
+                            Cost Basis
+                            <p-sortIcon field="costBasis"></p-sortIcon>
+                          </div>
+                        </th>
+                        <th
+                          scope="col"
+                          pSortableColumn="sellValue"
+                          class="text-right cursor-pointer whitespace-nowrap"
+                        >
+                          <div
+                            class="flex items-center justify-end gap-1 whitespace-nowrap"
+                          >
+                            Sell Value
+                            <p-sortIcon field="sellValue"></p-sortIcon>
+                          </div>
+                        </th>
+                        <th
+                          scope="col"
+                          pSortableColumn="gain"
+                          class="text-right cursor-pointer whitespace-nowrap"
+                        >
+                          <div
+                            class="flex items-center justify-end gap-1 whitespace-nowrap"
+                          >
+                            Realized P&amp;L
+                            <p-sortIcon field="gain"></p-sortIcon>
+                          </div>
+                        </th>
+                        <th
+                          scope="col"
+                          pSortableColumn="period"
+                          class="text-left cursor-pointer whitespace-nowrap"
+                        >
+                          <div
+                            class="flex items-center gap-1 whitespace-nowrap"
+                          >
+                            Period
+                            <p-sortIcon field="period"></p-sortIcon>
+                          </div>
+                        </th>
+                        <th
+                          scope="col"
+                          pSortableColumn="percentOfTotalGain"
+                          class="text-right cursor-pointer whitespace-nowrap"
+                        >
+                          <div
+                            class="flex items-center justify-end gap-1 whitespace-nowrap"
+                          >
+                            % Total
+                            <p-sortIcon field="percentOfTotalGain"></p-sortIcon>
+                          </div>
+                        </th>
+                      </tr>
+                    </ng-template>
+
+                    <ng-template pTemplate="body" let-r>
+                      <tr>
+                        <td class="px-4 py-3">
+                          <div
+                            class="font-medium text-white truncate max-w-[220px] cursor-default"
+                            [appTooltip]="r.stockCode"
+                          >
+                            {{ r.stockName }}
+                          </div>
+                        </td>
+                        <td
+                          class="px-4 py-3 text-right text-text-secondary tabular-nums whitespace-nowrap"
+                        >
+                          {{ r.sellQty | number: '1.0-4' }}
+                        </td>
+                        <td
+                          class="px-4 py-3 text-right text-text-secondary tabular-nums whitespace-nowrap"
+                        >
+                          ₹{{ r.costBasis | number: '1.2-2' }}
+                        </td>
+                        <td
+                          class="px-4 py-3 text-right text-text-secondary tabular-nums whitespace-nowrap"
+                        >
+                          ₹{{ r.sellValue | number: '1.2-2' }}
+                        </td>
+                        <td
+                          class="px-4 py-3 text-right font-semibold tabular-nums whitespace-nowrap"
+                          [ngClass]="
+                            r.gain >= 0 ? 'text-success' : 'text-danger'
+                          "
+                        >
+                          ₹{{ r.gain | number: '1.2-2' }}
+                        </td>
+                        <td class="px-4 py-3 whitespace-nowrap">
+                          @if (r.period === 'ST') {
+                            <ui-badge tone="warning">ST</ui-badge>
+                          } @else if (r.period === 'LT') {
+                            <ui-badge tone="accent">LT</ui-badge>
+                          } @else {
+                            <ui-badge tone="accent">Mixed</ui-badge>
+                          }
+                        </td>
+                        <td
+                          class="px-4 py-3 text-right text-text-secondary tabular-nums whitespace-nowrap"
+                        >
+                          {{ r.percentOfTotalGain | number: '1.2-2' }}%
+                        </td>
+                      </tr>
+                    </ng-template>
+
+                    <ng-template pTemplate="footer">
+                      <tr class="border-t border-border bg-surface-alt">
+                        <td
+                          class="px-4 py-3 font-bold text-white uppercase text-2xs tracking-wider"
+                        >
+                          Total
+                        </td>
+                        <td
+                          class="px-4 py-3 text-right font-semibold text-text-secondary tabular-nums whitespace-nowrap"
+                        >
+                          {{ perStockTotals.sellQty | number: '1.0-4' }}
+                        </td>
+                        <td
+                          class="px-4 py-3 text-right font-semibold text-text-secondary tabular-nums whitespace-nowrap"
+                        >
+                          ₹{{ perStockTotals.costBasis | number: '1.2-2' }}
+                        </td>
+                        <td
+                          class="px-4 py-3 text-right font-semibold text-text-secondary tabular-nums whitespace-nowrap"
+                        >
+                          ₹{{ perStockTotals.sellValue | number: '1.2-2' }}
+                        </td>
+                        <td
+                          class="px-4 py-3 text-right font-bold tabular-nums whitespace-nowrap"
+                          [ngClass]="
+                            perStockTotals.gain >= 0
+                              ? 'text-success'
+                              : 'text-danger'
+                          "
+                        >
+                          ₹{{ perStockTotals.gain | number: '1.2-2' }}
+                        </td>
+                        <td class="px-4 py-3" colspan="2"></td>
+                      </tr>
+                    </ng-template>
+
+                    <ng-template pTemplate="emptymessage">
+                      <tr>
+                        <td colspan="7" class="py-12 px-4 text-center">
+                          <div
+                            class="flex flex-col items-center justify-center space-y-2 py-6"
+                          >
+                            <lucide-icon
+                              name="FileSpreadsheet"
+                              class="w-10 h-10 text-text-muted"
+                            ></lucide-icon>
+                            <h4 class="text-sm font-semibold text-white">
+                              No realized P&amp;L for this filter
+                            </h4>
+                            <p class="text-xs text-text-secondary">
+                              No SELLs matched the current FY or asset type
+                              filter.
+                            </p>
+                          </div>
+                        </td>
+                      </tr>
+                    </ng-template>
+                  </p-table>
+                </div>
+              </div>
+            </section>
+
+            <!-- ACCRUAL/RECEIPT (TABLE F) -->
+            <section
+              class="border border-border rounded-xl bg-background overflow-hidden mt-6"
+            >
+              <div
+                class="px-4 py-3 border-b border-divider flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+              >
+                <div class="flex items-center gap-2">
+                  <lucide-icon
+                    name="Calendar"
+                    class="w-4 h-4 text-accent"
+                  ></lucide-icon>
+                  <h3
+                    class="text-sm font-bold text-white uppercase tracking-wider"
+                  >
+                    Accrual/Receipt of Capital Gains (Table F)
+                  </h3>
+                  @if (accrualTargetFy) {
+                    <span class="text-2xs text-text-muted">
+                      FY {{ accrualTargetFy }}
+                    </span>
+                  }
+                </div>
+                @if (selectedFy === ALL && accrualTargetFy) {
+                  <div
+                    class="text-xs text-warning bg-warning/10 border border-warning/20 rounded-md px-2 py-1 flex items-center gap-1.5 self-start sm:self-auto"
+                  >
+                    <lucide-icon name="Info" class="w-3.5 h-3.5"></lucide-icon>
+                    <span>
+                      Showing latest FY {{ accrualTargetFy }} by default
+                    </span>
+                  </div>
+                }
+              </div>
+
+              <div class="p-4">
+                <div class="table-scroll-container">
+                  <p-table
+                    [value]="accrualRows"
+                    styleClass="p-datatable-sm w-full"
+                    [tableStyle]="{ 'min-width': '64rem' }"
+                  >
+                    <ng-template pTemplate="header">
+                      <tr>
+                        <th
+                          scope="col"
+                          class="text-left whitespace-nowrap min-w-[12rem] sm:min-w-[20rem]"
+                        >
+                          Computation / Category
+                        </th>
+                        <th scope="col" class="text-right whitespace-nowrap">
+                          Upto 15/6
+                        </th>
+                        <th scope="col" class="text-right whitespace-nowrap">
+                          16/6 to 15/9
+                        </th>
+                        <th scope="col" class="text-right whitespace-nowrap">
+                          16/9 to 15/12
+                        </th>
+                        <th scope="col" class="text-right whitespace-nowrap">
+                          16/12 to 15/3
+                        </th>
+                        <th scope="col" class="text-right whitespace-nowrap">
+                          16/3 to 31/3
+                        </th>
+                        <th scope="col" class="text-right whitespace-nowrap">
+                          Total
+                        </th>
+                      </tr>
+                    </ng-template>
+                    <ng-template pTemplate="body" let-row>
+                      <tr>
+                        <td
+                          class="px-4 py-3 font-medium text-white whitespace-nowrap"
+                        >
+                          <div class="flex items-center gap-2.5">
+                            <ui-badge
+                              [tone]="
+                                row.category === 'Short Term'
+                                  ? 'warning'
+                                  : 'accent'
+                              "
+                            >
+                              {{ row.category === 'Short Term' ? 'ST' : 'LT' }}
+                            </ui-badge>
+                            <span class="text-xs text-text-secondary">
+                              {{ row.label }}
+                            </span>
+                          </div>
+                        </td>
+                        @for (periodVal of row.periods; track $index) {
+                          <td
+                            class="px-4 py-3 text-right font-mono tabular-nums whitespace-nowrap"
+                            [ngClass]="
+                              periodVal > 0
+                                ? 'text-success'
+                                : periodVal < 0
+                                  ? 'text-danger'
+                                  : 'text-text-disabled'
+                            "
+                          >
+                            ₹{{ periodVal | number: '1.2-2' }}
+                          </td>
+                        }
+                        <td
+                          class="px-4 py-3 text-right font-bold font-mono tabular-nums whitespace-nowrap"
+                          [ngClass]="
+                            row.total > 0
+                              ? 'text-success'
+                              : row.total < 0
+                                ? 'text-danger'
+                                : 'text-text-secondary'
+                          "
+                        >
+                          ₹{{ row.total | number: '1.2-2' }}
+                        </td>
+                      </tr>
+                    </ng-template>
+                    <ng-template pTemplate="footer">
+                      <tr class="border-t border-border bg-surface-alt">
+                        <td
+                          class="px-4 py-3 font-bold text-white uppercase text-2xs tracking-wider"
+                        >
+                          Total
+                        </td>
+                        @for (colTotal of accrualRowTotals; track $index) {
+                          <td
+                            class="px-4 py-3 text-right font-bold font-mono tabular-nums whitespace-nowrap"
+                            [ngClass]="
+                              colTotal > 0
+                                ? 'text-success'
+                                : colTotal < 0
+                                  ? 'text-danger'
+                                  : 'text-text-secondary'
+                            "
+                          >
+                            ₹{{ colTotal | number: '1.2-2' }}
+                          </td>
+                        }
+                        <td
+                          class="px-4 py-3 text-right font-black font-mono tabular-nums whitespace-nowrap"
+                          [ngClass]="
+                            accrualGrandTotal > 0
+                              ? 'text-success'
+                              : accrualGrandTotal < 0
+                                ? 'text-danger'
+                                : 'text-white'
+                          "
+                        >
+                          ₹{{ accrualGrandTotal | number: '1.2-2' }}
+                        </td>
+                      </tr>
+                    </ng-template>
+                  </p-table>
+                </div>
+              </div>
+            </section>
+          }
+        </app-expansion-panel>
+
+        <!-- TAX LOSS HARVESTING OPTIMIZER (Q2: NO FAKE PRICES FOR REAL USERS) -->
+        <app-expansion-panel
+          [title]="'Tax Loss Harvesting Optimizer'"
+          subtitle="Offset realized capital gains by selling underperforming assets"
+          [titleIcon]="'TrendingDown'"
+          [iconBgClass]="'bg-gradient-to-br from-warning to-purple-accent p-2 rounded-lg text-black'"
+          [isExpanded]="false"
+          class="mt-6"
+        >
+          @if (loading) {
+            <p-skeleton
+              width="100%"
+              height="150px"
+              styleClass="bg-surface-hover"
+              borderRadius="12px"
+            ></p-skeleton>
+          } @else if (livePricesRequiredForTlh) {
+            <div
+              class="p-6 rounded-xl bg-surface-alt border border-warning/30 text-center space-y-3"
+            >
+              <lucide-icon
+                name="Globe"
+                class="w-8 h-8 mx-auto text-warning"
+                aria-hidden="true"
+              ></lucide-icon>
+              <h4 class="text-sm font-semibold text-white">
+                Live prices required for Tax-Loss Harvesting
+              </h4>
+              <p class="text-xs text-text-secondary max-w-lg mx-auto">
+                @if (livePriceStatus === 'failed') {
+                  Live Google Sheet price fetch failed. WealthLens never
+                  fabricates market prices for real accounts.
+                } @else {
+                  Configure your Google Sheet live price feed in Settings to
+                  evaluate unrealized losses. WealthLens never fabricates market
+                  prices for real accounts.
+                }
+              </p>
+              <ui-button
+                variant="primary"
+                size="sm"
+                (click)="onNavigateSettings()"
+              >
+                Configure Google Sheet URL
+                <lucide-icon
+                  name="ArrowRight"
+                  class="w-3.5 h-3.5 ml-1"
+                  aria-hidden="true"
+                ></lucide-icon>
+              </ui-button>
+            </div>
+          } @else {
+            <div class="space-y-6 mt-2">
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <ui-card padding="md">
+                  <div class="flex items-center gap-3">
+                    <div
+                      class="p-3 rounded-lg bg-success/10 border border-success/20 text-success"
+                    >
+                      <lucide-icon
+                        name="Sparkles"
+                        class="w-6 h-6"
+                      ></lucide-icon>
+                    </div>
+                    <div>
+                      <span
+                        class="text-2xs text-text-secondary font-semibold uppercase tracking-wider"
+                      >
+                        Potential Tax Savings
+                      </span>
+                      <div class="text-xl font-bold text-success">
+                        ₹{{ potentialTaxSavings | number: '1.2-2' }}
+                      </div>
+                    </div>
+                  </div>
+                </ui-card>
+
+                <ui-card padding="md">
+                  <div class="flex items-center gap-3">
+                    <div
+                      class="p-3 rounded-lg bg-danger/10 border border-danger/20 text-danger"
+                    >
+                      <lucide-icon
+                        name="TrendingDown"
+                        class="w-6 h-6"
+                      ></lucide-icon>
+                    </div>
+                    <div>
+                      <span
+                        class="text-2xs text-text-secondary font-semibold uppercase tracking-wider"
+                      >
+                        Total Harvestable Loss
+                      </span>
+                      <div class="text-xl font-bold text-white">
+                        ₹{{ totalHarvestableLoss | number: '1.2-2' }}
+                      </div>
+                    </div>
+                  </div>
+                </ui-card>
+
+                <ui-card padding="md">
+                  <div class="flex items-center gap-3">
+                    <div
+                      class="p-3 rounded-lg bg-blue-accent/10 border border-blue-accent/20 text-blue-accent"
+                    >
+                      <lucide-icon
+                        name="AlertCircle"
+                        class="w-6 h-6"
+                      ></lucide-icon>
+                    </div>
+                    <div>
+                      <span
+                        class="text-2xs text-text-secondary font-semibold uppercase tracking-wider"
+                      >
+                        Harvesting Candidates
+                      </span>
+                      <div class="text-xl font-bold text-white">
+                        {{ harvestOpportunities.length }} holding(s)
+                      </div>
+                    </div>
+                  </div>
+                </ui-card>
+              </div>
+
+              @if (harvestOpportunities.length > 0) {
+                <div
+                  class="border border-border rounded-xl overflow-hidden bg-background"
+                >
+                  <div class="table-scroll-container">
+                    <p-table
+                      [value]="harvestOpportunities"
+                      styleClass="p-datatable-sm w-full"
+                      [tableStyle]="{ 'min-width': '60rem' }"
+                    >
+                      <ng-template pTemplate="header">
+                        <tr>
+                          <th scope="col" class="text-left whitespace-nowrap">
+                            Stock
+                          </th>
+                          <th scope="col" class="text-right whitespace-nowrap">
+                            Qty
+                          </th>
+                          <th scope="col" class="text-right whitespace-nowrap">
+                            Avg Cost
+                          </th>
+                          <th scope="col" class="text-right whitespace-nowrap">
+                            Market Price
+                          </th>
+                          <th scope="col" class="text-right whitespace-nowrap">
+                            Unrealized Loss
+                          </th>
+                          <th scope="col" class="text-center whitespace-nowrap">
+                            Term
+                          </th>
+                          <th
+                            scope="col"
+                            class="text-right whitespace-nowrap text-success"
+                          >
+                            Est. Tax Saved
+                          </th>
+                        </tr>
+                      </ng-template>
+                      <ng-template pTemplate="body" let-op>
+                        <tr>
+                          <td
+                            class="px-4 py-3 font-semibold text-white whitespace-nowrap"
+                          >
+                            {{ op.stockName }}
+                          </td>
+                          <td
+                            class="px-4 py-3 text-right text-text-secondary tabular-nums whitespace-nowrap"
+                          >
+                            {{ op.netHeld | number: '1.0-4' }}
+                          </td>
+                          <td
+                            class="px-4 py-3 text-right text-text-secondary tabular-nums whitespace-nowrap"
+                          >
+                            ₹{{ op.avgPrice | number: '1.2-2' }}
+                          </td>
+                          <td
+                            class="px-4 py-3 text-right text-text-secondary tabular-nums whitespace-nowrap"
+                          >
+                            ₹{{ op.currentPrice | number: '1.2-2' }}
+                          </td>
+                          <td
+                            class="px-4 py-3 text-right font-semibold text-danger tabular-nums whitespace-nowrap"
+                          >
+                            ₹{{ op.unrealizedLoss | number: '1.2-2' }}
+                          </td>
+                          <td class="px-4 py-3 text-center whitespace-nowrap">
+                            @if (op.holdingPeriod === 'ST') {
+                              <ui-badge tone="warning">ST</ui-badge>
+                            } @else {
+                              <ui-badge tone="accent">LT</ui-badge>
+                            }
+                          </td>
+                          <td
+                            class="px-4 py-3 text-right font-bold text-success tabular-nums whitespace-nowrap"
+                          >
+                            ₹{{ op.potentialSavings | number: '1.2-2' }}
+                          </td>
+                        </tr>
+                      </ng-template>
+                    </p-table>
+                  </div>
+                </div>
+              } @else {
+                <div
+                  class="text-center py-8 border border-dashed border-border rounded-xl text-sm text-text-muted"
+                >
+                  <lucide-icon
+                    name="CheckCircle2"
+                    class="w-8 h-8 mx-auto text-success mb-2"
+                  ></lucide-icon>
+                  <span>
+                    No tax-loss harvesting candidates found. All active
+                    positions are in profit!
+                  </span>
+                </div>
+              }
+            </div>
+          }
+        </app-expansion-panel>
+
+        <!-- TAX FAQ / NOTES (UNIFIED POST-JUL-2024 & PRE-BUDGET RULES) -->
+        <app-expansion-panel
+          [title]="'Tax FAQ / Notes'"
+          subtitle="Applicable financial-year rules and estimation scope"
+          [titleIcon]="'Info'"
+          [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg text-white'"
+          [isExpanded]="true"
+        >
+          <div class="space-y-3 text-sm text-text-secondary leading-relaxed">
+            <p>
+              <span class="text-white font-semibold">
+                Server-Computed vs Client FIFO:
+              </span>
+              The Server-Computed Capital Gains panel uses the WealthLens tax
+              engine for your linked Taxpayer Profile. The lower FIFO tables
+              provide client-side estimates for quick exploration.
+            </p>
+            <p>
+              <span class="text-white font-semibold">
+                Equity / Equity MF Rates (Union Budget 2024):
+              </span>
+              From 23 July 2024 (FY 2024-25 onwards), STCG is estimated at 20%
+              and LTCG at 12.5% above the ₹1,25,000 annual exemption. For prior
+              FYs (FY 2023-24 and earlier), 15% STCG and 10% LTCG above
+              ₹1,00,000 apply.
+            </p>
+            <p>
+              <span class="text-white font-semibold">Estimates only:</span>
+              Actual tax liability depends on your income slab, set-off/carry
+              forward rules, surcharge, and cess. Not financial or tax advice.
+            </p>
+          </div>
+        </app-expansion-panel>
       </div>
-      }
-    </app-expansion-panel>
+    }
 
     <!-- ============================================================== -->
-    <!-- PANEL D — TAX FAQ / NOTES                                        -->
+    <!-- TAB 2: TAXPAYER PROFILES                                       -->
     <!-- ============================================================== -->
-    <app-expansion-panel [title]="'Tax FAQ / Notes'" subtitle="How taxes are estimated and what's included"
-      [titleIcon]="'Info'" [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg text-white'"
-      [isExpanded]="true">
-      <div class="space-y-3 text-sm text-text-secondary leading-relaxed">
-        <p><span class="text-white font-semibold">Methodology:</span> Capital gains are computed using FIFO
-          (First-In-First-Out) matching of BUY/SELL transactions per stock.</p>
-        <p><span class="text-white font-semibold">STCG vs LTCG:</span> Equity held &lt; 12 months is short-term; ≥ 12
-          months is long-term (₹1,00,000 LTCG exemption applied to equity-like assets).</p>
-        <p><span class="text-white font-semibold">Estimates only:</span> The Estimated Tax card is a rough calculation.
-          Actual tax depends on your slab, set-off rules, and indexation. Not financial advice.</p>
+    @if (activeTab === 'profiles') {
+      <div class="animate-fade-in">
+        <app-tax-profiles-panel
+          [profiles]="profiles()"
+          [loading]="profilesLoading()"
+          [loadError]="profilesError()"
+          (profilesChanged)="loadProfiles()"
+          (retryLoad)="loadProfiles()"
+        />
       </div>
-    </app-expansion-panel>
+    }
 
+    <!-- ============================================================== -->
+    <!-- TAB 3: HELD ASSETS BY TERM                                     -->
+    <!-- ============================================================== -->
+    @if (activeTab === 'held-assets') {
+      <div class="animate-fade-in">
+        <app-held-assets-panel
+          [profiles]="profiles()"
+          (openProfiles)="setActiveTab('profiles')"
+        />
+      </div>
+    }
   </main>
 
   <app-footer></app-footer>

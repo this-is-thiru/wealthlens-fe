@@ -1,29 +1,50 @@
-import { SampleDataNoticeComponent } from '@shared/ui/sample-data-notice/sample-data-notice.component';
-import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
+import {
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  OnInit,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import * as XLSX from 'xlsx';
 
+import { AuthService } from '@core/services/auth.service';
 import { TransactionService } from '@services/transaction.service';
 import { LivePriceService } from '@services/live-price.service';
+import { NotificationService } from '@services/notification.service';
+import { extractErrorMessage } from '@core/utils/http-error.util';
 import { TransactionsResponse } from '@models/transactions-response.model';
 import {
-  PortfolioAnalyticsService,
-  MergedTransaction,
-  CapitalGainsSummary,
   AccrualSummaryRow,
+  CapitalGainsSummary,
+  MergedTransaction,
+  PortfolioAnalyticsService,
 } from '@features/portfolio-analytics/services/portfolio-analytics.service';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { PrimeNgModule } from '@core/prime-ng.module';
 import { FooterComponent } from '@shared/components/footer/footer.component';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
 import { TooltipDirective } from '@shared/directives/tooltip/tooltip.directive';
-import { NotificationService } from '@services/notification.service';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
+import { SampleDataNoticeComponent } from '@shared/ui/sample-data-notice/sample-data-notice.component';
+import { TabsComponent } from '@shared/ui/tabs/tabs.component';
+import {
+  CapitalGainsView,
+  moneyToNumber,
+  TaxpayerProfileResponse,
+} from '../../models/tax-filing.model';
+import { TaxFilingService } from '../../services/tax-filing.service';
+import { TaxProfilesPanelComponent } from '../../components/tax-profiles-panel/tax-profiles-panel.component';
+import { HeldAssetsPanelComponent } from '../../components/held-assets-panel/held-assets-panel.component';
+
+type TaxTab = 'summary' | 'profiles' | 'held-assets';
 
 interface FilterChip {
   kind: 'fy' | 'asset';
@@ -55,18 +76,82 @@ interface TaxLossHarvestingOpportunity {
   potentialSavings: number;
 }
 
+interface TaxRateSchedule {
+  stcgEquity: number;
+  ltcgEquity: number;
+  ltcgExemption: number;
+  stcgDebt: number;
+  ltcgDebt: number;
+}
+
 const ALL_OPTION = 'ALL';
 const EQUITY_LIKE = new Set(['EQUITY', 'MUTUAL_FUND', 'ETF']);
 
-// Best-effort Indian tax-rate table (FY 2024-25 reference).
-// NOT configurable in v1 — see tooltip on the card.
-const TAX_RATES = {
-  STCG_EQUITY_LIKE: 0.15,
-  STCG_DEBT: 0.3, // treated as slab rate; user income dependent
-  LTCG_EQUITY_LIKE: 0.1, // applied to LTCG above 1,00,000 exemption
-  LTCG_DEBT: 0.2, // with indexation
-} as const;
-const LTCG_EQUITY_EXEMPTION = 100000;
+// Union Budget 2024 (effective 23 Jul 2024, FY 2024-25 onwards)
+const POST_BUDGET_2024_RATES: TaxRateSchedule = {
+  stcgEquity: 0.2,
+  ltcgEquity: 0.125,
+  ltcgExemption: 125000,
+  stcgDebt: 0.3,
+  ltcgDebt: 0.2,
+};
+
+// Pre-Budget 2024 (FY 2023-24 and earlier)
+const PRE_BUDGET_2024_RATES: TaxRateSchedule = {
+  stcgEquity: 0.15,
+  ltcgEquity: 0.1,
+  ltcgExemption: 100000,
+  stcgDebt: 0.3,
+  ltcgDebt: 0.2,
+};
+
+const DEMO_PORTFOLIO_TRANSACTIONS: TransactionsResponse[] = [
+  {
+    id: 1,
+    rowId: 'demo-1',
+    email: 'demo@wealthlens.com',
+    stockName: 'NIFTYBEES',
+    stockCode: 'NIFTYBEES',
+    assetType: 'EQUITY',
+    exchangeName: 'NSE',
+    brokerName: 'ZERODHA',
+    quantity: 50,
+    transactionType: 'BUY',
+    price: 240,
+    totalValue: 12000,
+    transactionDate: '2024-04-15',
+  },
+  {
+    id: 2,
+    rowId: 'demo-2',
+    email: 'demo@wealthlens.com',
+    stockName: 'NIFTYBEES',
+    stockCode: 'NIFTYBEES',
+    assetType: 'EQUITY',
+    exchangeName: 'NSE',
+    brokerName: 'ZERODHA',
+    quantity: 25,
+    transactionType: 'SELL',
+    price: 290,
+    totalValue: 7250,
+    transactionDate: '2025-09-20',
+  },
+  {
+    id: 3,
+    rowId: 'demo-3',
+    email: 'demo@wealthlens.com',
+    stockName: 'RELIANCE INDUSTRIES',
+    stockCode: 'RELIANCE',
+    assetType: 'EQUITY',
+    exchangeName: 'NSE',
+    brokerName: 'ZERODHA',
+    quantity: 10,
+    transactionType: 'BUY',
+    price: 1500,
+    totalValue: 15000,
+    transactionDate: '2025-11-10',
+  },
+];
 
 @Component({
   selector: 'app-tax-filing',
@@ -85,43 +170,73 @@ const LTCG_EQUITY_EXEMPTION = 100000;
     CardComponent,
     EmptyStateComponent,
     SampleDataNoticeComponent,
+    TabsComponent,
+    TaxProfilesPanelComponent,
+    HeldAssetsPanelComponent,
   ],
   templateUrl: './tax-filing.component.html',
   styleUrls: ['./tax-filing.component.css'],
 })
 export class TaxFilingComponent implements OnInit {
-  private transactionService = inject(TransactionService);
-  private livePriceService = inject(LivePriceService);
-  private analytics = inject(PortfolioAnalyticsService);
-  private notificationService = inject(NotificationService);
-  private cdr = inject(ChangeDetectorRef);
-  private router = inject(Router);
+  private readonly authService = inject(AuthService);
+  private readonly transactionService = inject(TransactionService);
+  private readonly livePriceService = inject(LivePriceService);
+  private readonly analytics = inject(PortfolioAnalyticsService);
+  private readonly taxFilingService = inject(TaxFilingService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
+  readonly isDemo = this.authService.isDemo;
+  readonly userEmailSignal = this.authService.userEmail;
+
+  // 3-tab shell (Q3)
+  activeTab: TaxTab = 'summary';
+  readonly tabItems = [
+    {
+      label: 'Capital Gains & Tax Summary',
+      value: 'summary',
+      icon: 'FileText',
+    },
+    { label: 'Taxpayer Profiles', value: 'profiles', icon: 'Users' },
+    { label: 'Held Assets by Term', value: 'held-assets', icon: 'Layers' },
+  ];
+
+  // Backend Taxpayer Profiles & Server-Computed Capital Gains
+  readonly profiles = signal<TaxpayerProfileResponse[]>([]);
+  readonly profilesLoading = signal<boolean>(false);
+  readonly profilesError = signal<string | null>(null);
+
+  readonly selectedProfileId = signal<string>('');
+  readonly selectedTaxYear = signal<number>(new Date().getFullYear());
+  readonly taxYearOptions = [
+    new Date().getFullYear() + 1,
+    new Date().getFullYear(),
+    new Date().getFullYear() - 1,
+    new Date().getFullYear() - 2,
+  ];
+  readonly serverCgLoading = signal<boolean>(false);
+  readonly serverCgError = signal<string | null>(null);
+  readonly serverCapitalGains = signal<CapitalGainsView | null>(null);
+
+  // Live prices
   private livePrices = new Map<string, number>();
   livePriceStatus: 'not_configured' | 'success' | 'failed' = 'not_configured';
   loadedSymbolsCount = 0;
 
-  // ----- raw -----
+  // Raw transactions
   temporaryTransactions: TransactionsResponse[] = [];
   portfolioTransactions: TransactionsResponse[] = [];
-
-  // ----- merged rows (everything we render against) -----
   rows: MergedTransaction[] = [];
 
-  // ----- loading / mock -----
+  // Loading & error states (zero silent mock fallback for real users)
   loading = true;
-  usingMockTemp = false;
-  usingMockPort = false;
-  userEmail = '';
-  // BUG FIX: was previously checked as `=== null` against array fields, which
-  // never matched — onDataReady() ran on the FIRST subscription's resolution
-  // and rendered with one source still empty, then again with full data. This
-  // caused `<p-chart>` to mount with half-baked data and required the user to
-  // click a filter for the charts to refresh. Now we wait for BOTH to settle.
+  loadError: string | null = null;
   private tempLoaded = false;
   private portLoaded = false;
 
-  // ----- filter state -----
+  // Filter state
   selectedFy: string = ALL_OPTION;
   selectedAssetType: string = ALL_OPTION;
   exportMenuOpen = false;
@@ -136,7 +251,7 @@ export class TaxFilingComponent implements OnInit {
     { label: 'Other', value: 'OTHER' },
   ];
 
-  // ----- derived -----
+  // Derived client FIFO summary
   capitalGains: CapitalGainsSummary = {
     totalGain: 0,
     stcg: 0,
@@ -149,24 +264,33 @@ export class TaxFilingComponent implements OnInit {
   estimatedTax = 0;
   perStockRows: PerStockTaxRow[] = [];
   activeFilterChips: FilterChip[] = [];
-  totalGainsForPct = 0; // absolute sum used as denominator for % of total gain
+  totalGainsForPct = 0;
   hasRows = false;
 
-  // ----- accrual / Table F -----
+  // Accrual / Table F
   accrualRows: AccrualSummaryRow[] = [];
   accrualTargetFy = '';
   accrualRowTotals: number[] = [0, 0, 0, 0, 0];
   accrualGrandTotal = 0;
 
-  // ----- tax-loss harvesting -----
+  // Tax-loss harvesting
   harvestOpportunities: TaxLossHarvestingOpportunity[] = [];
   totalHarvestableLoss = 0;
   potentialTaxSavings = 0;
 
-  // expose for template
   readonly ALL = ALL_OPTION;
   readonly taxTooltip =
-    'Estimate — actual tax depends on your slab, set-off rules, and indexation. Not financial advice.';
+    'Client FIFO estimate (20% STCG / 12.5% LTCG above ₹1.25L for FY 2024-25+ equity; 15% / 10% above ₹1L for pre-FY 2024-25). Use Server-Computed Capital Gains above for authoritative figures.';
+
+  readonly moneyToNumber = moneyToNumber;
+
+  get userEmail(): string {
+    return this.userEmailSignal() ?? '';
+  }
+
+  get livePricesRequiredForTlh(): boolean {
+    return !this.isDemo() && this.livePriceStatus !== 'success';
+  }
 
   ngOnInit(): void {
     if (typeof window !== 'undefined') {
@@ -176,278 +300,182 @@ export class TaxFilingComponent implements OnInit {
         behavior: 'instant' as ScrollBehavior,
       });
     }
-    this.userEmail = localStorage.getItem('userEmail') || '';
+    this.loadProfiles();
     this.loadLivePrices();
+  }
+
+  setActiveTab(tab: string): void {
+    if (tab === 'summary' || tab === 'profiles' || tab === 'held-assets') {
+      this.activeTab = tab;
+    }
   }
 
   refresh(): void {
-    this.usingMockTemp = false;
-    this.usingMockPort = false;
+    this.loadError = null;
     this.tempLoaded = false;
     this.portLoaded = false;
     this.loading = true;
+    this.loadProfiles();
     this.loadLivePrices();
   }
 
+  // ============================================================
+  // BACKEND TAX PLANNING (/api/v1/me/tax/*)
+  // ============================================================
+
+  loadProfiles(): void {
+    this.profilesLoading.set(true);
+    this.profilesError.set(null);
+    this.taxFilingService
+      .getProfiles()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (list) => {
+          this.profiles.set(list);
+          this.profilesLoading.set(false);
+          const current = this.selectedProfileId();
+          if (list.length > 0 && !list.some((p) => p.id === current)) {
+            this.selectedProfileId.set(list[0].id);
+            this.loadServerCapitalGains();
+          } else if (list.length === 0) {
+            this.selectedProfileId.set('');
+            this.serverCapitalGains.set(null);
+          }
+        },
+        error: (err) => {
+          this.profilesLoading.set(false);
+          this.profilesError.set(
+            extractErrorMessage(err, 'Could not load taxpayer profiles.'),
+          );
+        },
+      });
+  }
+
+  loadServerCapitalGains(): void {
+    const profileId = this.selectedProfileId();
+    if (!profileId) {
+      return;
+    }
+    this.serverCgLoading.set(true);
+    this.serverCgError.set(null);
+    this.taxFilingService
+      .getCapitalGains(profileId, this.selectedTaxYear())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (view) => {
+          this.serverCapitalGains.set(view);
+          this.serverCgLoading.set(false);
+        },
+        error: (err) => {
+          this.serverCgLoading.set(false);
+          this.serverCgError.set(
+            extractErrorMessage(
+              err,
+              'Could not load server-computed capital gains.',
+            ),
+          );
+        },
+      });
+  }
+
+  // ============================================================
+  // LIVE PRICES & TRANSACTIONS (STRICT DEMO ISOLATION)
+  // ============================================================
+
   private loadLivePrices(): void {
-    this.livePriceService.fetchPrices().subscribe({
-      next: (prices) => {
-        this.livePrices = prices;
-        this.loadedSymbolsCount = prices.size;
+    this.livePriceService
+      .fetchPrices()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (prices) => {
+          this.livePrices = prices;
+          this.loadedSymbolsCount = prices.size;
 
-        const url = this.livePriceService.getGoogleSheetUrl();
-        if (!url) {
-          this.livePriceStatus = 'not_configured';
-        } else if (prices.size > 0) {
-          this.livePriceStatus = 'success';
-        } else {
+          const url = this.livePriceService.getGoogleSheetUrl();
+          if (!url) {
+            this.livePriceStatus = 'not_configured';
+          } else if (prices.size > 0) {
+            this.livePriceStatus = 'success';
+          } else {
+            this.livePriceStatus = 'failed';
+          }
+
+          this.loadTransactions();
+        },
+        error: () => {
+          this.livePrices = new Map<string, number>();
+          this.loadedSymbolsCount = 0;
           this.livePriceStatus = 'failed';
-        }
+          this.loadTransactions();
+        },
+      });
+  }
 
-        this.loadTemporary();
-        this.loadPortfolio();
-      },
-      error: () => {
-        this.livePrices = new Map<string, number>();
-        this.loadedSymbolsCount = 0;
-        this.livePriceStatus = 'failed';
-        this.loadTemporary();
-        this.loadPortfolio();
-      },
-    });
+  private loadTransactions(): void {
+    if (this.isDemo()) {
+      this.temporaryTransactions = [];
+      this.portfolioTransactions = DEMO_PORTFOLIO_TRANSACTIONS.map((t) => ({
+        ...t,
+      }));
+      this.tempLoaded = true;
+      this.portLoaded = true;
+      this.onDataReady();
+      return;
+    }
+
+    this.loadTemporary();
+    this.loadPortfolio();
   }
 
   onNavigateSettings(): void {
-    this.router.navigate(['/settings']);
+    void this.router.navigate(['/settings']);
   }
 
-  // ============================================================
-  // DATA LOAD
-  // ============================================================
-
   private loadTemporary(): void {
-    this.transactionService.getTemporaryTransactions(this.userEmail).subscribe({
-      next: (data) => {
-        this.temporaryTransactions = data;
-        this.usingMockTemp = false;
-        this.tempLoaded = true;
-        this.onDataReady();
-      },
-      error: () => {
-        this.temporaryTransactions = [];
-        this.tempLoaded = true;
-        this.onDataReady();
-      },
-    });
+    this.transactionService
+      .getTemporaryTransactions(this.userEmail)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (data) => {
+          this.temporaryTransactions = data;
+          this.tempLoaded = true;
+          this.onDataReady();
+        },
+        error: () => {
+          this.temporaryTransactions = [];
+          this.tempLoaded = true;
+          this.onDataReady();
+        },
+      });
   }
 
   private loadPortfolio(): void {
-    this.transactionService.getCurrentTransactions(this.userEmail).subscribe({
-      next: (data) => {
-        this.portfolioTransactions = data;
-        this.usingMockPort = false;
-        this.portLoaded = true;
-        this.onDataReady();
-      },
-      error: () => {
-        this.usingMockPort = true;
-        this.portfolioTransactions = [
-          {
-            id: 1,
-            rowId: 'port-1',
-            email: 'test@gmail.com',
-            stockName: 'QUANT HEALTHCARE FUND - DIRECT',
-            stockCode: 'QUANT_HC',
-            assetType: 'MUTUAL_FUND',
-            exchangeName: 'NSE',
-            brokerName: 'Groww',
-            quantity: 1394.12,
-            transactionType: 'BUY',
-            price: 14.35,
-            totalValue: 1394.12 * 14.35,
-            transactionDate: '2024-04-15',
-          },
-          {
-            id: 2,
-            rowId: 'port-2',
-            email: 'test@gmail.com',
-            stockName: 'QUANT TAX PLAN-DIRECT GROWTH P',
-            stockCode: 'QUANT_TAX',
-            assetType: 'MUTUAL_FUND',
-            exchangeName: 'NSE',
-            brokerName: 'Groww',
-            quantity: 24.79,
-            transactionType: 'BUY',
-            price: 443.74,
-            totalValue: 24.79 * 443.74,
-            transactionDate: '2024-04-15',
-          },
-          {
-            id: 3,
-            rowId: 'port-3',
-            email: 'test@gmail.com',
-            stockName: 'QUANT SMALL CAP FUND DIRECT PLAN - GROWTH',
-            stockCode: 'QUANT_SMALL',
-            assetType: 'MUTUAL_FUND',
-            exchangeName: 'NSE',
-            brokerName: 'Groww',
-            quantity: 24.72,
-            transactionType: 'BUY',
-            price: 283.16,
-            totalValue: 24.72 * 283.16,
-            transactionDate: '2024-04-15',
-          },
-          {
-            id: 4,
-            rowId: 'port-4',
-            email: 'test@gmail.com',
-            stockName:
-              'ICICI PRUDENTIAL NIFTY 50 INDEX FUND - DIRECT PLAN GROWTH',
-            stockCode: 'ICICI_NIFTY50',
-            assetType: 'MUTUAL_FUND',
-            exchangeName: 'NSE',
-            brokerName: 'Groww',
-            quantity: 17.312,
-            transactionType: 'BUY',
-            price: 259.94,
-            totalValue: 17.312 * 259.94,
-            transactionDate: '2024-04-15',
-          },
-          {
-            id: 5,
-            rowId: 'port-5',
-            email: 'test@gmail.com',
-            stockName: 'NIFTYBEES',
-            stockCode: 'NIFTYBEES',
-            assetType: 'EQUITY',
-            exchangeName: 'NSE',
-            brokerName: 'Groww',
-            quantity: 23,
-            transactionType: 'BUY',
-            price: 266.62,
-            totalValue: 23 * 266.62,
-            transactionDate: '2024-04-15',
-          },
-          {
-            id: 6,
-            rowId: 'port-6',
-            email: 'test@gmail.com',
-            stockName: 'MID150BEES',
-            stockCode: 'MID150BEES',
-            assetType: 'EQUITY',
-            exchangeName: 'NSE',
-            brokerName: 'Groww',
-            quantity: 15,
-            transactionType: 'BUY',
-            price: 218.94,
-            totalValue: 15 * 218.94,
-            transactionDate: '2024-04-15',
-          },
-          {
-            id: 7,
-            rowId: 'port-7',
-            email: 'test@gmail.com',
-            stockName: 'ICICI PRUDENTIAL NIFTY IT INDE',
-            stockCode: 'ICICI_IT',
-            assetType: 'MUTUAL_FUND',
-            exchangeName: 'NSE',
-            brokerName: 'Groww',
-            quantity: 260.01,
-            transactionType: 'BUY',
-            price: 11.54,
-            totalValue: 260.01 * 11.54,
-            transactionDate: '2024-04-15',
-          },
-          {
-            id: 8,
-            rowId: 'port-8',
-            email: 'test@gmail.com',
-            stockName: 'ICICI Prudential Nifty Index F',
-            stockCode: 'ICICI_NIFTY_IDX',
-            assetType: 'MUTUAL_FUND',
-            exchangeName: 'NSE',
-            brokerName: 'Groww',
-            quantity: 15.87,
-            transactionType: 'BUY',
-            price: 201.62,
-            totalValue: 15.87 * 201.62,
-            transactionDate: '2024-04-15',
-          },
-          {
-            id: 9,
-            rowId: 'port-9',
-            email: 'test@gmail.com',
-            stockName: 'ICICI PRUDENTIAL NIFTY BANK IN',
-            stockCode: 'ICICI_BANK',
-            assetType: 'MUTUAL_FUND',
-            exchangeName: 'NSE',
-            brokerName: 'Groww',
-            quantity: 153.46,
-            transactionType: 'BUY',
-            price: 13.04,
-            totalValue: 153.46 * 13.04,
-            transactionDate: '2024-04-15',
-          },
-          {
-            id: 10,
-            rowId: 'port-10',
-            email: 'test@gmail.com',
-            stockName: 'DAMCAPITAL',
-            stockCode: 'DAMCAPITAL',
-            assetType: 'EQUITY',
-            exchangeName: 'NSE',
-            brokerName: 'Groww',
-            quantity: 7,
-            transactionType: 'BUY',
-            price: 273.44,
-            totalValue: 7 * 273.44,
-            transactionDate: '2024-04-15',
-          },
-          {
-            id: 11,
-            rowId: 'port-11',
-            email: 'test@gmail.com',
-            stockName: 'ITBEES',
-            stockCode: 'ITBEES',
-            assetType: 'EQUITY',
-            exchangeName: 'NSE',
-            brokerName: 'Groww',
-            quantity: 37,
-            transactionType: 'BUY',
-            price: 39.38,
-            totalValue: 37 * 39.38,
-            transactionDate: '2026-05-15',
-          },
-          {
-            id: 12,
-            rowId: 'port-12',
-            email: 'test@gmail.com',
-            stockName: 'ALOKINDS',
-            stockCode: 'ALOKINDS',
-            assetType: 'EQUITY',
-            exchangeName: 'NSE',
-            brokerName: 'Groww',
-            quantity: 2,
-            transactionType: 'BUY',
-            price: 26.99,
-            totalValue: 2 * 26.99,
-            transactionDate: '2024-04-15',
-          },
-        ];
-        this.portLoaded = true;
-        this.onDataReady();
-      },
-    });
+    this.transactionService
+      .getCurrentTransactions(this.userEmail)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (data) => {
+          this.portfolioTransactions = data;
+          this.loadError = null;
+          this.portLoaded = true;
+          this.onDataReady();
+        },
+        error: (err) => {
+          this.portfolioTransactions = [];
+          this.loadError = extractErrorMessage(
+            err,
+            'Could not load portfolio transactions for tax summary.',
+          );
+          this.portLoaded = true;
+          this.onDataReady();
+        },
+      });
   }
 
-  /** Recompute everything derived from `rows` once BOTH endpoints have settled. */
   private onDataReady(): void {
-    // BUG FIX: previously guarded with `=== null` against array fields that are
-    // initialized to `[]`, so the guard never matched and we rendered with
-    // half-loaded data. Now we wait for BOTH subscriptions to settle (success
-    // OR mock fallback) before merging, so `<p-chart>` and tables mount with
-    // complete data and don't require the user to click again.
-    if (!this.tempLoaded || !this.portLoaded) return;
+    if (!this.tempLoaded || !this.portLoaded) {
+      return;
+    }
 
     this.rows = this.analytics.mergeTransactions(
       this.temporaryTransactions,
@@ -461,11 +489,9 @@ export class TaxFilingComponent implements OnInit {
       ...fys.map((fy) => ({ label: fy, value: fy })),
     ];
 
-    // Compute derived data BEFORE clearing `loading` so charts mount with
-    // complete data instead of an empty initial snapshot.
     this.recompute();
     this.loading = false;
-    this.cdr.detectChanges();
+    this.cdr.markForCheck();
   }
 
   // ============================================================
@@ -506,16 +532,22 @@ export class TaxFilingComponent implements OnInit {
     this.exportMenuOpen = false;
   }
 
+  private activeRateSchedule(): TaxRateSchedule {
+    if (this.selectedFy !== ALL_OPTION) {
+      const startYear = Number.parseInt(this.selectedFy.split('-')[0], 10);
+      if (Number.isFinite(startYear) && startYear < 2024) {
+        return PRE_BUDGET_2024_RATES;
+      }
+    }
+    return POST_BUDGET_2024_RATES;
+  }
+
   private recompute(): void {
-    // Filter rows by asset type up-front so capital-gains math runs over the
-    // narrowed set (FY filter is passed to the service as it has FY metadata).
     const filteredRows =
       this.selectedAssetType === ALL_OPTION
         ? this.rows
         : this.rows.filter((r) => r.assetType === this.selectedAssetType);
 
-    // Strip _source before passing into analytics — service signature wants
-    // TransactionsResponse[] and _source is added by mergeTransactions itself.
     const baseRows: TransactionsResponse[] = filteredRows.map((r) => {
       const { _source, ...rest } = r;
       return rest as TransactionsResponse;
@@ -526,19 +558,13 @@ export class TaxFilingComponent implements OnInit {
       this.selectedFy === ALL_OPTION ? undefined : this.selectedFy,
     );
     this.estimatedTax = this.computeEstimatedTax(this.capitalGains);
-
-    // Per-stock table — computed off the same filtered rows.
     this.perStockRows = this.buildPerStockRows(baseRows);
 
-    // Accrual / Table F calculation
     let targetFy = this.selectedFy;
     if (targetFy === ALL_OPTION) {
       const nonAllFys = this.availableFys.filter((f) => f.value !== ALL_OPTION);
-      if (nonAllFys.length > 0) {
-        targetFy = nonAllFys[nonAllFys.length - 1].value;
-      } else {
-        targetFy = '';
-      }
+      targetFy =
+        nonAllFys.length > 0 ? nonAllFys[nonAllFys.length - 1].value : '';
     }
     this.accrualTargetFy = targetFy;
 
@@ -564,7 +590,6 @@ export class TaxFilingComponent implements OnInit {
       this.accrualGrandTotal = 0;
     }
 
-    // Filter chips
     this.activeFilterChips = [];
     if (this.selectedFy !== ALL_OPTION) {
       this.activeFilterChips.push({
@@ -584,12 +609,8 @@ export class TaxFilingComponent implements OnInit {
     this.computeTaxLossHarvesting();
   }
 
-  /**
-   * Estimate tax using the inline rate table. The rates are deliberately
-   * simple — see the tooltip on the card. Returns an absolute number ≥ 0.
-   */
   private computeEstimatedTax(summary: CapitalGainsSummary): number {
-    // Per-asset breakdown is needed to apply EQUITY/MF/ETF vs DEBT rates.
+    const rates = this.activeRateSchedule();
     const map = new Map<string, { stcg: number; ltcg: number }>();
     for (const row of summary.byAssetType) {
       map.set(row.assetType, { stcg: row.stcg, ltcg: row.ltcg });
@@ -601,8 +622,7 @@ export class TaxFilingComponent implements OnInit {
     let debtLtcg = 0;
 
     for (const [asset, v] of map.entries()) {
-      const isEquityLike = EQUITY_LIKE.has(asset);
-      if (isEquityLike) {
+      if (EQUITY_LIKE.has(asset)) {
         equityStcg += Math.max(0, v.stcg);
         equityLtcg += Math.max(0, v.ltcg);
       } else {
@@ -612,11 +632,9 @@ export class TaxFilingComponent implements OnInit {
     }
 
     const equityTax =
-      equityStcg * TAX_RATES.STCG_EQUITY_LIKE +
-      Math.max(0, equityLtcg - LTCG_EQUITY_EXEMPTION) *
-        TAX_RATES.LTCG_EQUITY_LIKE;
-    const debtTax =
-      debtStcg * TAX_RATES.STCG_DEBT + debtLtcg * TAX_RATES.LTCG_DEBT;
+      equityStcg * rates.stcgEquity +
+      Math.max(0, equityLtcg - rates.ltcgExemption) * rates.ltcgEquity;
+    const debtTax = debtStcg * rates.stcgDebt + debtLtcg * rates.ltcgDebt;
 
     return Math.max(0, equityTax + debtTax);
   }
@@ -638,7 +656,7 @@ export class TaxFilingComponent implements OnInit {
     >();
 
     for (const g of gains) {
-      if (g.holdingPeriod === 'UNKNOWN') continue; // skip short-sell residuals from per-stock table
+      if (g.holdingPeriod === 'UNKNOWN') continue;
       const key = g.stockCode || 'unknown';
       let agg = gainByStock.get(key);
       if (!agg) {
@@ -654,7 +672,7 @@ export class TaxFilingComponent implements OnInit {
         gainByStock.set(key, agg);
       }
       agg.sellQty += g.sellQty;
-      agg.costBasis += g.buyValue; // buyValue is the cost basis of the matched lot portion
+      agg.costBasis += g.buyValue;
       agg.sellValue += g.sellValue;
       agg.gain += g.gain;
       if (g.holdingPeriod === 'ST' || g.holdingPeriod === 'LT') {
@@ -662,7 +680,6 @@ export class TaxFilingComponent implements OnInit {
       }
     }
 
-    // Denominator = sum of |gain| so a stock's "% of total gain" is meaningful
     const stocks = Array.from(gainByStock.keys());
     let denom = 0;
     for (const s of stocks) denom += Math.abs(gainByStock.get(s)!.gain);
@@ -688,14 +705,9 @@ export class TaxFilingComponent implements OnInit {
       });
     }
 
-    // Default sort: highest realized gain first.
     out.sort((a, b) => b.gain - a.gain);
     return out;
   }
-
-  // ============================================================
-  // TOTALS for table footers
-  // ============================================================
 
   get perStockTotals(): {
     sellQty: number;
@@ -776,7 +788,6 @@ export class TaxFilingComponent implements OnInit {
     }
   }
 
-  /** CSV builder for the per-stock table. */
   toCsv(rows: PerStockTaxRow[]): string {
     const headers = [
       'Stock',
@@ -813,10 +824,6 @@ export class TaxFilingComponent implements OnInit {
     return lines.join('\n');
   }
 
-  // ============================================================
-  // HELPERS
-  // ============================================================
-
   private downloadBlob(blob: Blob, filename: string): void {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -831,23 +838,27 @@ export class TaxFilingComponent implements OnInit {
     return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
   }
 
-  // Expose enum-like flag for template
   isAllAsset(): boolean {
     return this.selectedAssetType === ALL_OPTION;
   }
+
   isAllFy(): boolean {
     return this.selectedFy === ALL_OPTION;
   }
 
+  // ============================================================
+  // TAX-LOSS HARVESTING (Q2: ZERO FAKE PRICES FOR REAL USERS)
+  // ============================================================
+
   private computeTaxLossHarvesting(): void {
-    if (!this.portfolioTransactions.length) {
+    if (!this.portfolioTransactions.length || this.livePricesRequiredForTlh) {
       this.harvestOpportunities = [];
       this.totalHarvestableLoss = 0;
       this.potentialTaxSavings = 0;
       return;
     }
 
-    // Compute current holdings from all portfolio transactions
+    const rates = this.activeRateSchedule();
     const holdings = this.analytics.computeHoldings(this.portfolioTransactions);
     const opportunities: TaxLossHarvestingOpportunity[] = [];
     let totalLoss = 0;
@@ -860,33 +871,36 @@ export class TaxFilingComponent implements OnInit {
 
       const codeKey = (h.stockCode || '').toUpperCase();
       const nameKey = (h.stockName || '').toUpperCase();
-      let livePrice = this.livePrices.get(codeKey);
-      if (livePrice === undefined) {
-        livePrice = this.livePrices.get(nameKey);
+      const livePrice =
+        this.livePrices.get(codeKey) ?? this.livePrices.get(nameKey);
+
+      // Real users MUST have a real live price; demo mode may use deterministic sample price
+      let currentPrice: number | undefined;
+      if (livePrice !== undefined && Number.isFinite(livePrice)) {
+        currentPrice = livePrice;
+      } else if (this.isDemo()) {
+        currentPrice = this.getDemoCurrentPrice(
+          h.stockCode || h.stockName,
+          h.avgPrice,
+        );
       }
-      const mockCmp =
-        livePrice !== undefined && !isNaN(livePrice)
-          ? livePrice
-          : this.getMockCurrentPrice(h.stockCode || h.stockName, h.avgPrice);
+      if (currentPrice === undefined) continue;
 
       const costBasis = h.netHeld * h.avgPrice;
-      const currentValue = h.netHeld * mockCmp;
+      const currentValue = h.netHeld * currentPrice;
       const unrealizedPnl = currentValue - costBasis;
 
       if (unrealizedPnl < -1) {
-        // Filter holdings with significant losses
         const holdingPeriod = new Date(h.firstDate) < oneYearAgo ? 'LT' : 'ST';
-
-        // Calculate tax savings rate based on asset type and period
-        // STCG Equity/MF/ETF: 20%, Debt/Other: 30%
-        // LTCG Equity/MF/ETF: 12.5%, Debt: 20%
         const isEquityLike = EQUITY_LIKE.has(h.assetType);
-        let taxRate = 0;
-        if (holdingPeriod === 'ST') {
-          taxRate = isEquityLike ? 0.2 : 0.3;
-        } else {
-          taxRate = isEquityLike ? 0.125 : 0.2;
-        }
+        const taxRate =
+          holdingPeriod === 'ST'
+            ? isEquityLike
+              ? rates.stcgEquity
+              : rates.stcgDebt
+            : isEquityLike
+              ? rates.ltcgEquity
+              : rates.ltcgDebt;
 
         const potentialSavings = Math.abs(unrealizedPnl) * taxRate;
         totalLoss += Math.abs(unrealizedPnl);
@@ -897,7 +911,7 @@ export class TaxFilingComponent implements OnInit {
           assetType: h.assetType,
           netHeld: h.netHeld,
           avgPrice: h.avgPrice,
-          currentPrice: mockCmp,
+          currentPrice,
           unrealizedLoss: unrealizedPnl,
           holdingPeriod,
           potentialSavings,
@@ -910,8 +924,6 @@ export class TaxFilingComponent implements OnInit {
     );
     this.totalHarvestableLoss = totalLoss;
 
-    // Potential savings depends on offset capacity against current year's realized gains
-    // STCL can offset STCG and LTCG. LTCL can only offset LTCG.
     let stcl = 0;
     let ltcl = 0;
     for (const op of opportunities) {
@@ -922,40 +934,34 @@ export class TaxFilingComponent implements OnInit {
     const currentStcg = Math.max(0, this.capitalGains.stcg);
     const currentLtcg = Math.max(0, this.capitalGains.ltcg);
 
-    // 1. Offset LTCL against LTCG first
     const ltcgOffsetByLtcl = Math.min(currentLtcg, ltcl);
     const remainingLtcg = currentLtcg - ltcgOffsetByLtcl;
-
-    // 2. Offset STCL against STCG and remaining LTCG
     const stcgOffsetByStcl = Math.min(currentStcg, stcl);
     const remainingStcl = stcl - stcgOffsetByStcl;
     const ltcgOffsetByStcl = Math.min(remainingLtcg, remainingStcl);
 
-    // Calculate tax saved based on what we actually offset
     const isEquity =
       this.selectedAssetType === ALL_OPTION ||
       EQUITY_LIKE.has(this.selectedAssetType);
-    const stcgRate = isEquity ? 0.2 : 0.3;
-    const ltcgRate = isEquity ? 0.125 : 0.2;
+    const stcgRate = isEquity ? rates.stcgEquity : rates.stcgDebt;
+    const ltcgRate = isEquity ? rates.ltcgEquity : rates.ltcgDebt;
 
-    const stcgTaxSaved = stcgOffsetByStcl * stcgRate;
-    const ltcgTaxSaved = (ltcgOffsetByLtcl + ltcgOffsetByStcl) * ltcgRate;
-
-    this.potentialTaxSavings = stcgTaxSaved + ltcgTaxSaved;
+    this.potentialTaxSavings =
+      stcgOffsetByStcl * stcgRate +
+      (ltcgOffsetByLtcl + ltcgOffsetByStcl) * ltcgRate;
   }
 
-  private getMockCurrentPrice(stockCode: string, avgPrice: number): number {
+  private getDemoCurrentPrice(stockCode: string, avgPrice: number): number {
     const code = stockCode || 'unknown';
     const hash = code
       .split('')
       .reduce((acc, char) => acc + char.charCodeAt(0), 0);
-    // Let some stocks be down by 10% to 25% to serve as tax-loss harvesting candidates
     if (hash % 3 === 0) {
-      return avgPrice * 0.82; // Down 18%
-    } else if (hash % 5 === 0) {
-      return avgPrice * 0.75; // Down 25%
-    } else {
-      return avgPrice * 1.15; // Up 15%
+      return avgPrice * 0.82;
     }
+    if (hash % 5 === 0) {
+      return avgPrice * 0.75;
+    }
+    return avgPrice * 1.15;
   }
 }

@@ -1,0 +1,307 @@
+<app-expansion-panel
+  [title]="'Held Assets by Term'"
+  [subtitle]="'Server-classified open lots (Short-Term vs Long-Term) with official Excel export'"
+  [titleIcon]="'Layers'"
+  [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg text-white'"
+  [isExpanded]="true"
+>
+  <div class="space-y-5">
+    @if (profiles().length === 0) {
+      <div
+        class="p-6 rounded-xl bg-surface-alt border border-dashed border-border text-center space-y-3"
+      >
+        <p class="text-sm text-text-secondary">
+          Create a Taxpayer Profile first to inspect server-classified held
+          assets by term.
+        </p>
+        <ui-button variant="primary" size="sm" (click)="openProfiles.emit()">
+          Manage Taxpayer Profiles
+          <lucide-icon
+            name="ArrowRight"
+            class="w-3.5 h-3.5 ml-1"
+            aria-hidden="true"
+          ></lucide-icon>
+        </ui-button>
+      </div>
+    } @else {
+      @if (isDemo()) {
+        <div
+          role="status"
+          class="p-3 rounded-lg border border-warning/30 bg-warning/10 text-xs text-warning flex items-start gap-2.5"
+        >
+          <lucide-icon
+            name="Info"
+            class="w-4 h-4 shrink-0 mt-0.5"
+            aria-hidden="true"
+          ></lucide-icon>
+          <span>
+            Showing sample held assets in Demo mode. Server Excel export is
+            available when signed in.
+          </span>
+        </div>
+      }
+
+      <!-- Filter Bar -->
+      <div
+        class="p-4 rounded-xl bg-surface-alt border border-border grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end text-xs"
+      >
+        <div>
+          <label
+            for="held-assets-profile"
+            class="block text-text-secondary font-medium mb-1"
+          >
+            Taxpayer Profile
+          </label>
+          <select
+            id="held-assets-profile"
+            name="profileId"
+            [ngModel]="selectedProfileId()"
+            (ngModelChange)="selectedProfileId.set($event); loadHeldAssets()"
+            class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white focus:outline-none focus:border-accent"
+          >
+            @for (profile of profiles(); track profile.id) {
+              <option [value]="profile.id">
+                {{ profile.name }} ({{ profile.kind }})
+              </option>
+            }
+          </select>
+        </div>
+
+        <div>
+          <label
+            for="held-assets-asof"
+            class="block text-text-secondary font-medium mb-1"
+          >
+            As Of Date (optional)
+          </label>
+          <input
+            id="held-assets-asof"
+            name="asOfDate"
+            type="date"
+            [ngModel]="asOfDate()"
+            (ngModelChange)="asOfDate.set($event); loadHeldAssets()"
+            class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white font-mono focus:outline-none focus:border-accent"
+          />
+        </div>
+
+        <div>
+          <label
+            for="held-assets-term"
+            class="block text-text-secondary font-medium mb-1"
+          >
+            Holding Term
+          </label>
+          <select
+            id="held-assets-term"
+            name="term"
+            [ngModel]="selectedTerm()"
+            (ngModelChange)="selectedTerm.set($event); loadHeldAssets()"
+            class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white focus:outline-none focus:border-accent"
+          >
+            <option value="ALL">All Terms</option>
+            <option value="LONG_TERM">Long Term</option>
+            <option value="SHORT_TERM">Short Term</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <ui-button
+            variant="secondary"
+            size="sm"
+            (click)="loadHeldAssets()"
+            [loading]="loading()"
+          >
+            <lucide-icon
+              name="RotateCw"
+              class="w-3.5 h-3.5 mr-1"
+              aria-hidden="true"
+            ></lucide-icon>
+            Refresh
+          </ui-button>
+          <ui-button
+            variant="primary"
+            size="sm"
+            (click)="downloadExcel()"
+            [loading]="downloading()"
+            [disabled]="isDemo() || downloading()"
+          >
+            <lucide-icon
+              name="Download"
+              class="w-3.5 h-3.5 mr-1"
+              aria-hidden="true"
+            ></lucide-icon>
+            Excel (.xlsx)
+          </ui-button>
+        </div>
+      </div>
+
+      @if (loading()) {
+        <div
+          class="p-4 rounded-xl bg-surface-alt border border-border text-sm text-text-muted"
+        >
+          Loading held assets by term...
+        </div>
+      } @else if (error()) {
+        <div
+          role="alert"
+          class="p-4 rounded-xl border border-danger/40 bg-danger/10 text-sm text-danger flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <span>{{ error() }}</span>
+          <ui-button variant="secondary" size="sm" (click)="loadHeldAssets()">
+            Retry
+          </ui-button>
+        </div>
+      } @else if (data(); as view) {
+        <!-- Per-Stock Totals Table -->
+        <section
+          class="border border-border rounded-xl bg-surface-alt overflow-hidden"
+        >
+          <div
+            class="px-4 py-2.5 border-b border-divider flex items-center justify-between text-xs"
+          >
+            <span class="font-semibold text-white uppercase tracking-wider">
+              Per-Stock Quantity by Term
+            </span>
+            <span class="text-2xs text-text-muted font-mono">
+              As of {{ view.asOf }}
+            </span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr
+                  class="border-b border-divider text-text-muted bg-surface/60"
+                >
+                  <th scope="col" class="py-2.5 px-4">Stock Code</th>
+                  <th scope="col" class="py-2.5 px-3 text-right">
+                    Long-Term Qty
+                  </th>
+                  <th scope="col" class="py-2.5 px-3 text-right">
+                    Short-Term Qty
+                  </th>
+                  <th scope="col" class="py-2.5 px-4 text-right">
+                    Unclassified Qty
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border/50">
+                @for (t of view.totals; track t.stockCode) {
+                  <tr class="hover:bg-surface-hover/40 transition-colors">
+                    <td class="py-2.5 px-4 font-mono font-semibold text-white">
+                      {{ t.stockCode }}
+                    </td>
+                    <td
+                      class="py-2.5 px-3 text-right font-mono text-accent font-semibold"
+                    >
+                      {{ t.longTermQuantity | number: '1.0-4' }}
+                    </td>
+                    <td
+                      class="py-2.5 px-3 text-right font-mono text-warning font-semibold"
+                    >
+                      {{ t.shortTermQuantity | number: '1.0-4' }}
+                    </td>
+                    <td
+                      class="py-2.5 px-4 text-right font-mono text-text-secondary"
+                    >
+                      {{ t.quantityWithoutTerm | number: '1.0-4' }}
+                    </td>
+                  </tr>
+                }
+                @if (view.totals.length === 0) {
+                  <tr>
+                    <td colspan="4" class="py-6 text-center text-text-muted">
+                      No open holdings found for this profile.
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Lot-by-Lot Table -->
+        <section
+          class="border border-border rounded-xl bg-surface-alt overflow-hidden"
+        >
+          <div
+            class="px-4 py-2.5 border-b border-divider flex items-center justify-between text-xs"
+          >
+            <span class="font-semibold text-white uppercase tracking-wider">
+              Held Lots Detail ({{ view.lots.length }})
+            </span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr
+                  class="border-b border-divider text-text-muted bg-surface/60"
+                >
+                  <th scope="col" class="py-2.5 px-4">Stock</th>
+                  <th scope="col" class="py-2.5 px-3">Broker</th>
+                  <th scope="col" class="py-2.5 px-3">Account Holder</th>
+                  <th scope="col" class="py-2.5 px-3 text-right">Qty</th>
+                  <th scope="col" class="py-2.5 px-3">Acquired On</th>
+                  <th scope="col" class="py-2.5 px-3">Term</th>
+                  <th scope="col" class="py-2.5 px-3">Long-Term From</th>
+                  <th scope="col" class="py-2.5 px-4">Notes</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border/50">
+                @for (
+                  lot of view.lots;
+                  track lot.stockCode + '-' + lot.acquiredOn + '-' + $index
+                ) {
+                  <tr class="hover:bg-surface-hover/40 transition-colors">
+                    <td class="py-2.5 px-4 font-mono font-semibold text-white">
+                      {{ lot.stockCode }}
+                    </td>
+                    <td class="py-2.5 px-3 text-text-secondary">
+                      {{ lot.broker || '—' }}
+                    </td>
+                    <td class="py-2.5 px-3 text-text-secondary">
+                      {{ lot.accountHolder || '—' }}
+                    </td>
+                    <td class="py-2.5 px-3 text-right font-mono text-white">
+                      {{ lot.quantity | number: '1.0-4' }}
+                    </td>
+                    <td class="py-2.5 px-3 font-mono text-text-secondary">
+                      {{ lot.acquiredOn }}
+                    </td>
+                    <td class="py-2.5 px-3">
+                      @if (lot.term === 'LONG_TERM') {
+                        <ui-badge tone="accent" styleVariant="soft">
+                          Long Term
+                        </ui-badge>
+                      } @else if (lot.term === 'SHORT_TERM') {
+                        <ui-badge tone="warning" styleVariant="soft">
+                          Short Term
+                        </ui-badge>
+                      } @else {
+                        <ui-badge tone="neutral" styleVariant="soft">
+                          Unclassified
+                        </ui-badge>
+                      }
+                    </td>
+                    <td class="py-2.5 px-3 font-mono text-text-secondary">
+                      {{ lot.longTermFrom || '—' }}
+                    </td>
+                    <td class="py-2.5 px-4 text-text-muted">
+                      {{ lot.note || '—' }}
+                    </td>
+                  </tr>
+                }
+                @if (view.lots.length === 0) {
+                  <tr>
+                    <td colspan="8" class="py-6 text-center text-text-muted">
+                      No lots match the selected term filter.
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+    }
+  </div>
+</app-expansion-panel>

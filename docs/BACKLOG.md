@@ -16,6 +16,7 @@ Every feature and chore, in priority order. Updated by the agent at each phase c
 | 10 | privacy-settings-alignment | Privacy & Settings Alignment (`settings`, TimeZone, DPDP Breach Notices, Privacy Rights, Grievances, Account Erasure) | Feature | 6 — Commit & Push | DONE | — | `docs/features/privacy-settings-alignment/` |
 | 11 | broker-charges-alignment | Broker Charges Alignment (`broker-charges`, `/api/v1/{public,me}/charges/*`, simulation, schedules, accounts, AMC cycles, demo vs. real-user isolation) | Feature | 6 — Commit & Push | DONE | — | `docs/features/broker-charges-alignment/` |
 | 12 | account-holders-management | Account Holders Management UI (`/api/v1/me/portfolio/account-holders` list, register, rename, merge, Demo guards, a11y) | Feature | 6 — Commit & Push | DONE | — | `docs/features/account-holders-management/` |
+| 13 | tax-filing-alignment | Tax Filing Alignment (`tax-filing`, `/api/v1/{public,me}/tax/*`, capital gains, ITR schedules, tax profile, Demo isolation, a11y) | Feature | 6 — Commit & Push | IN PROGRESS | — | `docs/features/tax-filing-alignment/` |
 
 **Phase values:** 0 Intake · 1 Discovery · 2 Planning · 3 Design · 4 Development · 5 Test Checklist · 6 Commit & Push
 **Status values:** NOT STARTED · IN PROGRESS · AWAITING APPROVAL · BLOCKED · DONE

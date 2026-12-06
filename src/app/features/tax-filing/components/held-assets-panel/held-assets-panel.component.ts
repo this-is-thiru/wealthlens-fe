@@ -1,0 +1,155 @@
+import {
+  Component,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DecimalPipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { LucideIconsModule } from '@core/icons/lucide-icons.module';
+import { AuthService } from '@core/services/auth.service';
+import { NotificationService } from '@core/services/notification.service';
+import { extractErrorMessage } from '@core/utils/http-error.util';
+import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
+import { BadgeComponent } from '@shared/ui/badge/badge.component';
+import { ButtonComponent } from '@shared/ui/button/button.component';
+import {
+  HeldAssetsView,
+  HeldAssetTerm,
+  TaxpayerProfileResponse,
+} from '../../models/tax-filing.model';
+import { TaxFilingService } from '../../services/tax-filing.service';
+
+@Component({
+  selector: 'app-held-assets-panel',
+  standalone: true,
+  imports: [
+    DecimalPipe,
+    FormsModule,
+    LucideIconsModule,
+    ExpansionPanelComponent,
+    BadgeComponent,
+    ButtonComponent,
+  ],
+  templateUrl: './held-assets-panel.component.html',
+})
+export class HeldAssetsPanelComponent {
+  private readonly taxFilingService = inject(TaxFilingService);
+  private readonly authService = inject(AuthService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly profiles = input<TaxpayerProfileResponse[]>([]);
+  readonly openProfiles = output<void>();
+
+  readonly isDemo = this.authService.isDemo;
+
+  readonly selectedProfileId = signal<string>('');
+  readonly asOfDate = signal<string>('');
+  readonly selectedTerm = signal<'ALL' | HeldAssetTerm>('ALL');
+
+  readonly loading = signal<boolean>(false);
+  readonly downloading = signal<boolean>(false);
+  readonly error = signal<string | null>(null);
+  readonly data = signal<HeldAssetsView | null>(null);
+
+  constructor() {
+    effect(() => {
+      const list = this.profiles();
+      const current = this.selectedProfileId();
+      if (list.length > 0 && !list.some((p) => p.id === current)) {
+        this.selectedProfileId.set(list[0].id);
+        this.loadHeldAssets();
+      } else if (list.length === 0) {
+        this.selectedProfileId.set('');
+        this.data.set(null);
+      }
+    });
+  }
+
+  loadHeldAssets(): void {
+    const profileId = this.selectedProfileId();
+    if (!profileId) {
+      return;
+    }
+
+    const term =
+      this.selectedTerm() === 'ALL'
+        ? undefined
+        : (this.selectedTerm() as HeldAssetTerm);
+    const asOf = this.asOfDate().trim() || undefined;
+
+    this.loading.set(true);
+    this.error.set(null);
+    this.taxFilingService
+      .getHeldAssets(profileId, asOf, term)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (view) => {
+          this.data.set(view);
+          this.loading.set(false);
+        },
+        error: (err) => {
+          this.loading.set(false);
+          this.error.set(
+            extractErrorMessage(err, 'Could not load held assets by term.'),
+          );
+        },
+      });
+  }
+
+  downloadExcel(): void {
+    if (this.isDemo()) {
+      this.notificationService.addNotification(
+        'Demo mode',
+        'Excel workbook export is disabled in Demo mode. Sign in to export.',
+        'info',
+      );
+      return;
+    }
+    const profileId = this.selectedProfileId();
+    if (!profileId) {
+      return;
+    }
+    const term =
+      this.selectedTerm() === 'ALL'
+        ? undefined
+        : (this.selectedTerm() as HeldAssetTerm);
+    const asOf = this.asOfDate().trim() || undefined;
+
+    this.downloading.set(true);
+    this.taxFilingService
+      .downloadHeldAssetsWorkbook(profileId, asOf, term)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (blob) => {
+          this.downloading.set(false);
+          const dateSuffix = asOf || this.data()?.asOf || 'latest';
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `held-assets-${dateSuffix}.xlsx`;
+          a.click();
+          URL.revokeObjectURL(url);
+          this.notificationService.addNotification(
+            'Export complete',
+            `Downloaded held-assets-${dateSuffix}.xlsx`,
+            'success',
+          );
+        },
+        error: (err) => {
+          this.downloading.set(false);
+          this.error.set(
+            extractErrorMessage(
+              err,
+              'Could not download held-assets Excel workbook.',
+            ),
+          );
+        },
+      });
+  }
+}
