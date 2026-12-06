@@ -23,8 +23,8 @@ Every feature and chore, in priority order. Updated by the agent at each phase c
 | 17 | portfolio-advanced-workflows | Portfolio Advanced Workflows (`BrokerImportController`, `OutsourcedTradeMoveController`, `PropertySaleController`) | Feature | 6 — Commit & Push | IN PROGRESS | — | `docs/features/portfolio-advanced-workflows/` |
 | 18 | finances-helper-alignment | Finances & Helper Alignment (`FinancesController`, `HelperController`, `PrivacyPageController`) | Feature | 6 — Commit & Push | IN PROGRESS | — | `docs/features/finances-helper-alignment/` |
 | 19 | admin-operations-console | Admin Operations Console — Milestone 1 (Core `/admin` + `superUserGuard`, P&L Rebuild, Tax Jobs, Gazette Watch, Charges Admin & 2 Admin URL Bug Fixes) | Feature | 6 — Commit & Push | IN PROGRESS | — | `docs/features/admin-operations-console/` |
-| 20 | admin-dpdp-privacy | Admin Operations Console — Milestone 2 (DPDP Privacy Admin: Grievance Queue, Account Erasure Admin, Breach Notices — 10 endpoints) | Feature | 6 — Commit & Push | AWAITING APPROVAL | — | `docs/features/admin-dpdp-privacy/` |
-| 21 | admin-instruments-holdings | Admin Operations Console — Milestone 3 (Holdings & Instruments Admin: Holdings Lookup, Aliases, Bond Facts, Fund Shares — 8 endpoints) | Feature | 0 — Intake | NOT STARTED | — | `docs/features/admin-instruments-holdings/` |
+| 20 | admin-dpdp-privacy | Admin Operations Console — Milestone 2 (DPDP Privacy Admin: Grievance Queue, Account Erasure Admin, Breach Notices — 10 endpoints) | Feature | 6 — Commit & Push | IN PROGRESS | — | `docs/features/admin-dpdp-privacy/` |
+| 21 | admin-instruments-holdings | Admin Operations Console — Milestone 3 (Holdings & Instruments Admin: Holdings Lookup, Aliases, Bond Facts, Fund Shares — 8 endpoints) | Feature | 6 — Commit & Push | AWAITING APPROVAL | — | `docs/features/admin-instruments-holdings/` |
 
 **Phase values:** 0 Intake · 1 Discovery · 2 Planning · 3 Design · 4 Development · 5 Test Checklist · 6 Commit & Push
 **Status values:** NOT STARTED · IN PROGRESS · AWAITING APPROVAL · BLOCKED · DONE

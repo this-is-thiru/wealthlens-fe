@@ -4,6 +4,7 @@ import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { BrokerChargesService } from '@features/broker-charges/services/broker-charges.service';
 import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
+import { AdminInstrumentsService } from '../../services/admin-instruments.service';
 import { AdminOperationsService } from '../../services/admin-operations.service';
 import { AdminPrivacyService } from '../../services/admin-privacy.service';
 import { AdminConsoleComponent } from './admin-console.component';
@@ -57,6 +58,12 @@ describe('AdminConsoleComponent', () => {
           provide: AdminPrivacyService,
           useValue: {
             getUnansweredGrievances: vi.fn().mockReturnValue(of([])),
+          },
+        },
+        {
+          provide: AdminInstrumentsService,
+          useValue: {
+            getUserStocks: vi.fn().mockReturnValue(of([])),
           },
         },
         { provide: BrokerChargesService, useValue: brokerChargesMock },
@@ -171,13 +178,14 @@ describe('AdminConsoleComponent', () => {
     expect(component.reconciliationResult()?.totalDelta).toBe(5);
   });
 
-  it('switches to the 5th DPDP Privacy tab without regressing Milestone 1 tabs', () => {
+  it('switches to the 5th DPDP Privacy and 6th Holdings & Instruments tabs without regressing earlier tabs', () => {
     expect(component.tabs.map((t) => t.value)).toEqual([
       'pnl-rebuild',
       'tax-jobs',
       'gazette-watch',
       'charges-admin',
       'dpdp-privacy',
+      'holdings-instruments',
     ]);
     component.onTabChange('dpdp-privacy');
     fixture.detectChanges();
@@ -185,6 +193,15 @@ describe('AdminConsoleComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector(
         'app-admin-privacy-panel',
+      ),
+    ).toBeTruthy();
+
+    component.onTabChange('holdings-instruments');
+    fixture.detectChanges();
+    expect(component.activeTab()).toBe('holdings-instruments');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector(
+        'app-admin-instruments-panel',
       ),
     ).toBeTruthy();
   });

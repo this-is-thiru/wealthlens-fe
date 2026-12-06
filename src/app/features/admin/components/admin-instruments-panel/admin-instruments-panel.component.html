@@ -1,0 +1,855 @@
+<div class="space-y-6">
+  <ui-tabs
+    variant="segmented"
+    ariaLabel="Holdings and instruments admin sections"
+    [items]="subTabs"
+    [value]="activeSubTab()"
+    (valueChange)="onSubTabChange($event)"
+  ></ui-tabs>
+
+  <!-- ==================== 1. USER HOLDINGS ==================== -->
+  @if (activeSubTab() === 'holdings') {
+    <ui-card variant="default" padding="lg">
+      <h2 class="text-lg font-semibold text-text-primary mb-1">
+        User Holdings Lookup
+      </h2>
+      <p class="text-xs text-text-muted mb-4">
+        Inspect any user's current stock or mutual fund holdings by email.
+      </p>
+
+      <div class="flex flex-wrap items-end gap-3 mb-4">
+        <div class="flex-1 min-w-[220px]">
+          <label
+            for="admin-holdings-email"
+            class="block text-sm font-medium text-text-secondary mb-1.5"
+          >
+            Target User Email
+          </label>
+          <input
+            id="admin-holdings-email"
+            type="email"
+            [(ngModel)]="holdingsEmail"
+            placeholder="investor@example.com"
+            class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+          />
+        </div>
+        <ui-button
+          variant="primary"
+          size="md"
+          type="button"
+          [loading]="holdingsLoading() && holdingsKind() === 'stocks'"
+          [disabled]="holdingsLoading()"
+          (click)="loadHoldings('stocks')"
+        >
+          Load Stocks
+        </ui-button>
+        <ui-button
+          variant="secondary"
+          size="md"
+          type="button"
+          [loading]="holdingsLoading() && holdingsKind() === 'mutual-funds'"
+          [disabled]="holdingsLoading()"
+          (click)="loadHoldings('mutual-funds')"
+        >
+          Load Mutual Funds
+        </ui-button>
+      </div>
+
+      @if (holdingsError()) {
+        <div
+          role="alert"
+          class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm text-danger"
+        >
+          <span>{{ holdingsError() }}</span>
+          @if (holdingsKind(); as kind) {
+            <ui-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              (click)="loadHoldings(kind)"
+            >
+              Retry
+            </ui-button>
+          }
+        </div>
+      }
+
+      <div role="status" aria-live="polite">
+        @if (holdingsRows().length > 0) {
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm border-collapse">
+              <thead>
+                <tr
+                  class="border-b border-divider text-xs uppercase text-text-muted"
+                >
+                  <th scope="col" class="py-2 pr-4">Stock Code</th>
+                  <th scope="col" class="py-2 pr-4">Name</th>
+                  <th scope="col" class="py-2 pr-4">Broker</th>
+                  <th scope="col" class="py-2 pr-4">Type</th>
+                  <th scope="col" class="py-2 pr-4 text-right">Qty</th>
+                  <th scope="col" class="py-2 text-right">Price (&#8377;)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-divider">
+                @for (row of holdingsRows(); track $index) {
+                  <tr>
+                    <td class="py-2.5 pr-4 font-semibold">
+                      {{ row.stockCode }}
+                    </td>
+                    <td class="py-2.5 pr-4 text-text-secondary">
+                      {{ row.stockName || '—' }}
+                    </td>
+                    <td class="py-2.5 pr-4 text-text-secondary">
+                      {{ row.brokerName || '—' }}
+                    </td>
+                    <td class="py-2.5 pr-4">
+                      <ui-badge tone="neutral">
+                        {{ row.assetType || '—' }}
+                      </ui-badge>
+                    </td>
+                    <td class="py-2.5 pr-4 text-right">
+                      {{ row.quantity ?? 0 | number: '1.0-4' }}
+                    </td>
+                    <td class="py-2.5 text-right font-medium">
+                      {{ row.price ?? 0 | number: '1.2-2' }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else if (holdingsKind() && !holdingsLoading() && !holdingsError()) {
+          <ui-empty-state
+            icon="Briefcase"
+            title="No holdings found"
+            message="No rows returned for this user and holding category."
+            size="sm"
+          ></ui-empty-state>
+        } @else if (!holdingsKind()) {
+          <ui-empty-state
+            icon="Search"
+            title="Lookup user holdings"
+            message="Enter a user email and click Load Stocks or Load Mutual Funds."
+            size="sm"
+          ></ui-empty-state>
+        }
+      </div>
+    </ui-card>
+  }
+
+  <!-- ==================== 2. INSTRUMENT ALIASES ==================== -->
+  @if (activeSubTab() === 'aliases') {
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <ui-card variant="default" padding="lg" class="lg:col-span-5">
+        <h2 class="text-lg font-semibold text-text-primary mb-1">
+          Register Instrument Alias
+        </h2>
+        <p class="text-xs text-text-muted mb-4">
+          Leave broker empty for
+          <code>ISIN</code>
+          ; select a broker for
+          <code>SCRIP_CODE</code>
+          and
+          <code>BROKER_SYMBOL</code>
+          .
+        </p>
+
+        <div class="space-y-4">
+          <div>
+            <label
+              for="alias-kind"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              Alias Kind
+            </label>
+            <select
+              id="alias-kind"
+              [(ngModel)]="aliasForm.kind"
+              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+            >
+              @for (kind of aliasKinds; track kind) {
+                <option [value]="kind">{{ kind }}</option>
+              }
+            </select>
+          </div>
+
+          @if (aliasForm.kind !== 'ISIN') {
+            <div>
+              <label
+                for="alias-broker"
+                class="block text-sm font-medium text-text-secondary mb-1.5"
+              >
+                Broker Name
+              </label>
+              <select
+                id="alias-broker"
+                [(ngModel)]="aliasForm.brokerName"
+                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+              >
+                @for (broker of brokers; track broker) {
+                  <option [value]="broker">{{ broker }}</option>
+                }
+              </select>
+            </div>
+          }
+
+          <div>
+            <label
+              for="alias-value"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              Alias Value
+            </label>
+            <input
+              id="alias-value"
+              type="text"
+              [(ngModel)]="aliasForm.value"
+              placeholder="INE009A01021"
+              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+            />
+          </div>
+
+          <div>
+            <label
+              for="alias-stock-code"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              Stock Code
+            </label>
+            <input
+              id="alias-stock-code"
+              type="text"
+              [(ngModel)]="aliasForm.stockCode"
+              placeholder="INFY"
+              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+            />
+          </div>
+
+          @if (aliasSubmitError()) {
+            <div
+              role="alert"
+              class="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
+            >
+              {{ aliasSubmitError() }}
+            </div>
+          }
+
+          <div class="flex justify-end">
+            <ui-button
+              variant="primary"
+              size="md"
+              type="button"
+              [loading]="aliasSubmitting()"
+              [disabled]="aliasSubmitting()"
+              (click)="registerAlias()"
+            >
+              Register Alias
+            </ui-button>
+          </div>
+
+          @if (aliasReport(); as rep) {
+            <div
+              role="status"
+              aria-live="polite"
+              class="rounded-lg border border-success/40 bg-success/10 px-3 py-2 text-xs text-success"
+            >
+              Created: {{ rep.created.length }} · Skipped (already on file):
+              {{ rep.skipped.length }}
+            </div>
+          }
+        </div>
+      </ui-card>
+
+      <ui-card variant="default" padding="lg" class="lg:col-span-7">
+        <div class="flex items-center justify-between gap-3 mb-4">
+          <h2 class="text-lg font-semibold text-text-primary">
+            Registered Aliases
+          </h2>
+          <ui-button
+            variant="secondary"
+            size="sm"
+            type="button"
+            [loading]="aliasLoading()"
+            [disabled]="aliasLoading()"
+            (click)="loadAliases(aliasPage())"
+          >
+            <lucide-icon name="RotateCw" class="w-3.5 h-3.5"></lucide-icon>
+            Refresh
+          </ui-button>
+        </div>
+
+        @if (aliasError()) {
+          <div
+            role="alert"
+            class="flex items-center justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
+          >
+            <span>{{ aliasError() }}</span>
+            <ui-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              (click)="loadAliases(aliasPage())"
+            >
+              Retry
+            </ui-button>
+          </div>
+        } @else if (aliasRows().length === 0 && !aliasLoading()) {
+          <ui-empty-state
+            icon="FileText"
+            title="No aliases registered"
+            message="Register an ISIN, scrip code, or broker symbol alias on the left."
+            size="sm"
+          ></ui-empty-state>
+        } @else {
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm border-collapse">
+              <thead>
+                <tr
+                  class="border-b border-divider text-xs uppercase text-text-muted"
+                >
+                  <th scope="col" class="py-2 pr-4">Kind</th>
+                  <th scope="col" class="py-2 pr-4">Broker</th>
+                  <th scope="col" class="py-2 pr-4">Value</th>
+                  <th scope="col" class="py-2">Stock Code</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-divider">
+                @for (row of aliasRows(); track $index) {
+                  <tr>
+                    <td class="py-2.5 pr-4">
+                      <ui-badge tone="info">{{ row.kind }}</ui-badge>
+                    </td>
+                    <td class="py-2.5 pr-4 text-text-secondary">
+                      {{ row.brokerName || '—' }}
+                    </td>
+                    <td class="py-2.5 pr-4 font-medium">{{ row.value }}</td>
+                    <td class="py-2.5 font-semibold text-accent">
+                      {{ row.stockCode }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          @if (aliasTotalPages() > 1) {
+            <div class="mt-4 flex items-center justify-between text-xs">
+              <span>Page {{ aliasPage() + 1 }} of {{ aliasTotalPages() }}</span>
+              <div class="flex gap-2">
+                <ui-button
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  [disabled]="aliasPage() <= 0 || aliasLoading()"
+                  (click)="loadAliases(aliasPage() - 1)"
+                >
+                  Previous
+                </ui-button>
+                <ui-button
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  [disabled]="
+                    aliasPage() + 1 >= aliasTotalPages() || aliasLoading()
+                  "
+                  (click)="loadAliases(aliasPage() + 1)"
+                >
+                  Next
+                </ui-button>
+              </div>
+            </div>
+          }
+        }
+      </ui-card>
+    </div>
+  }
+
+  <!-- ==================== 3. BOND FACTS ==================== -->
+  @if (activeSubTab() === 'bonds') {
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <ui-card variant="default" padding="lg" class="lg:col-span-5">
+        <h2 class="text-lg font-semibold text-text-primary mb-1">
+          Register Bond Facts
+        </h2>
+        <p class="text-xs text-text-muted mb-4">
+          Record listed and market-linked status for bonds and debentures.
+        </p>
+
+        <div class="space-y-4">
+          <div>
+            <label
+              for="bond-stock-code"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              Stock Code
+            </label>
+            <input
+              id="bond-stock-code"
+              type="text"
+              [(ngModel)]="bondForm.stockCode"
+              placeholder="IN0020200070"
+              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+            />
+          </div>
+
+          <div class="space-y-2">
+            <label
+              for="bond-listed"
+              class="flex items-center gap-2 text-sm text-text-secondary cursor-pointer"
+            >
+              <input
+                id="bond-listed"
+                type="checkbox"
+                [(ngModel)]="bondForm.listed"
+                class="rounded border-border"
+              />
+              <span>Listed on a recognized stock exchange</span>
+            </label>
+
+            <label
+              for="bond-market-linked"
+              class="flex items-center gap-2 text-sm text-text-secondary cursor-pointer"
+            >
+              <input
+                id="bond-market-linked"
+                type="checkbox"
+                [(ngModel)]="bondForm.marketLinked"
+                class="rounded border-border"
+              />
+              <span>Market-linked debenture (MLD)</span>
+            </label>
+          </div>
+
+          @if (bondSubmitError()) {
+            <div
+              role="alert"
+              class="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
+            >
+              {{ bondSubmitError() }}
+            </div>
+          }
+
+          <div class="flex justify-end">
+            <ui-button
+              variant="primary"
+              size="md"
+              type="button"
+              [loading]="bondSubmitting()"
+              [disabled]="bondSubmitting()"
+              (click)="registerBondFacts()"
+            >
+              Register Bond Facts
+            </ui-button>
+          </div>
+
+          @if (bondReport(); as rep) {
+            <div
+              role="status"
+              aria-live="polite"
+              class="rounded-lg border border-success/40 bg-success/10 px-3 py-2 text-xs text-success"
+            >
+              Created: {{ rep.created.length }} · Skipped (already on file):
+              {{ rep.skipped.length }}
+            </div>
+          }
+        </div>
+      </ui-card>
+
+      <ui-card variant="default" padding="lg" class="lg:col-span-7">
+        <div class="flex items-center justify-between gap-3 mb-4">
+          <h2 class="text-lg font-semibold text-text-primary">
+            Bond Facts Registry
+          </h2>
+          <ui-button
+            variant="secondary"
+            size="sm"
+            type="button"
+            [loading]="bondLoading()"
+            [disabled]="bondLoading()"
+            (click)="loadBondFacts(bondPage())"
+          >
+            <lucide-icon name="RotateCw" class="w-3.5 h-3.5"></lucide-icon>
+            Refresh
+          </ui-button>
+        </div>
+
+        @if (bondError()) {
+          <div
+            role="alert"
+            class="flex items-center justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
+          >
+            <span>{{ bondError() }}</span>
+            <ui-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              (click)="loadBondFacts(bondPage())"
+            >
+              Retry
+            </ui-button>
+          </div>
+        } @else if (bondRows().length === 0 && !bondLoading()) {
+          <ui-empty-state
+            icon="Database"
+            title="No bond facts registered"
+            message="Register a bond or debenture on the left."
+            size="sm"
+          ></ui-empty-state>
+        } @else {
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm border-collapse">
+              <thead>
+                <tr
+                  class="border-b border-divider text-xs uppercase text-text-muted"
+                >
+                  <th scope="col" class="py-2 pr-4">Stock Code</th>
+                  <th scope="col" class="py-2 pr-4">Listed</th>
+                  <th scope="col" class="py-2">Market-Linked</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-divider">
+                @for (row of bondRows(); track row.stockCode) {
+                  <tr>
+                    <td class="py-2.5 pr-4 font-semibold">
+                      {{ row.stockCode }}
+                    </td>
+                    <td class="py-2.5 pr-4">
+                      <ui-badge [tone]="row.listed ? 'success' : 'neutral'">
+                        {{ row.listed ? 'Yes' : 'No' }}
+                      </ui-badge>
+                    </td>
+                    <td class="py-2.5">
+                      <ui-badge
+                        [tone]="row.marketLinked ? 'warning' : 'neutral'"
+                      >
+                        {{ row.marketLinked ? 'Yes' : 'No' }}
+                      </ui-badge>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          @if (bondTotalPages() > 1) {
+            <div class="mt-4 flex items-center justify-between text-xs">
+              <span>Page {{ bondPage() + 1 }} of {{ bondTotalPages() }}</span>
+              <div class="flex gap-2">
+                <ui-button
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  [disabled]="bondPage() <= 0 || bondLoading()"
+                  (click)="loadBondFacts(bondPage() - 1)"
+                >
+                  Previous
+                </ui-button>
+                <ui-button
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  [disabled]="
+                    bondPage() + 1 >= bondTotalPages() || bondLoading()
+                  "
+                  (click)="loadBondFacts(bondPage() + 1)"
+                >
+                  Next
+                </ui-button>
+              </div>
+            </div>
+          }
+        }
+      </ui-card>
+    </div>
+  }
+
+  <!-- ==================== 4. FUND SHARES ==================== -->
+  @if (activeSubTab() === 'funds') {
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <ui-card variant="default" padding="lg" class="lg:col-span-5">
+        <h2 class="text-lg font-semibold text-text-primary mb-1">
+          Register Fund Holdings Shares
+        </h2>
+        <p class="text-xs text-text-muted mb-4">
+          Enter basis points (0–10000; 6500 = 65%) for each asset class from the
+          fund factsheet. Use 0 when not held.
+        </p>
+
+        <div class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label
+                for="fund-stock-code"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Fund Stock Code
+              </label>
+              <input
+                id="fund-stock-code"
+                type="text"
+                [(ngModel)]="fundForm.stockCode"
+                placeholder="PARAG_FLEXI"
+                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+              />
+            </div>
+
+            <div>
+              <label
+                for="fund-tax-year"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Tax Year (YYYY-YYYY)
+              </label>
+              <input
+                id="fund-tax-year"
+                type="text"
+                [(ngModel)]="fundForm.taxYear"
+                placeholder="2025-2026"
+                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+              />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label
+                for="fund-bp-equity"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Listed Equity (bps)
+              </label>
+              <input
+                id="fund-bp-equity"
+                type="number"
+                min="0"
+                max="10000"
+                step="1"
+                [(ngModel)]="fundForm.listedEquityBasisPoints"
+                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+              />
+            </div>
+
+            <div>
+              <label
+                for="fund-bp-debt"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Debt &amp; Money Market (bps)
+              </label>
+              <input
+                id="fund-bp-debt"
+                type="number"
+                min="0"
+                max="10000"
+                step="1"
+                [(ngModel)]="fundForm.debtAndMoneyMarketBasisPoints"
+                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+              />
+            </div>
+
+            <div>
+              <label
+                for="fund-bp-etf-units"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                ETF Units (bps)
+              </label>
+              <input
+                id="fund-bp-etf-units"
+                type="number"
+                min="0"
+                max="10000"
+                step="1"
+                [(ngModel)]="fundForm.exchangeTradedFundUnitsBasisPoints"
+                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+              />
+            </div>
+
+            <div>
+              <label
+                for="fund-bp-etf-equity"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                ETF Equity (bps)
+              </label>
+              <input
+                id="fund-bp-etf-equity"
+                type="number"
+                min="0"
+                max="10000"
+                step="1"
+                [(ngModel)]="fundForm.exchangeTradedFundEquityBasisPoints"
+                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label
+              for="fund-bp-debt-units"
+              class="block text-xs font-medium text-text-secondary mb-1"
+            >
+              Debt Fund Units (bps)
+            </label>
+            <input
+              id="fund-bp-debt-units"
+              type="number"
+              min="0"
+              max="10000"
+              step="1"
+              [(ngModel)]="fundForm.debtFundUnitsBasisPoints"
+              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+            />
+          </div>
+
+          @if (fundSubmitError()) {
+            <div
+              role="alert"
+              class="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
+            >
+              {{ fundSubmitError() }}
+            </div>
+          }
+
+          <div class="flex justify-end pt-1">
+            <ui-button
+              variant="primary"
+              size="md"
+              type="button"
+              [loading]="fundSubmitting()"
+              [disabled]="fundSubmitting()"
+              (click)="registerFundShares()"
+            >
+              Register Fund Shares
+            </ui-button>
+          </div>
+
+          @if (fundReport(); as rep) {
+            <div
+              role="status"
+              aria-live="polite"
+              class="rounded-lg border border-success/40 bg-success/10 px-3 py-2 text-xs text-success"
+            >
+              Created: {{ rep.created.length }} · Skipped (already on file):
+              {{ rep.skipped.length }}
+            </div>
+          }
+        </div>
+      </ui-card>
+
+      <ui-card variant="default" padding="lg" class="lg:col-span-7">
+        <div class="flex items-center justify-between gap-3 mb-4">
+          <h2 class="text-lg font-semibold text-text-primary">
+            Fund Shares Registry
+          </h2>
+          <ui-button
+            variant="secondary"
+            size="sm"
+            type="button"
+            [loading]="fundLoading()"
+            [disabled]="fundLoading()"
+            (click)="loadFundShares(fundPage())"
+          >
+            <lucide-icon name="RotateCw" class="w-3.5 h-3.5"></lucide-icon>
+            Refresh
+          </ui-button>
+        </div>
+
+        @if (fundError()) {
+          <div
+            role="alert"
+            class="flex items-center justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
+          >
+            <span>{{ fundError() }}</span>
+            <ui-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              (click)="loadFundShares(fundPage())"
+            >
+              Retry
+            </ui-button>
+          </div>
+        } @else if (fundRows().length === 0 && !fundLoading()) {
+          <ui-empty-state
+            icon="Layers"
+            title="No fund shares registered"
+            message="Register mutual fund factsheet shares on the left."
+            size="sm"
+          ></ui-empty-state>
+        } @else {
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr class="border-b border-divider uppercase text-text-muted">
+                  <th scope="col" class="py-2 pr-3">Fund</th>
+                  <th scope="col" class="py-2 pr-3">Tax Year</th>
+                  <th scope="col" class="py-2 pr-3 text-right">Equity</th>
+                  <th scope="col" class="py-2 pr-3 text-right">Debt</th>
+                  <th scope="col" class="py-2 pr-3 text-right">ETF Units</th>
+                  <th scope="col" class="py-2 pr-3 text-right">ETF Eq</th>
+                  <th scope="col" class="py-2 text-right">Debt Units</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-divider">
+                @for (row of fundRows(); track row.stockCode + row.taxYear) {
+                  <tr>
+                    <td class="py-2.5 pr-3 font-semibold">
+                      {{ row.stockCode }}
+                    </td>
+                    <td class="py-2.5 pr-3 text-text-secondary">
+                      {{ row.taxYear }}
+                    </td>
+                    <td class="py-2.5 pr-3 text-right">
+                      {{ row.listedEquityBasisPoints }}
+                    </td>
+                    <td class="py-2.5 pr-3 text-right">
+                      {{ row.debtAndMoneyMarketBasisPoints }}
+                    </td>
+                    <td class="py-2.5 pr-3 text-right">
+                      {{ row.exchangeTradedFundUnitsBasisPoints }}
+                    </td>
+                    <td class="py-2.5 pr-3 text-right">
+                      {{ row.exchangeTradedFundEquityBasisPoints }}
+                    </td>
+                    <td class="py-2.5 text-right">
+                      {{ row.debtFundUnitsBasisPoints }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          @if (fundTotalPages() > 1) {
+            <div class="mt-4 flex items-center justify-between text-xs">
+              <span>Page {{ fundPage() + 1 }} of {{ fundTotalPages() }}</span>
+              <div class="flex gap-2">
+                <ui-button
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  [disabled]="fundPage() <= 0 || fundLoading()"
+                  (click)="loadFundShares(fundPage() - 1)"
+                >
+                  Previous
+                </ui-button>
+                <ui-button
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  [disabled]="
+                    fundPage() + 1 >= fundTotalPages() || fundLoading()
+                  "
+                  (click)="loadFundShares(fundPage() + 1)"
+                >
+                  Next
+                </ui-button>
+              </div>
+            </div>
+          }
+        }
+      </ui-card>
+    </div>
+  }
+</div>
