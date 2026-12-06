@@ -21,7 +21,7 @@ Every feature and chore, in priority order. Updated by the agent at each phase c
 | 15 | itr-workspace-imports-refs | ITR Workspace Milestone 2 (Reference Entities CRUD, Salary Workbook Import, Document Upload/Parse/Confirm, Declarations & Diagnostics) | Feature | 6 — Commit & Push | IN PROGRESS | — | `docs/features/itr-workspace-imports-refs/` |
 | 16 | itr-workspace-diagnostics | ITR Workspace Milestone 3 (Declarations, First-Figure, Elections, Optimise, Forecast, TDS, Reconciliation, Calendar, Claims & Integrity) | Feature | 6 — Commit & Push | IN PROGRESS | — | `docs/features/itr-workspace-diagnostics/` |
 | 17 | portfolio-advanced-workflows | Portfolio Advanced Workflows (`BrokerImportController`, `OutsourcedTradeMoveController`, `PropertySaleController`) | Feature | 6 — Commit & Push | IN PROGRESS | — | `docs/features/portfolio-advanced-workflows/` |
-| 18 | finances-helper-alignment | Finances & Helper Alignment (`FinancesController`, `HelperController`, `PrivacyPageController`) | Feature | 0 — Intake | NOT STARTED | — | `docs/features/finances-helper-alignment/` |
+| 18 | finances-helper-alignment | Finances & Helper Alignment (`FinancesController`, `HelperController`, `PrivacyPageController`) | Feature | 6 — Commit & Push | AWAITING APPROVAL | — | `docs/features/finances-helper-alignment/` |
 | 19 | admin-operations-console | Admin Operations Console (`@AdminApi` `SUPER_USER`: Tax Jobs, Gazette Watch, Charge Schedules, Corporate Actions, Holdings, Instruments, Privacy Admin) | Feature | 0 — Intake | NOT STARTED | — | `docs/features/admin-operations-console/` |
 
 **Phase values:** 0 Intake · 1 Discovery · 2 Planning · 3 Design · 4 Development · 5 Test Checklist · 6 Commit & Push

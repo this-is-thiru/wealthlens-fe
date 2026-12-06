@@ -1,0 +1,520 @@
+<div class="min-h-screen bg-background text-text-primary flex flex-col">
+  <!-- Header strip -->
+  <section class="border-b border-divider bg-background">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <div class="flex flex-col gap-2">
+        <div
+          class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-accent"
+        >
+          <lucide-icon name="Calculator" class="w-4 h-4"></lucide-icon>
+          <span>Financial Calculators</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-bold text-text-primary">
+          Loan, EMI &amp; Step-Up SIP Calculators
+        </h1>
+        <p class="text-sm text-text-secondary max-w-2xl">
+          Stateless server-computed projections powered by WealthLens public
+          financial calculators. No personal data is stored or transmitted.
+        </p>
+      </div>
+
+      <div class="mt-6">
+        <ui-tabs
+          variant="underline"
+          ariaLabel="Financial calculators"
+          [items]="tabs"
+          [value]="activeTab()"
+          (valueChange)="onTabChange($event)"
+        ></ui-tabs>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    @if (activeTab() === 'loan-emi') {
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Loan / EMI Inputs -->
+        <ui-card variant="default" padding="lg" class="lg:col-span-6">
+          <div class="flex items-center justify-between gap-3 mb-5">
+            <div>
+              <h2 class="text-lg font-semibold text-text-primary">
+                Loan / EMI Parameters
+              </h2>
+              <p class="text-xs text-text-muted mt-0.5">
+                Choose the metric to solve for; its input is automatically
+                locked and computed on the server.
+              </p>
+            </div>
+            <ui-badge tone="info">Public API</ui-badge>
+          </div>
+
+          <form
+            class="space-y-4"
+            (ngSubmit)="submitLoanCalculation()"
+            novalidate
+          >
+            <div>
+              <label
+                for="calc-solve-for"
+                class="block text-sm font-medium text-text-secondary mb-1.5"
+              >
+                Solve For
+              </label>
+              <select
+                id="calc-solve-for"
+                name="calculationType"
+                [ngModel]="loanForm.calculationType"
+                (ngModelChange)="onCalculationTypeChange($event)"
+                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+              >
+                @for (opt of calculationTypeOptions; track opt.value) {
+                  <option [value]="opt.value">{{ opt.label }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label
+                  for="calc-principal"
+                  class="block text-sm font-medium text-text-secondary mb-1.5"
+                >
+                  Principal Amount (&#8377;)
+                </label>
+                <input
+                  id="calc-principal"
+                  name="principalAmount"
+                  type="number"
+                  min="0"
+                  step="1000"
+                  [(ngModel)]="loanForm.principalAmount"
+                  [disabled]="isLoanFieldTarget('PRINCIPAL_AMOUNT')"
+                  class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent disabled:opacity-50 disabled:cursor-not-allowed"
+                />
+              </div>
+
+              <div>
+                <label
+                  for="calc-rate"
+                  class="block text-sm font-medium text-text-secondary mb-1.5"
+                >
+                  Rate of Interest (% p.a.)
+                </label>
+                <input
+                  id="calc-rate"
+                  name="rateOfInterest"
+                  type="number"
+                  min="0"
+                  step="0.1"
+                  [(ngModel)]="loanForm.rateOfInterest"
+                  [disabled]="isLoanFieldTarget('RATE_OF_INTEREST')"
+                  class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent disabled:opacity-50 disabled:cursor-not-allowed"
+                />
+              </div>
+
+              <div>
+                <label
+                  for="calc-time"
+                  class="block text-sm font-medium text-text-secondary mb-1.5"
+                >
+                  Time Period (Months)
+                </label>
+                <input
+                  id="calc-time"
+                  name="timePeriod"
+                  type="number"
+                  min="0"
+                  step="1"
+                  [(ngModel)]="loanForm.timePeriod"
+                  [disabled]="isLoanFieldTarget('TIME_PERIOD')"
+                  class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent disabled:opacity-50 disabled:cursor-not-allowed"
+                />
+              </div>
+
+              <div>
+                <label
+                  for="calc-final"
+                  class="block text-sm font-medium text-text-secondary mb-1.5"
+                >
+                  Final / Total Amount (&#8377;)
+                </label>
+                <input
+                  id="calc-final"
+                  name="finalAmount"
+                  type="number"
+                  min="0"
+                  step="1000"
+                  [(ngModel)]="loanForm.finalAmount"
+                  [disabled]="isLoanFieldTarget('TOTAL_AMOUNT')"
+                  class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent disabled:opacity-50 disabled:cursor-not-allowed"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                for="calc-emi"
+                class="block text-sm font-medium text-text-secondary mb-1.5"
+              >
+                Monthly EMI Amount (&#8377;)
+              </label>
+              <input
+                id="calc-emi"
+                name="emiAmount"
+                type="number"
+                min="0"
+                step="100"
+                [(ngModel)]="loanForm.emiAmount"
+                [disabled]="isLoanFieldTarget('EMI')"
+                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent disabled:opacity-50 disabled:cursor-not-allowed"
+              />
+            </div>
+
+            @if (loanError()) {
+              <div
+                role="alert"
+                class="flex items-start gap-2.5 rounded-lg border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm text-danger"
+              >
+                <lucide-icon
+                  name="AlertTriangle"
+                  class="w-4 h-4 shrink-0 mt-0.5"
+                ></lucide-icon>
+                <span>{{ loanError() }}</span>
+              </div>
+            }
+
+            <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
+              <ui-button
+                variant="secondary"
+                size="md"
+                type="button"
+                (click)="resetLoanForm()"
+              >
+                Reset
+              </ui-button>
+              <ui-button
+                variant="primary"
+                size="md"
+                type="submit"
+                [loading]="loanLoading()"
+                [disabled]="loanLoading()"
+              >
+                Calculate
+              </ui-button>
+            </div>
+          </form>
+        </ui-card>
+
+        <!-- Loan / EMI Results -->
+        <ui-card variant="default" padding="lg" class="lg:col-span-6">
+          <div class="flex items-center justify-between gap-3 mb-5">
+            <h2 class="text-lg font-semibold text-text-primary">
+              Calculation Result
+            </h2>
+            @if (loanResult()) {
+              <ui-badge tone="success">Computed</ui-badge>
+            }
+          </div>
+
+          <div role="status" aria-live="polite">
+            @if (loanResult(); as res) {
+              <dl class="divide-y divide-divider">
+                <div class="py-3 flex items-center justify-between gap-4">
+                  <dt
+                    class="text-sm text-text-secondary flex items-center gap-2"
+                  >
+                    <span>Monthly EMI</span>
+                    @if (isLoanFieldTarget('EMI')) {
+                      <ui-badge tone="accent">Solved</ui-badge>
+                    }
+                  </dt>
+                  <dd class="text-base font-semibold text-text-primary">
+                    &#8377;{{ res.emiAmount | number: '1.0-2' }}
+                  </dd>
+                </div>
+
+                <div class="py-3 flex items-center justify-between gap-4">
+                  <dt
+                    class="text-sm text-text-secondary flex items-center gap-2"
+                  >
+                    <span>Principal Amount</span>
+                    @if (isLoanFieldTarget('PRINCIPAL_AMOUNT')) {
+                      <ui-badge tone="accent">Solved</ui-badge>
+                    }
+                  </dt>
+                  <dd class="text-base font-semibold text-text-primary">
+                    &#8377;{{ res.principalAmount | number: '1.0-2' }}
+                  </dd>
+                </div>
+
+                <div class="py-3 flex items-center justify-between gap-4">
+                  <dt
+                    class="text-sm text-text-secondary flex items-center gap-2"
+                  >
+                    <span>Final / Total Amount</span>
+                    @if (isLoanFieldTarget('TOTAL_AMOUNT')) {
+                      <ui-badge tone="accent">Solved</ui-badge>
+                    }
+                  </dt>
+                  <dd class="text-base font-semibold text-text-primary">
+                    &#8377;{{ res.finalAmount | number: '1.0-2' }}
+                  </dd>
+                </div>
+
+                <div class="py-3 flex items-center justify-between gap-4">
+                  <dt
+                    class="text-sm text-text-secondary flex items-center gap-2"
+                  >
+                    <span>Rate of Interest</span>
+                    @if (isLoanFieldTarget('RATE_OF_INTEREST')) {
+                      <ui-badge tone="accent">Solved</ui-badge>
+                    }
+                  </dt>
+                  <dd class="text-base font-semibold text-text-primary">
+                    {{ res.rateOfInterest | number: '1.2-2' }}%
+                  </dd>
+                </div>
+
+                <div class="py-3 flex items-center justify-between gap-4">
+                  <dt
+                    class="text-sm text-text-secondary flex items-center gap-2"
+                  >
+                    <span>Time Period</span>
+                    @if (isLoanFieldTarget('TIME_PERIOD')) {
+                      <ui-badge tone="accent">Solved</ui-badge>
+                    }
+                  </dt>
+                  <dd class="text-base font-semibold text-text-primary">
+                    {{ res.timePeriod | number: '1.0-2' }} months
+                  </dd>
+                </div>
+              </dl>
+            } @else {
+              <ui-empty-state
+                icon="Calculator"
+                title="Ready to calculate"
+                message="Enter your loan parameters and click Calculate to view server-computed results."
+                size="sm"
+              ></ui-empty-state>
+            }
+          </div>
+        </ui-card>
+      </div>
+    } @else {
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Step-Up SIP Inputs -->
+        <ui-card variant="default" padding="lg" class="lg:col-span-6">
+          <div class="flex items-center justify-between gap-3 mb-5">
+            <div>
+              <h2 class="text-lg font-semibold text-text-primary">
+                Step-Up SIP Parameters
+              </h2>
+              <p class="text-xs text-text-muted mt-0.5">
+                Find the required annualized and monthly return rates to reach
+                your target corpus.
+              </p>
+            </div>
+            <ui-badge tone="info">Public API</ui-badge>
+          </div>
+
+          <form
+            class="space-y-4"
+            (ngSubmit)="submitSipCalculation()"
+            novalidate
+          >
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label
+                  for="sip-initial"
+                  class="block text-sm font-medium text-text-secondary mb-1.5"
+                >
+                  Initial Monthly SIP (&#8377;)
+                </label>
+                <input
+                  id="sip-initial"
+                  name="initialAmount"
+                  type="number"
+                  min="1"
+                  step="500"
+                  [(ngModel)]="sipForm.initialAmount"
+                  class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+                />
+              </div>
+
+              <div>
+                <label
+                  for="sip-step-up"
+                  class="block text-sm font-medium text-text-secondary mb-1.5"
+                >
+                  Step-Up Rate (%)
+                </label>
+                <input
+                  id="sip-step-up"
+                  name="stepUpPercent"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="1"
+                  [(ngModel)]="sipForm.stepUpPercent"
+                  class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+                />
+                <p class="mt-1 text-xs text-text-muted">
+                  Sent to API as decimal fraction:
+                  <span class="font-medium text-text-secondary">
+                    {{ stepUpFractionPreview | number: '1.2-4' }}
+                  </span>
+                </p>
+              </div>
+
+              <div>
+                <label
+                  for="sip-frequency"
+                  class="block text-sm font-medium text-text-secondary mb-1.5"
+                >
+                  Step-Up Frequency
+                </label>
+                <select
+                  id="sip-frequency"
+                  name="stepUpFrequency"
+                  [(ngModel)]="sipForm.stepUpFrequency"
+                  class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+                >
+                  @for (opt of frequencyOptions; track opt.value) {
+                    <option [value]="opt.value">{{ opt.label }}</option>
+                  }
+                </select>
+              </div>
+
+              <div>
+                <label
+                  for="sip-months"
+                  class="block text-sm font-medium text-text-secondary mb-1.5"
+                >
+                  Duration (Months)
+                </label>
+                <input
+                  id="sip-months"
+                  name="months"
+                  type="number"
+                  min="1"
+                  step="1"
+                  [(ngModel)]="sipForm.months"
+                  class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                for="sip-target"
+                class="block text-sm font-medium text-text-secondary mb-1.5"
+              >
+                Target Corpus (&#8377;)
+              </label>
+              <input
+                id="sip-target"
+                name="targetAmount"
+                type="number"
+                min="1"
+                step="10000"
+                [(ngModel)]="sipForm.targetAmount"
+                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+              />
+            </div>
+
+            @if (sipError()) {
+              <div
+                role="alert"
+                class="flex items-start gap-2.5 rounded-lg border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm text-danger"
+              >
+                <lucide-icon
+                  name="AlertTriangle"
+                  class="w-4 h-4 shrink-0 mt-0.5"
+                ></lucide-icon>
+                <span>{{ sipError() }}</span>
+              </div>
+            }
+
+            <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
+              <ui-button
+                variant="secondary"
+                size="md"
+                type="button"
+                (click)="resetSipForm()"
+              >
+                Reset
+              </ui-button>
+              <ui-button
+                variant="primary"
+                size="md"
+                type="submit"
+                [loading]="sipLoading()"
+                [disabled]="sipLoading()"
+              >
+                Calculate Return Rate
+              </ui-button>
+            </div>
+          </form>
+        </ui-card>
+
+        <!-- Step-Up SIP Results -->
+        <ui-card variant="default" padding="lg" class="lg:col-span-6">
+          <div class="flex items-center justify-between gap-3 mb-5">
+            <h2 class="text-lg font-semibold text-text-primary">
+              Required Return Rate
+            </h2>
+            @if (sipResult()) {
+              <ui-badge tone="success">Computed</ui-badge>
+            }
+          </div>
+
+          <div role="status" aria-live="polite">
+            @if (sipResult(); as res) {
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div
+                  class="rounded-xl border border-accent/40 bg-accent/10 p-4"
+                >
+                  <p
+                    class="text-xs font-medium uppercase tracking-wider text-text-secondary"
+                  >
+                    Required Annual Rate
+                  </p>
+                  <p class="mt-2 text-2xl font-bold text-accent">
+                    {{ res.annualRate | number: '1.2-2' }}%
+                  </p>
+                  <p class="mt-1 text-xs text-text-muted">
+                    Annualized return rate needed to reach target corpus
+                  </p>
+                </div>
+
+                <div class="rounded-xl border border-border bg-surface-alt p-4">
+                  <p
+                    class="text-xs font-medium uppercase tracking-wider text-text-secondary"
+                  >
+                    Required Monthly Rate
+                  </p>
+                  <p class="mt-2 text-2xl font-bold text-text-primary">
+                    {{ res.monthlyRate | number: '1.2-2' }}%
+                  </p>
+                  <p class="mt-1 text-xs text-text-muted">
+                    Equivalent monthly compounding rate
+                  </p>
+                </div>
+              </div>
+            } @else {
+              <ui-empty-state
+                icon="TrendingUp"
+                title="Estimate required return rate"
+                message="Configure your initial SIP, step-up percentage, frequency, duration, and target corpus, then click Calculate Return Rate."
+                size="sm"
+              ></ui-empty-state>
+            }
+          </div>
+        </ui-card>
+      </div>
+    }
+  </main>
+
+  <app-footer></app-footer>
+</div>

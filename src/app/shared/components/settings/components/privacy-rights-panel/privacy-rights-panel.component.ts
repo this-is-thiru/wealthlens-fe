@@ -92,9 +92,15 @@ import {
                 [href]="privacyNoticeUrl"
                 target="_blank"
                 rel="noopener noreferrer"
+                aria-label="Open printable Privacy Notice (opens in a new tab)"
                 class="inline-flex items-center gap-1.5 text-accent font-semibold hover:underline"
               >
-                Open full Privacy Notice
+                <lucide-icon
+                  name="Globe"
+                  class="w-3.5 h-3.5"
+                  aria-hidden="true"
+                ></lucide-icon>
+                Open Printable Privacy Notice
                 <lucide-icon
                   name="ArrowRight"
                   class="w-3.5 h-3.5"

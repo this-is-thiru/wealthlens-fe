@@ -144,4 +144,14 @@ describe('PrivacyRightsPanelComponent', () => {
     fixture.detectChanges();
     expect(component.breachesError).toContain('Service unavailable');
   });
+
+  it('renders a safe external printable /privacy link opening in a new tab', () => {
+    const link = (fixture.nativeElement as HTMLElement).querySelector(
+      'a[href="http://api.test/privacy"]',
+    );
+    expect(link).toBeTruthy();
+    expect(link?.getAttribute('target')).toBe('_blank');
+    expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(link?.getAttribute('aria-label')).toContain('opens in a new tab');
+  });
 });

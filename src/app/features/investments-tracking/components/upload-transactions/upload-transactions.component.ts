@@ -107,6 +107,9 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
   file: File | null = null;
   fileError: string | null = null;
   isDownloadingTemplate = false;
+  templateFields: string[] = [];
+  templateFieldsLoading = false;
+  templateFieldsError: string | null = null;
 
   headers: string[] = [];
   previewRows: Record<string, unknown>[] = [];
@@ -187,6 +190,26 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.checkPreUploadBlockers();
+    this.loadTemplateFields();
+  }
+
+  loadTemplateFields(): void {
+    this.templateFieldsLoading = true;
+    this.templateFieldsError = null;
+    const sub = this.transactionService.getTemplateFields().subscribe({
+      next: (fields) => {
+        this.templateFields = Array.isArray(fields) ? fields : [];
+        this.templateFieldsLoading = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.templateFieldsError =
+          'Could not load official template columns. You can still download the template or upload your file.';
+        this.templateFieldsLoading = false;
+        this.cdr.markForCheck();
+      },
+    });
+    this.subscriptions.add(sub);
   }
 
   ngOnDestroy(): void {

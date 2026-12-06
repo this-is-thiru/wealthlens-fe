@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { vi } from 'vitest';
 import { HeaderComponent } from './header.component';
 import { UserRole } from '@core/enums';
 
@@ -33,5 +34,15 @@ describe('HeaderComponent', () => {
     expect(component.formatRoleName(UserRole.USER)).toBe('User');
     expect(component.getRoleTone(UserRole.SUPER_USER)).toBe('accent');
     expect(component.getRoleTone(UserRole.USER)).toBe('neutral');
+  });
+
+  it('navigates directly to public /calculators route without requiring sign-in', () => {
+    const router = TestBed.inject(Router);
+    const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    expect(component.getNavItemIcon('calculators')).toBe('Calculator');
+    component.onNavigate('calculators');
+
+    expect(navSpy).toHaveBeenCalledWith(['/calculators']);
   });
 });

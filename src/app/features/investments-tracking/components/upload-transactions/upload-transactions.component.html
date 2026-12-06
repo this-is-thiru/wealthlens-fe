@@ -129,6 +129,57 @@
               Download Template
             </ui-button>
           </div>
+
+          <!-- Official Template Columns reference strip (GET /api/v1/public/templates/fields) -->
+          <div
+            class="rounded-xl border border-border bg-surface-alt p-4 space-y-2.5"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <div
+                class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-text-secondary"
+              >
+                <lucide-icon
+                  name="FileSpreadsheet"
+                  class="h-4 w-4 text-accent"
+                ></lucide-icon>
+                <span>Official Template Columns</span>
+              </div>
+              @if (templateFieldsError) {
+                <ui-button
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  (click)="loadTemplateFields()"
+                >
+                  <lucide-icon
+                    name="RotateCw"
+                    class="h-3.5 w-3.5"
+                  ></lucide-icon>
+                  Retry
+                </ui-button>
+              }
+            </div>
+
+            @if (templateFieldsLoading) {
+              <p class="text-xs text-text-muted">
+                Loading official template columns…
+              </p>
+            } @else if (templateFieldsError) {
+              <p role="alert" class="text-xs text-warning">
+                {{ templateFieldsError }}
+              </p>
+            } @else if (templateFields.length > 0) {
+              <div class="flex flex-wrap gap-1.5">
+                @for (field of templateFields; track field) {
+                  <ui-badge tone="neutral">{{ field }}</ui-badge>
+                }
+              </div>
+            } @else {
+              <p class="text-xs text-text-muted">
+                No template column metadata returned.
+              </p>
+            }
+          </div>
         </div>
       } @else {
         <!-- Step 2: Preview, Validation & Upload -->

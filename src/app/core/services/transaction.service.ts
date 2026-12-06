@@ -680,6 +680,15 @@ export class TransactionService {
       );
   }
 
+  /**
+   * Fetches the official list of Excel template column headers from
+   * `GET /api/v1/public/templates/fields` (stateless `@PublicApi`).
+   */
+  getTemplateFields(): Observable<string[]> {
+    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/public/templates/fields`;
+    return this.http.get<string[]>(url);
+  }
+
   private extractFilename(
     contentDisposition: string | null,
     fallback: string,

@@ -73,6 +73,7 @@ export class HeaderComponent {
       route: 'portfolio-analytics',
     },
     { id: 'broker-charges', label: 'Broker Charges', route: 'broker-charges' },
+    { id: 'calculators', label: 'Calculators', route: 'calculators' },
   ];
 
   // Demo account only sees Tax Filing and Portfolio Analytics
@@ -92,6 +93,8 @@ export class HeaderComponent {
         return 'BarChart3';
       case 'broker-charges':
         return 'CreditCard';
+      case 'calculators':
+        return 'Calculator';
       default:
         return 'TrendingUp';
     }
@@ -106,6 +109,7 @@ export class HeaderComponent {
   // --- Auth-based navigation ---
   onNavigate(route: string): void {
     if (
+      route === 'calculators' ||
       this.authService.isUserAuthenticated() ||
       this.authService.hasRefreshToken()
     ) {
