@@ -1,0 +1,389 @@
+<app-expansion-panel
+  [title]="'Taxpayer Profiles'"
+  [subtitle]="'Manage Individual and HUF taxpayer profiles linked to your Account Holders'"
+  [titleIcon]="'Users'"
+  [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg text-white'"
+  [isExpanded]="true"
+>
+  <div class="space-y-5">
+    @if (isDemo()) {
+      <div
+        role="status"
+        class="p-3 rounded-lg border border-warning/30 bg-warning/10 text-xs text-warning flex items-start gap-2.5"
+      >
+        <lucide-icon
+          name="Info"
+          class="w-4 h-4 shrink-0 mt-0.5"
+          aria-hidden="true"
+        ></lucide-icon>
+        <span>
+          Demo mode is read-only. Sign in with your account to create or update
+          taxpayer profiles.
+        </span>
+      </div>
+    }
+
+    <div
+      class="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+    >
+      <h3
+        class="text-xs font-semibold uppercase tracking-wider text-text-secondary"
+      >
+        Registered Profiles ({{ profiles().length }})
+      </h3>
+      <ui-button
+        variant="primary"
+        size="sm"
+        (click)="openCreateForm()"
+        [disabled]="isDemo()"
+      >
+        <lucide-icon
+          name="Plus"
+          class="w-4 h-4 mr-1"
+          aria-hidden="true"
+        ></lucide-icon>
+        New Profile
+      </ui-button>
+    </div>
+
+    <!-- Create / Edit Profile Form -->
+    @if (formOpen()) {
+      <form
+        (ngSubmit)="saveProfile()"
+        class="p-4 rounded-xl bg-surface-alt border border-border space-y-4"
+      >
+        <div
+          class="flex items-center justify-between pb-2 border-b border-divider"
+        >
+          <span class="text-sm font-semibold text-white">
+            {{
+              editingProfileId()
+                ? 'Edit Taxpayer Profile'
+                : 'Create Taxpayer Profile'
+            }}
+          </span>
+          <button
+            type="button"
+            aria-label="Close profile form"
+            (click)="closeForm()"
+            class="text-text-muted hover:text-white"
+          >
+            <lucide-icon name="X" class="w-4 h-4"></lucide-icon>
+          </button>
+        </div>
+
+        <div
+          class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs"
+        >
+          <div>
+            <label
+              for="tax-profile-name"
+              class="block text-text-secondary font-medium mb-1"
+            >
+              Profile Name *
+            </label>
+            <input
+              id="tax-profile-name"
+              name="name"
+              type="text"
+              [ngModel]="name()"
+              (ngModelChange)="name.set($event); formError.set(null)"
+              placeholder="e.g. Thiru, Family HUF"
+              class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white focus:outline-none focus:border-accent"
+            />
+          </div>
+
+          <div>
+            <label
+              for="tax-profile-pan"
+              class="block text-text-secondary font-medium mb-1"
+            >
+              PAN (10 characters) *
+            </label>
+            <input
+              id="tax-profile-pan"
+              name="pan"
+              type="text"
+              maxlength="10"
+              [ngModel]="pan()"
+              (ngModelChange)="pan.set($event); formError.set(null)"
+              placeholder="ABCDE1234F"
+              class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white font-mono uppercase focus:outline-none focus:border-accent"
+            />
+            @if (editingProfileId()) {
+              <p class="text-2xs text-text-muted mt-1">
+                Re-enter full PAN to confirm profile update.
+              </p>
+            }
+          </div>
+
+          <div>
+            <label
+              for="tax-profile-kind"
+              class="block text-text-secondary font-medium mb-1"
+            >
+              Assessee Kind *
+            </label>
+            <select
+              id="tax-profile-kind"
+              name="kind"
+              [ngModel]="kind()"
+              (ngModelChange)="kind.set($event); formError.set(null)"
+              class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white focus:outline-none focus:border-accent"
+            >
+              <option value="INDIVIDUAL">Individual</option>
+              <option value="HUF">HUF</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              for="tax-profile-dob"
+              class="block text-text-secondary font-medium mb-1"
+            >
+              Date of Birth {{ kind() === 'INDIVIDUAL' ? '*' : '(optional)' }}
+            </label>
+            <input
+              id="tax-profile-dob"
+              name="dateOfBirth"
+              type="date"
+              [ngModel]="dateOfBirth()"
+              (ngModelChange)="dateOfBirth.set($event); formError.set(null)"
+              class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white font-mono focus:outline-none focus:border-accent"
+            />
+          </div>
+
+          <div>
+            <label
+              for="tax-profile-residency"
+              class="block text-text-secondary font-medium mb-1"
+            >
+              Residential Status *
+            </label>
+            <select
+              id="tax-profile-residency"
+              name="residentialStatus"
+              [ngModel]="residentialStatus()"
+              (ngModelChange)="residentialStatus.set($event)"
+              class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white focus:outline-none focus:border-accent"
+            >
+              <option value="RESIDENT">Resident (ROR)</option>
+              <option value="RNOR">
+                Resident Not Ordinarily Resident (RNOR)
+              </option>
+              <option value="NON_RESIDENT">Non-Resident (NRI)</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              for="tax-profile-disability"
+              class="block text-text-secondary font-medium mb-1"
+            >
+              Disability Status (optional)
+            </label>
+            <select
+              id="tax-profile-disability"
+              name="disability"
+              [ngModel]="disability()"
+              (ngModelChange)="disability.set($event)"
+              class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white focus:outline-none focus:border-accent"
+            >
+              <option value="">None</option>
+              <option value="DISABILITY">Certified Disability (80U)</option>
+              <option value="SEVERE_DISABILITY">Severe Disability (80U)</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              for="tax-profile-holder"
+              class="block text-text-secondary font-medium mb-1"
+            >
+              Linked Account Holder (optional)
+            </label>
+            @if (holdersLoading()) {
+              <div
+                class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-text-muted"
+              >
+                Loading account holders...
+              </div>
+            } @else if (holdersError()) {
+              <div
+                role="alert"
+                class="p-2 rounded border border-danger/40 bg-danger/10 text-danger flex items-center justify-between gap-2"
+              >
+                <span>{{ holdersError() }}</span>
+                <ui-button
+                  variant="secondary"
+                  size="sm"
+                  (click)="loadAccountHolders()"
+                >
+                  Retry
+                </ui-button>
+              </div>
+            } @else {
+              <select
+                id="tax-profile-holder"
+                name="accountHolderId"
+                [ngModel]="accountHolderId()"
+                (ngModelChange)="accountHolderId.set($event)"
+                class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white focus:outline-none focus:border-accent"
+              >
+                <option value="">Not linked</option>
+                @for (holder of accountHolders(); track holder.id) {
+                  <option [value]="holder.id">
+                    {{ holder.name }}{{ holder.own ? ' (Primary)' : '' }}
+                  </option>
+                }
+              </select>
+            }
+          </div>
+
+          <div>
+            <label
+              for="tax-profile-dod"
+              class="block text-text-secondary font-medium mb-1"
+            >
+              Date of Death (optional)
+            </label>
+            <input
+              id="tax-profile-dod"
+              name="dateOfDeath"
+              type="date"
+              [ngModel]="dateOfDeath()"
+              (ngModelChange)="dateOfDeath.set($event)"
+              class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white font-mono focus:outline-none focus:border-accent"
+            />
+          </div>
+        </div>
+
+        @if (formError()) {
+          <div
+            role="alert"
+            class="p-2.5 rounded-lg border border-danger/40 bg-danger/10 text-xs text-danger flex items-start gap-2"
+          >
+            <lucide-icon
+              name="AlertTriangle"
+              class="w-4 h-4 shrink-0 mt-0.5"
+              aria-hidden="true"
+            ></lucide-icon>
+            <span>{{ formError() }}</span>
+          </div>
+        }
+
+        <div class="pt-2 border-t border-divider flex justify-end gap-2">
+          <ui-button variant="ghost" size="sm" (click)="closeForm()">
+            Cancel
+          </ui-button>
+          <ui-button
+            type="submit"
+            variant="primary"
+            size="sm"
+            [loading]="saving()"
+            [disabled]="isDemo() || saving()"
+          >
+            Save Profile
+          </ui-button>
+        </div>
+      </form>
+    }
+
+    <!-- List States -->
+    @if (loading() && profiles().length === 0) {
+      <div
+        class="p-4 rounded-xl bg-surface-alt border border-border text-sm text-text-muted"
+      >
+        Loading taxpayer profiles...
+      </div>
+    } @else if (loadError()) {
+      <div
+        role="alert"
+        class="p-4 rounded-xl border border-danger/40 bg-danger/10 text-sm text-danger flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      >
+        <span>{{ loadError() }}</span>
+        <ui-button variant="secondary" size="sm" (click)="retryLoad.emit()">
+          Retry
+        </ui-button>
+      </div>
+    } @else if (profiles().length === 0) {
+      <div
+        class="p-6 rounded-xl bg-surface-alt border border-dashed border-border text-center text-sm text-text-muted"
+      >
+        No taxpayer profiles yet. Create a profile linked to an Account Holder
+        to view server-computed capital gains and held assets by term.
+      </div>
+    } @else {
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        @for (profile of profiles(); track profile.id) {
+          <div
+            class="p-4 rounded-xl bg-surface-alt border border-border space-y-3 hover:border-border-hover transition-colors"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-base font-semibold text-white truncate">
+                  {{ profile.name }}
+                </div>
+                <div class="text-xs font-mono text-text-muted mt-0.5">
+                  PAN: {{ profile.maskedPan || '—' }}
+                </div>
+              </div>
+              <ui-badge tone="accent" styleVariant="soft">
+                {{ profile.kind }}
+              </ui-badge>
+            </div>
+
+            <div
+              class="grid grid-cols-2 gap-2 text-xs border-y border-divider py-2.5"
+            >
+              <div>
+                <span class="text-2xs text-text-muted block">Residency</span>
+                <span class="text-white font-medium">
+                  {{ profile.residentialStatus }}
+                </span>
+              </div>
+              <div>
+                <span class="text-2xs text-text-muted block">
+                  Account Holder
+                </span>
+                <span class="text-white font-medium">
+                  {{ holderNameFor(profile.accountHolderId) }}
+                </span>
+              </div>
+              <div>
+                <span class="text-2xs text-text-muted block">
+                  Date of Birth
+                </span>
+                <span class="text-text-secondary font-mono">
+                  {{ profile.dateOfBirth || '—' }}
+                </span>
+              </div>
+              <div>
+                <span class="text-2xs text-text-muted block">Disability</span>
+                <span class="text-text-secondary">
+                  {{ profile.disability || 'None' }}
+                </span>
+              </div>
+            </div>
+
+            <div class="flex justify-end">
+              <ui-button
+                variant="secondary"
+                size="sm"
+                (click)="openEditForm(profile)"
+                [disabled]="isDemo()"
+              >
+                <lucide-icon
+                  name="Edit"
+                  class="w-3.5 h-3.5 mr-1"
+                  aria-hidden="true"
+                ></lucide-icon>
+                Edit
+              </ui-button>
+            </div>
+          </div>
+        }
+      </div>
+    }
+  </div>
+</app-expansion-panel>
