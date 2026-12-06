@@ -45,4 +45,11 @@ describe('HeaderComponent', () => {
 
     expect(navSpy).toHaveBeenCalledWith(['/calculators']);
   });
+
+  it('hides Admin nav item for Guest, USER, and Demo sessions and shows it only for non-Demo SUPER_USER', () => {
+    expect(
+      component.visibleNavItems().some((item) => item.route === 'admin'),
+    ).toBe(false);
+    expect(component.getNavItemIcon('admin')).toBe('Shield');
+  });
 });

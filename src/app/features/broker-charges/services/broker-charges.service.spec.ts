@@ -216,7 +216,7 @@ describe('BrokerChargesService (API v1 aligned)', () => {
 
     service.getAdminUserChargeReconciliation('user+1@test.com').subscribe();
     const reconReq = httpMock.expectOne(
-      `${BASE}/api/v1/admin/charges/user-charges/user%2B1%40test.com/reconciliation`,
+      `${BASE}/api/v1/admin/charges/user-charges/users/user%2B1%40test.com/reconciliation`,
     );
     expect(reconReq.request.method).toBe('GET');
     reconReq.flush({
@@ -227,6 +227,34 @@ describe('BrokerChargesService (API v1 aligned)', () => {
       comparableCount: 0,
       unresolvedCount: 0,
       transactionsWithoutComputation: 0,
+    });
+
+    service.getAdminUserChargeGaps('user+1@test.com').subscribe();
+    const gapsReq = httpMock.expectOne(
+      `${BASE}/api/v1/admin/charges/user-charges/users/user%2B1%40test.com/gaps`,
+    );
+    expect(gapsReq.request.method).toBe('GET');
+    gapsReq.flush([]);
+
+    service
+      .getAdminUserChargeContractNote('user+1@test.com', 'tx-42')
+      .subscribe();
+    const noteReq = httpMock.expectOne(
+      `${BASE}/api/v1/admin/charges/user-charges/users/user%2B1%40test.com/transaction/tx-42`,
+    );
+    expect(noteReq.request.method).toBe('GET');
+    noteReq.flush({ totalCharges: 15, items: [] });
+
+    service.applyShippedSchedule('ZERODHA_EQ').subscribe();
+    const shippedReq = httpMock.expectOne(
+      `${BASE}/api/v1/admin/charges/charge-schedules/ZERODHA_EQ/shipped`,
+    );
+    expect(shippedReq.request.method).toBe('PUT');
+    expect(shippedReq.request.body).toBeNull();
+    shippedReq.flush({
+      scheduleCode: 'ZERODHA_EQ',
+      fileName: 'zerodha-eq.json',
+      differingFields: [],
     });
   });
 });

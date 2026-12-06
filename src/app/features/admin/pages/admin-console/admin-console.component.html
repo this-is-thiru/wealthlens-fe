@@ -1,0 +1,878 @@
+<div class="min-h-screen bg-background text-text-primary flex flex-col">
+  <!-- Header strip -->
+  <section class="border-b border-divider bg-background">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div class="flex flex-col gap-2">
+          <div
+            class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-accent"
+          >
+            <lucide-icon name="Shield" class="w-4 h-4"></lucide-icon>
+            <span>Super User Operations</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-bold text-text-primary">
+            Admin Operations Console
+          </h1>
+          <p class="text-sm text-text-secondary max-w-2xl">
+            Platform maintenance, lease-locked tax jobs, Gazette watch leads,
+            and broker charge schedule administration.
+          </p>
+        </div>
+        <ui-badge tone="accent">SUPER_USER</ui-badge>
+      </div>
+
+      <div class="mt-6">
+        <ui-tabs
+          variant="underline"
+          ariaLabel="Admin operations sections"
+          [items]="tabs"
+          [value]="activeTab()"
+          (valueChange)="onTabChange($event)"
+        ></ui-tabs>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <!-- ==================== TAB 1: P&L REBUILD ==================== -->
+    @if (activeTab() === 'pnl-rebuild') {
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <ui-card variant="default" padding="lg" class="lg:col-span-5">
+          <h2 class="text-lg font-semibold text-text-primary mb-1">
+            Per-Holder Profit &amp; Loss Rebuild
+          </h2>
+          <p class="text-xs text-text-muted mb-5">
+            Rebuilds one user's Profit &amp; Loss per account holder. Always run
+            a Dry Run first to inspect paisa-level differences before replacing
+            stored rows.
+          </p>
+
+          <div class="space-y-4">
+            <div>
+              <label
+                for="pnl-target-email"
+                class="block text-sm font-medium text-text-secondary mb-1.5"
+              >
+                Target User Email
+              </label>
+              <input
+                id="pnl-target-email"
+                name="pnlEmail"
+                type="email"
+                [(ngModel)]="pnlEmail"
+                placeholder="investor@example.com"
+                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+              />
+            </div>
+
+            @if (pnlError()) {
+              <div
+                role="alert"
+                class="flex items-start gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
+              >
+                <lucide-icon
+                  name="AlertTriangle"
+                  class="w-4 h-4 shrink-0 mt-0.5"
+                ></lucide-icon>
+                <span>{{ pnlError() }}</span>
+              </div>
+            }
+
+            <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
+              <ui-button
+                variant="secondary"
+                size="md"
+                type="button"
+                [loading]="pnlLoading() && pnlLastWasDryRun()"
+                [disabled]="pnlLoading()"
+                (click)="runPnlRebuild(true)"
+              >
+                Run Dry Run
+              </ui-button>
+              <ui-button
+                variant="danger"
+                size="md"
+                type="button"
+                [loading]="pnlLoading() && !pnlLastWasDryRun()"
+                [disabled]="pnlLoading()"
+                (click)="runPnlRebuild(false)"
+              >
+                Live Rebuild
+              </ui-button>
+            </div>
+          </div>
+        </ui-card>
+
+        <ui-card variant="default" padding="lg" class="lg:col-span-7">
+          <div class="flex items-center justify-between gap-3 mb-5">
+            <h2 class="text-lg font-semibold text-text-primary">
+              Rebuild Result
+            </h2>
+            @if (pnlResult(); as res) {
+              <ui-badge [tone]="res.written ? 'success' : 'info'">
+                {{ res.written ? 'WRITTEN' : 'DRY RUN / NO WRITE' }}
+              </ui-badge>
+            }
+          </div>
+
+          <div role="status" aria-live="polite">
+            @if (pnlResult(); as res) {
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+                <div class="rounded-xl border border-border bg-surface-alt p-4">
+                  <p class="text-xs uppercase tracking-wider text-text-muted">
+                    Legacy Rows
+                  </p>
+                  <p class="mt-1 text-2xl font-bold text-text-primary">
+                    {{ res.legacyRows }}
+                  </p>
+                </div>
+                <div class="rounded-xl border border-border bg-surface-alt p-4">
+                  <p class="text-xs uppercase tracking-wider text-text-muted">
+                    Rebuilt Rows
+                  </p>
+                  <p class="mt-1 text-2xl font-bold text-text-primary">
+                    {{ res.rebuiltRows }}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <h3 class="text-sm font-medium text-text-secondary mb-2">
+                  Differences ({{ res.differences.length }})
+                </h3>
+                @if (res.differences.length === 0) {
+                  <p class="text-sm text-success flex items-center gap-2">
+                    <lucide-icon
+                      name="CheckCircle2"
+                      class="w-4 h-4"
+                    ></lucide-icon>
+                    <span>Exact match — zero paisa differences reported.</span>
+                  </p>
+                } @else {
+                  <ul
+                    class="list-disc list-inside space-y-1 text-sm text-warning"
+                  >
+                    @for (diff of res.differences; track diff) {
+                      <li>{{ diff }}</li>
+                    }
+                  </ul>
+                }
+              </div>
+            } @else {
+              <ui-empty-state
+                icon="Database"
+                title="No rebuild executed yet"
+                message="Enter a user email and run a Dry Run to preview legacy vs. rebuilt rows."
+                size="sm"
+              ></ui-empty-state>
+            }
+          </div>
+        </ui-card>
+      </div>
+    }
+
+    <!-- ==================== TAB 2: TAX JOBS ==================== -->
+    @if (activeTab() === 'tax-jobs') {
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <ui-card variant="default" padding="lg" class="lg:col-span-5">
+          <h2 class="text-lg font-semibold text-text-primary mb-1">
+            Run Tax Maintenance Job
+          </h2>
+          <p class="text-xs text-text-muted mb-5">
+            Executes a verified backend job on demand through the shared lease
+            runner. Note:
+            <code>gazette-watch</code>
+            requires
+            <code>app.tax.gazette-watch.enabled=true</code>
+            on the server.
+          </p>
+
+          <div class="space-y-4">
+            <div>
+              <label
+                for="admin-tax-job"
+                class="block text-sm font-medium text-text-secondary mb-1.5"
+              >
+                Tax Job Name
+              </label>
+              <select
+                id="admin-tax-job"
+                name="selectedJob"
+                [(ngModel)]="selectedJob"
+                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+              >
+                @for (job of knownTaxJobs; track job) {
+                  <option [value]="job">{{ job }}</option>
+                }
+              </select>
+            </div>
+
+            @if (jobError()) {
+              <div
+                role="alert"
+                class="flex items-start gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
+              >
+                <lucide-icon
+                  name="AlertTriangle"
+                  class="w-4 h-4 shrink-0 mt-0.5"
+                ></lucide-icon>
+                <span>{{ jobError() }}</span>
+              </div>
+            }
+
+            <div class="flex justify-end pt-2">
+              <ui-button
+                variant="danger"
+                size="md"
+                type="button"
+                [loading]="jobLoading()"
+                [disabled]="jobLoading()"
+                (click)="runSelectedTaxJob()"
+              >
+                Run Selected Job
+              </ui-button>
+            </div>
+          </div>
+        </ui-card>
+
+        <ui-card variant="default" padding="lg" class="lg:col-span-7">
+          <div class="flex items-center justify-between gap-3 mb-5">
+            <h2 class="text-lg font-semibold text-text-primary">
+              Job Execution Receipt
+            </h2>
+            @if (jobReceipt(); as receipt) {
+              <ui-badge [tone]="receipt.ran ? 'success' : 'warning'">
+                {{ receipt.ran ? 'Executed' : 'Skipped (Lease Held)' }}
+              </ui-badge>
+            }
+          </div>
+
+          <div role="status" aria-live="polite">
+            @if (jobReceipt(); as receipt) {
+              <dl class="divide-y divide-divider text-sm">
+                <div class="py-3 flex items-center justify-between gap-4">
+                  <dt class="text-text-secondary">Job Name</dt>
+                  <dd class="font-semibold text-text-primary">
+                    {{ receipt.job }}
+                  </dd>
+                </div>
+                <div class="py-3 flex items-center justify-between gap-4">
+                  <dt class="text-text-secondary">Outcome</dt>
+                  <dd class="font-semibold text-text-primary">
+                    {{
+                      receipt.ran
+                        ? 'Acquired lease and ran to completion'
+                        : 'Another run already held the lease; skipped'
+                    }}
+                  </dd>
+                </div>
+              </dl>
+            } @else {
+              <ui-empty-state
+                icon="PlayCircle"
+                title="No job triggered yet"
+                message="Choose one of the 7 registered backend tax jobs and click Run Selected Job."
+                size="sm"
+              ></ui-empty-state>
+            }
+          </div>
+        </ui-card>
+      </div>
+    }
+
+    <!-- ==================== TAB 3: GAZETTE WATCH ==================== -->
+    @if (activeTab() === 'gazette-watch') {
+      <div class="space-y-6">
+        <ui-card variant="default" padding="lg">
+          <h2 class="text-lg font-semibold text-text-primary mb-1">
+            Seed Gazette Watch Cursor
+          </h2>
+          <p class="text-xs text-text-muted mb-4">
+            Sets the year folder and last read Gazette number so the watch reads
+            numbers after
+            <code>lastNumber</code>
+            .
+          </p>
+
+          <form
+            class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end"
+            (ngSubmit)="seedGazetteCursor()"
+            novalidate
+          >
+            <div>
+              <label
+                for="gazette-year"
+                class="block text-sm font-medium text-text-secondary mb-1.5"
+              >
+                Year
+              </label>
+              <input
+                id="gazette-year"
+                name="cursorYear"
+                type="number"
+                min="2000"
+                step="1"
+                [(ngModel)]="cursorYear"
+                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+              />
+            </div>
+
+            <div>
+              <label
+                for="gazette-last-number"
+                class="block text-sm font-medium text-text-secondary mb-1.5"
+              >
+                Last Number
+              </label>
+              <input
+                id="gazette-last-number"
+                name="cursorLastNumber"
+                type="number"
+                min="0"
+                step="1"
+                [(ngModel)]="cursorLastNumber"
+                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+              />
+            </div>
+
+            <div>
+              <ui-button
+                variant="primary"
+                size="md"
+                type="submit"
+                [loading]="cursorLoading()"
+                [disabled]="cursorLoading()"
+              >
+                Seed Cursor
+              </ui-button>
+            </div>
+          </form>
+
+          @if (cursorError()) {
+            <div
+              role="alert"
+              class="mt-4 flex items-start gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
+            >
+              <lucide-icon
+                name="AlertTriangle"
+                class="w-4 h-4 shrink-0 mt-0.5"
+              ></lucide-icon>
+              <span>{{ cursorError() }}</span>
+            </div>
+          }
+
+          @if (cursorResult(); as cur) {
+            <div
+              role="status"
+              aria-live="polite"
+              class="mt-4 rounded-lg border border-success/40 bg-success/10 px-3.5 py-2.5 text-sm text-success"
+            >
+              Cursor seeded to year
+              <strong>{{ cur.year }}</strong>
+              , last number
+              <strong>{{ cur.lastNumber }}</strong>
+              (updated by {{ cur.updatedBy }}).
+            </div>
+          }
+        </ui-card>
+
+        <ui-card variant="default" padding="lg">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-lg font-semibold text-text-primary">
+                Flagged Gazette Leads
+              </h2>
+              <p class="text-xs text-text-muted">
+                Newest flagged Gazette notifications ({{
+                  gazetteTotalElements()
+                }}
+                total)
+              </p>
+            </div>
+            <ui-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              [loading]="gazetteLoading()"
+              [disabled]="gazetteLoading()"
+              (click)="loadGazetteLeads(gazettePage())"
+            >
+              <lucide-icon name="RotateCw" class="w-3.5 h-3.5"></lucide-icon>
+              Refresh
+            </ui-button>
+          </div>
+
+          @if (gazetteError()) {
+            <div
+              role="alert"
+              class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm text-danger"
+            >
+              <span>{{ gazetteError() }}</span>
+              <ui-button
+                variant="secondary"
+                size="sm"
+                type="button"
+                (click)="loadGazetteLeads(gazettePage())"
+              >
+                Retry
+              </ui-button>
+            </div>
+          } @else if (gazetteLeads().length === 0 && !gazetteLoading()) {
+            <ui-empty-state
+              icon="Globe"
+              title="No Gazette leads found"
+              message="Seed the cursor and run the gazette-watch job to scan for tax notifications."
+              size="sm"
+            ></ui-empty-state>
+          } @else {
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm border-collapse">
+                <thead>
+                  <tr
+                    class="border-b border-divider text-xs uppercase text-text-muted"
+                  >
+                    <th scope="col" class="py-2.5 pr-4">Year / #</th>
+                    <th scope="col" class="py-2.5 pr-4">Page</th>
+                    <th scope="col" class="py-2.5 pr-4">Matched Terms</th>
+                    <th scope="col" class="py-2.5 pr-4">Possibly Affected</th>
+                    <th scope="col" class="py-2.5 pr-4">Found At</th>
+                    <th scope="col" class="py-2.5">Source</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-divider">
+                  @for (lead of gazetteLeads(); track lead.id) {
+                    <tr>
+                      <td class="py-3 pr-4 font-medium text-text-primary">
+                        {{ lead.year }} #{{ lead.number }}
+                      </td>
+                      <td class="py-3 pr-4 text-text-secondary">
+                        {{ lead.page }}
+                      </td>
+                      <td class="py-3 pr-4">
+                        <div class="flex flex-wrap gap-1">
+                          @for (term of lead.matchedTerms; track term) {
+                            <ui-badge tone="info">{{ term }}</ui-badge>
+                          }
+                        </div>
+                      </td>
+                      <td class="py-3 pr-4">
+                        <div class="flex flex-wrap gap-1">
+                          @for (item of lead.possiblyAffected; track item) {
+                            <ui-badge tone="neutral">{{ item }}</ui-badge>
+                          }
+                        </div>
+                      </td>
+                      <td class="py-3 pr-4 text-xs text-text-muted">
+                        {{ lead.foundAt }}
+                      </td>
+                      <td class="py-3">
+                        <a
+                          [href]="lead.url"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          [attr.aria-label]="
+                            'Open Gazette PDF ' +
+                            lead.year +
+                            ' #' +
+                            lead.number +
+                            ' (opens in a new tab)'
+                          "
+                          class="inline-flex items-center gap-1 text-accent font-medium hover:underline"
+                        >
+                          <span>Open PDF</span>
+                          <lucide-icon
+                            name="ArrowRight"
+                            class="w-3.5 h-3.5"
+                            aria-hidden="true"
+                          ></lucide-icon>
+                        </a>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            @if (gazetteTotalPages() > 1) {
+              <div
+                class="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-text-secondary"
+              >
+                <span>
+                  Page {{ gazettePage() + 1 }} of {{ gazetteTotalPages() }}
+                </span>
+                <div class="flex items-center gap-2">
+                  <ui-button
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    [disabled]="gazettePage() <= 0 || gazetteLoading()"
+                    (click)="loadGazetteLeads(gazettePage() - 1)"
+                  >
+                    Previous
+                  </ui-button>
+                  <ui-button
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    [disabled]="
+                      gazettePage() + 1 >= gazetteTotalPages() ||
+                      gazetteLoading()
+                    "
+                    (click)="loadGazetteLeads(gazettePage() + 1)"
+                  >
+                    Next
+                  </ui-button>
+                </div>
+              </div>
+            }
+          }
+        </ui-card>
+      </div>
+    }
+
+    <!-- ==================== TAB 4: CHARGES ADMIN ==================== -->
+    @if (activeTab() === 'charges-admin') {
+      <div class="space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-semibold text-text-primary">
+              Broker Charges Administration
+            </h2>
+            <p class="text-xs text-text-muted">
+              Inspect shipped rate-card drift, apply shipped definitions, or
+              inspect any user's charge gaps, reconciliation, and contract
+              notes.
+            </p>
+          </div>
+          <a
+            routerLink="/broker-charges"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-xs font-semibold text-accent hover:border-accent"
+          >
+            <span>Open Full Schedule &amp; AMC Admin</span>
+            <lucide-icon name="ArrowRight" class="w-3.5 h-3.5"></lucide-icon>
+          </a>
+        </div>
+
+        <!-- Drift Table -->
+        <ui-card variant="default" padding="lg">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <h3 class="text-base font-semibold text-text-primary">
+              Shipped Rate-Card Drift
+            </h3>
+            <ui-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              [loading]="driftLoading()"
+              [disabled]="driftLoading()"
+              (click)="loadScheduleDrift()"
+            >
+              <lucide-icon name="RotateCw" class="w-3.5 h-3.5"></lucide-icon>
+              Refresh Drift
+            </ui-button>
+          </div>
+
+          @if (appliedDriftResult(); as applied) {
+            <div
+              role="status"
+              aria-live="polite"
+              class="mb-4 rounded-lg border border-success/40 bg-success/10 px-3.5 py-2.5 text-sm text-success"
+            >
+              Applied shipped rate card
+              <strong>{{ applied.scheduleCode }}</strong>
+              ({{ applied.fileName }}) — cleared
+              {{ applied.differingFields.length }} differing field(s).
+            </div>
+          }
+
+          @if (driftError()) {
+            <div
+              role="alert"
+              class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm text-danger"
+            >
+              <span>{{ driftError() }}</span>
+              <ui-button
+                variant="secondary"
+                size="sm"
+                type="button"
+                (click)="loadScheduleDrift()"
+              >
+                Retry
+              </ui-button>
+            </div>
+          } @else if (driftList().length === 0 && !driftLoading()) {
+            <ui-empty-state
+              icon="CheckCircle2"
+              title="No schedule drift detected"
+              message="All stored rate cards match their shipped definitions."
+              size="sm"
+            ></ui-empty-state>
+          } @else {
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm border-collapse">
+                <thead>
+                  <tr
+                    class="border-b border-divider text-xs uppercase text-text-muted"
+                  >
+                    <th scope="col" class="py-2.5 pr-4">Schedule Code</th>
+                    <th scope="col" class="py-2.5 pr-4">Shipped File</th>
+                    <th scope="col" class="py-2.5 pr-4">Differing Fields</th>
+                    <th scope="col" class="py-2.5 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-divider">
+                  @for (row of driftList(); track row.scheduleCode) {
+                    <tr>
+                      <td class="py-3 pr-4 font-semibold text-text-primary">
+                        {{ row.scheduleCode }}
+                      </td>
+                      <td class="py-3 pr-4 text-text-secondary">
+                        {{ row.fileName }}
+                      </td>
+                      <td class="py-3 pr-4">
+                        <div class="flex flex-wrap gap-1">
+                          @for (field of row.differingFields; track field) {
+                            <ui-badge tone="warning">{{ field }}</ui-badge>
+                          }
+                        </div>
+                      </td>
+                      <td class="py-3 text-right">
+                        <ui-button
+                          variant="danger"
+                          size="sm"
+                          type="button"
+                          [loading]="
+                            applyingScheduleCode() === row.scheduleCode
+                          "
+                          [disabled]="applyingScheduleCode() !== null"
+                          (click)="applyShippedSchedule(row.scheduleCode)"
+                        >
+                          Apply Shipped
+                        </ui-button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </ui-card>
+
+        <!-- User Charges Inspector -->
+        <ui-card variant="default" padding="lg">
+          <h3 class="text-base font-semibold text-text-primary mb-4">
+            User Charges Inspector
+          </h3>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+            <div>
+              <label
+                for="charges-user-email"
+                class="block text-sm font-medium text-text-secondary mb-1.5"
+              >
+                Target User Email
+              </label>
+              <input
+                id="charges-user-email"
+                name="chargesUserEmail"
+                type="email"
+                [(ngModel)]="chargesUserEmail"
+                placeholder="investor@example.com"
+                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+              />
+            </div>
+
+            <div>
+              <label
+                for="charges-tx-id"
+                class="block text-sm font-medium text-text-secondary mb-1.5"
+              >
+                Transaction ID (for Contract Note)
+              </label>
+              <input
+                id="charges-tx-id"
+                name="chargesTxId"
+                type="text"
+                [(ngModel)]="chargesTxId"
+                placeholder="tx-12345"
+                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+              />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3 mb-5">
+            <ui-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              [loading]="chargesLookupLoading()"
+              [disabled]="chargesLookupLoading()"
+              (click)="loadAdminReconciliation()"
+            >
+              Load Reconciliation
+            </ui-button>
+            <ui-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              [loading]="chargesLookupLoading()"
+              [disabled]="chargesLookupLoading()"
+              (click)="loadAdminGaps()"
+            >
+              Load Gaps
+            </ui-button>
+            <ui-button
+              variant="primary"
+              size="sm"
+              type="button"
+              [loading]="chargesLookupLoading()"
+              [disabled]="chargesLookupLoading()"
+              (click)="loadAdminContractNote()"
+            >
+              Lookup Contract Note
+            </ui-button>
+          </div>
+
+          @if (chargesLookupError()) {
+            <div
+              role="alert"
+              class="mb-4 flex items-start gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
+            >
+              <lucide-icon
+                name="AlertTriangle"
+                class="w-4 h-4 shrink-0 mt-0.5"
+              ></lucide-icon>
+              <span>{{ chargesLookupError() }}</span>
+            </div>
+          }
+
+          <div role="status" aria-live="polite">
+            @if (reconciliationResult(); as rec) {
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="rounded-lg border border-border bg-surface-alt p-3">
+                  <p class="text-xs text-text-muted">Computed</p>
+                  <p class="text-base font-semibold text-text-primary">
+                    &#8377;{{ rec.totalComputed | number: '1.2-2' }}
+                  </p>
+                </div>
+                <div class="rounded-lg border border-border bg-surface-alt p-3">
+                  <p class="text-xs text-text-muted">Entered</p>
+                  <p class="text-base font-semibold text-text-primary">
+                    &#8377;{{ rec.totalEntered | number: '1.2-2' }}
+                  </p>
+                </div>
+                <div class="rounded-lg border border-border bg-surface-alt p-3">
+                  <p class="text-xs text-text-muted">Delta</p>
+                  <p class="text-base font-semibold text-accent">
+                    &#8377;{{ rec.totalDelta | number: '1.2-2' }}
+                  </p>
+                </div>
+                <div class="rounded-lg border border-border bg-surface-alt p-3">
+                  <p class="text-xs text-text-muted">Unresolved</p>
+                  <p class="text-base font-semibold text-text-primary">
+                    {{ rec.unresolvedCount }}
+                  </p>
+                </div>
+              </div>
+            } @else if (gapsResult(); as gaps) {
+              @if (gaps.length === 0) {
+                <p class="text-sm text-success">
+                  No unresolved charge gaps found for this user.
+                </p>
+              } @else {
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left text-sm border-collapse">
+                    <thead>
+                      <tr
+                        class="border-b border-divider text-xs uppercase text-text-muted"
+                      >
+                        <th scope="col" class="py-2 pr-4">Stock</th>
+                        <th scope="col" class="py-2 pr-4">Date</th>
+                        <th scope="col" class="py-2 pr-4">Broker</th>
+                        <th scope="col" class="py-2 pr-4">Resolution</th>
+                        <th scope="col" class="py-2 text-right">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-divider">
+                      @for (g of gaps; track g.transactionId) {
+                        <tr>
+                          <td class="py-2.5 pr-4 font-medium">
+                            {{ g.stockCode || g.transactionId }}
+                          </td>
+                          <td class="py-2.5 pr-4 text-text-secondary">
+                            {{ g.transactionDate }}
+                          </td>
+                          <td class="py-2.5 pr-4 text-text-secondary">
+                            {{ g.brokerName }}
+                          </td>
+                          <td class="py-2.5 pr-4">
+                            <ui-badge tone="warning">
+                              {{ g.resolution }}
+                            </ui-badge>
+                          </td>
+                          <td class="py-2.5 text-right font-semibold">
+                            &#8377;{{ g.totalCharges | number: '1.2-2' }}
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            } @else if (contractNoteResult(); as note) {
+              <div class="space-y-3">
+                <div class="flex items-center justify-between text-sm">
+                  <span class="text-text-secondary">
+                    Schedule:
+                    <strong>{{ note.scheduleCode || '—' }}</strong>
+                  </span>
+                  <span class="font-bold text-accent">
+                    Total: &#8377;{{ note.totalCharges | number: '1.2-2' }}
+                  </span>
+                </div>
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left text-sm border-collapse">
+                    <thead>
+                      <tr
+                        class="border-b border-divider text-xs uppercase text-text-muted"
+                      >
+                        <th scope="col" class="py-2 pr-4">Charge Line</th>
+                        <th scope="col" class="py-2 pr-4">Category</th>
+                        <th scope="col" class="py-2 text-right">Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-divider">
+                      @for (line of note.lines; track line.code) {
+                        <tr>
+                          <td class="py-2 pr-4 font-medium">
+                            {{ line.displayName }}
+                          </td>
+                          <td class="py-2 pr-4 text-text-secondary">
+                            {{ line.category }}
+                          </td>
+                          <td class="py-2 text-right font-semibold">
+                            &#8377;{{ line.amount | number: '1.2-2' }}
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            } @else {
+              <ui-empty-state
+                icon="Search"
+                title="Inspect user charges"
+                message="Enter a user email above to load reconciliation, gaps, or a specific transaction contract note."
+                size="sm"
+              ></ui-empty-state>
+            }
+          </div>
+        </ui-card>
+      </div>
+    }
+  </main>
+
+  <app-footer></app-footer>
+</div>

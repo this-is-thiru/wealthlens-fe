@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { authGuard } from '@core/guards/auth.guard';
 import { blockDemoGuard } from '@core/guards/demo.guard';
 import { redirectSignedInGuard } from '@core/guards/home.guard';
+import { superUserGuard } from '@core/guards/role.guard';
 import { environment } from '@env/environment';
 
 export const routes: Routes = [
@@ -72,6 +73,12 @@ export const routes: Routes = [
           import('./features/finances/finances.routes').then(
             (m) => m.FINANCES_ROUTES,
           ),
+      },
+      {
+        path: 'admin',
+        loadChildren: () =>
+          import('./features/admin/admin.routes').then((m) => m.ADMIN_ROUTES),
+        canActivate: [authGuard, blockDemoGuard, superUserGuard],
       },
       // 👇 Secondary outlet for modals
       {

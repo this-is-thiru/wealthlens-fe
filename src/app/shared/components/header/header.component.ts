@@ -76,12 +76,15 @@ export class HeaderComponent {
     { id: 'calculators', label: 'Calculators', route: 'calculators' },
   ];
 
-  // Demo account only sees Tax Filing and Portfolio Analytics
-  visibleNavItems = computed(() =>
-    this.authService.isDemo()
+  // Demo account excludes Investment Tracking; Admin link is strictly SUPER_USER & non-Demo
+  visibleNavItems = computed(() => {
+    const base = this.authService.isDemo()
       ? this.navItems.filter((item) => item.route !== 'investments-tracking')
-      : this.navItems,
-  );
+      : this.navItems;
+    return this.authService.isSuperUser() && !this.authService.isDemo()
+      ? [...base, { id: 'admin', label: 'Admin', route: 'admin' }]
+      : base;
+  });
 
   getNavItemIcon(id: string): string {
     switch (id) {
@@ -95,6 +98,8 @@ export class HeaderComponent {
         return 'CreditCard';
       case 'calculators':
         return 'Calculator';
+      case 'admin':
+        return 'Shield';
       default:
         return 'TrendingUp';
     }
