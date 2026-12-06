@@ -3,6 +3,7 @@ import { MessageService } from 'primeng/api';
 import { UploadTransactionsComponent } from '../../components/upload-transactions/upload-transactions.component';
 import { TempCorporateTabsComponent } from '../../components/temp-corporate-tabs/temp-corporate-tabs.component';
 import { PortfolioStocksComponent } from '../../components/portfolio-stocks/portfolio-stocks.component';
+import { PropertySalesPanelComponent } from '../../components/property-sales-panel/property-sales-panel.component';
 import { FooterComponent } from '@shared/components/footer/footer.component';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { AuthService } from '@services/auth.service';
@@ -14,6 +15,7 @@ import { AuthService } from '@services/auth.service';
     UploadTransactionsComponent,
     TempCorporateTabsComponent,
     PortfolioStocksComponent,
+    PropertySalesPanelComponent,
     FooterComponent,
     LucideIconsModule,
   ],
