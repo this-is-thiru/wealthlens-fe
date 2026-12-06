@@ -1,13 +1,13 @@
 <div class="w-full min-h-screen flex flex-col bg-background">
   <!-- ============================================================== -->
-  <!-- HEADER STRIP                                                     -->
+  <!-- HEADER STRIP                                                   -->
   <!-- ============================================================== -->
   <section
     class="relative bg-background overflow-hidden border-b border-divider"
   >
     <div class="absolute inset-0 opacity-30 pointer-events-none">
       <div
-        class="relative bg-gradient-to-br from-[#0F0F0F] via-[#121212] to-background w-full h-full"
+        class="relative bg-gradient-to-br from-surface-alt via-background to-background w-full h-full"
       ></div>
     </div>
 
@@ -17,7 +17,11 @@
       <div
         class="inline-flex items-center gap-2 bg-accent/10 border border-accent/20 rounded-full px-3 py-1.5 mb-4"
       >
-        <lucide-icon name="Settings" class="w-4 h-4 text-accent"></lucide-icon>
+        <lucide-icon
+          name="Settings"
+          class="w-4 h-4 text-accent"
+          aria-hidden="true"
+        ></lucide-icon>
         <span
           class="text-xs text-accent font-semibold uppercase tracking-wider"
         >
@@ -34,177 +38,257 @@
         </span>
       </h1>
       <p class="text-sm text-text-secondary max-w-2xl">
-        Manage your password, live price source, and portfolio data.
+        Manage your account, DPDP privacy rights, grievances, live price source,
+        and portfolio data.
       </p>
     </div>
   </section>
 
   <!-- ============================================================== -->
-  <!-- MAIN BODY                                                        -->
+  <!-- MAIN BODY                                                      -->
   <!-- ============================================================== -->
   <main
     class="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-8 flex-1 space-y-6"
   >
-    <!-- ACCOUNT -->
-    <app-expansion-panel
-      [title]="'Account'"
-      [subtitle]="'The account you are signed in with'"
-      [titleIcon]="'User'"
-      [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg text-white'"
-      [isExpanded]="true"
-    >
-      <div
-        class="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-      >
-        <div class="flex items-center gap-3 min-w-0">
+    <ui-tabs
+      variant="underline"
+      ariaLabel="Account settings sections"
+      [items]="tabItems"
+      [value]="activeTab"
+      (valueChange)="setActiveTab($event)"
+    />
+
+    <!-- ============================================================ -->
+    <!-- TAB 1: ACCOUNT & PREFERENCES                                 -->
+    <!-- ============================================================ -->
+    @if (activeTab === 'account') {
+      <div class="space-y-6 animate-fade-in">
+        <!-- ACCOUNT -->
+        <app-expansion-panel
+          [title]="'Account'"
+          [subtitle]="'The account you are signed in with'"
+          [titleIcon]="'User'"
+          [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg text-white'"
+          [isExpanded]="true"
+        >
           <div
-            class="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center shrink-0"
+            class="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
           >
-            <lucide-icon name="Mail" class="w-5 h-5 text-accent"></lucide-icon>
-          </div>
-          <div class="min-w-0">
-            <p class="text-xs text-text-muted">Email</p>
-            <p class="text-sm text-white font-medium break-all">
-              {{ email || '—' }}
-            </p>
-          </div>
-        </div>
-        <ui-button
-          variant="secondary"
-          (click)="signOut()"
-          class="w-full sm:w-auto"
-        >
-          <lucide-icon name="LogOut" class="w-4 h-4"></lucide-icon>
-          Sign out
-        </ui-button>
-      </div>
-    </app-expansion-panel>
-
-    <!-- PASSWORD -->
-    <app-expansion-panel
-      [title]="'Change Password'"
-      [subtitle]="'Update the password you use to sign in'"
-      [titleIcon]="'Lock'"
-      [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg text-white'"
-      [isExpanded]="true"
-    >
-      <form (ngSubmit)="changePassword()">
-        <div class="flex flex-col md:flex-row md:items-end gap-4">
-          <div class="flex-1 min-w-0 space-y-1.5">
-            <label
-              for="current-password"
-              class="block text-sm font-medium text-text-secondary"
-            >
-              Current password
-            </label>
-            <ui-input
-              [id]="'current-password'"
-              type="password"
-              autocomplete="current-password"
-              name="oldPassword"
-              [(ngModel)]="oldPassword"
-            />
-          </div>
-          <div class="flex-1 min-w-0 space-y-1.5">
-            <label
-              for="new-password"
-              class="block text-sm font-medium text-text-secondary"
-            >
-              New password
-            </label>
-            <ui-input
-              [id]="'new-password'"
-              type="password"
-              autocomplete="new-password"
-              name="newPassword"
-              [(ngModel)]="newPassword"
-            />
-          </div>
-          <div class="shrink-0 w-full md:w-auto">
+            <div class="flex items-center gap-3 min-w-0">
+              <div
+                class="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center shrink-0"
+              >
+                <lucide-icon
+                  name="Mail"
+                  class="w-5 h-5 text-accent"
+                  aria-hidden="true"
+                ></lucide-icon>
+              </div>
+              <div class="min-w-0">
+                <p class="text-xs text-text-muted">Email</p>
+                <p class="text-sm text-white font-medium break-all">
+                  {{ email || '—' }}
+                </p>
+              </div>
+            </div>
             <ui-button
-              type="submit"
-              variant="primary"
-              [disabled]="!oldPassword || !newPassword"
-              [loading]="isChangingPassword"
-              class="w-full md:w-auto"
-              [fullWidth]="true"
-            >
-              Update password
-            </ui-button>
-          </div>
-        </div>
-      </form>
-    </app-expansion-panel>
-
-    <!-- LIVE PRICES -->
-    <app-expansion-panel
-      [title]="'Live Prices'"
-      [subtitle]="'Google Sheet used for current prices in Tax Filing'"
-      [titleIcon]="'TrendingUp'"
-      [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg text-white'"
-      [isExpanded]="true"
-    >
-      <form (ngSubmit)="saveLivePriceUrl()" class="space-y-2">
-        <label
-          for="sheet-url"
-          class="block text-sm font-medium text-text-secondary"
-        >
-          Published Google Sheet CSV URL
-        </label>
-        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
-          <div class="flex-1 min-w-0">
-            <ui-input
-              [id]="'sheet-url'"
-              name="googleSheetCsvUrl"
-              [(ngModel)]="googleSheetCsvUrl"
-              placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv"
-            />
-          </div>
-          <div class="shrink-0 w-full sm:w-auto">
-            <ui-button
-              type="submit"
-              variant="primary"
+              variant="secondary"
+              (click)="signOut()"
               class="w-full sm:w-auto"
-              [fullWidth]="true"
             >
-              Save URL
+              <lucide-icon name="LogOut" class="w-4 h-4"></lucide-icon>
+              Sign out
             </ui-button>
           </div>
-        </div>
-        <p class="text-xs text-text-muted">
-          In Google Sheets, use File → Share → Publish to web and choose CSV.
-        </p>
-      </form>
-    </app-expansion-panel>
+        </app-expansion-panel>
 
-    <!-- DANGER ZONE -->
-    <app-expansion-panel
-      [title]="'Danger Zone'"
-      [subtitle]="'Actions that cannot be undone'"
-      [titleIcon]="'AlertTriangle'"
-      [iconBgClass]="'bg-danger p-2 rounded-lg text-white'"
-      [isExpanded]="true"
-    >
-      <div
-        class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border border-danger/30 bg-danger/5"
-      >
-        <div>
-          <h3 class="text-sm font-semibold text-white">Reset portfolio data</h3>
-          <p class="text-xs text-text-muted mt-0.5 max-w-xl">
-            Deletes all your transactions and holdings. Your account stays.
-          </p>
-        </div>
-        <ui-button
-          variant="danger"
-          [loading]="isResetting"
-          (click)="resetPortfolio()"
-          class="w-full sm:w-auto"
+        <!-- BUSINESS TIME ZONE -->
+        <app-expansion-panel
+          [title]="'Business Time Zone'"
+          [subtitle]="'Server timezone used for trade dates, breach notices, and DPDP receipts'"
+          [titleIcon]="'Globe'"
+          [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg text-white'"
+          [isExpanded]="true"
         >
-          <lucide-icon name="Trash2" class="w-4 h-4"></lucide-icon>
-          Reset data
-        </ui-button>
+          <div
+            class="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-sm font-mono font-semibold text-white">
+                  @if (timeZoneLoading) {
+                    Loading...
+                  } @else {
+                    {{ businessTimeZone }}
+                  }
+                </span>
+                <ui-badge tone="neutral">Read-only</ui-badge>
+                @if (timeZoneFallback) {
+                  <ui-badge tone="warning">Default fallback</ui-badge>
+                }
+              </div>
+              <p class="text-xs text-text-muted">
+                WealthLens converts UTC server timestamps into this zone when
+                displaying privacy receipts and records.
+              </p>
+            </div>
+          </div>
+        </app-expansion-panel>
+
+        <!-- PASSWORD -->
+        <app-expansion-panel
+          [title]="'Change Password'"
+          [subtitle]="'Update the password you use to sign in'"
+          [titleIcon]="'Lock'"
+          [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg text-white'"
+          [isExpanded]="true"
+        >
+          <form (ngSubmit)="changePassword()">
+            <div class="flex flex-col md:flex-row md:items-end gap-4">
+              <div class="flex-1 min-w-0 space-y-1.5">
+                <label
+                  for="current-password"
+                  class="block text-sm font-medium text-text-secondary"
+                >
+                  Current password
+                </label>
+                <ui-input
+                  [id]="'current-password'"
+                  type="password"
+                  autocomplete="current-password"
+                  name="oldPassword"
+                  [(ngModel)]="oldPassword"
+                />
+              </div>
+              <div class="flex-1 min-w-0 space-y-1.5">
+                <label
+                  for="new-password"
+                  class="block text-sm font-medium text-text-secondary"
+                >
+                  New password
+                </label>
+                <ui-input
+                  [id]="'new-password'"
+                  type="password"
+                  autocomplete="new-password"
+                  name="newPassword"
+                  [(ngModel)]="newPassword"
+                />
+              </div>
+              <div class="shrink-0 w-full md:w-auto">
+                <ui-button
+                  type="submit"
+                  variant="primary"
+                  [disabled]="isDemo || !oldPassword || !newPassword"
+                  [loading]="isChangingPassword"
+                  class="w-full md:w-auto"
+                  [fullWidth]="true"
+                >
+                  Update password
+                </ui-button>
+              </div>
+            </div>
+          </form>
+        </app-expansion-panel>
+
+        <!-- LIVE PRICES -->
+        <app-expansion-panel
+          [title]="'Live Prices'"
+          [subtitle]="'Google Sheet used for current prices in Tax Filing'"
+          [titleIcon]="'TrendingUp'"
+          [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg text-white'"
+          [isExpanded]="true"
+        >
+          <form (ngSubmit)="saveLivePriceUrl()" class="space-y-2">
+            <label
+              for="sheet-url"
+              class="block text-sm font-medium text-text-secondary"
+            >
+              Published Google Sheet CSV URL
+            </label>
+            <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+              <div class="flex-1 min-w-0">
+                <ui-input
+                  [id]="'sheet-url'"
+                  name="googleSheetCsvUrl"
+                  [(ngModel)]="googleSheetCsvUrl"
+                  placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv"
+                />
+              </div>
+              <div class="shrink-0 w-full sm:w-auto">
+                <ui-button
+                  type="submit"
+                  variant="primary"
+                  class="w-full sm:w-auto"
+                  [fullWidth]="true"
+                >
+                  Save URL
+                </ui-button>
+              </div>
+            </div>
+            <p class="text-xs text-text-muted">
+              In Google Sheets, use File → Share → Publish to web and choose
+              CSV.
+            </p>
+          </form>
+        </app-expansion-panel>
       </div>
-    </app-expansion-panel>
+    }
+
+    <!-- ============================================================ -->
+    <!-- TAB 2: PRIVACY & DPDP RIGHTS                                 -->
+    <!-- ============================================================ -->
+    @if (activeTab === 'privacy') {
+      <app-privacy-rights-panel [timeZone]="businessTimeZone" />
+    }
+
+    <!-- ============================================================ -->
+    <!-- TAB 3: DANGER ZONE                                           -->
+    <!-- ============================================================ -->
+    @if (activeTab === 'danger') {
+      <div class="space-y-6 animate-fade-in">
+        <app-expansion-panel
+          [title]="'Danger Zone'"
+          [subtitle]="'Destructive actions that cannot be undone'"
+          [titleIcon]="'AlertTriangle'"
+          [iconBgClass]="'bg-danger p-2 rounded-lg text-white'"
+          [isExpanded]="true"
+        >
+          <div class="space-y-5">
+            <!-- Reset portfolio data -->
+            <div
+              class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border border-danger/30 bg-danger/5"
+            >
+              <div>
+                <h3 class="text-sm font-semibold text-white">
+                  Reset portfolio data
+                </h3>
+                <p class="text-xs text-text-muted mt-0.5 max-w-xl">
+                  Deletes all your transactions and holdings. Your account
+                  stays.
+                </p>
+              </div>
+              <ui-button
+                variant="danger"
+                [loading]="isResetting"
+                [disabled]="isDemo || isResetting"
+                (click)="resetPortfolio()"
+                class="w-full sm:w-auto"
+              >
+                <lucide-icon name="Trash2" class="w-4 h-4"></lucide-icon>
+                Reset data
+              </ui-button>
+            </div>
+
+            <!-- Request full account erasure (DPDP s.12(3)) -->
+            <app-account-erasure-panel
+              [email]="email"
+              [timeZone]="businessTimeZone"
+            />
+          </div>
+        </app-expansion-panel>
+      </div>
+    }
   </main>
 
   <app-footer></app-footer>
