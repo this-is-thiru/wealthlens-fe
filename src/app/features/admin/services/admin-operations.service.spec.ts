@@ -1,0 +1,107 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
+import { BaseurlService } from '@core/services/baseurl.service';
+import { AdminOperationsService } from './admin-operations.service';
+import {
+  GazetteCursorResponse,
+  GazetteLeadResponse,
+  JobRunReceipt,
+  PagedAdminResponse,
+  ProfitAndLossRebuildResponse,
+} from '../models/admin-operations.model';
+
+describe('AdminOperationsService', () => {
+  let service: AdminOperationsService;
+  let http: HttpTestingController;
+  const BASE = 'http://api.test';
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: BaseurlService, useValue: { getBaseUrl: () => BASE } },
+      ],
+    });
+    service = TestBed.inject(AdminOperationsService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('POSTs dryRun query param to /api/v1/admin/portfolio/users/{email}/profit-and-loss/by-holder', () => {
+    let result: ProfitAndLossRebuildResponse | undefined;
+    service
+      .rebuildProfitAndLoss('user+1@example.com', true)
+      .subscribe((r) => (result = r));
+
+    const req = http.expectOne(
+      `${BASE}/api/v1/admin/portfolio/users/user%2B1%40example.com/profit-and-loss/by-holder?dryRun=true`,
+    );
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toBeNull();
+
+    const mock: ProfitAndLossRebuildResponse = {
+      written: false,
+      legacyRows: 12,
+      rebuiltRows: 15,
+      differences: [],
+    };
+    req.flush(mock);
+    expect(result).toEqual(mock);
+  });
+
+  it('POSTs /api/v1/admin/tax/jobs/{name}/run and returns JobRunReceipt', () => {
+    let receipt: JobRunReceipt | undefined;
+    service.runTaxJob('staleness-sweep').subscribe((r) => (receipt = r));
+
+    const req = http.expectOne(
+      `${BASE}/api/v1/admin/tax/jobs/staleness-sweep/run`,
+    );
+    expect(req.request.method).toBe('POST');
+    req.flush({ job: 'staleness-sweep', ran: true });
+
+    expect(receipt).toEqual({ job: 'staleness-sweep', ran: true });
+  });
+
+  it('GETs paginated /api/v1/admin/tax/gazette-leads', () => {
+    let page: PagedAdminResponse<GazetteLeadResponse> | undefined;
+    service.getGazetteLeads(1, 20).subscribe((r) => (page = r));
+
+    const req = http.expectOne(
+      `${BASE}/api/v1/admin/tax/gazette-leads?page=1&size=20`,
+    );
+    expect(req.request.method).toBe('GET');
+    req.flush({
+      content: [],
+      page: { size: 20, number: 1, totalElements: 0, totalPages: 0 },
+    });
+
+    expect(page?.page.number).toBe(1);
+  });
+
+  it('PUTs GazetteCursorRequest to /api/v1/admin/tax/gazette-cursor', () => {
+    let response: GazetteCursorResponse | undefined;
+    service
+      .seedGazetteCursor({ year: 2026, lastNumber: 120 })
+      .subscribe((r) => (response = r));
+
+    const req = http.expectOne(`${BASE}/api/v1/admin/tax/gazette-cursor`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ year: 2026, lastNumber: 120 });
+
+    const mock: GazetteCursorResponse = {
+      id: 'cursor-1',
+      year: 2026,
+      lastNumber: 120,
+      updatedAt: '2026-12-06T12:00:00',
+      updatedBy: 'admin@wealthlens.com',
+    };
+    req.flush(mock);
+    expect(response).toEqual(mock);
+  });
+});
