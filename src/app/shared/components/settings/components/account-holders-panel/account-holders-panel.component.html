@@ -257,6 +257,24 @@
                     Rename
                   </ui-button>
 
+                  @if (!holder.own) {
+                    <ui-button
+                      variant="secondary"
+                      size="sm"
+                      type="button"
+                      [loading]="movingOutsourcedId() === holder.id"
+                      [disabled]="isDemo() || !!movingOutsourcedId()"
+                      (click)="moveOutsourcedTo(holder)"
+                    >
+                      <lucide-icon
+                        name="ArrowRight"
+                        class="w-3.5 h-3.5 mr-1"
+                        aria-hidden="true"
+                      ></lucide-icon>
+                      Move Outsourced
+                    </ui-button>
+                  }
+
                   @if (canMerge(holder)) {
                     <ui-button
                       variant="danger"
@@ -360,6 +378,25 @@
             }
           </div>
         }
+      </div>
+    }
+
+    @if (outsourcedMoveSummary(); as summary) {
+      <div
+        role="status"
+        aria-live="polite"
+        class="p-3 rounded-lg border border-success/40 bg-success/10 text-xs text-success"
+      >
+        {{ summary }}
+      </div>
+    }
+
+    @if (outsourcedMoveError(); as err) {
+      <div
+        role="alert"
+        class="p-3 rounded-lg border border-danger/40 bg-danger/10 text-xs text-danger"
+      >
+        {{ err }}
       </div>
     }
   </div>

@@ -25,6 +25,7 @@ describe('AccountHoldersPanelComponent', () => {
     registerAccountHolder: ReturnType<typeof vi.fn>;
     renameAccountHolder: ReturnType<typeof vi.fn>;
     mergeAccountHolder: ReturnType<typeof vi.fn>;
+    moveOutsourcedFromOwn: ReturnType<typeof vi.fn>;
   };
   let confirmDialogMock: { confirm: ReturnType<typeof vi.fn> };
   let notificationMock: { addNotification: ReturnType<typeof vi.fn> };
@@ -58,6 +59,9 @@ describe('AccountHoldersPanelComponent', () => {
       mergeAccountHolder: vi
         .fn()
         .mockReturnValue(of({ id: 'h-self', name: 'Self', own: true })),
+      moveOutsourcedFromOwn: vi
+        .fn()
+        .mockReturnValue(of({ lots: 2, transactions: 4, tradeOutcomes: 1 })),
     };
     confirmDialogMock = {
       confirm: vi.fn().mockResolvedValue(true),
@@ -247,5 +251,20 @@ describe('AccountHoldersPanelComponent', () => {
     expect(component.mergingSourceId()).toBe('h-spouse');
     component.onEscapeKey();
     expect(component.mergingSourceId()).toBeNull();
+  });
+
+  it('requires Danger confirmation to move outsourced trades and displays impact summary', async () => {
+    createComponent();
+    const spouse = component.holders().find((h) => h.id === 'h-spouse')!;
+
+    await component.moveOutsourcedTo(spouse);
+
+    expect(confirmDialogMock.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ tone: 'danger' }),
+    );
+    expect(holderServiceMock.moveOutsourcedFromOwn).toHaveBeenCalledWith(
+      'h-spouse',
+    );
+    expect(component.outsourcedMoveSummary()).toContain('2 lots');
   });
 });

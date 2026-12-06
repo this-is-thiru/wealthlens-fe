@@ -899,6 +899,8 @@
             Import Broker Tradebook
           </ui-button>
         </div>
+
+        <app-broker-import-panel (imported)="uploadComplete.emit()" />
       </div>
     }
   </div>

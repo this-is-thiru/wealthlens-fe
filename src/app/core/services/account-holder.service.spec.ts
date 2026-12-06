@@ -173,7 +173,26 @@ describe('AccountHolderService', () => {
       .subscribe({
         error: () => (errors += 1),
       });
+    service.moveOutsourcedFromOwn('demo-holder-spouse').subscribe({
+      error: () => (errors += 1),
+    });
 
-    expect(errors).toBe(3);
+    expect(errors).toBe(4);
+  });
+
+  it('POSTs outsourced-from-own move to target holder with encoded id', () => {
+    let actual:
+      | { lots: number; transactions: number; tradeOutcomes: number }
+      | undefined;
+    service
+      .moveOutsourcedFromOwn('holder/2')
+      .subscribe((res) => (actual = res));
+
+    const req = httpMock.expectOne(
+      `${BASE}/api/v1/me/portfolio/account-holders/holder%2F2/outsourced-from-own`,
+    );
+    expect(req.request.method).toBe('POST');
+    req.flush({ lots: 3, transactions: 6, tradeOutcomes: 2 });
+    expect(actual).toEqual({ lots: 3, transactions: 6, tradeOutcomes: 2 });
   });
 });

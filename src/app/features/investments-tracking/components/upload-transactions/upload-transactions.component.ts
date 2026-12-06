@@ -37,6 +37,7 @@ import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.componen
 import { AlertComponent, AlertTone } from '@shared/ui/alert/alert.component';
 import { TabsComponent, TabItem } from '@shared/ui/tabs/tabs.component';
 import { InputComponent } from '@shared/ui/input/input.component';
+import { BrokerImportPanelComponent } from '../broker-import-panel/broker-import-panel.component';
 import {
   BROKER_FORMAT_SPECS,
   BrokerFormatSpec,
@@ -76,6 +77,7 @@ export interface UploadResultState {
     AlertComponent,
     TabsComponent,
     InputComponent,
+    BrokerImportPanelComponent,
   ],
   providers: [MessageService],
   templateUrl: './upload-transactions.component.html',
