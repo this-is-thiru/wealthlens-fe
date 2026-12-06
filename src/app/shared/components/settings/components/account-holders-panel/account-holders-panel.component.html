@@ -1,0 +1,366 @@
+<app-expansion-panel
+  [title]="'Account Holders'"
+  [subtitle]="'Manage family members or entities referenced across trades, Demat accounts, and tax profiles'"
+  [titleIcon]="'Users'"
+  [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg text-white'"
+  [isExpanded]="true"
+>
+  <div class="space-y-5">
+    <!-- Demo Read-Only Banner -->
+    @if (isDemo()) {
+      <div
+        role="status"
+        class="p-3 rounded-lg border border-warning/30 bg-warning/10 text-xs text-warning flex items-start gap-2.5"
+      >
+        <lucide-icon
+          name="Info"
+          class="w-4 h-4 shrink-0 mt-0.5"
+          aria-hidden="true"
+        ></lucide-icon>
+        <span>
+          Demo mode is read-only. Sign in with your account to add, rename, or
+          merge account holders.
+        </span>
+      </div>
+    }
+
+    <!-- Register New Holder Form -->
+    <form
+      (ngSubmit)="registerHolder()"
+      class="p-4 rounded-xl bg-surface-alt border border-border space-y-3"
+    >
+      <div class="flex flex-col sm:flex-row sm:items-end gap-3">
+        <div class="flex-1 space-y-1.5">
+          <label
+            for="add-holder-name"
+            class="block text-xs font-medium text-text-secondary"
+          >
+            Register new account holder
+          </label>
+          <input
+            id="add-holder-name"
+            name="newHolderName"
+            type="text"
+            [ngModel]="newHolderName()"
+            (ngModelChange)="newHolderName.set($event); registerError.set(null)"
+            [disabled]="isDemo() || registering()"
+            placeholder="e.g. Priya (Spouse), Parents HUF"
+            class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-white placeholder:text-text-muted focus:outline-none focus:border-accent disabled:opacity-60"
+          />
+        </div>
+        <ui-button
+          type="submit"
+          variant="primary"
+          size="sm"
+          [loading]="registering()"
+          [disabled]="isDemo() || registering()"
+          class="w-full sm:w-auto"
+        >
+          <lucide-icon
+            name="Plus"
+            class="w-4 h-4 mr-1"
+            aria-hidden="true"
+          ></lucide-icon>
+          Add Holder
+        </ui-button>
+      </div>
+
+      @if (registerError()) {
+        <div
+          role="alert"
+          class="p-2.5 rounded-lg border border-danger/40 bg-danger/10 text-xs text-danger flex items-start gap-2"
+        >
+          <lucide-icon
+            name="AlertTriangle"
+            class="w-4 h-4 shrink-0 mt-0.5"
+            aria-hidden="true"
+          ></lucide-icon>
+          <span>{{ registerError() }}</span>
+        </div>
+      }
+    </form>
+
+    <!-- List Header -->
+    <div class="flex items-center justify-between gap-2">
+      <h3
+        class="text-xs font-semibold uppercase tracking-wider text-text-secondary"
+      >
+        Registered Holders ({{ holders().length }})
+      </h3>
+      <ui-button
+        variant="ghost"
+        size="sm"
+        (click)="loadHolders()"
+        [loading]="loading()"
+      >
+        <lucide-icon
+          name="RotateCw"
+          class="w-3.5 h-3.5 mr-1"
+          aria-hidden="true"
+        ></lucide-icon>
+        Refresh
+      </ui-button>
+    </div>
+
+    <!-- Loading State -->
+    @if (loading() && holders().length === 0) {
+      <div
+        class="p-4 rounded-xl bg-surface-alt border border-border text-sm text-text-muted"
+      >
+        Loading account holders...
+      </div>
+    } @else if (loadError()) {
+      <!-- Error State -->
+      <div
+        role="alert"
+        class="p-4 rounded-xl border border-danger/40 bg-danger/10 text-sm text-danger flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      >
+        <div class="flex items-start gap-2">
+          <lucide-icon
+            name="AlertTriangle"
+            class="w-4 h-4 shrink-0 mt-0.5"
+            aria-hidden="true"
+          ></lucide-icon>
+          <span>{{ loadError() }}</span>
+        </div>
+        <ui-button variant="secondary" size="sm" (click)="loadHolders()">
+          Retry
+        </ui-button>
+      </div>
+    } @else if (holders().length === 0) {
+      <!-- Empty State -->
+      <div
+        class="p-4 rounded-xl bg-surface-alt border border-border text-sm text-text-muted text-center"
+      >
+        No account holders registered yet. Add your first holder above.
+      </div>
+    } @else {
+      <!-- Holders List -->
+      <div class="space-y-3">
+        @for (holder of holders(); track holder.id) {
+          <div
+            class="p-4 rounded-xl bg-surface-alt border border-border space-y-3"
+          >
+            <!-- Inline Rename Mode -->
+            @if (renamingId() === holder.id) {
+              <form (ngSubmit)="saveRename(holder)" class="space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-end gap-2.5">
+                  <div class="flex-1 space-y-1">
+                    <label
+                      [for]="'rename-holder-' + holder.id"
+                      class="block text-xs font-medium text-text-secondary"
+                    >
+                      Rename "{{ holder.name }}"
+                    </label>
+                    <input
+                      [id]="'rename-holder-' + holder.id"
+                      name="renameDraft"
+                      type="text"
+                      [ngModel]="renameDraft()"
+                      (ngModelChange)="
+                        renameDraft.set($event); renameError.set(null)
+                      "
+                      [disabled]="renaming()"
+                      class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-accent"
+                    />
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <ui-button
+                      type="submit"
+                      variant="primary"
+                      size="sm"
+                      [loading]="renaming()"
+                    >
+                      <lucide-icon
+                        name="Check"
+                        class="w-3.5 h-3.5 mr-1"
+                        aria-hidden="true"
+                      ></lucide-icon>
+                      Save
+                    </ui-button>
+                    <ui-button
+                      variant="ghost"
+                      size="sm"
+                      (click)="cancelRename()"
+                      [disabled]="renaming()"
+                    >
+                      <lucide-icon
+                        name="X"
+                        class="w-3.5 h-3.5 mr-1"
+                        aria-hidden="true"
+                      ></lucide-icon>
+                      Cancel
+                    </ui-button>
+                  </div>
+                </div>
+
+                @if (renameError()) {
+                  <div
+                    role="alert"
+                    class="p-2.5 rounded-lg border border-danger/40 bg-danger/10 text-xs text-danger"
+                  >
+                    {{ renameError() }}
+                  </div>
+                }
+              </form>
+            } @else {
+              <!-- Standard Row Display -->
+              <div
+                class="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div class="flex items-start gap-3 min-w-0">
+                  <div
+                    class="w-9 h-9 rounded-full bg-accent/10 flex items-center justify-center shrink-0"
+                  >
+                    <lucide-icon
+                      name="User"
+                      class="w-4 h-4 text-accent"
+                      aria-hidden="true"
+                    ></lucide-icon>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span
+                        class="text-sm font-semibold text-white break-words"
+                      >
+                        {{ holder.name }}
+                      </span>
+                      @if (holder.own) {
+                        <ui-badge tone="accent" styleVariant="soft">
+                          Primary
+                        </ui-badge>
+                      }
+                    </div>
+                    <p class="text-xs text-text-muted mt-0.5">
+                      @if (holder.own) {
+                        Primary account holder (can be renamed; cannot be merged
+                        into another)
+                      } @else {
+                        Secondary account holder
+                      }
+                    </p>
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                  <ui-button
+                    variant="secondary"
+                    size="sm"
+                    (click)="startRename(holder)"
+                    [disabled]="isDemo()"
+                  >
+                    <lucide-icon
+                      name="Edit"
+                      class="w-3.5 h-3.5 mr-1"
+                      aria-hidden="true"
+                    ></lucide-icon>
+                    Rename
+                  </ui-button>
+
+                  @if (canMerge(holder)) {
+                    <ui-button
+                      variant="danger"
+                      size="sm"
+                      (click)="startMerge(holder)"
+                      [disabled]="isDemo()"
+                    >
+                      <lucide-icon
+                        name="GitBranch"
+                        class="w-3.5 h-3.5 mr-1"
+                        aria-hidden="true"
+                      ></lucide-icon>
+                      Merge
+                    </ui-button>
+                  }
+                </div>
+              </div>
+            }
+
+            <!-- Inline Merge Panel (Non-Primary Holders Only) -->
+            @if (mergingSourceId() === holder.id) {
+              <div class="pt-3 border-t border-divider space-y-3">
+                <div
+                  class="p-3 rounded-lg border border-danger/30 bg-danger/10 text-xs text-danger flex items-start gap-2"
+                >
+                  <lucide-icon
+                    name="AlertTriangle"
+                    class="w-4 h-4 shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  ></lucide-icon>
+                  <span>
+                    Merging permanently moves all trades, holdings, Demat
+                    accounts, charges, and broker import starts from
+                    <strong>{{ holder.name }}</strong>
+                    into the selected target holder and removes
+                    <strong>{{ holder.name }}</strong>
+                    . This cannot be undone.
+                  </span>
+                </div>
+
+                <div class="flex flex-col sm:flex-row sm:items-end gap-3">
+                  <div class="flex-1 space-y-1">
+                    <label
+                      [for]="'merge-target-' + holder.id"
+                      class="block text-xs font-medium text-text-secondary"
+                    >
+                      Target account holder
+                    </label>
+                    <select
+                      [id]="'merge-target-' + holder.id"
+                      name="mergeTargetId"
+                      [ngModel]="mergeTargetId()"
+                      (ngModelChange)="
+                        mergeTargetId.set($event); mergeError.set(null)
+                      "
+                      [disabled]="merging()"
+                      class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-accent"
+                    >
+                      <option value="" disabled>Select target holder</option>
+                      @for (
+                        target of getMergeTargets(holder.id);
+                        track target.id
+                      ) {
+                        <option [value]="target.id">
+                          {{ target.name }}{{ target.own ? ' (Primary)' : '' }}
+                        </option>
+                      }
+                    </select>
+                  </div>
+
+                  <div class="flex items-center gap-2">
+                    <ui-button
+                      variant="ghost"
+                      size="sm"
+                      (click)="cancelMerge()"
+                      [disabled]="merging()"
+                    >
+                      Cancel
+                    </ui-button>
+                    <ui-button
+                      variant="danger"
+                      size="sm"
+                      (click)="confirmAndMerge(holder)"
+                      [loading]="merging()"
+                      [disabled]="isDemo() || !mergeTargetId() || merging()"
+                    >
+                      Merge Holder
+                    </ui-button>
+                  </div>
+                </div>
+
+                @if (mergeError()) {
+                  <div
+                    role="alert"
+                    class="p-2.5 rounded-lg border border-danger/40 bg-danger/10 text-xs text-danger"
+                  >
+                    {{ mergeError() }}
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+</app-expansion-panel>
