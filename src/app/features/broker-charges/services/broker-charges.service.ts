@@ -128,11 +128,23 @@ export class BrokerChargesService {
   getAdminUserChargeReconciliation(
     email: string,
   ): Observable<ChargeReconciliationResponse> {
-    if (this.isDemoSession()) {
-      return of(this.getMockReconciliation());
-    }
     return this.http.get<ChargeReconciliationResponse>(
-      `${this.apiUrl}/api/v1/admin/charges/user-charges/${encodeURIComponent(email)}/reconciliation`,
+      `${this.apiUrl}/api/v1/admin/charges/user-charges/users/${encodeURIComponent(email)}/reconciliation`,
+    );
+  }
+
+  getAdminUserChargeGaps(email: string): Observable<UserCharge[]> {
+    return this.http.get<UserCharge[]>(
+      `${this.apiUrl}/api/v1/admin/charges/user-charges/users/${encodeURIComponent(email)}/gaps`,
+    );
+  }
+
+  getAdminUserChargeContractNote(
+    email: string,
+    transactionId: string,
+  ): Observable<ChargeBreakdownResponse> {
+    return this.http.get<ChargeBreakdownResponse>(
+      `${this.apiUrl}/api/v1/admin/charges/user-charges/users/${encodeURIComponent(email)}/transaction/${encodeURIComponent(transactionId)}`,
     );
   }
 
@@ -254,6 +266,13 @@ export class BrokerChargesService {
     }
     return this.http.get<ChargeScheduleDrift[]>(
       `${this.apiUrl}/api/v1/admin/charges/charge-schedules/drift`,
+    );
+  }
+
+  applyShippedSchedule(scheduleCode: string): Observable<ChargeScheduleDrift> {
+    return this.http.put<ChargeScheduleDrift>(
+      `${this.apiUrl}/api/v1/admin/charges/charge-schedules/${encodeURIComponent(scheduleCode)}/shipped`,
+      null,
     );
   }
 

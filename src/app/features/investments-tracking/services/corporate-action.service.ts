@@ -104,10 +104,12 @@ export class CorporateActionService {
   }
 
   performSingleCorporateAction(
-    payload: CorporateActionDto,
+    idOrAction: string | CorporateActionDto,
   ): Observable<string> {
-    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/admin/corporate-actions/perform`;
-    return this.http.put(url, payload, { responseType: 'text' });
+    const id =
+      typeof idOrAction === 'string' ? idOrAction : (idOrAction.id ?? '');
+    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/admin/corporate-actions/${encodeURIComponent(id)}/perform`;
+    return this.http.put(url, null, { responseType: 'text' });
   }
 
   deleteCorporateAction(id: string): Observable<void> {

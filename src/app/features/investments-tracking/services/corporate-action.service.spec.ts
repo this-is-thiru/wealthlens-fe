@@ -138,4 +138,35 @@ describe('CorporateActionService (API v1)', () => {
       'Duplicate priority for type',
     );
   });
+
+  it('PUTs /api/v1/admin/corporate-actions/{id}/perform for both string ID and CorporateActionDto', () => {
+    let text1 = '';
+    service.performSingleCorporateAction('ca-42').subscribe((r) => (text1 = r));
+    const req1 = httpMock.expectOne(
+      `${BASE}/api/v1/admin/corporate-actions/ca-42/perform`,
+    );
+    expect(req1.request.method).toBe('PUT');
+    expect(req1.request.body).toBeNull();
+    expect(req1.request.responseType).toBe('text');
+    req1.flush('Performed ca-42');
+    expect(text1).toBe('Performed ca-42');
+
+    let text2 = '';
+    service
+      .performSingleCorporateAction({
+        id: 'ca-99',
+        stockCode: 'INFY',
+        type: 'BONUS',
+        exDate: '2026-01-01',
+        recordDate: '2026-01-02',
+      })
+      .subscribe((r) => (text2 = r));
+    const req2 = httpMock.expectOne(
+      `${BASE}/api/v1/admin/corporate-actions/ca-99/perform`,
+    );
+    expect(req2.request.method).toBe('PUT');
+    expect(req2.request.body).toBeNull();
+    req2.flush('Performed ca-99');
+    expect(text2).toBe('Performed ca-99');
+  });
 });
