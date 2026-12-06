@@ -1,0 +1,735 @@
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <ui-tabs
+      variant="segmented"
+      ariaLabel="DPDP privacy admin sections"
+      [items]="subTabs"
+      [value]="activeSubTab()"
+      (valueChange)="onSubTabChange($event)"
+    ></ui-tabs>
+    <ui-badge tone="info">DPDP Act 2023 · UTC Wire Format</ui-badge>
+  </div>
+
+  <!-- ==================== 1. GRIEVANCE QUEUE ==================== -->
+  @if (activeSubTab() === 'grievances') {
+    <ui-card variant="default" padding="lg">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <h2 class="text-lg font-semibold text-text-primary">
+            Unanswered Grievance Queue
+          </h2>
+          <p class="text-xs text-text-muted">
+            Statutory DPDP Rules r.14(3) redressal queue ({{
+              grievances().length
+            }}
+            open)
+          </p>
+        </div>
+        <ui-button
+          variant="secondary"
+          size="sm"
+          type="button"
+          [loading]="grievancesLoading()"
+          [disabled]="grievancesLoading()"
+          (click)="loadGrievances()"
+        >
+          <lucide-icon name="RotateCw" class="w-3.5 h-3.5"></lucide-icon>
+          Refresh
+        </ui-button>
+      </div>
+
+      @if (grievanceSuccess()) {
+        <div
+          role="status"
+          aria-live="polite"
+          class="mb-4 rounded-lg border border-success/40 bg-success/10 px-3.5 py-2.5 text-sm text-success"
+        >
+          {{ grievanceSuccess() }}
+        </div>
+      }
+
+      @if (grievancesError()) {
+        <div
+          role="alert"
+          class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm text-danger"
+        >
+          <span>{{ grievancesError() }}</span>
+          <ui-button
+            variant="secondary"
+            size="sm"
+            type="button"
+            (click)="loadGrievances()"
+          >
+            Retry
+          </ui-button>
+        </div>
+      }
+
+      @if (grievances().length === 0 && !grievancesLoading()) {
+        <ui-empty-state
+          icon="CheckCircle2"
+          title="No unanswered grievances"
+          message="All user grievances have been answered."
+          size="sm"
+        ></ui-empty-state>
+      } @else {
+        <div class="space-y-4">
+          @for (item of grievances(); track item.id) {
+            <div
+              class="rounded-xl border border-divider bg-surface-alt p-4 space-y-3"
+            >
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                  <span class="font-semibold text-text-primary">
+                    {{ item.email }}
+                  </span>
+                  <ui-badge tone="neutral">{{ item.id }}</ui-badge>
+                </div>
+                <ui-badge tone="warning">
+                  Respond By: {{ formatUtc(item.respondBy) }}
+                </ui-badge>
+              </div>
+
+              <p class="text-xs text-text-muted">
+                Received: {{ formatUtc(item.receivedAt) }}
+              </p>
+              <p class="text-sm text-text-primary">{{ item.text }}</p>
+
+              <div class="space-y-2 pt-1">
+                <label
+                  [for]="'grv-answer-' + item.id"
+                  class="block text-xs font-medium text-text-secondary"
+                >
+                  Formal Answer
+                </label>
+                <textarea
+                  [id]="'grv-answer-' + item.id"
+                  rows="2"
+                  [(ngModel)]="answerDrafts[item.id]"
+                  placeholder="Write the formal DPDP grievance response..."
+                  class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+                ></textarea>
+                <div class="flex justify-end">
+                  <ui-button
+                    variant="primary"
+                    size="sm"
+                    type="button"
+                    [loading]="answeringId() === item.id"
+                    [disabled]="answeringId() !== null"
+                    (click)="submitGrievanceAnswer(item.id)"
+                  >
+                    Submit Answer
+                  </ui-button>
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </ui-card>
+  }
+
+  <!-- ==================== 2. ACCOUNT ERASURE ==================== -->
+  @if (activeSubTab() === 'erasure') {
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <ui-card variant="default" padding="lg" class="lg:col-span-6">
+        <h2 class="text-lg font-semibold text-text-primary mb-1">
+          Held User Erasure Receipt Lookup
+        </h2>
+        <p class="text-xs text-text-muted mb-4">
+          Read the latest erasure receipt for an account whose own session can
+          no longer sign in.
+        </p>
+
+        <div class="space-y-4">
+          <div>
+            <label
+              for="erasure-lookup-email"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              User Email
+            </label>
+            <input
+              id="erasure-lookup-email"
+              name="erasureLookupEmail"
+              type="email"
+              [(ngModel)]="erasureLookupEmail"
+              placeholder="held-user@example.com"
+              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+            />
+          </div>
+
+          @if (erasureLookupError()) {
+            <div
+              role="alert"
+              class="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
+            >
+              {{ erasureLookupError() }}
+            </div>
+          }
+
+          <div class="flex justify-end">
+            <ui-button
+              variant="secondary"
+              size="md"
+              type="button"
+              [loading]="erasureLookupLoading()"
+              [disabled]="erasureLookupLoading()"
+              (click)="lookupErasureReceipt()"
+            >
+              Lookup Receipt
+            </ui-button>
+          </div>
+
+          <div role="status" aria-live="polite">
+            @if (erasureReceipt(); as rec) {
+              <dl class="divide-y divide-divider text-sm pt-2">
+                <div class="py-2 flex justify-between gap-3">
+                  <dt class="text-text-secondary">Account</dt>
+                  <dd class="font-medium text-text-primary">{{ rec.email }}</dd>
+                </div>
+                <div class="py-2 flex justify-between gap-3">
+                  <dt class="text-text-secondary">Requested At</dt>
+                  <dd class="font-medium text-text-primary">
+                    {{ formatUtc(rec.requestedAt) }}
+                  </dd>
+                </div>
+                <div class="py-2 flex justify-between gap-3">
+                  <dt class="text-text-secondary">Erased From</dt>
+                  <dd class="font-medium text-text-primary">
+                    {{ formatUtc(rec.erasedFrom) }}
+                  </dd>
+                </div>
+                <div class="py-2 flex justify-between gap-3">
+                  <dt class="text-text-secondary">Erased At</dt>
+                  <dd class="font-medium text-text-primary">
+                    {{
+                      rec.erasedAt ? formatUtc(rec.erasedAt) : 'Pending hold'
+                    }}
+                  </dd>
+                </div>
+                <div class="py-2 flex justify-between gap-3">
+                  <dt class="text-text-secondary">DPO Contact</dt>
+                  <dd class="font-medium text-text-primary">
+                    {{ rec.contact }}
+                  </dd>
+                </div>
+              </dl>
+            }
+          </div>
+        </div>
+      </ui-card>
+
+      <ui-card variant="default" padding="lg" class="lg:col-span-6">
+        <h2 class="text-lg font-semibold text-text-primary mb-1">
+          Reapply Erasures After Snapshot Restore
+        </h2>
+        <p class="text-xs text-text-muted mb-4">
+          Re-applies erasures and holds recorded at or after the restored
+          database snapshot time. Enter your local time; it is converted to UTC
+          before submission.
+        </p>
+
+        <div class="space-y-4">
+          <div>
+            <label
+              for="erasure-snapshot-time"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              Snapshot Taken At (Local time — converted to UTC)
+            </label>
+            <input
+              id="erasure-snapshot-time"
+              name="snapshotTakenAtLocal"
+              type="datetime-local"
+              step="1"
+              [(ngModel)]="snapshotTakenAtLocal"
+              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+            />
+            @if (previewUtc(snapshotTakenAtLocal); as prev) {
+              @if (prev.ok) {
+                <p class="mt-1 text-xs text-text-muted">
+                  UTC payload:
+                  <strong class="text-accent">{{ prev.utc }}</strong>
+                </p>
+              } @else {
+                <p role="alert" class="mt-1 text-xs text-danger">
+                  {{ prev.error }}
+                </p>
+              }
+            }
+          </div>
+
+          @if (reapplyError()) {
+            <div
+              role="alert"
+              class="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
+            >
+              {{ reapplyError() }}
+            </div>
+          }
+
+          <div class="flex justify-end">
+            <ui-button
+              variant="danger"
+              size="md"
+              type="button"
+              [loading]="reapplyLoading()"
+              [disabled]="reapplyLoading()"
+              (click)="reapplyErasures()"
+            >
+              Reapply Erasures
+            </ui-button>
+          </div>
+
+          <div role="status" aria-live="polite">
+            @if (reapplyResult(); as res) {
+              <div
+                class="rounded-lg border border-success/40 bg-success/10 p-3 text-sm text-success space-y-1"
+              >
+                <p class="font-semibold">
+                  Reapplied for snapshot {{ formatUtc(res.snapshotTakenAt) }}
+                </p>
+                <p class="text-xs">
+                  Accounts erased: {{ res.accountsErased.length }} · Accounts
+                  held: {{ res.accountsHeld.length }} · Profiles:
+                  {{ res.profiles.length }}
+                </p>
+              </div>
+            }
+          </div>
+        </div>
+      </ui-card>
+    </div>
+  }
+
+  <!-- ==================== 3. BREACH NOTICES ==================== -->
+  @if (activeSubTab() === 'breaches') {
+    <div class="space-y-6">
+      <!-- Post New Breach Notice -->
+      <ui-card variant="default" padding="lg">
+        <h2 class="text-lg font-semibold text-text-primary mb-1">
+          Post DPDP Breach Notice
+        </h2>
+        <p class="text-xs text-text-muted mb-4">
+          Posts a statutory breach intimation under DPDP Act s.8(6) / Rules r.7.
+          Local awareness time is converted to UTC before submission.
+        </p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label
+              for="breach-description"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              Description (Nature, Extent, Timing)
+            </label>
+            <textarea
+              id="breach-description"
+              rows="2"
+              [(ngModel)]="breachForm.description"
+              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+            ></textarea>
+          </div>
+
+          <div>
+            <label
+              for="breach-consequences"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              Likely Consequences
+            </label>
+            <textarea
+              id="breach-consequences"
+              rows="2"
+              [(ngModel)]="breachForm.consequences"
+              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+            ></textarea>
+          </div>
+
+          <div>
+            <label
+              for="breach-mitigation"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              Mitigation Measures Taken
+            </label>
+            <textarea
+              id="breach-mitigation"
+              rows="2"
+              [(ngModel)]="breachForm.mitigation"
+              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+            ></textarea>
+          </div>
+
+          <div>
+            <label
+              for="breach-safety"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              Safety Measures for Affected Users
+            </label>
+            <textarea
+              id="breach-safety"
+              rows="2"
+              [(ngModel)]="breachForm.safetyMeasures"
+              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+            ></textarea>
+          </div>
+
+          <div>
+            <label
+              for="breach-aware-at"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              Became Aware At (Local time — converted to UTC)
+            </label>
+            <input
+              id="breach-aware-at"
+              type="datetime-local"
+              step="1"
+              [(ngModel)]="breachForm.becameAwareAtLocal"
+              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+            />
+            @if (previewUtc(breachForm.becameAwareAtLocal); as prev) {
+              @if (prev.ok) {
+                <p class="mt-1 text-xs text-text-muted">
+                  UTC payload:
+                  <strong class="text-accent">{{ prev.utc }}</strong>
+                </p>
+              } @else {
+                <p role="alert" class="mt-1 text-xs text-danger">
+                  {{ prev.error }}
+                </p>
+              }
+            }
+          </div>
+
+          <div>
+            <label
+              for="breach-scope"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              Affected Scope
+            </label>
+            <select
+              id="breach-scope"
+              [(ngModel)]="breachForm.scope"
+              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+            >
+              <option value="LISTED">LISTED (Specific Emails)</option>
+              <option value="EVERY_REGISTERED_USER">
+                EVERY_REGISTERED_USER
+              </option>
+            </select>
+          </div>
+        </div>
+
+        @if (breachForm.scope === 'LISTED') {
+          <div class="mt-4">
+            <label
+              for="breach-emails"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              Affected User Emails (comma or newline separated)
+            </label>
+            <textarea
+              id="breach-emails"
+              rows="2"
+              [(ngModel)]="breachForm.emailsText"
+              placeholder="user1@example.com, user2@example.com"
+              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+            ></textarea>
+          </div>
+        }
+
+        @if (breachPostError()) {
+          <div
+            role="alert"
+            class="mt-4 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
+          >
+            {{ breachPostError() }}
+          </div>
+        }
+
+        <div class="mt-4 flex justify-end">
+          <ui-button
+            variant="danger"
+            size="md"
+            type="button"
+            [loading]="breachPostLoading()"
+            [disabled]="breachPostLoading()"
+            (click)="postBreachNotice()"
+          >
+            Post Breach Notice
+          </ui-button>
+        </div>
+      </ui-card>
+
+      <!-- Breach Report & Board Milestones -->
+      <ui-card variant="default" padding="lg">
+        <h2 class="text-lg font-semibold text-text-primary mb-1">
+          Breach Case Report &amp; Board Milestones
+        </h2>
+        <p class="text-xs text-text-muted mb-4">
+          Load any breach case by Notice ID to inspect affected intimations and
+          record DPDP Board milestones.
+        </p>
+
+        <div class="flex flex-wrap items-end gap-3 mb-4">
+          <div class="flex-1 min-w-[220px]">
+            <label
+              for="breach-notice-id"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              Breach Notice ID
+            </label>
+            <input
+              id="breach-notice-id"
+              type="text"
+              [(ngModel)]="lookupNoticeId"
+              placeholder="Paste noticeId"
+              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+            />
+          </div>
+          <ui-button
+            variant="secondary"
+            size="md"
+            type="button"
+            [loading]="reportLoading()"
+            [disabled]="reportLoading()"
+            (click)="loadBreachReport()"
+          >
+            Load Report
+          </ui-button>
+        </div>
+
+        @if (breachActionStatus()) {
+          <div
+            role="status"
+            aria-live="polite"
+            class="mb-4 rounded-lg border border-success/40 bg-success/10 px-3.5 py-2.5 text-sm text-success"
+          >
+            {{ breachActionStatus() }}
+          </div>
+        }
+
+        @if (reportError()) {
+          <div
+            role="alert"
+            class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm text-danger"
+          >
+            <span>{{ reportError() }}</span>
+            <ui-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              (click)="loadBreachReport()"
+            >
+              Retry
+            </ui-button>
+          </div>
+        }
+
+        @if (milestoneError()) {
+          <div
+            role="alert"
+            class="mb-4 rounded-lg border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm text-danger"
+          >
+            {{ milestoneError() }}
+          </div>
+        }
+
+        @if (breachReport(); as rep) {
+          <div class="space-y-5" role="status" aria-live="polite">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div class="rounded-lg border border-border bg-surface-alt p-3">
+                <p class="text-text-muted">Became Aware</p>
+                <p class="mt-1 font-semibold text-text-primary">
+                  {{ formatUtc(rep.breach.becameAwareAt) }}
+                </p>
+              </div>
+              <div class="rounded-lg border border-border bg-surface-alt p-3">
+                <p class="text-text-muted">Board Report Due</p>
+                <p class="mt-1 font-semibold text-accent">
+                  {{ formatUtc(rep.breach.board.reportDueAt) }}
+                </p>
+              </div>
+              <div class="rounded-lg border border-border bg-surface-alt p-3">
+                <p class="text-text-muted">First Intimated / Report Sent</p>
+                <p class="mt-1 font-semibold text-text-primary">
+                  {{
+                    rep.breach.board.firstIntimatedAt
+                      ? formatUtc(rep.breach.board.firstIntimatedAt)
+                      : 'Pending'
+                  }}
+                  ·
+                  {{
+                    rep.breach.board.reportSentAt
+                      ? formatUtc(rep.breach.board.reportSentAt)
+                      : 'Pending'
+                  }}
+                </p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-3">
+              <ui-button
+                variant="danger"
+                size="sm"
+                type="button"
+                [loading]="milestoneLoading()"
+                [disabled]="milestoneLoading()"
+                (click)="markBoardIntimated()"
+              >
+                Mark Board Intimated
+              </ui-button>
+              <ui-button
+                variant="danger"
+                size="sm"
+                type="button"
+                [loading]="milestoneLoading()"
+                [disabled]="milestoneLoading()"
+                (click)="markBoardReportSent()"
+              >
+                Mark Board Report Sent
+              </ui-button>
+            </div>
+
+            <!-- Board Extension -->
+            <div
+              class="rounded-xl border border-divider bg-surface-alt p-4 grid grid-cols-1 md:grid-cols-3 gap-3 items-end"
+            >
+              <div>
+                <label
+                  for="board-ext-due"
+                  class="block text-xs font-medium text-text-secondary mb-1"
+                >
+                  Extended Due At (Local — converted to UTC)
+                </label>
+                <input
+                  id="board-ext-due"
+                  type="datetime-local"
+                  step="1"
+                  [(ngModel)]="extensionDueAtLocal"
+                  class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+                />
+                @if (previewUtc(extensionDueAtLocal); as prev) {
+                  @if (prev.ok) {
+                    <p class="mt-1 text-xs text-text-muted">
+                      UTC payload:
+                      <strong class="text-accent">{{ prev.utc }}</strong>
+                    </p>
+                  } @else {
+                    <p role="alert" class="mt-1 text-xs text-danger">
+                      {{ prev.error }}
+                    </p>
+                  }
+                }
+              </div>
+
+              <div>
+                <label
+                  for="board-ext-ref"
+                  class="block text-xs font-medium text-text-secondary mb-1"
+                >
+                  Board Extension Reference
+                </label>
+                <input
+                  id="board-ext-ref"
+                  type="text"
+                  [(ngModel)]="extensionReference"
+                  placeholder="DPB-EXT-2026-01"
+                  class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+                />
+              </div>
+
+              <div>
+                <ui-button
+                  variant="danger"
+                  size="sm"
+                  type="button"
+                  [loading]="milestoneLoading()"
+                  [disabled]="milestoneLoading()"
+                  (click)="recordBoardExtension()"
+                >
+                  Record Extension
+                </ui-button>
+              </div>
+            </div>
+
+            <!-- Record Emailed -->
+            <div
+              class="rounded-xl border border-divider bg-surface-alt p-4 space-y-2"
+            >
+              <label
+                for="breach-emailed-input"
+                class="block text-xs font-medium text-text-secondary"
+              >
+                Record Affected Users Emailed (comma or newline separated)
+              </label>
+              <div class="flex flex-wrap gap-3 items-center">
+                <input
+                  id="breach-emailed-input"
+                  type="text"
+                  [(ngModel)]="emailedAddressesText"
+                  placeholder="user1@example.com, user2@example.com"
+                  class="flex-1 min-w-[220px] rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+                />
+                <ui-button
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  [loading]="milestoneLoading()"
+                  [disabled]="milestoneLoading()"
+                  (click)="recordBreachEmailed()"
+                >
+                  Record Emailed
+                </ui-button>
+              </div>
+            </div>
+
+            <!-- Intimations Table -->
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm border-collapse">
+                <thead>
+                  <tr
+                    class="border-b border-divider text-xs uppercase text-text-muted"
+                  >
+                    <th scope="col" class="py-2 pr-4">Affected User</th>
+                    <th scope="col" class="py-2 pr-4">Posted (UTC)</th>
+                    <th scope="col" class="py-2 pr-4">Read (UTC)</th>
+                    <th scope="col" class="py-2">Emailed (UTC)</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-divider">
+                  @for (line of rep.intimations; track line.email) {
+                    <tr>
+                      <td class="py-2.5 pr-4 font-medium">{{ line.email }}</td>
+                      <td class="py-2.5 pr-4 text-xs text-text-secondary">
+                        {{ formatUtc(line.postedAt) }}
+                      </td>
+                      <td class="py-2.5 pr-4 text-xs text-text-secondary">
+                        {{ formatUtc(line.readAt) }}
+                      </td>
+                      <td class="py-2.5 text-xs text-text-secondary">
+                        {{ formatUtc(line.emailedAt) }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        } @else if (!reportLoading()) {
+          <ui-empty-state
+            icon="Shield"
+            title="No breach report loaded"
+            message="Post a new breach notice above or enter an existing Notice ID to load its Board intimation report."
+            size="sm"
+          ></ui-empty-state>
+        }
+      </ui-card>
+    </div>
+  }
+</div>
