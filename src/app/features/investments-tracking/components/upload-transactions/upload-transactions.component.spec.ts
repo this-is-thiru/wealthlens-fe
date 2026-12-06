@@ -29,6 +29,9 @@ describe('UploadTransactionsComponent', () => {
   beforeEach(async () => {
     mockTransactionService = {
       downloadTemplate: vi.fn().mockName('TransactionService.downloadTemplate'),
+      getTemplateFields: vi
+        .fn()
+        .mockName('TransactionService.getTemplateFields'),
       getTemporaryTransactions: vi
         .fn()
         .mockName('TransactionService.getTemporaryTransactions'),
@@ -63,6 +66,9 @@ describe('UploadTransactionsComponent', () => {
     } as unknown as MockedObject<TransactionService>;
     mockTransactionService.downloadTemplate.mockReturnValue(
       of({ blob: new Blob(['']), filename: 'transactions-template.xlsx' }),
+    );
+    mockTransactionService.getTemplateFields.mockReturnValue(
+      of(['Stock Name', 'Stock Code', 'Asset Type']),
     );
     mockTransactionService.getTemporaryTransactions.mockReturnValue(of([]));
     mockTransactionService.getOpenHeldTradesCount.mockReturnValue(of(0));
@@ -404,6 +410,25 @@ describe('UploadTransactionsComponent', () => {
     expect(component.brokerFileError).toContain('.xlsx');
     component.dismissBrokerFileError();
     expect(component.brokerFileError).toBeNull();
+  });
+
+  it('loads official template columns on init and allows non-blocking retry on error', () => {
+    mockAuthService.getUserEmail.mockReturnValue('user@example.com');
+    component.ngOnInit();
+    expect(mockTransactionService.getTemplateFields).toHaveBeenCalledTimes(1);
+    expect(component.templateFields).toEqual([
+      'Stock Name',
+      'Stock Code',
+      'Asset Type',
+    ]);
+    expect(component.templateFieldsError).toBeNull();
+
+    mockTransactionService.getTemplateFields.mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 503 })),
+    );
+    component.loadTemplateFields();
+    expect(component.templateFieldsError).toContain('Could not load');
+    expect(component.templateFieldsLoading).toBe(false);
   });
 });
 

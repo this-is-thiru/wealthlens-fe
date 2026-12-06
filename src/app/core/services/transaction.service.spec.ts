@@ -513,4 +513,20 @@ describe('TransactionService (API v1 contracts)', () => {
       service.classifyUploadError({ category: 'too-large' }).message,
     ).toContain('20 MB');
   });
+
+  it('fetches official template columns from GET /api/v1/public/templates/fields', () => {
+    let fields: string[] = [];
+    service.getTemplateFields().subscribe((res) => (fields = res));
+
+    const req = http.expectOne(`${BASE}/api/v1/public/templates/fields`);
+    expect(req.request.method).toBe('GET');
+    req.flush(['Stock Name', 'Stock Code', 'Asset Type', 'Broker']);
+
+    expect(fields).toEqual([
+      'Stock Name',
+      'Stock Code',
+      'Asset Type',
+      'Broker',
+    ]);
+  });
 });
