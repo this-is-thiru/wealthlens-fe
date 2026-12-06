@@ -17,7 +17,7 @@ import {
   UserCharge,
 } from '../models/broker-charges.model';
 
-describe('BrokerChargesService (API v1)', () => {
+describe('BrokerChargesService (API v1 aligned)', () => {
   const BASE = 'http://api.test';
   let service: BrokerChargesService;
   let httpMock: HttpTestingController;
@@ -52,7 +52,7 @@ describe('BrokerChargesService (API v1)', () => {
     transactionDate: '2026-03-15',
   };
 
-  it('POSTs to /api/v1/me/charges/simulate and propagates real HTTP errors (A1: no mock fallback for real users)', () => {
+  it('POSTs to /api/v1/me/charges/simulate and propagates real HTTP errors', () => {
     const expected: ChargeBreakdownResponse = {
       scheduleCode: 'ZERODHA-EQUITY-DELIVERY-2025-04-01',
       resolution: 'RESOLVED',
@@ -81,7 +81,7 @@ describe('BrokerChargesService (API v1)', () => {
     expect(failedStatus).toBe(400);
   });
 
-  it('returns mock simulation data ONLY in demo mode without hitting the network (A1)', () => {
+  it('returns mock simulation data ONLY in demo mode without hitting the network', () => {
     isDemoSignal.set(true);
     let actual: ChargeBreakdownResponse | undefined;
     service.simulateCharges(buyDeliveryReq).subscribe((r) => (actual = r));
@@ -100,7 +100,7 @@ describe('BrokerChargesService (API v1)', () => {
       `${BASE}/api/v1/me/charges/user-charges?page=0&size=200&from=2026-01-01&to=2026-03-31&assetType=EQUITY`,
     );
     p0.flush({
-      content: [{ id: 'uc-1', transactionId: 't1', totalCharges: 10 }],
+      content: [{ transactionId: 't1', totalCharges: 10 }],
       page: { number: 0, size: 200, totalElements: 2, totalPages: 2 },
     });
 
@@ -108,77 +108,125 @@ describe('BrokerChargesService (API v1)', () => {
       `${BASE}/api/v1/me/charges/user-charges?page=1&size=200&from=2026-01-01&to=2026-03-31&assetType=EQUITY`,
     );
     p1.flush({
-      content: [{ id: 'uc-2', transactionId: 't2', totalCharges: 20 }],
+      content: [{ transactionId: 't2', totalCharges: 20 }],
       page: { number: 1, size: 200, totalElements: 2, totalPages: 2 },
     });
 
     expect(charges).toHaveLength(2);
   });
 
-  it('sanitizes ChargeAccountRequest to strip read-only fields before POST /api/v1/me/charges/accounts', () => {
+  it('GETs /api/v1/me/charges/charge-accounts and POSTs sanitized ChargeAccountRequest with accountHolderId', () => {
+    service.getUserDematAccounts('u@test.com').subscribe();
+    const getReq = httpMock.expectOne(
+      `${BASE}/api/v1/me/charges/charge-accounts`,
+    );
+    expect(getReq.request.method).toBe('GET');
+    getReq.flush([]);
+
     const dirtyAccount: ChargeAccount = {
-      id: 'read-only-id',
       email: 'u@test.com',
+      accountHolderId: 'holder-1',
+      accountHolder: 'Self',
       dematAccountId: '1208160012345678',
       brokerName: 'ZERODHA',
-      accountHolder: 'Self',
-      openedOn: '2025-01-01',
-      amcFrequency: 'ANNUALLY',
+      openedOn: '2024-01-10',
+      amcFrequency: 'QUARTERLY',
       planCode: 'STANDARD',
-      lastBilledThrough: '2025-12-31',
+      lastBilledThrough: '2026-03-31',
       billingEvents: [],
     };
-
     service.registerDematAccount('u@test.com', dirtyAccount).subscribe();
 
-    const req = httpMock.expectOne(`${BASE}/api/v1/me/charges/accounts`);
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({
+    const postReq = httpMock.expectOne(
+      `${BASE}/api/v1/me/charges/charge-accounts`,
+    );
+    expect(postReq.request.method).toBe('POST');
+    expect(postReq.request.body).toEqual({
+      accountHolderId: 'holder-1',
       dematAccountId: '1208160012345678',
       brokerName: 'ZERODHA',
-      accountHolder: 'Self',
-      openedOn: '2025-01-01',
-      amcFrequency: 'ANNUALLY',
+      openedOn: '2024-01-10',
+      amcFrequency: 'QUARTERLY',
       planCode: 'STANDARD',
     });
-    req.flush(dirtyAccount);
+    expect(postReq.request.body.accountHolder).toBeUndefined();
+    expect(postReq.request.body.email).toBeUndefined();
+    expect(postReq.request.body.lastBilledThrough).toBeUndefined();
+    expect(postReq.request.body.billingEvents).toBeUndefined();
+    postReq.flush(dirtyAccount);
   });
 
-  it('sanitizes ChargeScheduleRequest to strip id before POST /api/v1/admin/charges/schedules', () => {
+  it('calls @MeApi /api/v1/me/charges/charge-schedules* for schedule reads', () => {
+    service.getChargeSchedulesByBroker('ZERODHA').subscribe();
+    const listReq = httpMock.expectOne(
+      `${BASE}/api/v1/me/charges/charge-schedules?broker=ZERODHA`,
+    );
+    expect(listReq.request.method).toBe('GET');
+    listReq.flush([]);
+
+    service.getChargeScheduleByCode('ZRD-EQ-1').subscribe();
+    const byCodeReq = httpMock.expectOne(
+      `${BASE}/api/v1/me/charges/charge-schedules/ZRD-EQ-1`,
+    );
+    expect(byCodeReq.request.method).toBe('GET');
+    byCodeReq.flush({});
+
+    service.getUnverifiedSchedules().subscribe();
+    const unvReq = httpMock.expectOne(
+      `${BASE}/api/v1/me/charges/charge-schedules/unverified`,
+    );
+    expect(unvReq.request.method).toBe('GET');
+    unvReq.flush([]);
+  });
+
+  it('calls @AdminApi /api/v1/admin/charges/* endpoints for schedule writes, drift, AMC due, and admin reconciliation', () => {
     const schedule: ChargeSchedule = {
-      id: 'db-id',
-      scheduleCode: 'ZER-EQ',
+      scheduleCode: 'ZRD-2026',
       brokerName: 'ZERODHA',
       startDate: '2026-01-01',
       rules: [],
     };
-
     service.publishSchedule(schedule).subscribe();
+    const pubReq = httpMock.expectOne(
+      `${BASE}/api/v1/admin/charges/charge-schedules`,
+    );
+    expect(pubReq.request.method).toBe('POST');
+    pubReq.flush(schedule);
 
-    const req = httpMock.expectOne(`${BASE}/api/v1/admin/charges/schedules`);
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({
-      scheduleCode: 'ZER-EQ',
-      brokerName: 'ZERODHA',
-      startDate: '2026-01-01',
-      rules: [],
-    });
-    req.flush(schedule);
-  });
+    service.closeSchedule('ZRD-2026', '2026-06-30').subscribe();
+    const closeReq = httpMock.expectOne(
+      `${BASE}/api/v1/admin/charges/charge-schedules/ZRD-2026/close?endDate=2026-06-30`,
+    );
+    expect(closeReq.request.method).toBe('PATCH');
+    closeReq.flush(schedule);
 
-  it('uses /api/v1/admin/charges/... routes for AMC due/impose with ANNUALLY frequency', () => {
-    service.getAmcDue('ANNUALLY', '2026-03-31').subscribe();
+    service.getScheduleDrift().subscribe();
+    const driftReq = httpMock.expectOne(
+      `${BASE}/api/v1/admin/charges/charge-schedules/drift`,
+    );
+    expect(driftReq.request.method).toBe('GET');
+    driftReq.flush([]);
+
+    service.getAmcDue('QUARTERLY', '2026-03-31').subscribe();
     const dueReq = httpMock.expectOne(
-      `${BASE}/api/v1/admin/charges/accounts/due?frequency=ANNUALLY&billedThrough=2026-03-31`,
+      `${BASE}/api/v1/admin/charges/charge-accounts/due?frequency=QUARTERLY&billedThrough=2026-03-31`,
     );
     expect(dueReq.request.method).toBe('GET');
     dueReq.flush([]);
 
-    service.imposeAmc('ANNUALLY', '2026-03-31').subscribe();
-    const imposeReq = httpMock.expectOne(
-      `${BASE}/api/v1/admin/charges/amc/impose?frequency=ANNUALLY&billedThrough=2026-03-31`,
+    service.getAdminUserChargeReconciliation('user+1@test.com').subscribe();
+    const reconReq = httpMock.expectOne(
+      `${BASE}/api/v1/admin/charges/user-charges/user%2B1%40test.com/reconciliation`,
     );
-    expect(imposeReq.request.method).toBe('POST');
-    imposeReq.flush([]);
+    expect(reconReq.request.method).toBe('GET');
+    reconReq.flush({
+      rows: [],
+      totalComputed: 0,
+      totalEntered: 0,
+      totalDelta: 0,
+      comparableCount: 0,
+      unresolvedCount: 0,
+      transactionsWithoutComputation: 0,
+    });
   });
 });
