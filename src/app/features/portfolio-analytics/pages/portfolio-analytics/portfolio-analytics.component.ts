@@ -393,7 +393,7 @@ export class PortfolioAnalyticsComponent implements OnInit {
               )
               .filter((v) => v.length > 0),
           ),
-        ).sort();
+        ).sort((a, b) => a.localeCompare(b));
 
         this.portfolioSummary = res.summary;
         this.serverAssetAllocation = res.allocation ?? [];
@@ -664,7 +664,7 @@ export class PortfolioAnalyticsComponent implements OnInit {
     // Filter holdings tab
     this.availableAssetTypes = Array.from(
       new Set(this.holdings.map((h) => h.assetType).filter(Boolean)),
-    ).sort();
+    ).sort((a, b) => a.localeCompare(b));
     this.applyHoldingsFilters();
   }
 
