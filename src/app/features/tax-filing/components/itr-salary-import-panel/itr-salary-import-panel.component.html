@@ -1,0 +1,316 @@
+<ui-card>
+  <div class="space-y-5">
+    <div
+      class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-divider"
+    >
+      <div>
+        <h2
+          class="text-base font-semibold text-text-primary flex items-center gap-2"
+        >
+          <lucide-icon
+            name="FileSpreadsheet"
+            class="w-4 h-4 text-accent"
+            aria-hidden="true"
+          ></lucide-icon>
+          Salary Workbook Import
+        </h2>
+        @if (draft) {
+          <p class="text-xs text-text-muted mt-0.5">
+            Target draft:
+            <strong>{{ draft.label }}</strong>
+            ({{ etag || '"rev-' + draft.revision + '"' }})
+          </p>
+        }
+      </div>
+      @if (draft) {
+        <ui-badge tone="neutral">{{ draft.status }}</ui-badge>
+      }
+    </div>
+
+    @if (!draft) {
+      <ui-empty-state
+        icon="FileSpreadsheet"
+        title="No active draft selected"
+        description="Select or create a filing draft in Drafts & Compute before importing a salary workbook."
+      />
+    } @else {
+      @if (!canApply) {
+        <div
+          class="p-3 rounded-lg border border-border bg-surface-alt text-xs text-text-secondary flex items-center gap-2"
+        >
+          <lucide-icon
+            name="Lock"
+            class="w-4 h-4 text-text-muted shrink-0"
+            aria-hidden="true"
+          ></lucide-icon>
+          <span>
+            This draft is
+            <strong>{{ draft.status }}</strong>
+            and read-only. Reopen or select an editable draft to apply salary
+            imports.
+          </span>
+        </div>
+      }
+
+      @if (isDemo()) {
+        <p class="text-xs text-text-muted">
+          Salary workbook uploads and imports are disabled in Demo mode.
+        </p>
+      }
+
+      <!-- Step 1: Select File & Preview -->
+      <div class="flex flex-col sm:flex-row sm:items-end gap-3 flex-wrap">
+        <div class="flex-1 min-w-[220px]">
+          <label
+            for="salary-import-file"
+            class="block text-xs font-medium text-text-secondary mb-1.5"
+          >
+            Salary Workbook (.xlsx, .xls, .csv — max 10 MB)
+          </label>
+          <input
+            id="salary-import-file"
+            type="file"
+            accept=".xlsx,.xls,.csv"
+            [disabled]="isDemo()"
+            class="block w-full text-xs text-text-secondary file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-border file:bg-surface-alt file:text-text-primary"
+            (change)="onFileSelected($event)"
+          />
+        </div>
+        <ui-button
+          variant="primary"
+          size="sm"
+          type="button"
+          [disabled]="!selectedFile() || previewing() || isDemo()"
+          (clicked)="runPreview()"
+        >
+          <lucide-icon
+            name="Upload"
+            class="w-3.5 h-3.5 mr-1.5"
+            aria-hidden="true"
+          ></lucide-icon>
+          {{ previewing() ? 'Previewing…' : 'Preview Import' }}
+        </ui-button>
+      </div>
+
+      @if (fileError(); as ferr) {
+        <p role="alert" class="text-xs text-danger">{{ ferr }}</p>
+      }
+      @if (previewError(); as perr) {
+        <div
+          role="alert"
+          class="p-3 rounded-lg border border-danger/40 bg-danger/10 text-xs text-danger"
+        >
+          {{ perr }}
+        </div>
+      }
+
+      <!-- Non-Destructive 409 Conflict Banner -->
+      @if (conflictState(); as conflict) {
+        <div
+          role="alert"
+          class="p-4 rounded-xl border border-warning/40 bg-warning/10 space-y-3"
+        >
+          <div class="flex items-start gap-2.5 text-warning text-xs">
+            <lucide-icon
+              name="AlertTriangle"
+              class="w-4 h-4 mt-0.5 shrink-0"
+              aria-hidden="true"
+            ></lucide-icon>
+            <div class="space-y-1">
+              <p class="font-semibold">
+                Revision conflict (409) — your preview &amp; mappings were
+                preserved
+              </p>
+              <p class="text-text-primary">{{ conflict.message }}</p>
+              @if (conflict.conflictingPaths.length > 0) {
+                <p class="text-text-secondary">
+                  Conflicting paths:
+                  <code>{{ conflict.conflictingPaths.join(', ') }}</code>
+                </p>
+              }
+            </div>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <ui-button
+              variant="primary"
+              size="sm"
+              type="button"
+              (clicked)="reloadLatestFromConflict()"
+            >
+              Reload Latest (rev-{{ conflict.current.revision }})
+            </ui-button>
+            <ui-button
+              variant="ghost"
+              size="sm"
+              type="button"
+              (clicked)="dismissConflict()"
+            >
+              Dismiss &amp; Keep Mappings
+            </ui-button>
+          </div>
+        </div>
+      }
+
+      <!-- Step 2 & 3: Preview Results + Decisions + Apply -->
+      @if (preview(); as prev) {
+        <div class="space-y-5 pt-2 border-t border-divider">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h3 class="text-sm font-semibold text-text-primary">
+              Matched Lines ({{ prev.matched.length }})
+            </h3>
+            <ui-badge tone="success">
+              Matched Total: ₹{{
+                toNumber(prev.matchedTotal) | number: '1.0-0'
+              }}
+            </ui-badge>
+          </div>
+
+          @if (prev.matched.length > 0) {
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="border-b border-divider text-text-muted">
+                    <th scope="col" class="py-2 pr-3 font-medium">Row</th>
+                    <th scope="col" class="py-2 pr-3 font-medium">Label</th>
+                    <th scope="col" class="py-2 pr-3 font-medium">Component</th>
+                    <th scope="col" class="py-2 pr-3 font-medium">
+                      Annual Amount
+                    </th>
+                    <th scope="col" class="py-2 font-medium">Basis</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (m of prev.matched; track m.row) {
+                    <tr class="border-b border-divider/60">
+                      <td class="py-1.5 pr-3 text-text-muted">#{{ m.row }}</td>
+                      <td class="py-1.5 pr-3 text-text-primary">
+                        {{ m.label }}
+                      </td>
+                      <td class="py-1.5 pr-3 text-text-secondary">
+                        {{ m.displayName }} (
+                        <code>{{ m.code }}</code>
+                        )
+                      </td>
+                      <td class="py-1.5 pr-3 font-medium text-text-primary">
+                        ₹{{ toNumber(m.annualAmount) | number: '1.0-0' }}
+                      </td>
+                      <td class="py-1.5 text-text-muted">
+                        {{ m.fromMonthly ? 'Monthly × 12' : 'Annual' }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+
+          @if (prev.returned.length > 0) {
+            <div class="space-y-2">
+              <h3 class="text-sm font-semibold text-warning">
+                Returned Rows Requiring Decision ({{ prev.returned.length }})
+              </h3>
+              @for (r of prev.returned; track r.row) {
+                <div
+                  class="p-3 rounded-lg border border-warning/30 bg-surface-alt flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                >
+                  <div class="space-y-0.5">
+                    <p class="font-medium text-text-primary">
+                      Row #{{ r.row }} — {{ r.label }}
+                      @if (
+                        r.annualAmount !== null && r.annualAmount !== undefined
+                      ) {
+                        (₹{{ toNumber(r.annualAmount) | number: '1.0-0' }})
+                      }
+                    </p>
+                    <p class="text-text-muted">{{ r.why }}</p>
+                  </div>
+                  <div class="min-w-[220px]">
+                    <label
+                      [for]="'salary-row-decision-' + r.row"
+                      class="sr-only"
+                    >
+                      Decision for row {{ r.row }}
+                    </label>
+                    <select
+                      [id]="'salary-row-decision-' + r.row"
+                      class="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-text-primary"
+                      [ngModel]="rowDecisions()[r.row] || ''"
+                      (ngModelChange)="setRowDecision(r.row, $event)"
+                    >
+                      <option value="">-- Choose action --</option>
+                      <option value="__LEAVE_OUT__">
+                        Leave Out (do not import)
+                      </option>
+                      @for (comp of prev.components; track comp.code) {
+                        <option [value]="comp.code">
+                          Map to
+                          {{ comp.displayName || comp.name || comp.code }} ({{
+                            comp.code
+                          }})
+                        </option>
+                      }
+                    </select>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+
+          <div class="space-y-1.5">
+            <label
+              for="salary-import-employment-json"
+              class="block text-xs font-medium text-text-secondary"
+            >
+              Employment Metadata (JSON object required by
+              <code>SalaryImportDecisions.employment</code>
+              )
+            </label>
+            <textarea
+              id="salary-import-employment-json"
+              rows="4"
+              spellcheck="false"
+              class="w-full rounded-lg border border-border bg-background p-2.5 font-mono text-xs text-text-primary"
+              [ngModel]="employmentJson()"
+              (ngModelChange)="employmentJson.set($event)"
+            ></textarea>
+          </div>
+
+          @if (applyError(); as aerr) {
+            <p role="alert" class="text-xs text-danger">{{ aerr }}</p>
+          }
+
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <ui-button
+              variant="ghost"
+              size="sm"
+              type="button"
+              (clicked)="resetPreview()"
+            >
+              Reset Preview
+            </ui-button>
+            <ui-button
+              variant="primary"
+              size="sm"
+              type="button"
+              [disabled]="!canApply || applying() || isDemo()"
+              (clicked)="applyImport()"
+            >
+              <lucide-icon
+                name="Check"
+                class="w-4 h-4 mr-1.5"
+                aria-hidden="true"
+              ></lucide-icon>
+              {{
+                applying()
+                  ? 'Applying…'
+                  : 'Apply to Draft (If-Match: ' +
+                    (etag || '"rev-' + draft.revision + '"') +
+                    ')'
+              }}
+            </ui-button>
+          </div>
+        </div>
+      }
+    }
+  </div>
+</ui-card>
