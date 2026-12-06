@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { BaseurlService } from './baseurl.service';
 import { AuthService } from './auth.service';
 
@@ -10,10 +10,21 @@ export interface AccountHolderResponse {
   own: boolean;
 }
 
+export interface AccountHolderRequest {
+  name: string;
+}
+
+export interface AccountHolderMergeRequest {
+  intoId: string;
+}
+
 const DEMO_ACCOUNT_HOLDERS: AccountHolderResponse[] = [
   { id: 'demo-holder-primary', name: 'Thiru (Primary)', own: true },
   { id: 'demo-holder-spouse', name: 'Priya (Spouse)', own: false },
 ];
+
+const DEMO_MUTATION_ERROR =
+  'Changes cannot be saved in Demo mode. Sign in with your account to perform this action.';
 
 @Injectable({
   providedIn: 'root',
@@ -32,5 +43,41 @@ export class AccountHolderService {
       return of(DEMO_ACCOUNT_HOLDERS.map((h) => ({ ...h })));
     }
     return this.http.get<AccountHolderResponse[]>(this.baseUrl);
+  }
+
+  registerAccountHolder(name: string): Observable<AccountHolderResponse> {
+    if (this.authService.isDemo()) {
+      return throwError(() => new Error(DEMO_MUTATION_ERROR));
+    }
+    const payload: AccountHolderRequest = { name: name.trim() };
+    return this.http.post<AccountHolderResponse>(this.baseUrl, payload);
+  }
+
+  renameAccountHolder(
+    id: string,
+    name: string,
+  ): Observable<AccountHolderResponse> {
+    if (this.authService.isDemo()) {
+      return throwError(() => new Error(DEMO_MUTATION_ERROR));
+    }
+    const payload: AccountHolderRequest = { name: name.trim() };
+    return this.http.put<AccountHolderResponse>(
+      `${this.baseUrl}/${encodeURIComponent(id)}`,
+      payload,
+    );
+  }
+
+  mergeAccountHolder(
+    id: string,
+    intoId: string,
+  ): Observable<AccountHolderResponse> {
+    if (this.authService.isDemo()) {
+      return throwError(() => new Error(DEMO_MUTATION_ERROR));
+    }
+    const payload: AccountHolderMergeRequest = { intoId };
+    return this.http.post<AccountHolderResponse>(
+      `${this.baseUrl}/${encodeURIComponent(id)}/merge`,
+      payload,
+    );
   }
 }
