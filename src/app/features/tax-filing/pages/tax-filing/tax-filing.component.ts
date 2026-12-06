@@ -43,8 +43,9 @@ import {
 import { TaxFilingService } from '../../services/tax-filing.service';
 import { TaxProfilesPanelComponent } from '../../components/tax-profiles-panel/tax-profiles-panel.component';
 import { HeldAssetsPanelComponent } from '../../components/held-assets-panel/held-assets-panel.component';
+import { ItrWorkspacePanelComponent } from '../../components/itr-workspace-panel/itr-workspace-panel.component';
 
-type TaxTab = 'summary' | 'profiles' | 'held-assets';
+type TaxTab = 'summary' | 'profiles' | 'held-assets' | 'workspace';
 
 interface FilterChip {
   kind: 'fy' | 'asset';
@@ -173,6 +174,7 @@ const DEMO_PORTFOLIO_TRANSACTIONS: TransactionsResponse[] = [
     TabsComponent,
     TaxProfilesPanelComponent,
     HeldAssetsPanelComponent,
+    ItrWorkspacePanelComponent,
   ],
   templateUrl: './tax-filing.component.html',
   styleUrls: ['./tax-filing.component.css'],
@@ -191,7 +193,7 @@ export class TaxFilingComponent implements OnInit {
   readonly isDemo = this.authService.isDemo;
   readonly userEmailSignal = this.authService.userEmail;
 
-  // 3-tab shell (Q3)
+  // 4-tab shell (includes ITR Workspace tab)
   activeTab: TaxTab = 'summary';
   readonly tabItems = [
     {
@@ -201,6 +203,7 @@ export class TaxFilingComponent implements OnInit {
     },
     { label: 'Taxpayer Profiles', value: 'profiles', icon: 'Users' },
     { label: 'Held Assets by Term', value: 'held-assets', icon: 'Layers' },
+    { label: 'ITR Workspace', value: 'workspace', icon: 'Calculator' },
   ];
 
   // Backend Taxpayer Profiles & Server-Computed Capital Gains
@@ -305,7 +308,12 @@ export class TaxFilingComponent implements OnInit {
   }
 
   setActiveTab(tab: string): void {
-    if (tab === 'summary' || tab === 'profiles' || tab === 'held-assets') {
+    if (
+      tab === 'summary' ||
+      tab === 'profiles' ||
+      tab === 'held-assets' ||
+      tab === 'workspace'
+    ) {
       this.activeTab = tab;
     }
   }

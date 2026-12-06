@@ -1304,6 +1304,20 @@
         />
       </div>
     }
+
+    <!-- ============================================================== -->
+    <!-- TAB 4: ITR WORKSPACE                                           -->
+    <!-- ============================================================== -->
+    @if (activeTab === 'workspace') {
+      <div class="animate-fade-in">
+        <app-itr-workspace-panel
+          [profiles]="profiles()"
+          [loadingProfiles]="profilesLoading()"
+          (navigateToProfiles)="setActiveTab('profiles')"
+          (profileErased)="loadProfiles()"
+        />
+      </div>
+    }
   </main>
 
   <app-footer></app-footer>

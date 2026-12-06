@@ -209,4 +209,17 @@ describe('TaxFilingComponent (aligned)', () => {
     expect(component.portfolioTransactions.length).toBeGreaterThan(0);
     expect(component.livePricesRequiredForTlh).toBe(false);
   });
+
+  it('includes the 4th ITR Workspace tab and switches activeTab to workspace', () => {
+    createComponent();
+
+    expect(component.tabItems.map((t) => t.value)).toEqual([
+      'summary',
+      'profiles',
+      'held-assets',
+      'workspace',
+    ]);
+    component.setActiveTab('workspace');
+    expect(component.activeTab).toBe('workspace');
+  });
 });
