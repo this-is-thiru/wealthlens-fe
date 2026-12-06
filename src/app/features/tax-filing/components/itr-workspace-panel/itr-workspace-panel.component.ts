@@ -45,12 +45,14 @@ import { ItrProfileErasurePanelComponent } from '../itr-profile-erasure-panel/it
 import { ItrProfileReferencesPanelComponent } from '../itr-profile-references-panel/itr-profile-references-panel.component';
 import { ItrSalaryImportPanelComponent } from '../itr-salary-import-panel/itr-salary-import-panel.component';
 import { ItrDocumentsPanelComponent } from '../itr-documents-panel/itr-documents-panel.component';
+import { ItrDiagnosticsPanelComponent } from '../itr-diagnostics-panel/itr-diagnostics-panel.component';
 
 export type WorkspaceSectionTab =
   | 'drafts'
   | 'references'
   | 'salary-import'
-  | 'documents';
+  | 'documents'
+  | 'diagnostics';
 
 @Component({
   selector: 'app-itr-workspace-panel',
@@ -69,6 +71,7 @@ export type WorkspaceSectionTab =
     ItrProfileReferencesPanelComponent,
     ItrSalaryImportPanelComponent,
     ItrDocumentsPanelComponent,
+    ItrDiagnosticsPanelComponent,
   ],
   templateUrl: './itr-workspace-panel.component.html',
 })
@@ -98,6 +101,7 @@ export class ItrWorkspacePanelComponent implements OnChanges {
     { id: 'references', label: 'Profile References', icon: 'Users' },
     { id: 'salary-import', label: 'Salary Import', icon: 'FileSpreadsheet' },
     { id: 'documents', label: 'Documents', icon: 'FileText' },
+    { id: 'diagnostics', label: 'Diagnostics & Planning', icon: 'Sliders' },
   ];
 
   readonly availableTaxYears = [

@@ -145,6 +145,15 @@
       />
     }
 
+    @if (activeSection() === 'diagnostics') {
+      <app-itr-diagnostics-panel
+        [profileId]="selectedProfileId()"
+        [taxYear]="selectedTaxYear()"
+        [draft]="selectedDraft()"
+        (firstFigureCreated)="loadWorkspaceAndDrafts()"
+      />
+    }
+
     @if (activeSection() === 'drafts') {
       @if (workspaceError(); as err) {
         <div
