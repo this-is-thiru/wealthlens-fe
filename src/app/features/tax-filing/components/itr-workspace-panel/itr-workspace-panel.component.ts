@@ -28,6 +28,7 @@ import {
   DraftConflict,
   DraftStatus,
   DraftView,
+  DraftWithEtag,
   getAllowedStatusTransitions,
   isDraftEditable,
   parseDraftConflict,
@@ -41,6 +42,15 @@ import {
 } from '../../services/itr-workspace.service';
 import { ItrComputationPanelComponent } from '../itr-computation-panel/itr-computation-panel.component';
 import { ItrProfileErasurePanelComponent } from '../itr-profile-erasure-panel/itr-profile-erasure-panel.component';
+import { ItrProfileReferencesPanelComponent } from '../itr-profile-references-panel/itr-profile-references-panel.component';
+import { ItrSalaryImportPanelComponent } from '../itr-salary-import-panel/itr-salary-import-panel.component';
+import { ItrDocumentsPanelComponent } from '../itr-documents-panel/itr-documents-panel.component';
+
+export type WorkspaceSectionTab =
+  | 'drafts'
+  | 'references'
+  | 'salary-import'
+  | 'documents';
 
 @Component({
   selector: 'app-itr-workspace-panel',
@@ -56,6 +66,9 @@ import { ItrProfileErasurePanelComponent } from '../itr-profile-erasure-panel/it
     SampleDataNoticeComponent,
     ItrComputationPanelComponent,
     ItrProfileErasurePanelComponent,
+    ItrProfileReferencesPanelComponent,
+    ItrSalaryImportPanelComponent,
+    ItrDocumentsPanelComponent,
   ],
   templateUrl: './itr-workspace-panel.component.html',
 })
@@ -74,6 +87,18 @@ export class ItrWorkspacePanelComponent implements OnChanges {
   private computationPanel?: ItrComputationPanelComponent;
 
   readonly isDemo = this.authService.isDemo;
+
+  readonly activeSection = signal<WorkspaceSectionTab>('drafts');
+  readonly sectionTabs: {
+    id: WorkspaceSectionTab;
+    label: string;
+    icon: string;
+  }[] = [
+    { id: 'drafts', label: 'Drafts & Compute', icon: 'Layers' },
+    { id: 'references', label: 'Profile References', icon: 'Users' },
+    { id: 'salary-import', label: 'Salary Import', icon: 'FileSpreadsheet' },
+    { id: 'documents', label: 'Documents', icon: 'FileText' },
+  ];
 
   readonly availableTaxYears = [
     { value: 2026, label: 'FY 2026–27 (2026)' },
@@ -564,12 +589,23 @@ export class ItrWorkspacePanelComponent implements OnChanges {
   }
 
   jumpToComputationHistory(): void {
+    this.activeSection.set('drafts');
     this.computationPanel?.openHistoryView();
     if (typeof document !== 'undefined') {
       document
         .getElementById('itr-computation-history')
         ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
+  }
+
+  setActiveSection(section: WorkspaceSectionTab): void {
+    this.activeSection.set(section);
+  }
+
+  onExternalDraftApplied(updated: DraftWithEtag): void {
+    this.applyLoadedDraft(updated.draft, updated.etag);
+    this.upsertDraftInList(updated.draft);
+    this.loadRevisions(updated.draft.id, 0);
   }
 
   getStatusTone(

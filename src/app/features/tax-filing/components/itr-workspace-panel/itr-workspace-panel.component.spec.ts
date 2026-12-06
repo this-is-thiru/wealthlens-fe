@@ -181,4 +181,22 @@ describe('ItrWorkspacePanelComponent', () => {
       'info',
     );
   });
+
+  it('exposes the four section sub-tabs and syncs external draft updates', () => {
+    expect(component.sectionTabs.map((s) => s.id)).toEqual([
+      'drafts',
+      'references',
+      'salary-import',
+      'documents',
+    ]);
+    component.setActiveSection('salary-import');
+    expect(component.activeSection()).toBe('salary-import');
+
+    component.onExternalDraftApplied({
+      draft: { ...draftRev3, revision: 5 },
+      etag: '"rev-5"',
+    });
+    expect(component.selectedDraft()?.revision).toBe(5);
+    expect(component.selectedDraftEtag()).toBe('"rev-5"');
+  });
 });

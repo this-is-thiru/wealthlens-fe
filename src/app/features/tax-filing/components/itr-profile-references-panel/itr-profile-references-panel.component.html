@@ -1,0 +1,697 @@
+<ui-card>
+  <div class="space-y-5">
+    <div
+      class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-divider"
+    >
+      <div
+        class="flex items-center gap-1.5 flex-wrap"
+        role="tablist"
+        aria-label="Profile reference entities"
+      >
+        @for (t of entityTabs; track t.id) {
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="activeTab() === t.id"
+            class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border inline-flex items-center gap-1.5"
+            [class.bg-accent]="activeTab() === t.id"
+            [class.text-white]="activeTab() === t.id"
+            [class.border-accent]="activeTab() === t.id"
+            [class.bg-surface-alt]="activeTab() !== t.id"
+            [class.text-text-secondary]="activeTab() !== t.id"
+            [class.border-divider]="activeTab() !== t.id"
+            (click)="selectTab(t.id)"
+          >
+            <lucide-icon
+              [name]="t.icon"
+              class="w-3.5 h-3.5"
+              aria-hidden="true"
+            ></lucide-icon>
+            {{ t.label }}
+          </button>
+        }
+      </div>
+
+      <ui-button
+        variant="primary"
+        size="sm"
+        type="button"
+        [disabled]="isDemo() || !profileId"
+        (clicked)="openCreateForm()"
+      >
+        <lucide-icon
+          name="Plus"
+          class="w-3.5 h-3.5 mr-1"
+          aria-hidden="true"
+        ></lucide-icon>
+        Add New
+      </ui-button>
+    </div>
+
+    @if (loadError(); as err) {
+      <div
+        role="alert"
+        class="p-3 rounded-lg border border-danger/40 bg-danger/10 text-xs text-danger flex items-center justify-between gap-2"
+      >
+        <span>{{ err }}</span>
+        <ui-button
+          variant="secondary"
+          size="sm"
+          type="button"
+          (clicked)="loadActiveEntity()"
+        >
+          Retry
+        </ui-button>
+      </div>
+    }
+
+    <!-- Inline Create / Edit Form -->
+    @if (showForm()) {
+      <div class="p-4 rounded-xl border border-border bg-surface-alt space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-semibold text-text-primary">
+            {{ editingId() ? 'Edit Record' : 'Add New Record' }}
+          </h3>
+          <ui-button
+            variant="ghost"
+            size="sm"
+            type="button"
+            (clicked)="closeForm()"
+          >
+            Cancel
+          </ui-button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div>
+            <label
+              for="ref-name"
+              class="block text-xs font-medium text-text-secondary mb-1"
+            >
+              {{ activeTab() === 'bank-accounts' ? 'Bank Name *' : 'Name *' }}
+            </label>
+            <input
+              id="ref-name"
+              type="text"
+              class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+              [(ngModel)]="formName"
+            />
+          </div>
+
+          @if (activeTab() === 'family') {
+            <div>
+              <label
+                for="ref-relationship"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Relationship *
+              </label>
+              <select
+                id="ref-relationship"
+                class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                [(ngModel)]="formRelationship"
+              >
+                @for (r of relationships; track r) {
+                  <option [value]="r">{{ r }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label
+                for="ref-dob"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Date of Birth *
+              </label>
+              <input
+                id="ref-dob"
+                type="date"
+                class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                [(ngModel)]="formDob"
+              />
+            </div>
+            <div>
+              <label
+                for="ref-disability"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Disability (Optional)
+              </label>
+              <select
+                id="ref-disability"
+                class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                [(ngModel)]="formDisability"
+              >
+                <option value="">None</option>
+                @for (d of disabilities; track d) {
+                  <option [value]="d">{{ d }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label
+                for="ref-dod"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Date of Death (Optional)
+              </label>
+              <input
+                id="ref-dod"
+                type="date"
+                class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                [(ngModel)]="formDateOfDeath"
+              />
+            </div>
+          }
+
+          @if (activeTab() === 'employers') {
+            <div>
+              <label
+                for="ref-tan"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                TAN *
+              </label>
+              <input
+                id="ref-tan"
+                type="text"
+                placeholder="e.g. BLRA12345B"
+                class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                [(ngModel)]="formTan"
+              />
+            </div>
+            <div>
+              <label
+                for="ref-emp-type"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Employer Type *
+              </label>
+              <select
+                id="ref-emp-type"
+                class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                [(ngModel)]="formEmployerType"
+              >
+                @for (t of employerTypes; track t) {
+                  <option [value]="t">{{ t }}</option>
+                }
+              </select>
+            </div>
+          }
+
+          @if (activeTab() === 'landlords') {
+            <div>
+              <label
+                for="ref-ll-rel"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Relationship (Optional)
+              </label>
+              <select
+                id="ref-ll-rel"
+                class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                [(ngModel)]="formOptionalRelationship"
+              >
+                <option value="">None</option>
+                @for (r of relationships; track r) {
+                  <option [value]="r">{{ r }}</option>
+                }
+              </select>
+            </div>
+          }
+
+          @if (activeTab() === 'lenders') {
+            <div>
+              <label
+                for="ref-lender-kind"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Lender Kind *
+              </label>
+              <select
+                id="ref-lender-kind"
+                class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                [(ngModel)]="formLenderKind"
+              >
+                @for (k of lenderKinds; track k) {
+                  <option [value]="k">{{ k }}</option>
+                }
+              </select>
+            </div>
+          }
+
+          @if (activeTab() === 'bank-accounts') {
+            <div>
+              <label
+                for="ref-acct-kind"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Account Kind *
+              </label>
+              <select
+                id="ref-acct-kind"
+                class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                [(ngModel)]="formAccountKind"
+              >
+                @for (k of accountKinds; track k) {
+                  <option [value]="k">{{ k }}</option>
+                }
+              </select>
+            </div>
+            <div>
+              <label
+                for="ref-ifsc"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                IFSC (Optional)
+              </label>
+              <input
+                id="ref-ifsc"
+                type="text"
+                placeholder="HDFC0000123"
+                class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                [(ngModel)]="formIfsc"
+              />
+            </div>
+            <div>
+              <label
+                for="ref-masked-num"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Masked Account Number (e.g. XXXX1234)
+              </label>
+              <input
+                id="ref-masked-num"
+                type="text"
+                placeholder="XXXX1234"
+                class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                [(ngModel)]="formMaskedNumber"
+              />
+            </div>
+          }
+
+          @if (activeTab() !== 'bank-accounts') {
+            <div>
+              <label
+                for="ref-pan"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                PAN (Optional, masked on save)
+              </label>
+              <input
+                id="ref-pan"
+                type="text"
+                maxlength="10"
+                placeholder="ABCDE1234F"
+                class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                [(ngModel)]="formPan"
+              />
+            </div>
+          }
+
+          @if (
+            activeTab() === 'employers' ||
+            activeTab() === 'landlords' ||
+            activeTab() === 'lenders'
+          ) {
+            <div class="sm:col-span-2">
+              <label
+                for="ref-address"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Address (Optional)
+              </label>
+              <input
+                id="ref-address"
+                type="text"
+                class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                [(ngModel)]="formAddress"
+              />
+            </div>
+          }
+        </div>
+
+        @if (activeTab() === 'family') {
+          <div
+            class="flex items-center gap-4 flex-wrap text-xs text-text-secondary"
+          >
+            <label for="ref-dependant" class="inline-flex items-center gap-1.5">
+              <input
+                id="ref-dependant"
+                type="checkbox"
+                [(ngModel)]="formDependant"
+              />
+              Dependant
+            </label>
+            <label for="ref-resident" class="inline-flex items-center gap-1.5">
+              <input
+                id="ref-resident"
+                type="checkbox"
+                [(ngModel)]="formResidentInIndia"
+              />
+              Resident in India
+            </label>
+            <label
+              for="ref-multibirth"
+              class="inline-flex items-center gap-1.5"
+            >
+              <input
+                id="ref-multibirth"
+                type="checkbox"
+                [(ngModel)]="formMultipleBirth"
+              />
+              Multiple Birth After First Child
+            </label>
+          </div>
+        }
+
+        @if (activeTab() === 'bank-accounts') {
+          <label
+            for="ref-refund-nom"
+            class="inline-flex items-center gap-1.5 text-xs text-text-secondary"
+          >
+            <input
+              id="ref-refund-nom"
+              type="checkbox"
+              [(ngModel)]="formNominatedForRefund"
+            />
+            Nominated for Income Tax Refund
+          </label>
+        }
+
+        @if (formError(); as ferr) {
+          <p role="alert" class="text-xs text-danger">{{ ferr }}</p>
+        }
+
+        <div class="flex items-center justify-end gap-2">
+          <ui-button
+            variant="ghost"
+            size="sm"
+            type="button"
+            (clicked)="closeForm()"
+          >
+            Cancel
+          </ui-button>
+          <ui-button
+            variant="primary"
+            size="sm"
+            type="button"
+            [disabled]="saving() || isDemo()"
+            (clicked)="saveEntity()"
+          >
+            {{ saving() ? 'Saving…' : editingId() ? 'Update' : 'Save' }}
+          </ui-button>
+        </div>
+      </div>
+    }
+
+    <!-- Tables per Entity -->
+    @if (loading()) {
+      <p class="text-xs text-text-muted py-4" aria-busy="true">
+        Loading reference records…
+      </p>
+    } @else if (activeTab() === 'family') {
+      @if (familyMembers().length === 0) {
+        <ui-empty-state
+          icon="Users"
+          title="No family members added"
+          description="Add family members for 80D, 80DD, and LTC deductions."
+        />
+      } @else {
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-divider text-text-muted">
+                <th scope="col" class="py-2 pr-4 font-medium">Name</th>
+                <th scope="col" class="py-2 pr-4 font-medium">Relationship</th>
+                <th scope="col" class="py-2 pr-4 font-medium">DOB</th>
+                <th scope="col" class="py-2 pr-4 font-medium">Masked PAN</th>
+                <th scope="col" class="py-2 font-medium">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of familyMembers(); track m.id) {
+                <tr class="border-b border-divider/60">
+                  <td class="py-2 pr-4 font-medium text-text-primary">
+                    {{ m.name }}
+                  </td>
+                  <td class="py-2 pr-4">
+                    <ui-badge tone="neutral">{{ m.relationship }}</ui-badge>
+                  </td>
+                  <td class="py-2 pr-4 text-text-secondary">
+                    {{ m.dateOfBirth }}
+                  </td>
+                  <td class="py-2 pr-4 font-mono text-text-secondary">
+                    {{ m.maskedPan || '—' }}
+                  </td>
+                  <td class="py-2">
+                    <ui-button
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      [disabled]="isDemo()"
+                      (clicked)="editFamilyMember(m)"
+                    >
+                      <lucide-icon
+                        name="Edit"
+                        class="w-3.5 h-3.5 mr-1"
+                        aria-hidden="true"
+                      ></lucide-icon>
+                      Edit
+                    </ui-button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    } @else if (activeTab() === 'employers') {
+      @if (employers().length === 0) {
+        <ui-empty-state
+          icon="Briefcase"
+          title="No employers added"
+          description="Add employer details (TAN and employer category) for salary filings."
+        />
+      } @else {
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-divider text-text-muted">
+                <th scope="col" class="py-2 pr-4 font-medium">Employer</th>
+                <th scope="col" class="py-2 pr-4 font-medium">Type</th>
+                <th scope="col" class="py-2 pr-4 font-medium">Masked TAN</th>
+                <th scope="col" class="py-2 pr-4 font-medium">Masked PAN</th>
+                <th scope="col" class="py-2 font-medium">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (e of employers(); track e.id) {
+                <tr class="border-b border-divider/60">
+                  <td class="py-2 pr-4 font-medium text-text-primary">
+                    {{ e.name }}
+                  </td>
+                  <td class="py-2 pr-4">
+                    <ui-badge tone="neutral">{{ e.type }}</ui-badge>
+                  </td>
+                  <td class="py-2 pr-4 font-mono text-text-secondary">
+                    {{ e.maskedTan }}
+                  </td>
+                  <td class="py-2 pr-4 font-mono text-text-secondary">
+                    {{ e.maskedPan || '—' }}
+                  </td>
+                  <td class="py-2">
+                    <ui-button
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      [disabled]="isDemo()"
+                      (clicked)="editEmployer(e)"
+                    >
+                      <lucide-icon
+                        name="Edit"
+                        class="w-3.5 h-3.5 mr-1"
+                        aria-hidden="true"
+                      ></lucide-icon>
+                      Edit
+                    </ui-button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    } @else if (activeTab() === 'landlords') {
+      @if (landlords().length === 0) {
+        <ui-empty-state
+          icon="Home"
+          title="No landlords added"
+          description="Add landlord details for HRA rent reporting."
+        />
+      } @else {
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-divider text-text-muted">
+                <th scope="col" class="py-2 pr-4 font-medium">Landlord</th>
+                <th scope="col" class="py-2 pr-4 font-medium">Masked PAN</th>
+                <th scope="col" class="py-2 pr-4 font-medium">Address</th>
+                <th scope="col" class="py-2 font-medium">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (l of landlords(); track l.id) {
+                <tr class="border-b border-divider/60">
+                  <td class="py-2 pr-4 font-medium text-text-primary">
+                    {{ l.name }}
+                  </td>
+                  <td class="py-2 pr-4 font-mono text-text-secondary">
+                    {{ l.maskedPan || '—' }}
+                  </td>
+                  <td class="py-2 pr-4 text-text-secondary">
+                    {{ l.address || '—' }}
+                  </td>
+                  <td class="py-2">
+                    <ui-button
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      [disabled]="isDemo()"
+                      (clicked)="editLandlord(l)"
+                    >
+                      <lucide-icon
+                        name="Edit"
+                        class="w-3.5 h-3.5 mr-1"
+                        aria-hidden="true"
+                      ></lucide-icon>
+                      Edit
+                    </ui-button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    } @else if (activeTab() === 'lenders') {
+      @if (lenders().length === 0) {
+        <ui-empty-state
+          icon="Landmark"
+          title="No lenders added"
+          description="Add housing or education loan lenders."
+        />
+      } @else {
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-divider text-text-muted">
+                <th scope="col" class="py-2 pr-4 font-medium">Lender</th>
+                <th scope="col" class="py-2 pr-4 font-medium">Kind</th>
+                <th scope="col" class="py-2 pr-4 font-medium">Masked PAN</th>
+                <th scope="col" class="py-2 font-medium">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (ln of lenders(); track ln.id) {
+                <tr class="border-b border-divider/60">
+                  <td class="py-2 pr-4 font-medium text-text-primary">
+                    {{ ln.name }}
+                  </td>
+                  <td class="py-2 pr-4">
+                    <ui-badge tone="neutral">{{ ln.kind }}</ui-badge>
+                  </td>
+                  <td class="py-2 pr-4 font-mono text-text-secondary">
+                    {{ ln.maskedPan || '—' }}
+                  </td>
+                  <td class="py-2">
+                    <ui-button
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      [disabled]="isDemo()"
+                      (clicked)="editLender(ln)"
+                    >
+                      <lucide-icon
+                        name="Edit"
+                        class="w-3.5 h-3.5 mr-1"
+                        aria-hidden="true"
+                      ></lucide-icon>
+                      Edit
+                    </ui-button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    } @else {
+      @if (bankAccounts().length === 0) {
+        <ui-empty-state
+          icon="CreditCard"
+          title="No bank accounts added"
+          description="Add masked bank account details and refund nomination."
+        />
+      } @else {
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-divider text-text-muted">
+                <th scope="col" class="py-2 pr-4 font-medium">Bank</th>
+                <th scope="col" class="py-2 pr-4 font-medium">Kind</th>
+                <th scope="col" class="py-2 pr-4 font-medium">IFSC</th>
+                <th scope="col" class="py-2 pr-4 font-medium">
+                  Masked Account
+                </th>
+                <th scope="col" class="py-2 pr-4 font-medium">Refund</th>
+                <th scope="col" class="py-2 font-medium">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (b of bankAccounts(); track b.id) {
+                <tr class="border-b border-divider/60">
+                  <td class="py-2 pr-4 font-medium text-text-primary">
+                    {{ b.bankName }}
+                  </td>
+                  <td class="py-2 pr-4">
+                    <ui-badge tone="neutral">{{ b.kind }}</ui-badge>
+                  </td>
+                  <td class="py-2 pr-4 font-mono text-text-secondary">
+                    {{ b.ifsc || '—' }}
+                  </td>
+                  <td class="py-2 pr-4 font-mono text-text-secondary">
+                    {{ b.maskedNumber || '—' }}
+                  </td>
+                  <td class="py-2 pr-4">
+                    @if (b.nominatedForRefund) {
+                      <ui-badge tone="success">Nominated</ui-badge>
+                    } @else {
+                      <span class="text-text-muted">—</span>
+                    }
+                  </td>
+                  <td class="py-2">
+                    <ui-button
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      [disabled]="isDemo()"
+                      (clicked)="editBankAccount(b)"
+                    >
+                      <lucide-icon
+                        name="Edit"
+                        class="w-3.5 h-3.5 mr-1"
+                        aria-hidden="true"
+                      ></lucide-icon>
+                      Edit
+                    </ui-button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  </div>
+</ui-card>
