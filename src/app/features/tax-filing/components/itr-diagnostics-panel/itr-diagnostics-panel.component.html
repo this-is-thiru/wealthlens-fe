@@ -1,0 +1,878 @@
+<div class="space-y-6">
+  <!-- Grouped Tool Tabs -->
+  <div
+    class="flex items-center gap-1.5 flex-wrap"
+    role="tablist"
+    aria-label="Diagnostic tools"
+  >
+    @for (t of toolTabs; track t.id) {
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="activeTool() === t.id"
+        class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border inline-flex items-center gap-1.5"
+        [class.bg-accent]="activeTool() === t.id"
+        [class.text-white]="activeTool() === t.id"
+        [class.border-accent]="activeTool() === t.id"
+        [class.bg-surface-alt]="activeTool() !== t.id"
+        [class.text-text-secondary]="activeTool() !== t.id"
+        [class.border-divider]="activeTool() !== t.id"
+        (click)="selectTool(t.id)"
+      >
+        <lucide-icon
+          [name]="t.icon"
+          class="w-3.5 h-3.5"
+          aria-hidden="true"
+        ></lucide-icon>
+        {{ t.label }}
+      </button>
+    }
+  </div>
+
+  <!-- ================================================================ -->
+  <!-- TOOL 1: PLANNING & OPTIMISER                                     -->
+  <!-- ================================================================ -->
+  @if (activeTool() === 'planning') {
+    <div class="space-y-6">
+      <!-- First Figure -->
+      <ui-card>
+        <div class="space-y-4">
+          <h3
+            class="text-sm font-semibold text-text-primary flex items-center gap-2"
+          >
+            <lucide-icon
+              name="Sparkles"
+              class="w-4 h-4 text-accent"
+              aria-hidden="true"
+            ></lucide-icon>
+            Quick First Figure (FY {{ taxYear }}–{{ (taxYear + 1) % 100 }})
+          </h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label
+                for="diag-ff-label"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Draft Label *
+              </label>
+              <input
+                id="diag-ff-label"
+                type="text"
+                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+                [(ngModel)]="firstFigureLabel"
+              />
+            </div>
+            <div>
+              <label
+                for="diag-ff-gross"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Gross Pay (₹) *
+              </label>
+              <input
+                id="diag-ff-gross"
+                type="number"
+                min="1"
+                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+                [(ngModel)]="firstFigureGrossPay"
+              />
+            </div>
+            <div>
+              <label
+                for="diag-ff-due"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Due Date (Optional)
+              </label>
+              <input
+                id="diag-ff-due"
+                type="date"
+                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+                [(ngModel)]="firstFigureDueDate"
+              />
+            </div>
+          </div>
+          @if (firstFigureError(); as err) {
+            <p role="alert" class="text-xs text-danger">{{ err }}</p>
+          }
+          <ui-button
+            variant="primary"
+            size="sm"
+            type="button"
+            [disabled]="runningFirstFigure() || isDemo() || !profileId"
+            (clicked)="runFirstFigure()"
+          >
+            {{ runningFirstFigure() ? 'Computing…' : 'Run First Figure' }}
+          </ui-button>
+          @if (firstFigure(); as ff) {
+            <div
+              class="p-3 rounded-lg border border-divider bg-surface-alt text-xs space-y-1"
+            >
+              <p class="font-semibold text-text-primary">
+                Draft
+                <code>{{ ff.draftId }}</code>
+                (rev-{{ ff.revision }}) — {{ ff.figures.length }} figure(s)
+                computed
+              </p>
+            </div>
+          }
+        </div>
+      </ui-card>
+
+      <!-- Compare Elections & Optimiser (draft-scoped) -->
+      @if (draft) {
+        <ui-card>
+          <div class="space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-semibold text-text-primary">
+                Compare Elections
+              </h3>
+              <ui-button
+                variant="secondary"
+                size="sm"
+                type="button"
+                [disabled]="comparingElections() || isDemo()"
+                (clicked)="runCompareElections()"
+              >
+                {{ comparingElections() ? 'Comparing…' : 'Compare Elections' }}
+              </ui-button>
+            </div>
+            @if (electionError(); as err) {
+              <p role="alert" class="text-xs text-danger">{{ err }}</p>
+            }
+            @if (electionComparison(); as ec) {
+              <div class="space-y-2 text-xs">
+                @if (ec.coarse) {
+                  <ui-badge tone="warning">Coarse Estimate</ui-badge>
+                }
+                @if (ec.says) {
+                  <p class="text-text-secondary">{{ ec.says }}</p>
+                }
+                <pre
+                  class="p-2 rounded bg-surface-alt overflow-x-auto max-h-48 text-text-secondary"
+                  >{{ ec.elections | json }}</pre
+                >
+              </div>
+            }
+          </div>
+        </ui-card>
+
+        <ui-card>
+          <div class="space-y-4">
+            <h3 class="text-sm font-semibold text-text-primary">
+              Salary Structure Optimiser
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div>
+                <label
+                  for="diag-opt-movable"
+                  class="block text-xs font-medium text-text-secondary mb-1"
+                >
+                  Movable Codes (comma-sep) *
+                </label>
+                <input
+                  id="diag-opt-movable"
+                  type="text"
+                  class="w-full rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+                  [(ngModel)]="optimiseMovable"
+                />
+              </div>
+              <div>
+                <label
+                  for="diag-opt-residual"
+                  class="block text-xs font-medium text-text-secondary mb-1"
+                >
+                  Residual Code *
+                </label>
+                <input
+                  id="diag-opt-residual"
+                  type="text"
+                  class="w-full rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+                  [(ngModel)]="optimiseResidual"
+                />
+              </div>
+              <div>
+                <label
+                  for="diag-opt-floor"
+                  class="block text-xs font-medium text-text-secondary mb-1"
+                >
+                  Cash Floor (₹ string) *
+                </label>
+                <input
+                  id="diag-opt-floor"
+                  type="text"
+                  placeholder="0"
+                  class="w-full rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+                  [(ngModel)]="optimiseCashFloor"
+                />
+              </div>
+              <div>
+                <label
+                  for="diag-opt-funds"
+                  class="block text-xs font-medium text-text-secondary mb-1"
+                >
+                  Movable Funds (Optional)
+                </label>
+                <input
+                  id="diag-opt-funds"
+                  type="text"
+                  placeholder="EPF, NPS"
+                  class="w-full rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+                  [(ngModel)]="optimiseMovableFunds"
+                />
+              </div>
+            </div>
+            @if (optimiseError(); as err) {
+              <p role="alert" class="text-xs text-danger">{{ err }}</p>
+            }
+            <ui-button
+              variant="primary"
+              size="sm"
+              type="button"
+              [disabled]="optimising() || isDemo()"
+              (clicked)="runOptimise()"
+            >
+              {{ optimising() ? 'Optimising…' : 'Run Optimiser' }}
+            </ui-button>
+            @if (optimisation(); as opt) {
+              <div class="space-y-3 text-xs">
+                @if (opt.hrSupport.length > 0) {
+                  <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                      <thead>
+                        <tr class="border-b border-divider text-text-muted">
+                          <th scope="col" class="py-1.5 pr-4 font-medium">
+                            HR Support Item
+                          </th>
+                          <th scope="col" class="py-1.5 font-medium">
+                            Likelihood
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (h of opt.hrSupport; track h.name) {
+                          <tr class="border-b border-divider/60">
+                            <td class="py-1.5 pr-4 text-text-primary">
+                              {{ h.name }}
+                            </td>
+                            <td class="py-1.5">
+                              <ui-badge tone="neutral">
+                                {{ h.likelihood }}
+                              </ui-badge>
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                }
+                <pre
+                  class="p-2 rounded bg-surface-alt overflow-x-auto max-h-48 text-text-secondary"
+                  >{{ opt.optimisation | json }}</pre
+                >
+              </div>
+            }
+          </div>
+        </ui-card>
+      }
+
+      <!-- Declarations -->
+      <ui-card>
+        <div class="space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-text-primary">
+              Tax-Year Declarations (FY {{ taxYear }}–{{ (taxYear + 1) % 100 }})
+            </h3>
+            <ui-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              [disabled]="loadingDeclarations()"
+              (clicked)="loadDeclarations()"
+            >
+              Refresh
+            </ui-button>
+          </div>
+          @if (declarationsError(); as err) {
+            <p role="alert" class="text-xs text-danger">{{ err }}</p>
+          }
+          @if (declarations().length > 0) {
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="border-b border-divider text-text-muted">
+                    <th scope="col" class="py-1.5 pr-4 font-medium">Code</th>
+                    <th scope="col" class="py-1.5 font-medium">Question</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (q of declarations(); track $index) {
+                    <tr class="border-b border-divider/60">
+                      <td class="py-1.5 pr-4 font-mono text-text-primary">
+                        {{ q.code || '—' }}
+                      </td>
+                      <td class="py-1.5 text-text-secondary">
+                        {{ q.question || q.label || q.description || '—' }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else if (!loadingDeclarations()) {
+            <p class="text-xs text-text-muted">
+              No declaration questions returned for this year.
+            </p>
+          }
+        </div>
+      </ui-card>
+    </div>
+  }
+
+  <!-- ================================================================ -->
+  <!-- TOOL 2: FORECAST & TDS                                           -->
+  <!-- ================================================================ -->
+  @if (activeTool() === 'forecast-tds') {
+    @if (!draft) {
+      <ui-empty-state
+        icon="TrendingUp"
+        title="No active draft selected"
+        description="Select a draft in Drafts & Compute to run forecast and TDS diagnostics."
+      />
+    } @else {
+      <div class="space-y-6">
+        <ui-card>
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-text-primary">
+                Full-Year Tax Forecast
+              </h3>
+              <ui-button
+                variant="secondary"
+                size="sm"
+                type="button"
+                [disabled]="loadingForecast()"
+                (clicked)="loadForecast()"
+              >
+                Refresh
+              </ui-button>
+            </div>
+            @if (forecastError(); as err) {
+              <p role="alert" class="text-xs text-danger">{{ err }}</p>
+            }
+            @if (forecast(); as fc) {
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div
+                  class="p-3 rounded-lg border border-divider bg-surface-alt"
+                >
+                  <span class="text-text-muted">Projected Liability</span>
+                  <p class="text-base font-semibold text-text-primary mt-1">
+                    ₹{{ toNumber(fc.liability) | number: '1.0-0' }}
+                  </p>
+                </div>
+                <div
+                  class="p-3 rounded-lg border border-divider bg-surface-alt"
+                >
+                  <span class="text-text-muted">Tax by Employer</span>
+                  <p class="text-base font-semibold text-accent mt-1">
+                    ₹{{ toNumber(fc.byEmployer) | number: '1.0-0' }}
+                  </p>
+                </div>
+                <div
+                  class="p-3 rounded-lg border border-divider bg-surface-alt"
+                >
+                  <span class="text-text-muted">Basis</span>
+                  <p class="text-sm font-medium text-text-primary mt-1">
+                    {{ fc.byEmployerBasis || '—' }}
+                  </p>
+                </div>
+              </div>
+            }
+          </div>
+        </ui-card>
+
+        <ui-card>
+          <div class="space-y-4">
+            <h3 class="text-sm font-semibold text-text-primary">
+              Employer Estimate &amp; Monthly TDS Projection
+            </h3>
+            <div class="flex flex-col sm:flex-row sm:items-end gap-3 flex-wrap">
+              <div>
+                <label
+                  for="diag-emp-idx"
+                  class="block text-xs font-medium text-text-secondary mb-1"
+                >
+                  Employment Index (0-based) *
+                </label>
+                <input
+                  id="diag-emp-idx"
+                  type="number"
+                  min="0"
+                  step="1"
+                  class="w-36 rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+                  [(ngModel)]="employmentIndex"
+                />
+              </div>
+              <div>
+                <label
+                  for="diag-emp-asof"
+                  class="block text-xs font-medium text-text-secondary mb-1"
+                >
+                  As-Of Date (Optional)
+                </label>
+                <input
+                  id="diag-emp-asof"
+                  type="date"
+                  class="rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+                  [(ngModel)]="employerAsOf"
+                />
+              </div>
+              <ui-button
+                variant="secondary"
+                size="sm"
+                type="button"
+                [disabled]="loadingEmployerEstimate()"
+                (clicked)="loadEmployerEstimate()"
+              >
+                Load Employer Estimate
+              </ui-button>
+              <ui-button
+                variant="primary"
+                size="sm"
+                type="button"
+                [disabled]="loadingTdsProjection()"
+                (clicked)="loadTdsProjection()"
+              >
+                Load TDS Projection
+              </ui-button>
+            </div>
+
+            @if (employerEstimateError(); as err) {
+              <p role="alert" class="text-xs text-danger">{{ err }}</p>
+            }
+            @if (employerEstimate(); as est) {
+              <div
+                class="p-3 rounded-lg border border-divider bg-surface-alt grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs"
+              >
+                <div>
+                  <span class="text-text-muted block">Regime</span>
+                  <strong>{{ est.regime }}</strong>
+                </div>
+                <div>
+                  <span class="text-text-muted block">As Of</span>
+                  <strong>{{ est.asOf }}</strong>
+                </div>
+                <div>
+                  <span class="text-text-muted block">Salary As Known</span>
+                  <strong>
+                    ₹{{ toNumber(est.salaryAsKnown) | number: '1.0-0' }}
+                  </strong>
+                </div>
+                <div>
+                  <span class="text-text-muted block">Tax For Year</span>
+                  <strong class="text-accent">
+                    ₹{{ toNumber(est.taxForYear) | number: '1.0-0' }}
+                  </strong>
+                </div>
+              </div>
+            }
+
+            @if (tdsProjectionError(); as err) {
+              <p role="alert" class="text-xs text-danger">{{ err }}</p>
+            }
+            @if (tdsProjection(); as tds) {
+              <div class="space-y-3 text-xs">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <ui-badge tone="neutral">Regime: {{ tds.regime }}</ui-badge>
+                  <ui-badge tone="success">
+                    Deducted: ₹{{ toNumber(tds.deducted) | number: '1.0-0' }}
+                  </ui-badge>
+                  <ui-badge tone="warning">
+                    Projected: ₹{{ toNumber(tds.projected) | number: '1.0-0' }}
+                  </ui-badge>
+                </div>
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left border-collapse">
+                    <thead>
+                      <tr class="border-b border-divider text-text-muted">
+                        <th scope="col" class="py-1.5 pr-3 font-medium">
+                          Month
+                        </th>
+                        <th scope="col" class="py-1.5 pr-3 font-medium">
+                          Date
+                        </th>
+                        <th scope="col" class="py-1.5 pr-3 font-medium">
+                          Source
+                        </th>
+                        <th scope="col" class="py-1.5 pr-3 font-medium">
+                          Deductible
+                        </th>
+                        <th scope="col" class="py-1.5 font-medium">
+                          Deducted Before
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (r of tds.runs; track r.month) {
+                        <tr class="border-b border-divider/60">
+                          <td class="py-1.5 pr-3 font-mono">{{ r.month }}</td>
+                          <td class="py-1.5 pr-3">{{ r.on }}</td>
+                          <td class="py-1.5 pr-3">
+                            <ui-badge tone="neutral">{{ r.source }}</ui-badge>
+                          </td>
+                          <td class="py-1.5 pr-3">
+                            ₹{{
+                              toNumber(r.deductibleForYear) | number: '1.0-0'
+                            }}
+                          </td>
+                          <td class="py-1.5">
+                            ₹{{ toNumber(r.deductedBefore) | number: '1.0-0' }}
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            }
+          </div>
+        </ui-card>
+      </div>
+    }
+  }
+
+  <!-- ================================================================ -->
+  <!-- TOOL 3: RECONCILIATION & DEPARTMENT FIGURES                      -->
+  <!-- ================================================================ -->
+  @if (activeTool() === 'reconciliation') {
+    @if (!draft) {
+      <ui-empty-state
+        icon="Table"
+        title="No active draft selected"
+        description="Select a draft in Drafts & Compute to inspect reconciliation and department figures."
+      />
+    } @else {
+      <div class="space-y-6">
+        <ui-card>
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-text-primary">
+                Draft Reconciliation
+              </h3>
+              <ui-button
+                variant="secondary"
+                size="sm"
+                type="button"
+                [disabled]="loadingReconciliation()"
+                (clicked)="loadReconciliation()"
+              >
+                Refresh
+              </ui-button>
+            </div>
+            @if (reconciliationError(); as err) {
+              <p role="alert" class="text-xs text-danger">{{ err }}</p>
+            }
+            @if (reconciliation(); as rec) {
+              <div class="space-y-2 text-xs">
+                <div class="flex items-center gap-2">
+                  <ui-badge tone="neutral">{{ rec.regime }}</ui-badge>
+                  <ui-badge tone="neutral">rev-{{ rec.revision }}</ui-badge>
+                </div>
+                <pre
+                  class="p-2 rounded bg-surface-alt overflow-x-auto max-h-56 text-text-secondary"
+                  >{{ rec.report | json }}</pre
+                >
+              </div>
+            }
+          </div>
+        </ui-card>
+
+        <ui-card>
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-text-primary">
+                Department Figures (AIS / TRACES)
+              </h3>
+              <ui-button
+                variant="secondary"
+                size="sm"
+                type="button"
+                [disabled]="loadingDeptFigures()"
+                (clicked)="loadDepartmentFigures()"
+              >
+                Refresh
+              </ui-button>
+            </div>
+            @if (deptFiguresError(); as err) {
+              <p role="alert" class="text-xs text-danger">{{ err }}</p>
+            }
+            @if (departmentFigures(); as df) {
+              <div class="space-y-2 text-xs">
+                @if (df.statement; as st) {
+                  <p class="text-text-secondary">
+                    Statement
+                    <code>{{ st.documentId }}</code>
+                    uploaded on {{ st.uploadedOn }}
+                  </p>
+                } @else {
+                  <p class="text-text-muted">
+                    No department statement uploaded yet for {{ df.taxYear }}.
+                  </p>
+                }
+                @if (df.items.length > 0) {
+                  <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                      <thead>
+                        <tr class="border-b border-divider text-text-muted">
+                          <th scope="col" class="py-1.5 pr-3 font-medium">
+                            Part
+                          </th>
+                          <th scope="col" class="py-1.5 pr-3 font-medium">
+                            Category
+                          </th>
+                          <th scope="col" class="py-1.5 font-medium">
+                            Info Code
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (it of df.items; track $index) {
+                          <tr class="border-b border-divider/60">
+                            <td class="py-1.5 pr-3">{{ it.part }}</td>
+                            <td class="py-1.5 pr-3">
+                              {{ it.category || '—' }}
+                            </td>
+                            <td class="py-1.5 font-mono">
+                              {{ it.informationCode || '—' }}
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </ui-card>
+      </div>
+    }
+  }
+
+  <!-- ================================================================ -->
+  <!-- TOOL 4: CALENDAR, ONBOARDING, CLAIMS & CLAIM INTEGRITY           -->
+  <!-- ================================================================ -->
+  @if (activeTool() === 'compliance-claims') {
+    @if (!draft) {
+      <ui-empty-state
+        icon="Calendar"
+        title="No active draft selected"
+        description="Select a draft in Drafts & Compute to inspect calendar, onboarding, and claims."
+      />
+    } @else {
+      <div class="space-y-6">
+        <!-- Calendar -->
+        <ui-card>
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-text-primary">
+                Compliance Calendar
+              </h3>
+              <ui-button
+                variant="secondary"
+                size="sm"
+                type="button"
+                [disabled]="loadingCalendar()"
+                (clicked)="loadCalendar()"
+              >
+                Refresh
+              </ui-button>
+            </div>
+            @if (calendarError(); as err) {
+              <p role="alert" class="text-xs text-danger">{{ err }}</p>
+            }
+            @if (calendar(); as cal) {
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr class="border-b border-divider text-text-muted">
+                      <th scope="col" class="py-1.5 pr-3 font-medium">Date</th>
+                      <th scope="col" class="py-1.5 pr-3 font-medium">Kind</th>
+                      <th scope="col" class="py-1.5 pr-3 font-medium">Rule</th>
+                      <th scope="col" class="py-1.5 font-medium">
+                        Amount To Pay
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (e of cal.entries; track e.on + e.rule) {
+                      <tr class="border-b border-divider/60">
+                        <td class="py-1.5 pr-3 font-mono">{{ e.on }}</td>
+                        <td class="py-1.5 pr-3">
+                          <ui-badge tone="neutral">{{ e.kind }}</ui-badge>
+                        </td>
+                        <td class="py-1.5 pr-3">{{ e.rule }}</td>
+                        <td class="py-1.5">
+                          @if (
+                            e.amountToPay !== null &&
+                            e.amountToPay !== undefined
+                          ) {
+                            ₹{{ toNumber(e.amountToPay) | number: '1.0-0' }}
+                          } @else {
+                            —
+                          }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </div>
+        </ui-card>
+
+        <!-- Onboarding -->
+        <ui-card>
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-text-primary">
+                Onboarding Progress
+              </h3>
+              <ui-button
+                variant="secondary"
+                size="sm"
+                type="button"
+                [disabled]="loadingOnboarding()"
+                (clicked)="loadOnboarding()"
+              >
+                Refresh
+              </ui-button>
+            </div>
+            @if (onboardingError(); as err) {
+              <p role="alert" class="text-xs text-danger">{{ err }}</p>
+            }
+            @if (onboarding(); as ob) {
+              <div class="space-y-2 text-xs">
+                @if (ob.next) {
+                  <ui-badge tone="warning">Next Step: {{ ob.next }}</ui-badge>
+                }
+                <div class="flex flex-wrap gap-2">
+                  @for (s of ob.steps; track s.step) {
+                    <ui-badge [tone]="s.answered ? 'success' : 'neutral'">
+                      {{ s.step }}: {{ s.answered ? 'Answered' : 'Pending' }}
+                    </ui-badge>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        </ui-card>
+
+        <!-- Claims & Claim Integrity -->
+        <ui-card>
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-text-primary">
+                Claims &amp; Claim Integrity
+              </h3>
+              <div class="flex items-center gap-2">
+                <ui-button
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  [disabled]="loadingClaims()"
+                  (clicked)="loadClaims()"
+                >
+                  Refresh Claims
+                </ui-button>
+                <ui-button
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  [disabled]="loadingClaimIntegrity()"
+                  (clicked)="loadClaimIntegrity()"
+                >
+                  Refresh Integrity
+                </ui-button>
+              </div>
+            </div>
+            @if (claimsError(); as err) {
+              <p role="alert" class="text-xs text-danger">{{ err }}</p>
+            }
+            @if (claims(); as cl) {
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div
+                  class="p-3 rounded-lg border border-divider bg-surface-alt"
+                >
+                  <p class="font-semibold text-success mb-1">
+                    Claimed ({{ cl.claimed.length }})
+                  </p>
+                  @for (c of cl.claimed; track $index) {
+                    <p class="text-text-primary">
+                      {{ c.playbook?.plainName || c.playbook?.rule || 'Claim' }}
+                      — ₹{{ toNumber(c.allowed) | number: '1.0-0' }}
+                    </p>
+                  }
+                </div>
+                <div
+                  class="p-3 rounded-lg border border-divider bg-surface-alt"
+                >
+                  <p class="font-semibold text-text-secondary mb-1">
+                    Not Claimed ({{ cl.notClaimed.length }})
+                  </p>
+                  @for (c of cl.notClaimed; track $index) {
+                    <p class="text-text-muted">
+                      {{ c.playbook?.plainName || c.playbook?.rule || 'Item' }}
+                    </p>
+                  }
+                </div>
+              </div>
+            }
+
+            @if (claimIntegrityError(); as err) {
+              <p role="alert" class="text-xs text-danger">{{ err }}</p>
+            }
+            @if (claimIntegrity(); as ci) {
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr class="border-b border-divider text-text-muted">
+                      <th scope="col" class="py-1.5 pr-3 font-medium">Rule</th>
+                      <th scope="col" class="py-1.5 pr-3 font-medium">
+                        Allowed
+                      </th>
+                      <th scope="col" class="py-1.5 pr-3 font-medium">
+                        Evidenced
+                      </th>
+                      <th scope="col" class="py-1.5 pr-3 font-medium">Gap</th>
+                      <th scope="col" class="py-1.5 font-medium">Limited By</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (r of ci.rows; track r.rule) {
+                      <tr class="border-b border-divider/60">
+                        <td class="py-1.5 pr-3 font-mono">{{ r.rule }}</td>
+                        <td class="py-1.5 pr-3">
+                          ₹{{ toNumber(r.allowed) | number: '1.0-0' }}
+                        </td>
+                        <td class="py-1.5 pr-3">
+                          ₹{{ toNumber(r.evidenced) | number: '1.0-0' }}
+                        </td>
+                        <td class="py-1.5 pr-3 font-semibold text-warning">
+                          ₹{{ toNumber(r.gap) | number: '1.0-0' }}
+                        </td>
+                        <td class="py-1.5 text-text-muted">
+                          {{ r.limitedBy || '—' }}
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </div>
+        </ui-card>
+      </div>
+    }
+  }
+</div>
