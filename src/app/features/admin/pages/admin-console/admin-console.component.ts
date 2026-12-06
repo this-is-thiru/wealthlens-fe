@@ -19,6 +19,7 @@ import { CardComponent } from '@shared/ui/card/card.component';
 import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import { TabItem, TabsComponent } from '@shared/ui/tabs/tabs.component';
+import { AdminInstrumentsPanelComponent } from '../../components/admin-instruments-panel/admin-instruments-panel.component';
 import { AdminPrivacyPanelComponent } from '../../components/admin-privacy-panel/admin-privacy-panel.component';
 import {
   GazetteCursorResponse,
@@ -35,7 +36,8 @@ export type AdminTab =
   | 'tax-jobs'
   | 'gazette-watch'
   | 'charges-admin'
-  | 'dpdp-privacy';
+  | 'dpdp-privacy'
+  | 'holdings-instruments';
 
 @Component({
   selector: 'app-admin-console',
@@ -52,6 +54,7 @@ export type AdminTab =
     TabsComponent,
     EmptyStateComponent,
     AdminPrivacyPanelComponent,
+    AdminInstrumentsPanelComponent,
   ],
   templateUrl: './admin-console.component.html',
 })
@@ -67,6 +70,11 @@ export class AdminConsoleComponent {
     { label: 'Gazette Watch', value: 'gazette-watch', icon: 'Globe' },
     { label: 'Charges Admin', value: 'charges-admin', icon: 'CreditCard' },
     { label: 'DPDP Privacy', value: 'dpdp-privacy', icon: 'Lock' },
+    {
+      label: 'Holdings & Instruments',
+      value: 'holdings-instruments',
+      icon: 'Layers',
+    },
   ];
 
   readonly knownTaxJobs: readonly KnownTaxJobName[] = KNOWN_TAX_JOBS;
@@ -124,7 +132,8 @@ export class AdminConsoleComponent {
       tab === 'tax-jobs' ||
       tab === 'gazette-watch' ||
       tab === 'charges-admin' ||
-      tab === 'dpdp-privacy'
+      tab === 'dpdp-privacy' ||
+      tab === 'holdings-instruments'
     ) {
       this.activeTab.set(tab);
       if (tab === 'gazette-watch' && !this.gazetteLoadedOnce) {
