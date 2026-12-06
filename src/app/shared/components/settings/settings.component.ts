@@ -27,6 +27,7 @@ import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.s
 import { InputComponent } from '@shared/ui/input/input.component';
 import { TabsComponent } from '@shared/ui/tabs/tabs.component';
 import { AccountErasurePanelComponent } from './components/account-erasure-panel/account-erasure-panel.component';
+import { AccountHoldersPanelComponent } from './components/account-holders-panel/account-holders-panel.component';
 import { PrivacyRightsPanelComponent } from './components/privacy-rights-panel/privacy-rights-panel.component';
 import {
   DEFAULT_BUSINESS_TIME_ZONE,
@@ -47,6 +48,7 @@ type SettingsTab = 'account' | 'privacy' | 'danger';
     ButtonComponent,
     InputComponent,
     TabsComponent,
+    AccountHoldersPanelComponent,
     PrivacyRightsPanelComponent,
     AccountErasurePanelComponent,
   ],
