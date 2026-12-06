@@ -1,0 +1,184 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { signal } from '@angular/core';
+import { of, throwError } from 'rxjs';
+import { vi } from 'vitest';
+import { AuthService } from '@core/services/auth.service';
+import { NotificationService } from '@services/notification.service';
+import { ItrWorkspacePanelComponent } from './itr-workspace-panel.component';
+import { ItrWorkspaceService } from '../../services/itr-workspace.service';
+import { TaxpayerProfileResponse } from '../../models/tax-filing.model';
+import { DraftView } from '../../models/itr-workspace.model';
+
+describe('ItrWorkspacePanelComponent', () => {
+  let fixture: ComponentFixture<ItrWorkspacePanelComponent>;
+  let component: ItrWorkspacePanelComponent;
+  let isDemoSignal: ReturnType<typeof signal<boolean>>;
+
+  const profile: TaxpayerProfileResponse = {
+    id: 'prof-1',
+    name: 'Thiru',
+    maskedPan: 'XXXXX1234F',
+    kind: 'INDIVIDUAL',
+    dateOfBirth: '1992-05-10',
+    residentialStatus: 'RESIDENT',
+    disability: null,
+    dateOfDeath: null,
+    accountHolderId: 'holder-1',
+  };
+
+  const draftRev3: DraftView = {
+    id: 'draft-1',
+    workspaceId: 'ws-1',
+    label: 'Original FY 2025-26',
+    status: 'DRAFT',
+    revision: 3,
+    regimeElection: 'NEW',
+    inputs: { salary: { basic: 100000 } },
+    staleness: null,
+  };
+
+  const workspaceServiceMock = {
+    getWorkspace: vi.fn(),
+    listDrafts: vi.fn(),
+    getDraft: vi.fn(),
+    createDraft: vi.fn(),
+    patchDraft: vi.fn(),
+    updateDraftStatus: vi.fn(),
+    setPrimaryDraft: vi.fn(),
+    listRevisions: vi.fn(),
+    getRevisionSnapshot: vi.fn(),
+    listComputations: vi.fn(),
+  };
+
+  const notificationsMock = {
+    addNotification: vi.fn(),
+  };
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    isDemoSignal = signal(false);
+
+    workspaceServiceMock.getWorkspace.mockReturnValue(
+      of({
+        id: 'ws-1',
+        profileId: 'prof-1',
+        taxYearStart: 2025,
+        primaryDraftId: 'draft-1',
+      }),
+    );
+    workspaceServiceMock.listDrafts.mockReturnValue(of([draftRev3]));
+    workspaceServiceMock.getDraft.mockReturnValue(
+      of({ draft: draftRev3, etag: '"rev-3"' }),
+    );
+    workspaceServiceMock.listRevisions.mockReturnValue(
+      of({
+        content: [
+          {
+            revisionNumber: 3,
+            changedBy: 'thiru@example.com',
+            reopened: false,
+            importedFrom: null,
+          },
+        ],
+        page: { size: 10, number: 0, totalElements: 1, totalPages: 1 },
+      }),
+    );
+    workspaceServiceMock.listComputations.mockReturnValue(
+      of({
+        content: [],
+        page: { size: 10, number: 0, totalElements: 0, totalPages: 1 },
+      }),
+    );
+
+    await TestBed.configureTestingModule({
+      imports: [ItrWorkspacePanelComponent],
+      providers: [
+        { provide: ItrWorkspaceService, useValue: workspaceServiceMock },
+        { provide: AuthService, useValue: { isDemo: isDemoSignal } },
+        { provide: NotificationService, useValue: notificationsMock },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(ItrWorkspacePanelComponent);
+    component = fixture.componentInstance;
+    component.profiles = [profile];
+    component.ngOnChanges({
+      profiles: {
+        currentValue: [profile],
+        previousValue: [],
+        firstChange: true,
+        isFirstChange: () => true,
+      },
+    });
+    fixture.detectChanges();
+  });
+
+  it('loads workspace, drafts, selected draft with ETag, and revision history', () => {
+    expect(component.workspace()?.id).toBe('ws-1');
+    expect(component.selectedDraft()?.id).toBe('draft-1');
+    expect(component.selectedDraftEtag()).toBe('"rev-3"');
+    expect(component.revisions().length).toBe(1);
+    expect(component.canEditSelectedDraft()).toBe(true);
+  });
+
+  it('preserves unsaved editor text on 409 Conflict and updates on Reload Latest', () => {
+    const editedJson = '{"salary":{"basic":999999}}';
+    component.onInputsChange(editedJson);
+
+    const serverLatest: DraftView = {
+      ...draftRev3,
+      revision: 4,
+      inputs: { salary: { basic: 200000 } },
+    };
+    const conflictErr = new HttpErrorResponse({
+      status: 409,
+      statusText: 'Conflict',
+      headers: new HttpHeaders({ ETag: '"rev-4"' }),
+      error: {
+        message: 'Draft was modified at revision 4',
+        current: serverLatest,
+        conflictingPaths: ['/salary/basic'],
+      },
+    });
+    workspaceServiceMock.patchDraft.mockReturnValue(
+      throwError(() => conflictErr),
+    );
+
+    component.saveDraftInputs();
+
+    expect(component.conflictState()?.current.revision).toBe(4);
+    expect(component.conflictState()?.conflictingPaths).toEqual([
+      '/salary/basic',
+    ]);
+    // Unsaved edits must NEVER be silently overwritten
+    expect(component.draftInputsText()).toBe(editedJson);
+
+    component.reloadLatestFromConflict();
+    expect(component.conflictState()).toBeNull();
+    expect(component.selectedDraft()?.revision).toBe(4);
+    expect(component.selectedDraftEtag()).toBe('"rev-4"');
+    expect(component.draftInputsText()).toContain('200000');
+  });
+
+  it('locks editing when draft status is ACTED_ON or ARCHIVED', () => {
+    const actedOnDraft: DraftView = { ...draftRev3, status: 'ACTED_ON' };
+    workspaceServiceMock.updateDraftStatus.mockReturnValue(
+      of({ draft: actedOnDraft, etag: '"rev-3"' }),
+    );
+    component.transitionStatus('ACTED_ON');
+    expect(component.canEditSelectedDraft()).toBe(false);
+    expect(component.allowedTransitions()).toEqual(['ARCHIVED']);
+  });
+
+  it('blocks mutations in Demo mode without invoking patchDraft', () => {
+    isDemoSignal.set(true);
+    component.saveDraftInputs();
+    expect(workspaceServiceMock.patchDraft).not.toHaveBeenCalled();
+    expect(notificationsMock.addNotification).toHaveBeenCalledWith(
+      'Demo mode',
+      expect.any(String),
+      'info',
+    );
+  });
+});

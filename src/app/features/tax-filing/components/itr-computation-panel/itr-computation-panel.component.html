@@ -1,0 +1,671 @@
+<ui-card id="itr-computation-history">
+  <div class="space-y-5">
+    <div
+      class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-divider"
+    >
+      <div>
+        <h2
+          class="text-base font-semibold text-text-primary flex items-center gap-2"
+        >
+          <lucide-icon
+            name="Calculator"
+            class="w-4 h-4 text-accent"
+            aria-hidden="true"
+          ></lucide-icon>
+          Computation, Regimes, ITR Form &amp; Reports
+        </h2>
+        @if (draftId) {
+          <p class="text-xs text-text-muted mt-0.5">
+            Active draft:
+            <strong>{{ draftLabel }}</strong>
+            (rev-{{ draftRevision }})
+          </p>
+        }
+      </div>
+
+      <div
+        class="flex items-center gap-1.5 flex-wrap"
+        role="tablist"
+        aria-label="Computation views"
+      >
+        @for (tab of subViews; track tab.id) {
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="activeView() === tab.id"
+            class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border"
+            [class.bg-accent]="activeView() === tab.id"
+            [class.text-white]="activeView() === tab.id"
+            [class.border-accent]="activeView() === tab.id"
+            [class.bg-surface-alt]="activeView() !== tab.id"
+            [class.text-text-secondary]="activeView() !== tab.id"
+            [class.border-divider]="activeView() !== tab.id"
+            (click)="selectSubView(tab.id)"
+          >
+            {{ tab.label }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <!-- 1. COMPUTE TAX -->
+    @if (activeView() === 'compute') {
+      <div class="space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-end gap-3">
+          <div>
+            <label
+              for="itr-compute-regime"
+              class="block text-xs font-medium text-text-secondary mb-1"
+            >
+              Regime Override (Optional)
+            </label>
+            <select
+              id="itr-compute-regime"
+              class="rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+              [ngModel]="computeRegime()"
+              (ngModelChange)="computeRegime.set($event)"
+            >
+              <option value="">Draft Default</option>
+              <option value="NEW">NEW</option>
+              <option value="OLD">OLD</option>
+            </select>
+          </div>
+          <ui-button
+            variant="primary"
+            size="sm"
+            type="button"
+            [disabled]="!draftId || computing() || isDemo()"
+            (clicked)="runCompute()"
+          >
+            {{ computing() ? 'Computing…' : 'Compute Tax' }}
+          </ui-button>
+        </div>
+
+        @if (computeError(); as err) {
+          <div
+            role="alert"
+            class="p-3 rounded-lg border border-danger/40 bg-danger/10 text-sm text-danger"
+          >
+            {{ err }}
+          </div>
+        }
+
+        @if (computation(); as comp) {
+          <div class="space-y-4">
+            <div class="flex items-center gap-2 flex-wrap">
+              @if (viewedReceiptId(); as rcpt) {
+                <ui-badge tone="accent">Receipt: {{ rcpt }}</ui-badge>
+              }
+              <ui-badge tone="neutral">rev-{{ comp.revision }}</ui-badge>
+              <ui-badge
+                [tone]="comp.capitalGainsIncluded ? 'success' : 'warning'"
+              >
+                {{
+                  comp.capitalGainsIncluded
+                    ? 'Portfolio Capital Gains Included'
+                    : 'Portfolio Capital Gains Not Included'
+                }}
+              </ui-badge>
+              @if (comp.coarse) {
+                <ui-badge tone="warning">Coarse Estimate</ui-badge>
+              }
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div class="p-3 rounded-lg border border-divider bg-surface-alt">
+                <p class="text-xs text-text-muted">Gross / Total Income</p>
+                <p class="text-lg font-semibold text-text-primary mt-1">
+                  ₹{{
+                    toNumber(comp.tax.grossTotalIncome ?? comp.tax.totalIncome)
+                      | number: '1.0-0'
+                  }}
+                </p>
+              </div>
+              <div class="p-3 rounded-lg border border-divider bg-surface-alt">
+                <p class="text-xs text-text-muted">Taxable Income</p>
+                <p class="text-lg font-semibold text-text-primary mt-1">
+                  ₹{{ toNumber(comp.tax.taxableIncome) | number: '1.0-0' }}
+                </p>
+              </div>
+              <div class="p-3 rounded-lg border border-divider bg-surface-alt">
+                <p class="text-xs text-text-muted">Total Tax / Payable</p>
+                <p class="text-lg font-semibold text-accent mt-1">
+                  ₹{{
+                    toNumber(
+                      comp.tax.netTaxPayable ??
+                        comp.tax.taxPayable ??
+                        comp.tax.totalTax
+                    ) | number: '1.0-0'
+                  }}
+                </p>
+              </div>
+            </div>
+
+            @if (comp.notIncluded.length > 0) {
+              <div
+                class="p-3 rounded-lg border border-warning/40 bg-warning/10 text-xs text-text-primary space-y-1"
+              >
+                <p class="font-semibold text-warning">Not yet included:</p>
+                <ul class="list-disc pl-5 space-y-0.5">
+                  @for (note of comp.notIncluded; track note) {
+                    <li>{{ note }}</li>
+                  }
+                </ul>
+              </div>
+            }
+          </div>
+        } @else if (!computing()) {
+          <p class="text-xs text-text-muted">
+            Run
+            <strong>Compute Tax</strong>
+            on the active draft or open a past receipt from
+            <strong>Computation History &amp; PDF</strong>
+            .
+          </p>
+        }
+      </div>
+    }
+
+    <!-- 2. COMPARE REGIMES -->
+    @if (activeView() === 'regimes') {
+      <div class="space-y-4">
+        <ui-button
+          variant="primary"
+          size="sm"
+          type="button"
+          [disabled]="!draftId || comparingRegimes() || isDemo()"
+          (clicked)="runCompareRegimes()"
+        >
+          {{ comparingRegimes() ? 'Comparing…' : 'Compare Regimes' }}
+        </ui-button>
+
+        @if (regimeError(); as err) {
+          <div
+            role="alert"
+            class="p-3 rounded-lg border border-danger/40 bg-danger/10 text-sm text-danger"
+          >
+            {{ err }}
+          </div>
+        }
+
+        @if (regimeComparison(); as cmp) {
+          <div class="space-y-3">
+            <div class="flex items-center gap-2 flex-wrap">
+              <ui-badge tone="success">Chosen: {{ cmp.chosen }}</ui-badge>
+              <ui-badge tone="neutral">Mode: {{ cmp.mode }}</ui-badge>
+              @if (cmp.coarse) {
+                <ui-badge tone="warning">Coarse</ui-badge>
+              }
+            </div>
+            @if (cmp.says) {
+              <p class="text-xs text-text-secondary">{{ cmp.says }}</p>
+            }
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="border-b border-divider text-text-muted">
+                    <th scope="col" class="py-2 pr-4 font-medium">Regime</th>
+                    <th scope="col" class="py-2 pr-4 font-medium">Total Tax</th>
+                    <th scope="col" class="py-2 font-medium">Note</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of cmp.priced; track row.regime) {
+                    <tr class="border-b border-divider/60">
+                      <td class="py-2 pr-4 font-medium text-text-primary">
+                        {{ row.regime }}
+                      </td>
+                      <td class="py-2 pr-4 text-text-primary">
+                        ₹{{
+                          toNumber(
+                            row.totalTax ?? row.taxPayable ?? row.tax?.totalTax
+                          ) | number: '1.0-0'
+                        }}
+                      </td>
+                      <td class="py-2 text-text-secondary">
+                        {{ row.note || '—' }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- 3. ITR FORM -->
+    @if (activeView() === 'itr-form') {
+      <div class="space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-end gap-3 flex-wrap">
+          <div>
+            <label
+              for="itr-form-regime"
+              class="block text-xs font-medium text-text-secondary mb-1"
+            >
+              Regime
+            </label>
+            <select
+              id="itr-form-regime"
+              class="rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+              [ngModel]="itrFormRegime()"
+              (ngModelChange)="itrFormRegime.set($event)"
+            >
+              <option value="NEW">NEW</option>
+              <option value="OLD">OLD</option>
+            </select>
+          </div>
+          <div>
+            <label
+              for="itr-return-kind"
+              class="block text-xs font-medium text-text-secondary mb-1"
+            >
+              Return Kind
+            </label>
+            <select
+              id="itr-return-kind"
+              class="rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+              [ngModel]="itrReturnKind()"
+              (ngModelChange)="itrReturnKind.set($event)"
+            >
+              <option value="ORIGINAL">ORIGINAL</option>
+              <option value="BELATED">BELATED</option>
+              <option value="REVISED">REVISED</option>
+            </select>
+          </div>
+          <ui-button
+            variant="primary"
+            size="sm"
+            type="button"
+            [disabled]="!draftId || determiningForm() || isDemo()"
+            (clicked)="runDetermineItrForm()"
+          >
+            {{ determiningForm() ? 'Checking…' : 'Determine ITR Form' }}
+          </ui-button>
+        </div>
+
+        @if (itrFormError(); as err) {
+          <div
+            role="alert"
+            class="p-3 rounded-lg border border-danger/40 bg-danger/10 text-sm text-danger"
+          >
+            {{ err }}
+          </div>
+        }
+
+        @if (itrFormChoice(); as choice) {
+          <div class="space-y-4">
+            <div class="flex items-center gap-2 flex-wrap">
+              @if (choice.form) {
+                <ui-badge tone="success">Chosen: {{ choice.form }}</ui-badge>
+              } @else {
+                <ui-badge tone="warning">No Form Chosen Yet</ui-badge>
+              }
+              <ui-badge tone="neutral">{{ choice.taxYear }}</ui-badge>
+              @if (choice.furnishing.length > 0) {
+                <span class="text-xs text-text-secondary">
+                  Furnishing: {{ choice.furnishing.join(', ') }}
+                </span>
+              }
+            </div>
+
+            @if (choice.message) {
+              <p class="text-xs text-warning">{{ choice.message }}</p>
+            }
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="border-b border-divider text-text-muted">
+                    <th scope="col" class="py-2 pr-4 font-medium">Form</th>
+                    <th scope="col" class="py-2 pr-4 font-medium">Standing</th>
+                    <th scope="col" class="py-2 font-medium">
+                      Reasons / Unanswered
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (v of choice.verdicts; track v.form) {
+                    <tr class="border-b border-divider/60">
+                      <td class="py-2 pr-4 font-medium text-text-primary">
+                        {{ v.displayName }}
+                      </td>
+                      <td class="py-2 pr-4">
+                        <ui-badge [tone]="getStandingTone(v.standing)">
+                          {{ v.standing }}
+                        </ui-badge>
+                      </td>
+                      <td class="py-2 text-text-secondary">
+                        @if (v.reasons.length > 0) {
+                          {{ v.reasons.join('; ') }}
+                        } @else if (v.unanswered.length > 0) {
+                          Unanswered: {{ v.unanswered.join(', ') }}
+                        } @else if (v.excludedBy) {
+                          Excluded by {{ v.excludedBy }}
+                        } @else {
+                          —
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            @if (choice.cells.length > 0) {
+              <div class="overflow-x-auto">
+                <h3 class="text-xs font-semibold text-text-primary mb-2">
+                  Pre-filled Schedule Cells ({{ choice.cells.length }})
+                </h3>
+                <table class="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr class="border-b border-divider text-text-muted">
+                      <th scope="col" class="py-2 pr-3 font-medium">
+                        Schedule
+                      </th>
+                      <th scope="col" class="py-2 pr-3 font-medium">Cell</th>
+                      <th scope="col" class="py-2 pr-3 font-medium">Label</th>
+                      <th scope="col" class="py-2 font-medium">
+                        Amount / Status
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (cell of choice.cells; track cell.path + cell.cell) {
+                      <tr class="border-b border-divider/60">
+                        <td class="py-1.5 pr-3 text-text-secondary">
+                          {{ cell.schedule }}
+                        </td>
+                        <td class="py-1.5 pr-3 font-mono text-text-muted">
+                          {{ cell.cell }}
+                        </td>
+                        <td class="py-1.5 pr-3 text-text-primary">
+                          {{ cell.label }}
+                        </td>
+                        <td class="py-1.5 text-text-primary">
+                          @if (
+                            cell.amount !== null && cell.amount !== undefined
+                          ) {
+                            ₹{{ toNumber(cell.amount) | number: '1.0-0' }}
+                          } @else {
+                            <span class="text-text-muted">
+                              {{ cell.unavailableBecause || '—' }}
+                            </span>
+                          }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    <!-- 4. COMPLETENESS -->
+    @if (activeView() === 'completeness') {
+      <div class="space-y-4">
+        <ui-button
+          variant="secondary"
+          size="sm"
+          type="button"
+          [disabled]="!draftId || loadingCompleteness()"
+          (clicked)="loadCompleteness()"
+        >
+          {{ loadingCompleteness() ? 'Loading…' : 'Refresh Completeness' }}
+        </ui-button>
+
+        @if (completenessError(); as err) {
+          <div
+            role="alert"
+            class="p-3 rounded-lg border border-danger/40 bg-danger/10 text-sm text-danger"
+          >
+            {{ err }}
+          </div>
+        }
+
+        @if (completeness(); as comp) {
+          <div class="space-y-3">
+            <p class="text-xs text-text-secondary">
+              Top items worth up to
+              <strong class="text-accent">
+                ₹{{ toNumber(comp.topWorth) | number: '1.0-0' }}
+              </strong>
+              ({{ comp.regime }}, rev-{{ comp.revision }}, as of
+              {{ comp.asOf }})
+            </p>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="border-b border-divider text-text-muted">
+                    <th scope="col" class="py-2 pr-4 font-medium">Rule</th>
+                    <th scope="col" class="py-2 pr-4 font-medium">Direction</th>
+                    <th scope="col" class="py-2 pr-4 font-medium">Counted</th>
+                    <th scope="col" class="py-2 pr-4 font-medium">Room</th>
+                    <th scope="col" class="py-2 font-medium">Tax Worth</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (item of comp.top; track item.rule) {
+                    <tr class="border-b border-divider/60">
+                      <td class="py-2 pr-4 font-medium text-text-primary">
+                        {{ item.rule }}
+                      </td>
+                      <td class="py-2 pr-4">
+                        <ui-badge
+                          [tone]="
+                            item.direction === 'REDUCES' ? 'success' : 'warning'
+                          "
+                        >
+                          {{ item.direction }}
+                        </ui-badge>
+                      </td>
+                      <td class="py-2 pr-4">
+                        ₹{{ toNumber(item.counted) | number: '1.0-0' }}
+                      </td>
+                      <td class="py-2 pr-4">
+                        ₹{{ toNumber(item.room) | number: '1.0-0' }}
+                      </td>
+                      <td class="py-2 font-semibold text-accent">
+                        ₹{{ toNumber(item.worth) | number: '1.0-0' }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- 5. DOCUMENT CHECKLIST -->
+    @if (activeView() === 'checklist') {
+      <div class="space-y-4">
+        <ui-button
+          variant="secondary"
+          size="sm"
+          type="button"
+          [disabled]="!draftId || loadingChecklist()"
+          (clicked)="loadChecklist()"
+        >
+          {{ loadingChecklist() ? 'Loading…' : 'Refresh Checklist' }}
+        </ui-button>
+
+        @if (checklistError(); as err) {
+          <div
+            role="alert"
+            class="p-3 rounded-lg border border-danger/40 bg-danger/10 text-sm text-danger"
+          >
+            {{ err }}
+          </div>
+        }
+
+        @if (checklist(); as cl) {
+          @if (cl.claims.length === 0) {
+            <p class="text-xs text-text-muted">
+              No claims requiring supporting evidence on this draft yet.
+            </p>
+          } @else {
+            <div class="space-y-4">
+              @for (claim of cl.claims; track claim.rule) {
+                <div
+                  class="p-3 rounded-lg border border-divider bg-surface-alt space-y-2"
+                >
+                  <h3 class="text-xs font-semibold text-text-primary">
+                    {{ claim.plainName }}
+                    <span class="text-text-muted font-normal">
+                      ({{ claim.rule }})
+                    </span>
+                  </h3>
+                  @for (doc of claim.documents; track doc.name) {
+                    <div
+                      class="p-2.5 rounded-lg border border-divider/70 bg-background flex flex-col sm:flex-row sm:items-start justify-between gap-2 text-xs"
+                    >
+                      <div class="space-y-0.5">
+                        <p class="font-medium text-text-primary">
+                          {{ doc.name }}
+                        </p>
+                        <p class="text-text-secondary">{{ doc.says }}</p>
+                        <p class="text-text-muted">
+                          From: {{ doc.from }}
+                          @if (doc.askFor) {
+                            · Ask for: {{ doc.askFor }}
+                          }
+                        </p>
+                      </div>
+                      <ui-badge [tone]="getChecklistTone(doc.state)">
+                        {{ doc.state }}
+                      </ui-badge>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+        }
+      </div>
+    }
+
+    <!-- 6. COMPUTATION HISTORY & PDF REPORTS -->
+    @if (activeView() === 'history') {
+      <div class="space-y-4">
+        @if (historyError(); as err) {
+          <div
+            role="alert"
+            class="p-3 rounded-lg border border-danger/40 bg-danger/10 text-sm text-danger"
+          >
+            {{ err }}
+          </div>
+        }
+
+        @if (loadingHistory()) {
+          <p class="text-xs text-text-muted">Loading computation history…</p>
+        } @else if (history().length === 0) {
+          <ui-empty-state
+            icon="Receipt"
+            title="No computation receipts yet"
+            description="Run Compute Tax on a draft to generate a saved computation receipt and downloadable PDF report."
+          />
+        } @else {
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr class="border-b border-divider text-text-muted">
+                  <th scope="col" class="py-2 pr-4 font-medium">Receipt</th>
+                  <th scope="col" class="py-2 pr-4 font-medium">FY</th>
+                  <th scope="col" class="py-2 pr-4 font-medium">Draft</th>
+                  <th scope="col" class="py-2 pr-4 font-medium">Rev</th>
+                  <th scope="col" class="py-2 pr-4 font-medium">Regime</th>
+                  <th scope="col" class="py-2 font-medium">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of history(); track item.receipt) {
+                  <tr class="border-b border-divider/60">
+                    <td class="py-2 pr-4 font-mono text-text-primary">
+                      {{ item.receipt }}
+                    </td>
+                    <td class="py-2 pr-4 text-text-secondary">
+                      {{ item.taxYear }}
+                    </td>
+                    <td class="py-2 pr-4 text-text-primary">
+                      {{ item.draftLabel }}
+                    </td>
+                    <td class="py-2 pr-4 text-text-secondary">
+                      rev-{{ item.revision }}
+                    </td>
+                    <td class="py-2 pr-4">
+                      <ui-badge tone="neutral">{{ item.regime }}</ui-badge>
+                    </td>
+                    <td class="py-2">
+                      <div class="flex items-center gap-2">
+                        <ui-button
+                          variant="ghost"
+                          size="sm"
+                          type="button"
+                          (clicked)="viewReceipt(item.receipt)"
+                        >
+                          View
+                        </ui-button>
+                        <ui-button
+                          variant="secondary"
+                          size="sm"
+                          type="button"
+                          [disabled]="
+                            isDemo() || downloadingReceipt() === item.receipt
+                          "
+                          (clicked)="downloadPdf(item.receipt)"
+                        >
+                          <lucide-icon
+                            name="Download"
+                            class="w-3.5 h-3.5 mr-1"
+                            aria-hidden="true"
+                          ></lucide-icon>
+                          {{
+                            downloadingReceipt() === item.receipt
+                              ? 'Downloading…'
+                              : 'PDF'
+                          }}
+                        </ui-button>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          @if (historyTotalPages() > 1) {
+            <div class="flex items-center justify-between text-xs">
+              <ui-button
+                variant="ghost"
+                size="sm"
+                type="button"
+                [disabled]="historyPage() <= 0"
+                (clicked)="loadHistory(historyPage() - 1)"
+              >
+                Prev
+              </ui-button>
+              <span class="text-text-muted">
+                Page {{ historyPage() + 1 }} of {{ historyTotalPages() }}
+              </span>
+              <ui-button
+                variant="ghost"
+                size="sm"
+                type="button"
+                [disabled]="historyPage() + 1 >= historyTotalPages()"
+                (clicked)="loadHistory(historyPage() + 1)"
+              >
+                Next
+              </ui-button>
+            </div>
+          }
+        }
+      </div>
+    }
+  </div>
+</ui-card>

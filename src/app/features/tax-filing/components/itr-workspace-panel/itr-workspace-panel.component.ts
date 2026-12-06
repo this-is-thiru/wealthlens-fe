@@ -1,0 +1,635 @@
+import {
+  Component,
+  DestroyRef,
+  Input,
+  OnChanges,
+  Output,
+  EventEmitter,
+  SimpleChanges,
+  ViewChild,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { AuthService } from '@core/services/auth.service';
+import { NotificationService } from '@services/notification.service';
+import { extractErrorMessage } from '@core/utils/http-error.util';
+import { LucideIconsModule } from '@core/icons/lucide-icons.module';
+import { BadgeComponent } from '@shared/ui/badge/badge.component';
+import { ButtonComponent } from '@shared/ui/button/button.component';
+import { CardComponent } from '@shared/ui/card/card.component';
+import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
+import { SampleDataNoticeComponent } from '@shared/ui/sample-data-notice/sample-data-notice.component';
+import { TaxpayerProfileResponse } from '../../models/tax-filing.model';
+import {
+  DraftConflict,
+  DraftStatus,
+  DraftView,
+  getAllowedStatusTransitions,
+  isDraftEditable,
+  parseDraftConflict,
+  resolveDraftEtag,
+  RevisionResponse,
+  WorkspaceResponse,
+} from '../../models/itr-workspace.model';
+import {
+  ITR_DEMO_MUTATION_ERROR,
+  ItrWorkspaceService,
+} from '../../services/itr-workspace.service';
+import { ItrComputationPanelComponent } from '../itr-computation-panel/itr-computation-panel.component';
+import { ItrProfileErasurePanelComponent } from '../itr-profile-erasure-panel/itr-profile-erasure-panel.component';
+
+@Component({
+  selector: 'app-itr-workspace-panel',
+  standalone: true,
+  imports: [
+    CommonModule,
+    FormsModule,
+    LucideIconsModule,
+    BadgeComponent,
+    ButtonComponent,
+    CardComponent,
+    EmptyStateComponent,
+    SampleDataNoticeComponent,
+    ItrComputationPanelComponent,
+    ItrProfileErasurePanelComponent,
+  ],
+  templateUrl: './itr-workspace-panel.component.html',
+})
+export class ItrWorkspacePanelComponent implements OnChanges {
+  private readonly workspaceService = inject(ItrWorkspaceService);
+  private readonly authService = inject(AuthService);
+  private readonly notifications = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  @Input() profiles: TaxpayerProfileResponse[] = [];
+  @Input() loadingProfiles = false;
+  @Output() navigateToProfiles = new EventEmitter<void>();
+  @Output() profileErased = new EventEmitter<string>();
+
+  @ViewChild(ItrComputationPanelComponent)
+  private computationPanel?: ItrComputationPanelComponent;
+
+  readonly isDemo = this.authService.isDemo;
+
+  readonly availableTaxYears = [
+    { value: 2026, label: 'FY 2026–27 (2026)' },
+    { value: 2025, label: 'FY 2025–26 (2025)' },
+    { value: 2024, label: 'FY 2024–25 (2024)' },
+  ];
+
+  readonly selectedProfileId = signal<string>('');
+  readonly selectedTaxYear = signal<number>(2025);
+
+  readonly workspace = signal<WorkspaceResponse | null>(null);
+  readonly drafts = signal<DraftView[]>([]);
+  readonly selectedDraft = signal<DraftView | null>(null);
+  readonly selectedDraftEtag = signal<string>('');
+
+  readonly loadingWorkspace = signal<boolean>(false);
+  readonly loadingDraft = signal<boolean>(false);
+  readonly workspaceError = signal<string | null>(null);
+
+  // Create draft inline form
+  readonly showCreateForm = signal<boolean>(false);
+  readonly newDraftLabel = signal<string>('');
+  readonly creatingDraft = signal<boolean>(false);
+  readonly createError = signal<string | null>(null);
+
+  // Draft editor & optimistic concurrency
+  readonly draftInputsText = signal<string>('{}');
+  readonly editorDirty = signal<boolean>(false);
+  readonly editorValidationError = signal<string | null>(null);
+  readonly savingDraft = signal<boolean>(false);
+  readonly saveError = signal<string | null>(null);
+  readonly conflictState = signal<DraftConflict | null>(null);
+
+  // Status transitions & primary draft
+  readonly updatingStatus = signal<boolean>(false);
+  readonly settingPrimary = signal<boolean>(false);
+  readonly actedOnRegimeCode = signal<string>('NEW');
+
+  // Revision history & snapshot viewer
+  readonly revisions = signal<RevisionResponse[]>([]);
+  readonly loadingRevisions = signal<boolean>(false);
+  readonly revisionsPage = signal<number>(0);
+  readonly revisionsTotalPages = signal<number>(1);
+  readonly snapshotRevision = signal<number | null>(null);
+  readonly snapshotContent = signal<string | null>(null);
+  readonly loadingSnapshot = signal<boolean>(false);
+
+  readonly selectedProfile = computed(
+    () => this.profiles.find((p) => p.id === this.selectedProfileId()) ?? null,
+  );
+
+  readonly canEditSelectedDraft = computed(() => {
+    const draft = this.selectedDraft();
+    return Boolean(draft && isDraftEditable(draft.status));
+  });
+
+  readonly allowedTransitions = computed<DraftStatus[]>(() => {
+    const draft = this.selectedDraft();
+    return draft ? getAllowedStatusTransitions(draft.status) : [];
+  });
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['profiles']) {
+      const currentId = this.selectedProfileId();
+      const exists = this.profiles.some((p) => p.id === currentId);
+      if (!exists && this.profiles.length > 0) {
+        this.selectedProfileId.set(this.profiles[0].id);
+        this.loadWorkspaceAndDrafts();
+      } else if (this.profiles.length === 0) {
+        this.selectedProfileId.set('');
+        this.resetWorkspaceState();
+      }
+    }
+  }
+
+  onProfileChange(profileId: string): void {
+    this.selectedProfileId.set(profileId);
+    this.loadWorkspaceAndDrafts();
+  }
+
+  onTaxYearChange(yearValue: string | number): void {
+    const parsed = Number(yearValue);
+    if (!Number.isNaN(parsed)) {
+      this.selectedTaxYear.set(parsed);
+      this.loadWorkspaceAndDrafts();
+    }
+  }
+
+  loadWorkspaceAndDrafts(): void {
+    const profileId = this.selectedProfileId();
+    if (!profileId) {
+      this.resetWorkspaceState();
+      return;
+    }
+
+    this.loadingWorkspace.set(true);
+    this.workspaceError.set(null);
+    this.conflictState.set(null);
+    this.saveError.set(null);
+
+    const taxYear = this.selectedTaxYear();
+
+    this.workspaceService
+      .getWorkspace(profileId, taxYear)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (ws) => {
+          this.workspace.set(ws);
+          this.loadDraftsList(profileId, taxYear, ws.primaryDraftId);
+        },
+        error: (err) => {
+          this.loadingWorkspace.set(false);
+          this.workspace.set(null);
+          this.drafts.set([]);
+          this.selectedDraft.set(null);
+          this.workspaceError.set(
+            extractErrorMessage(
+              err,
+              'Could not load ITR workspace for this profile and financial year.',
+            ),
+          );
+        },
+      });
+  }
+
+  private loadDraftsList(
+    profileId: string,
+    taxYear: number,
+    primaryDraftId: string | null,
+  ): void {
+    this.workspaceService
+      .listDrafts(profileId, taxYear)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (list) => {
+          this.drafts.set(list);
+          this.loadingWorkspace.set(false);
+          if (list.length === 0) {
+            this.selectedDraft.set(null);
+            this.selectedDraftEtag.set('');
+            this.draftInputsText.set('{}');
+            this.revisions.set([]);
+            return;
+          }
+          const currentSelectedId = this.selectedDraft()?.id;
+          const targetId =
+            list.find((d) => d.id === currentSelectedId)?.id ??
+            list.find((d) => d.id === primaryDraftId)?.id ??
+            list[0].id;
+          this.selectDraft(targetId);
+        },
+        error: (err) => {
+          this.loadingWorkspace.set(false);
+          this.drafts.set([]);
+          this.workspaceError.set(
+            extractErrorMessage(err, 'Could not load filing drafts.'),
+          );
+        },
+      });
+  }
+
+  selectDraft(draftId: string): void {
+    this.loadingDraft.set(true);
+    this.saveError.set(null);
+    this.editorValidationError.set(null);
+    this.conflictState.set(null);
+    this.snapshotRevision.set(null);
+    this.snapshotContent.set(null);
+
+    this.workspaceService
+      .getDraft(draftId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ draft, etag }) => {
+          this.applyLoadedDraft(draft, etag);
+          this.loadingDraft.set(false);
+          this.loadRevisions(draft.id, 0);
+        },
+        error: (err) => {
+          this.loadingDraft.set(false);
+          this.saveError.set(
+            extractErrorMessage(err, 'Could not load selected draft.'),
+          );
+        },
+      });
+  }
+
+  toggleCreateForm(): void {
+    this.showCreateForm.update((v) => !v);
+    this.createError.set(null);
+    if (!this.showCreateForm()) {
+      this.newDraftLabel.set('');
+    }
+  }
+
+  createDraft(): void {
+    if (this.isDemo()) {
+      this.notifications.addNotification(
+        'Demo mode',
+        ITR_DEMO_MUTATION_ERROR,
+        'info',
+      );
+      return;
+    }
+    const profileId = this.selectedProfileId();
+    const label = this.newDraftLabel().trim();
+    if (!profileId || !label || label.length > 120) {
+      this.createError.set('Enter a draft label between 1 and 120 characters.');
+      return;
+    }
+
+    this.creatingDraft.set(true);
+    this.createError.set(null);
+
+    this.workspaceService
+      .createDraft(profileId, this.selectedTaxYear(), { label })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ draft, etag }) => {
+          this.creatingDraft.set(false);
+          this.showCreateForm.set(false);
+          this.newDraftLabel.set('');
+          this.drafts.update((list) => [draft, ...list]);
+          this.applyLoadedDraft(draft, etag);
+          this.loadRevisions(draft.id, 0);
+          this.notifications.addNotification(
+            'Draft created',
+            `"${draft.label}" created at rev-${draft.revision}.`,
+            'success',
+          );
+        },
+        error: (err) => {
+          this.creatingDraft.set(false);
+          this.createError.set(
+            extractErrorMessage(err, 'Could not create filing draft.'),
+          );
+        },
+      });
+  }
+
+  onInputsChange(value: string): void {
+    this.draftInputsText.set(value);
+    this.editorDirty.set(true);
+    this.editorValidationError.set(null);
+  }
+
+  formatInputsJson(): void {
+    try {
+      const parsed = this.parseJsonObject(this.draftInputsText());
+      this.draftInputsText.set(JSON.stringify(parsed, null, 2));
+      this.editorValidationError.set(null);
+    } catch (err) {
+      this.editorValidationError.set(
+        err instanceof Error
+          ? err.message
+          : 'Inputs must be a valid JSON object.',
+      );
+    }
+  }
+
+  resetInputsToSaved(): void {
+    const draft = this.selectedDraft();
+    if (!draft) {
+      return;
+    }
+    this.draftInputsText.set(JSON.stringify(draft.inputs ?? {}, null, 2));
+    this.editorDirty.set(false);
+    this.editorValidationError.set(null);
+    this.saveError.set(null);
+  }
+
+  saveDraftInputs(): void {
+    if (this.isDemo()) {
+      this.notifications.addNotification(
+        'Demo mode',
+        ITR_DEMO_MUTATION_ERROR,
+        'info',
+      );
+      return;
+    }
+    const draft = this.selectedDraft();
+    if (!draft || !isDraftEditable(draft.status)) {
+      return;
+    }
+
+    let parsedInputs: Record<string, unknown>;
+    try {
+      parsedInputs = this.parseJsonObject(this.draftInputsText());
+    } catch (err) {
+      this.editorValidationError.set(
+        err instanceof Error
+          ? err.message
+          : 'Inputs must be a valid JSON object.',
+      );
+      return;
+    }
+
+    const etag =
+      this.selectedDraftEtag() || resolveDraftEtag(null, draft.revision);
+    this.savingDraft.set(true);
+    this.saveError.set(null);
+    this.editorValidationError.set(null);
+
+    this.workspaceService
+      .patchDraft(draft.id, etag, parsedInputs)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ draft: updated, etag: nextEtag }) => {
+          this.savingDraft.set(false);
+          this.conflictState.set(null);
+          this.applyLoadedDraft(updated, nextEtag);
+          this.upsertDraftInList(updated);
+          this.loadRevisions(updated.id, 0);
+          this.notifications.addNotification(
+            'Draft saved',
+            `Saved "${updated.label}" at rev-${updated.revision}.`,
+            'success',
+          );
+        },
+        error: (err) => {
+          this.savingDraft.set(false);
+          const conflict = parseDraftConflict(err);
+          if (conflict) {
+            // Never overwrite user's unsaved editor text silently on 409.
+            this.conflictState.set(conflict);
+            return;
+          }
+          this.saveError.set(
+            extractErrorMessage(err, 'Could not save draft inputs.'),
+          );
+        },
+      });
+  }
+
+  reloadLatestFromConflict(): void {
+    const conflict = this.conflictState();
+    if (!conflict) {
+      return;
+    }
+    const nextEtag =
+      conflict.etag ?? resolveDraftEtag(null, conflict.current.revision);
+    this.applyLoadedDraft(conflict.current, nextEtag);
+    this.upsertDraftInList(conflict.current);
+    this.conflictState.set(null);
+    this.loadRevisions(conflict.current.id, 0);
+    this.notifications.addNotification(
+      'Latest revision loaded',
+      `Reloaded rev-${conflict.current.revision} from the server.`,
+      'info',
+    );
+  }
+
+  dismissConflict(): void {
+    this.conflictState.set(null);
+  }
+
+  transitionStatus(nextStatus: DraftStatus): void {
+    if (this.isDemo()) {
+      this.notifications.addNotification(
+        'Demo mode',
+        ITR_DEMO_MUTATION_ERROR,
+        'info',
+      );
+      return;
+    }
+    const draft = this.selectedDraft();
+    if (!draft) {
+      return;
+    }
+
+    this.updatingStatus.set(true);
+    this.saveError.set(null);
+    const regimeCode =
+      nextStatus === 'ACTED_ON' ? this.actedOnRegimeCode() : null;
+
+    this.workspaceService
+      .updateDraftStatus(draft.id, { status: nextStatus, regimeCode })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ draft: updated, etag }) => {
+          this.updatingStatus.set(false);
+          this.applyLoadedDraft(updated, etag);
+          this.upsertDraftInList(updated);
+          this.loadRevisions(updated.id, 0);
+          this.notifications.addNotification(
+            'Draft status updated',
+            `"${updated.label}" is now ${updated.status}.`,
+            'success',
+          );
+        },
+        error: (err) => {
+          this.updatingStatus.set(false);
+          this.saveError.set(
+            extractErrorMessage(err, 'Could not update draft status.'),
+          );
+        },
+      });
+  }
+
+  setPrimaryDraft(draftId: string): void {
+    if (this.isDemo()) {
+      this.notifications.addNotification(
+        'Demo mode',
+        ITR_DEMO_MUTATION_ERROR,
+        'info',
+      );
+      return;
+    }
+    this.settingPrimary.set(true);
+    this.saveError.set(null);
+
+    this.workspaceService
+      .setPrimaryDraft(draftId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (ws) => {
+          this.settingPrimary.set(false);
+          this.workspace.set(ws);
+          this.notifications.addNotification(
+            'Primary draft updated',
+            'Selected draft is now marked as the primary draft for this financial year.',
+            'success',
+          );
+        },
+        error: (err) => {
+          this.settingPrimary.set(false);
+          this.saveError.set(
+            extractErrorMessage(err, 'Could not set primary draft.'),
+          );
+        },
+      });
+  }
+
+  loadRevisions(draftId: string, page: number): void {
+    this.loadingRevisions.set(true);
+    this.workspaceService
+      .listRevisions(draftId, page, 10)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => {
+          this.loadingRevisions.set(false);
+          this.revisions.set(res.content ?? []);
+          this.revisionsPage.set(res.page?.number ?? res.number ?? page);
+          this.revisionsTotalPages.set(
+            Math.max(1, res.page?.totalPages ?? res.totalPages ?? 1),
+          );
+        },
+        error: () => {
+          this.loadingRevisions.set(false);
+          this.revisions.set([]);
+        },
+      });
+  }
+
+  viewRevisionSnapshot(revisionNumber: number): void {
+    const draft = this.selectedDraft();
+    if (!draft) {
+      return;
+    }
+    this.loadingSnapshot.set(true);
+    this.snapshotRevision.set(revisionNumber);
+    this.snapshotContent.set(null);
+
+    this.workspaceService
+      .getRevisionSnapshot(draft.id, revisionNumber)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (snapshot) => {
+          this.loadingSnapshot.set(false);
+          this.snapshotContent.set(JSON.stringify(snapshot ?? {}, null, 2));
+        },
+        error: (err) => {
+          this.loadingSnapshot.set(false);
+          this.snapshotRevision.set(null);
+          this.saveError.set(
+            extractErrorMessage(
+              err,
+              `Could not load snapshot for rev-${revisionNumber}.`,
+            ),
+          );
+        },
+      });
+  }
+
+  closeSnapshot(): void {
+    this.snapshotRevision.set(null);
+    this.snapshotContent.set(null);
+  }
+
+  jumpToComputationHistory(): void {
+    this.computationPanel?.openHistoryView();
+    if (typeof document !== 'undefined') {
+      document
+        .getElementById('itr-computation-history')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  getStatusTone(
+    status: DraftStatus,
+  ): 'accent' | 'success' | 'warning' | 'neutral' {
+    switch (status) {
+      case 'DRAFT':
+        return 'accent';
+      case 'READY':
+        return 'warning';
+      case 'ACTED_ON':
+        return 'success';
+      case 'ARCHIVED':
+        return 'neutral';
+    }
+  }
+
+  getTransitionLabel(status: DraftStatus): string {
+    switch (status) {
+      case 'READY':
+        return 'Mark Ready';
+      case 'DRAFT':
+        return 'Reopen Draft';
+      case 'ACTED_ON':
+        return 'Mark Acted On';
+      case 'ARCHIVED':
+        return 'Archive';
+    }
+  }
+
+  private applyLoadedDraft(draft: DraftView, etag: string): void {
+    this.selectedDraft.set(draft);
+    this.selectedDraftEtag.set(etag);
+    this.draftInputsText.set(JSON.stringify(draft.inputs ?? {}, null, 2));
+    this.editorDirty.set(false);
+    this.editorValidationError.set(null);
+  }
+
+  private upsertDraftInList(updated: DraftView): void {
+    this.drafts.update((list) =>
+      list.map((d) => (d.id === updated.id ? updated : d)),
+    );
+  }
+
+  private parseJsonObject(raw: string): Record<string, unknown> {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Draft inputs must be a valid JSON object ({ ... }).');
+    }
+    return parsed as Record<string, unknown>;
+  }
+
+  private resetWorkspaceState(): void {
+    this.workspace.set(null);
+    this.drafts.set([]);
+    this.selectedDraft.set(null);
+    this.selectedDraftEtag.set('');
+    this.draftInputsText.set('{}');
+    this.revisions.set([]);
+    this.conflictState.set(null);
+    this.workspaceError.set(null);
+  }
+}

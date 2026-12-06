@@ -1,0 +1,188 @@
+<ui-card>
+  <div class="space-y-4">
+    <div class="flex items-center justify-between gap-2 flex-wrap">
+      <h2 class="text-base font-semibold text-danger flex items-center gap-2">
+        <lucide-icon
+          name="Shield"
+          class="w-4 h-4 text-danger"
+          aria-hidden="true"
+        ></lucide-icon>
+        Danger Zone — Taxpayer Profile Erasure (DPDP)
+      </h2>
+      @if (profile) {
+        <ui-badge tone="danger">{{ profile.name }}</ui-badge>
+      }
+    </div>
+
+    <!-- 202 Accepted Erasure Receipt (persisted even after profile list refreshes) -->
+    @if (receipt(); as r) {
+      <div
+        role="status"
+        aria-live="polite"
+        class="p-4 rounded-xl border border-warning/40 bg-warning/10 space-y-3 text-xs"
+      >
+        <div
+          class="flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+        >
+          <div class="flex items-center gap-2 flex-wrap">
+            <ui-badge tone="warning">
+              202 Accepted — Scheduled (Not Yet Purged)
+            </ui-badge>
+            <span class="font-semibold text-text-primary">
+              Profile ID:
+              <code>{{ r.profileId }}</code>
+            </span>
+          </div>
+          <ui-button
+            variant="secondary"
+            size="sm"
+            type="button"
+            (clicked)="copyReceipt()"
+          >
+            <lucide-icon
+              name="Check"
+              class="w-3.5 h-3.5 mr-1"
+              aria-hidden="true"
+            ></lucide-icon>
+            {{ copied() ? 'Copied' : 'Copy Receipt' }}
+          </ui-button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-text-primary">
+          <div class="p-2.5 rounded-lg border border-divider bg-background">
+            <span class="block text-text-muted">Requested At (UTC)</span>
+            <code class="font-semibold">{{ r.requestedAt }}</code>
+          </div>
+          <div class="p-2.5 rounded-lg border border-divider bg-background">
+            <span class="block text-text-muted">
+              Scheduled Final Erase On (UTC)
+            </span>
+            <code class="font-semibold">{{ r.eraseOn }}</code>
+          </div>
+        </div>
+
+        <div class="space-y-1">
+          <p class="font-semibold text-text-primary">
+            Scope scheduled for erasure:
+          </p>
+          <ul class="list-disc pl-5 space-y-0.5 text-text-secondary">
+            @for (item of r.erased; track item) {
+              <li>{{ item }}</li>
+            }
+          </ul>
+        </div>
+
+        <p class="text-text-secondary leading-relaxed">
+          <strong class="text-text-primary">
+            DPDP Rules 2025 r.8(3) Notice:
+          </strong>
+          {{ r.heldUntilThen }}
+        </p>
+
+        <p class="text-text-secondary">
+          <strong class="text-text-primary">Grievance / Data Contact:</strong>
+          {{ r.contact }}
+        </p>
+      </div>
+    }
+
+    @if (profile) {
+      <!-- Safeguard 1: Mandatory pre-erasure PDF download reminder -->
+      <div
+        class="p-3.5 rounded-xl border border-warning/40 bg-warning/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+      >
+        <div class="flex items-start gap-2.5 text-text-primary">
+          <lucide-icon
+            name="AlertTriangle"
+            class="w-4 h-4 text-warning mt-0.5 shrink-0"
+            aria-hidden="true"
+          ></lucide-icon>
+          <p>
+            <strong>Download your PDF computation reports first.</strong>
+            Once an erasure request is accepted, this profile and all of its
+            drafts and computations become unreadable immediately.
+          </p>
+        </div>
+        <ui-button
+          variant="secondary"
+          size="sm"
+          type="button"
+          (clicked)="jumpToReports.emit()"
+        >
+          <lucide-icon
+            name="Download"
+            class="w-3.5 h-3.5 mr-1"
+            aria-hidden="true"
+          ></lucide-icon>
+          Go to Computation History &amp; PDFs
+        </ui-button>
+      </div>
+
+      @if (isDemo()) {
+        <p class="text-xs text-text-muted">
+          Profile erasure is disabled in Demo mode. Sign in with your account to
+          manage DPDP erasure requests.
+        </p>
+      } @else {
+        <!-- Safeguard 2: Exact typed profile-name confirmation -->
+        <div
+          class="p-4 rounded-xl border border-danger/30 bg-danger/5 space-y-3"
+        >
+          <div>
+            <label
+              for="erasure-confirm-name"
+              class="block text-xs font-medium text-text-primary mb-1.5"
+            >
+              Type the exact profile name
+              <code class="px-1 py-0.5 rounded bg-surface-alt">
+                {{ profile.name }}
+              </code>
+              to enable profile erasure:
+            </label>
+            <input
+              id="erasure-confirm-name"
+              type="text"
+              autocomplete="off"
+              class="w-full max-w-md rounded-lg border border-border bg-background px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-danger"
+              [ngModel]="typedName()"
+              (ngModelChange)="typedName.set($event)"
+            />
+          </div>
+
+          @if (erasureError(); as err) {
+            <div
+              role="alert"
+              class="p-3 rounded-lg border border-danger/40 bg-danger/10 text-xs text-danger"
+            >
+              {{ err }}
+            </div>
+          }
+
+          <div class="flex items-center gap-3 flex-wrap">
+            <ui-button
+              variant="danger"
+              size="sm"
+              type="button"
+              [disabled]="!nameMatches() || erasing()"
+              (clicked)="requestErasure()"
+            >
+              <lucide-icon
+                name="Trash2"
+                class="w-4 h-4 mr-1.5"
+                aria-hidden="true"
+              ></lucide-icon>
+              {{
+                erasing()
+                  ? 'Submitting Erasure Request…'
+                  : 'Request Profile Erasure'
+              }}
+            </ui-button>
+            <span class="text-xs text-text-muted">
+              Requires a final confirmation dialog. No automatic retries.
+            </span>
+          </div>
+        </div>
+      }
+    }
+  </div>
+</ui-card>
