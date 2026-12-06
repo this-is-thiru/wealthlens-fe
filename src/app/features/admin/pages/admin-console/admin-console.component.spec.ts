@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { BrokerChargesService } from '@features/broker-charges/services/broker-charges.service';
 import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
 import { AdminOperationsService } from '../../services/admin-operations.service';
+import { AdminPrivacyService } from '../../services/admin-privacy.service';
 import { AdminConsoleComponent } from './admin-console.component';
 
 describe('AdminConsoleComponent', () => {
@@ -52,6 +53,12 @@ describe('AdminConsoleComponent', () => {
       imports: [AdminConsoleComponent],
       providers: [
         { provide: AdminOperationsService, useValue: adminServiceMock },
+        {
+          provide: AdminPrivacyService,
+          useValue: {
+            getUnansweredGrievances: vi.fn().mockReturnValue(of([])),
+          },
+        },
         { provide: BrokerChargesService, useValue: brokerChargesMock },
         { provide: ConfirmDialogService, useValue: confirmDialogMock },
         { provide: ActivatedRoute, useValue: { snapshot: {} } },
@@ -162,5 +169,23 @@ describe('AdminConsoleComponent', () => {
       brokerChargesMock.getAdminUserChargeReconciliation,
     ).toHaveBeenCalledWith('investor@example.com');
     expect(component.reconciliationResult()?.totalDelta).toBe(5);
+  });
+
+  it('switches to the 5th DPDP Privacy tab without regressing Milestone 1 tabs', () => {
+    expect(component.tabs.map((t) => t.value)).toEqual([
+      'pnl-rebuild',
+      'tax-jobs',
+      'gazette-watch',
+      'charges-admin',
+      'dpdp-privacy',
+    ]);
+    component.onTabChange('dpdp-privacy');
+    fixture.detectChanges();
+    expect(component.activeTab()).toBe('dpdp-privacy');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector(
+        'app-admin-privacy-panel',
+      ),
+    ).toBeTruthy();
   });
 });
