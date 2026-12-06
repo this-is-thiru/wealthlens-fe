@@ -66,6 +66,13 @@ export const routes: Routes = [
           ),
         canActivate: [authGuard],
       },
+      {
+        path: 'calculators',
+        loadChildren: () =>
+          import('./features/finances/finances.routes').then(
+            (m) => m.FINANCES_ROUTES,
+          ),
+      },
       // 👇 Secondary outlet for modals
       {
         path: 'sign-in',
