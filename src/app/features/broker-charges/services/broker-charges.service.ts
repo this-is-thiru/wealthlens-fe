@@ -9,6 +9,8 @@ import {
   ChargeSimulationRequest,
   ChargeBreakdownResponse,
   ChargeCatalogueEntry,
+  ChargeCategory,
+  ChargeLine,
   UserCharge,
   ChargeReconciliationResponse,
   ChargeAccount,
@@ -24,9 +26,10 @@ import {
   providedIn: 'root',
 })
 export class BrokerChargesService {
-  private http = inject(HttpClient);
-  private baseUrlService = inject(BaseurlService);
-  private authService = inject(AuthService);
+  private readonly http = inject(HttpClient);
+  private readonly baseUrlService = inject(BaseurlService);
+  private readonly authService = inject(AuthService);
+  private demoAccountCounter = 100;
 
   private get apiUrl(): string {
     return this.baseUrlService.getBaseUrl();
@@ -93,10 +96,10 @@ export class BrokerChargesService {
   }
 
   getContractNote(
-    email: string,
+    _email: string,
     transactionId: string,
   ): Observable<ChargeBreakdownResponse> {
-    if (this.isDemoSession() || email === 'demo@wealthlens.com') {
+    if (this.isDemoSession()) {
       return of(this.getMockContractNote());
     }
     return this.http.get<ChargeBreakdownResponse>(
@@ -113,14 +116,23 @@ export class BrokerChargesService {
     );
   }
 
-  getUserChargeReconciliation(
-    email: string,
-  ): Observable<ChargeReconciliationResponse> {
-    if (this.isDemoSession() || email === 'demo@wealthlens.com') {
+  getUserChargeReconciliation(): Observable<ChargeReconciliationResponse> {
+    if (this.isDemoSession()) {
       return of(this.getMockReconciliation());
     }
     return this.http.get<ChargeReconciliationResponse>(
       `${this.apiUrl}/api/v1/me/charges/user-charges/reconciliation`,
+    );
+  }
+
+  getAdminUserChargeReconciliation(
+    email: string,
+  ): Observable<ChargeReconciliationResponse> {
+    if (this.isDemoSession()) {
+      return of(this.getMockReconciliation());
+    }
+    return this.http.get<ChargeReconciliationResponse>(
+      `${this.apiUrl}/api/v1/admin/charges/user-charges/${encodeURIComponent(email)}/reconciliation`,
     );
   }
 
@@ -130,7 +142,7 @@ export class BrokerChargesService {
       return of(this.getMockDematAccounts(email));
     }
     return this.http.get<ChargeAccount[]>(
-      `${this.apiUrl}/api/v1/me/charges/accounts`,
+      `${this.apiUrl}/api/v1/me/charges/charge-accounts`,
     );
   }
 
@@ -139,38 +151,49 @@ export class BrokerChargesService {
     account: Partial<ChargeAccount>,
   ): Observable<ChargeAccount> {
     const payload: ChargeAccountRequest = {
-      dematAccountId: account.dematAccountId || '',
+      accountHolderId: account.accountHolderId || '',
       brokerName: account.brokerName || 'ZERODHA',
-      accountHolder: account.accountHolder || 'Primary Account',
-      openedOn: account.openedOn || new Date().toISOString().split('T')[0],
+      dematAccountId: account.dematAccountId || '',
       amcFrequency: account.amcFrequency || 'QUARTERLY',
       ...(account.planCode ? { planCode: account.planCode } : {}),
+      ...(account.openedOn ? { openedOn: account.openedOn } : {}),
+      ...(account.status
+        ? { status: account.status as ChargeAccountRequest['status'] }
+        : {}),
     };
 
     if (this.isDemoSession()) {
+      this.demoAccountCounter += 1;
       return of({
-        id: 'acc-' + Math.random().toString(36).substring(2, 7),
         email,
-        ...payload,
+        accountHolderId:
+          payload.accountHolderId || `demo-holder-${this.demoAccountCounter}`,
+        accountHolder: account.accountHolder || 'Primary Account',
+        brokerName: payload.brokerName,
+        dematAccountId: payload.dematAccountId,
+        planCode: payload.planCode,
+        openedOn: payload.openedOn,
+        amcFrequency: payload.amcFrequency,
         lastBilledThrough: undefined,
         billingEvents: [],
+        status: payload.status ?? 'ACTIVE',
       });
     }
 
     return this.http.post<ChargeAccount>(
-      `${this.apiUrl}/api/v1/me/charges/accounts`,
+      `${this.apiUrl}/api/v1/me/charges/charge-accounts`,
       payload,
     );
   }
 
-  // --- 5. Admin: Rate Cards & Schedules ---
+  // --- 5. Rate Cards & Schedules (@MeApi reads, @AdminApi writes) ---
   getChargeSchedulesByBroker(broker: string): Observable<ChargeSchedule[]> {
     if (this.isDemoSession()) {
       return of(this.getMockSchedules(broker));
     }
     const params = new HttpParams().set('broker', broker);
     return this.http.get<ChargeSchedule[]>(
-      `${this.apiUrl}/api/v1/admin/charges/schedules`,
+      `${this.apiUrl}/api/v1/me/charges/charge-schedules`,
       { params },
     );
   }
@@ -180,7 +203,7 @@ export class BrokerChargesService {
       return of(this.getMockSchedules('ZERODHA')[0]);
     }
     return this.http.get<ChargeSchedule>(
-      `${this.apiUrl}/api/v1/admin/charges/schedules/${encodeURIComponent(code)}`,
+      `${this.apiUrl}/api/v1/me/charges/charge-schedules/${encodeURIComponent(code)}`,
     );
   }
 
@@ -189,7 +212,7 @@ export class BrokerChargesService {
       return of(this.getMockUnverifiedSchedules());
     }
     return this.http.get<ChargeSchedule[]>(
-      `${this.apiUrl}/api/v1/admin/charges/schedules/unverified`,
+      `${this.apiUrl}/api/v1/me/charges/charge-schedules/unverified`,
     );
   }
 
@@ -201,7 +224,7 @@ export class BrokerChargesService {
     }
     const params = new HttpParams().set('endDate', endDate);
     return this.http.patch<ChargeSchedule>(
-      `${this.apiUrl}/api/v1/admin/charges/schedules/${encodeURIComponent(code)}/close`,
+      `${this.apiUrl}/api/v1/admin/charges/charge-schedules/${encodeURIComponent(code)}/close`,
       {},
       { params },
     );
@@ -210,11 +233,13 @@ export class BrokerChargesService {
   seedCharges(): Observable<ChargeSeedReport> {
     if (this.isDemoSession()) {
       return of({
-        catalogueEntriesWritten: 12,
-        schedulesWritten: 6,
-        instrumentProfilesWritten: 2,
-        message:
-          'Standard charges catalogue, rate cards, and scheme profiles successfully seeded with author audit trail.',
+        seededBy: 'demo@wealthlens.com',
+        catalogueCreated: ['BROKERAGE', 'STT', 'GST'],
+        schedulesCreated: ['ZERODHA-EQUITY-DELIVERY-2025-04-01'],
+        schedulesSkipped: [],
+        instrumentsCreated: [],
+        instrumentsSkipped: [],
+        drift: [],
       });
     }
     return this.http.post<ChargeSeedReport>(
@@ -228,7 +253,7 @@ export class BrokerChargesService {
       return of(this.getMockDrift());
     }
     return this.http.get<ChargeScheduleDrift[]>(
-      `${this.apiUrl}/api/v1/admin/charges/schedules/drift`,
+      `${this.apiUrl}/api/v1/admin/charges/charge-schedules/drift`,
     );
   }
 
@@ -252,7 +277,7 @@ export class BrokerChargesService {
     }
 
     return this.http.post<ChargeSchedule>(
-      `${this.apiUrl}/api/v1/admin/charges/schedules`,
+      `${this.apiUrl}/api/v1/admin/charges/charge-schedules`,
       payload,
     );
   }
@@ -270,7 +295,7 @@ export class BrokerChargesService {
       .set('billedThrough', billedThrough);
 
     return this.http.get<ChargeAccount[]>(
-      `${this.apiUrl}/api/v1/admin/charges/accounts/due`,
+      `${this.apiUrl}/api/v1/admin/charges/charge-accounts/due`,
       { params },
     );
   }
@@ -321,7 +346,7 @@ export class BrokerChargesService {
     const total =
       brokerage + stt + exchTxn + sebi + ipft + stampDuty + dp + gst;
 
-    const lines = [
+    const lines: ChargeLine[] = [
       {
         code: 'BROKERAGE',
         displayName: 'Brokerage',
@@ -362,39 +387,35 @@ export class BrokerChargesService {
         taxable: true,
         notes: 'Investor protection levy',
       },
-      ...(stampDuty > 0
-        ? [
-            {
-              code: 'STAMP_DUTY',
-              displayName: 'Stamp Duty',
-              category: 'STATUTORY',
-              amount: +stampDuty.toFixed(2),
-              taxable: false,
-              notes: 'Indian Stamp Act',
-            },
-          ]
-        : []),
-      ...(dp > 0
-        ? [
-            {
-              code: 'DP',
-              displayName: 'Depository Charges (DP)',
-              category: 'DEPOSITORY',
-              amount: +dp.toFixed(2),
-              taxable: true,
-              notes: 'Per scrip sell charge',
-            },
-          ]
-        : []),
-      {
-        code: 'GST',
-        displayName: 'Goods and Services Tax (18%)',
-        category: 'TAX',
-        amount: +gst.toFixed(2),
-        taxable: false,
-        notes: '18% on taxable services',
-      },
     ];
+    if (stampDuty > 0) {
+      lines.push({
+        code: 'STAMP_DUTY',
+        displayName: 'Stamp Duty',
+        category: 'STATUTORY',
+        amount: +stampDuty.toFixed(2),
+        taxable: false,
+        notes: 'Indian Stamp Act',
+      });
+    }
+    if (dp > 0) {
+      lines.push({
+        code: 'DP',
+        displayName: 'Depository Charges (DP)',
+        category: 'DEPOSITORY',
+        amount: +dp.toFixed(2),
+        taxable: true,
+        notes: 'Per scrip sell charge',
+      });
+    }
+    lines.push({
+      code: 'GST',
+      displayName: 'Goods and Services Tax (18%)',
+      category: 'TAX',
+      amount: +gst.toFixed(2),
+      taxable: false,
+      notes: '18% on taxable services',
+    });
 
     return {
       scheduleCode: `${req.brokerName}-${req.assetType}-${req.segment || 'DELIVERY'}-2025-04-01`,
@@ -407,8 +428,7 @@ export class BrokerChargesService {
   private catalogueEntry(
     code: string,
     displayName: string,
-    category: string,
-    deductibleForCapitalGains: boolean,
+    category: ChargeCategory,
     description: string,
     statutoryReference = '',
   ): ChargeCatalogueEntry {
@@ -416,7 +436,6 @@ export class BrokerChargesService {
       code,
       displayName,
       category,
-      deductibleForCapitalGains,
       status: 'ACTIVE',
       description,
       statutoryReference,
@@ -429,29 +448,25 @@ export class BrokerChargesService {
         'BROKERAGE',
         'Brokerage',
         'BROKERAGE',
-        true,
         'Broker fee for executing the order.',
       ),
       this.catalogueEntry(
         'STT',
         'Securities Transaction Tax',
         'STATUTORY',
-        false,
-        'Levied on trade value. Strictly non-deductible for Capital Gains.',
+        'Statutory levy on securities transaction value.',
         'Finance (No. 2) Act, 2004',
       ),
       this.catalogueEntry(
         'EXCHANGE_TXN',
         'Exchange Transaction Charges',
         'EXCHANGE',
-        true,
         'Charged by NSE/BSE on trade turnover.',
       ),
       this.catalogueEntry(
         'SEBI_FEE',
         'SEBI Turnover Fees',
         'REGULATORY',
-        true,
         'Regulator fee on exchange turnover.',
         'SEBI Reg. 2006',
       ),
@@ -459,14 +474,12 @@ export class BrokerChargesService {
         'IPFT',
         'Investor Protection Fund',
         'EXCHANGE',
-        true,
         'Exchange levy funding investor protection.',
       ),
       this.catalogueEntry(
         'STAMP_DUTY',
         'Stamp Duty',
         'STATUTORY',
-        true,
         'Levied on buy trades only.',
         'Indian Stamp Act, 1899',
       ),
@@ -474,14 +487,12 @@ export class BrokerChargesService {
         'DP',
         'Depository Participant Charges',
         'DEPOSITORY',
-        true,
         'Levied once per scrip per day on delivery sell.',
       ),
       this.catalogueEntry(
         'GST',
         'Goods and Services Tax',
         'TAX',
-        true,
         '18% on taxable services only (excludes STT and Stamp Duty).',
         'CGST Act, 2017',
       ),
@@ -489,14 +500,12 @@ export class BrokerChargesService {
         'AMC',
         'Annual Maintenance Charge',
         'SUBSCRIPTION',
-        false,
         'Billed per Demat account periodically.',
       ),
       this.catalogueEntry(
         'EXIT_LOAD',
         'Exit Load',
         'FUND',
-        true,
         'Mutual fund holding period fee.',
         'SEBI MF Reg.',
       ),
@@ -760,7 +769,7 @@ export class BrokerChargesService {
     return {
       totalComputed: 1485.4,
       totalEntered: 1485.4,
-      netDelta: 0.0,
+      totalDelta: 0.0,
       comparableCount: 28,
       unresolvedCount: 1,
       transactionsWithoutComputation: 0,
@@ -774,8 +783,8 @@ export class BrokerChargesService {
           event: 'BUY',
           resolution: 'RESOLVED',
           scheduleCode: 'ZERODHA-EQUITY-DELIVERY-2025-04-01',
-          computedTotal: 182.45,
-          enteredTotal: 182.45,
+          computed: 182.45,
+          entered: 182.45,
           delta: 0.0,
           comparable: true,
         },
@@ -788,8 +797,8 @@ export class BrokerChargesService {
           event: 'SELL',
           resolution: 'RESOLVED',
           scheduleCode: 'ZERODHA-EQUITY-DELIVERY-2025-04-01',
-          computedTotal: 145.8,
-          enteredTotal: 145.8,
+          computed: 145.8,
+          entered: 145.8,
           delta: 0.0,
           comparable: true,
         },
@@ -802,8 +811,8 @@ export class BrokerChargesService {
           event: 'BUY',
           resolution: 'RESOLVED',
           scheduleCode: 'UPSTOX-EQUITY-DELIVERY-2025-04-01',
-          computedTotal: 68.2,
-          enteredTotal: 68.0,
+          computed: 68.2,
+          entered: 68.0,
           delta: 0.2,
           comparable: true,
           note: 'Minor paise rounding difference in contract note',
@@ -815,8 +824,8 @@ export class BrokerChargesService {
   private getMockDematAccounts(email: string): ChargeAccount[] {
     return [
       {
-        id: 'acc-1',
         email,
+        accountHolderId: 'demo-holder-primary',
         dematAccountId: '1208160012345678',
         brokerName: 'ZERODHA',
         accountHolder: 'Thiru (Primary)',
@@ -824,26 +833,27 @@ export class BrokerChargesService {
         amcFrequency: 'QUARTERLY',
         planCode: 'STANDARD',
         lastBilledThrough: '2026-03-31',
+        status: 'ACTIVE',
         billingEvents: [
           {
-            transactionId: 'AMC-12081600-2026-03-31',
+            userChargeId: 'AMC-12081600-2026-03-31',
             periodFrom: '2026-01-01',
             periodTo: '2026-03-31',
-            billedOn: '2026-03-31',
+            chargedOn: '2026-03-31',
             amount: 88.5,
           },
           {
-            transactionId: 'AMC-12081600-2025-12-31',
+            userChargeId: 'AMC-12081600-2025-12-31',
             periodFrom: '2025-10-01',
             periodTo: '2025-12-31',
-            billedOn: '2025-12-31',
+            chargedOn: '2025-12-31',
             amount: 88.5,
           },
         ],
       },
       {
-        id: 'acc-2',
         email,
+        accountHolderId: 'demo-holder-spouse',
         dematAccountId: '1208160087654321',
         brokerName: 'UPSTOX',
         accountHolder: 'Priya (Spouse)',
@@ -851,6 +861,7 @@ export class BrokerChargesService {
         amcFrequency: 'ANNUALLY',
         planCode: 'LIFETIME_FREE',
         lastBilledThrough: '2025-06-10',
+        status: 'ACTIVE',
         billingEvents: [],
       },
     ];
@@ -859,7 +870,6 @@ export class BrokerChargesService {
   private getMockSchedules(broker: string): ChargeSchedule[] {
     return [
       {
-        id: 'sch-1',
         scheduleCode: `${broker}-EQUITY-DELIVERY-2025-04-01`,
         brokerName: broker,
         assetType: 'EQUITY',
@@ -949,7 +959,6 @@ export class BrokerChargesService {
         ],
       },
       {
-        id: 'sch-2',
         scheduleCode: `${broker}-EQUITY-INTRADAY-2025-04-01`,
         brokerName: broker,
         assetType: 'EQUITY',
@@ -990,7 +999,6 @@ export class BrokerChargesService {
   private getMockUnverifiedSchedules(): ChargeSchedule[] {
     return [
       {
-        id: 'sch-unv-1',
         scheduleCode: 'FYERS-EQUITY-DELIVERY-2026-03-01',
         brokerName: 'FYERS',
         assetType: 'EQUITY',
@@ -1006,9 +1014,8 @@ export class BrokerChargesService {
     return [
       {
         scheduleCode: 'ZERODHA-EQUITY-DELIVERY-2025-04-01',
-        field: 'rules[DP].flatAmount',
-        fileValue: '₹13.50',
-        databaseValue: '₹13.50 (Synced)',
+        fileName: 'zerodha-equity-delivery.json',
+        differingFields: ['rules[DP].flatAmount'],
       },
     ];
   }
@@ -1019,8 +1026,8 @@ export class BrokerChargesService {
   ): ChargeAccount[] {
     return [
       {
-        id: 'acc-1',
         email: 'demo@wealthlens.com',
+        accountHolderId: 'demo-holder-primary',
         dematAccountId: '1208160012345678',
         brokerName: 'ZERODHA',
         accountHolder: 'Thiru (Primary)',

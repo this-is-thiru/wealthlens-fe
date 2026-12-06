@@ -14,6 +14,7 @@ Every feature and chore, in priority order. Updated by the agent at each phase c
 | 8 | home-notifications-alignment | Home & Notifications Alignment (`home`, `hero-scene`, `feature-story`, `product-reveal`, `notifications`, `NotificationService`, `NotificationToastComponent`) | Feature | 6 — Commit & Push | DONE | — | `docs/features/home-notifications-alignment/` |
 | 9 | portfolio-analytics-alignment | Portfolio Analytics Alignment (`portfolio-analytics`, `/api/v1/me/portfolio/analytics/*`, XIRR, Export, Holdings Reconciliation, demo vs. real-user isolation) | Feature | 6 — Commit & Push | DONE | — | `docs/features/portfolio-analytics-alignment/` |
 | 10 | privacy-settings-alignment | Privacy & Settings Alignment (`settings`, TimeZone, DPDP Breach Notices, Privacy Rights, Grievances, Account Erasure) | Feature | 6 — Commit & Push | DONE | — | `docs/features/privacy-settings-alignment/` |
+| 11 | broker-charges-alignment | Broker Charges Alignment (`broker-charges`, `/api/v1/{public,me}/charges/*`, simulation, schedules, accounts, AMC cycles, demo vs. real-user isolation) | Feature | 6 — Commit & Push | DONE | — | `docs/features/broker-charges-alignment/` |
 
 **Phase values:** 0 Intake · 1 Discovery · 2 Planning · 3 Design · 4 Development · 5 Test Checklist · 6 Commit & Push
 **Status values:** NOT STARTED · IN PROGRESS · AWAITING APPROVAL · BLOCKED · DONE

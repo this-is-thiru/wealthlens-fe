@@ -7,7 +7,7 @@
   >
     <div class="absolute inset-0 opacity-30 pointer-events-none">
       <div
-        class="relative bg-gradient-to-br from-[#0F0F0F] via-[#121212] to-background w-full h-full"
+        class="relative bg-gradient-to-br from-surface-alt via-background to-background w-full h-full"
       ></div>
     </div>
 
@@ -37,8 +37,8 @@
         </span>
       </h1>
       <p class="text-sm text-text-secondary max-w-2xl">
-        Automated trade fee calculation, official contract notes, capital gains
-        tax deductibility, and Demat AMC tracking.
+        Automated trade fee calculation, official contract notes, statutory levy
+        breakdown, and Demat AMC tracking.
       </p>
     </div>
   </section>
@@ -52,6 +52,8 @@
     <!-- Toast Notification Popup -->
     @if (toastMessage()) {
       <div
+        role="status"
+        aria-live="polite"
         class="fixed top-20 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-xl border shadow-modal animate-fade-in bg-surface"
         [ngClass]="{
           'border-accent text-accent': toastType() === 'success',
@@ -94,37 +96,37 @@
         </div>
       </div>
 
-      <!-- Capital Gains Deductible -->
+      <!-- Broker, Exchange & Other Charges -->
       <div
-        class="bg-surface-alt border border-border border-l-4 border-l-success rounded-lg p-3.5 flex flex-col gap-1 hover:border-border-hover transition-colors"
+        class="bg-surface-alt border border-border border-l-4 border-l-accent rounded-lg p-3.5 flex flex-col gap-1 hover:border-border-hover transition-colors"
       >
         <div class="flex items-center justify-between">
           <span
             class="text-2xs text-text-secondary font-semibold uppercase tracking-wider"
           >
-            Capital Gains Deductible
+            Broker, Exchange &amp; Other Charges
           </span>
           <lucide-icon
             name="TrendingUp"
-            class="w-3.5 h-3.5 text-success"
+            class="w-3.5 h-3.5 text-accent"
           ></lucide-icon>
         </div>
         <div
-          class="text-xl font-bold text-success font-mono"
+          class="text-xl font-bold text-accent font-mono"
           [title]="
-            ledgerDeductibleFees() === null
-              ? 'Classification unavailable without charge catalogue'
+            ledgerOtherFees() === null
+              ? 'Category breakdown unavailable without charge catalogue'
               : ''
           "
         >
-          @if (ledgerDeductibleFees() !== null) {
-            ₹{{ ledgerDeductibleFees() | number: '1.2-2' }}
+          @if (ledgerOtherFees() !== null) {
+            ₹{{ ledgerOtherFees() | number: '1.2-2' }}
           } @else {
             <span class="text-text-muted">—</span>
           }
         </div>
         <div class="text-2xs text-text-muted">
-          reduces taxable capital gains
+          brokerage, exchange, SEBI, DP &amp; GST
         </div>
       </div>
 
@@ -136,7 +138,7 @@
           <span
             class="text-2xs text-text-secondary font-semibold uppercase tracking-wider"
           >
-            Statutory Taxes (STT/Stamp)
+            Statutory Levies (STT / Stamp)
           </span>
           <lucide-icon
             name="AlertTriangle"
@@ -146,19 +148,19 @@
         <div
           class="text-xl font-bold text-danger font-mono"
           [title]="
-            ledgerNonDeductibleFees() === null
-              ? 'Classification unavailable without charge catalogue'
+            ledgerStatutoryFees() === null
+              ? 'Category breakdown unavailable without charge catalogue'
               : ''
           "
         >
-          @if (ledgerNonDeductibleFees() !== null) {
-            ₹{{ ledgerNonDeductibleFees() | number: '1.2-2' }}
+          @if (ledgerStatutoryFees() !== null) {
+            ₹{{ ledgerStatutoryFees() | number: '1.2-2' }}
           } @else {
             <span class="text-text-muted">—</span>
           }
         </div>
         <div class="text-2xs text-text-muted">
-          strictly non-deductible for tax
+          government statutory levies (STATUTORY)
         </div>
       </div>
 
@@ -185,55 +187,57 @@
     </section>
 
     <!-- ============================================================== -->
-    <!-- VIEW SELECTOR BAR (Investor Suite vs Admin Console)             -->
+    <!-- VIEW SELECTOR BAR (SUPER_USER ONLY)                             -->
     <!-- ============================================================== -->
-    <section
-      class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-surface-alt/60 backdrop-blur-sm px-4 py-3 border border-divider"
-    >
-      <div class="flex items-center gap-2">
-        <lucide-icon name="Sliders" class="w-4 h-4 text-accent"></lucide-icon>
-        <span
-          class="text-xs font-semibold text-text-secondary uppercase tracking-wider"
-        >
-          Workspace Mode
-        </span>
-      </div>
-
-      <div class="flex items-center gap-2">
-        <button
-          type="button"
-          (click)="viewMode.set('investor')"
-          [ngClass]="
-            viewMode() === 'investor'
-              ? 'bg-accent text-white font-semibold shadow'
-              : 'bg-surface text-text-secondary hover:text-white'
-          "
-          class="px-4 py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-2 border border-border"
-        >
-          <lucide-icon name="User" class="w-3.5 h-3.5"></lucide-icon>
-          Investor Suite
-        </button>
-
-        <button
-          type="button"
-          (click)="viewMode.set('admin')"
-          [ngClass]="
-            viewMode() === 'admin'
-              ? 'bg-purple-600 text-white font-semibold shadow'
-              : 'bg-surface text-text-secondary hover:text-white'
-          "
-          class="px-4 py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-2 border border-border"
-        >
-          <lucide-icon name="Shield" class="w-3.5 h-3.5"></lucide-icon>
-          Admin &amp; Operations Console
+    @if (isSuperUser()) {
+      <section
+        class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-surface-alt/60 backdrop-blur-sm px-4 py-3 border border-divider"
+      >
+        <div class="flex items-center gap-2">
+          <lucide-icon name="Sliders" class="w-4 h-4 text-accent"></lucide-icon>
           <span
-            class="text-2xs bg-white/20 text-white px-1.5 py-0.2 rounded-full"
+            class="text-xs font-semibold text-text-secondary uppercase tracking-wider"
           >
-            Super User
+            Workspace Mode
           </span>
-        </button>
-      </div>
-    </section>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            (click)="setViewMode('investor')"
+            [ngClass]="
+              viewMode() === 'investor'
+                ? 'bg-accent text-white font-semibold shadow'
+                : 'bg-surface text-text-secondary hover:text-white'
+            "
+            class="px-4 py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-2 border border-border"
+          >
+            <lucide-icon name="User" class="w-3.5 h-3.5"></lucide-icon>
+            Investor Suite
+          </button>
+
+          <button
+            type="button"
+            (click)="setViewMode('admin')"
+            [ngClass]="
+              viewMode() === 'admin'
+                ? 'bg-purple-accent text-white font-semibold shadow'
+                : 'bg-surface text-text-secondary hover:text-white'
+            "
+            class="px-4 py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-2 border border-border"
+          >
+            <lucide-icon name="Shield" class="w-3.5 h-3.5"></lucide-icon>
+            Admin &amp; Operations Console
+            <span
+              class="text-2xs bg-white/20 text-white px-1.5 py-0.2 rounded-full"
+            >
+              Super User
+            </span>
+          </button>
+        </div>
+      </section>
+    }
 
     <!-- ============================================================== -->
     <!-- INVESTOR SUITE (3 EXPANDABLE PANELS)                            -->
@@ -358,6 +362,9 @@
                     >
                       <option value="DELIVERY">Delivery (CNC)</option>
                       <option value="INTRADAY">Intraday (MIS)</option>
+                      <option value="FUTURES">Futures</option>
+                      <option value="OPTIONS">Options</option>
+                      <option value="NA">N/A (MF / Other)</option>
                     </select>
                   </div>
                   <div>
@@ -456,11 +463,11 @@
                   simAssetType() === 'MUTUAL_FUND' && simEvent() === 'SELL'
                 ) {
                   <div
-                    class="p-3 bg-purple-950/20 border border-purple-500/20 rounded-lg"
+                    class="p-3 bg-purple-accent/10 border border-purple-accent/30 rounded-lg"
                   >
                     <label
                       for="sim-holding-days"
-                      class="block text-2xs font-semibold text-purple-300 uppercase mb-1"
+                      class="block text-2xs font-semibold text-purple-accent uppercase mb-1"
                     >
                       Holding Days (Exit Load)
                     </label>
@@ -534,27 +541,25 @@
                 </div>
               </div>
 
-              <!-- Deductible vs Non-Deductible Sub-banner (catalogue-backed, D3) -->
+              <!-- Honest ChargeCategory Sub-banner -->
               <div
                 class="p-3 rounded-lg bg-surface-alt border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
               >
                 <div
                   class="flex items-center gap-2"
                   [title]="
-                    !simDeductibility().classified
-                      ? 'Classification unavailable without charge catalogue'
+                    !simCategorySummary().classified
+                      ? 'Category breakdown unavailable without charge catalogue'
                       : ''
                   "
                 >
-                  <span class="w-2 h-2 rounded-full bg-success"></span>
+                  <span class="w-2 h-2 rounded-full bg-accent"></span>
                   <span class="text-text-secondary">
-                    Deductible from Capital Gains:
+                    Broker, Exchange &amp; Other Charges:
                   </span>
-                  @if (simDeductibility().deductibleCharges !== null) {
-                    <span class="font-semibold text-success font-mono">
-                      ₹{{
-                        simDeductibility().deductibleCharges | number: '1.2-2'
-                      }}
+                  @if (simCategorySummary().otherCharges !== null) {
+                    <span class="font-semibold text-accent font-mono">
+                      ₹{{ simCategorySummary().otherCharges | number: '1.2-2' }}
                     </span>
                   } @else {
                     <span class="font-semibold text-text-muted font-mono">
@@ -565,20 +570,19 @@
                 <div
                   class="flex items-center gap-2"
                   [title]="
-                    !simDeductibility().classified
-                      ? 'Classification unavailable without charge catalogue'
+                    !simCategorySummary().classified
+                      ? 'Category breakdown unavailable without charge catalogue'
                       : ''
                   "
                 >
                   <span class="w-2 h-2 rounded-full bg-danger"></span>
                   <span class="text-text-secondary">
-                    Non-Deductible (STT/Stamp):
+                    Statutory Levies (STT / Stamp):
                   </span>
-                  @if (simDeductibility().nonDeductibleCharges !== null) {
+                  @if (simCategorySummary().statutoryCharges !== null) {
                     <span class="font-semibold text-danger font-mono">
                       ₹{{
-                        simDeductibility().nonDeductibleCharges
-                          | number: '1.2-2'
+                        simCategorySummary().statutoryCharges | number: '1.2-2'
                       }}
                     </span>
                   } @else {
@@ -611,10 +615,21 @@
                     <tr
                       class="border-b border-divider text-text-muted bg-surface/50"
                     >
-                      <th class="py-2.5 px-4 font-medium">Charge Component</th>
-                      <th class="py-2.5 px-3 font-medium">Category</th>
-                      <th class="py-2.5 px-3 font-medium">Taxable Base</th>
-                      <th class="py-2.5 px-4 font-medium text-right">Amount</th>
+                      <th scope="col" class="py-2.5 px-4 font-medium">
+                        Charge Component
+                      </th>
+                      <th scope="col" class="py-2.5 px-3 font-medium">
+                        Category
+                      </th>
+                      <th scope="col" class="py-2.5 px-3 font-medium">
+                        Taxable Base
+                      </th>
+                      <th
+                        scope="col"
+                        class="py-2.5 px-4 font-medium text-right"
+                      >
+                        Amount
+                      </th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-border/50">
@@ -711,6 +726,7 @@
               <div class="flex items-center gap-2">
                 <span class="text-xs text-text-muted">Asset:</span>
                 <button
+                  type="button"
                   (click)="filterAssetType.set('ALL'); loadLedger()"
                   [ngClass]="
                     filterAssetType() === 'ALL'
@@ -722,6 +738,7 @@
                   All
                 </button>
                 <button
+                  type="button"
                   (click)="filterAssetType.set('EQUITY'); loadLedger()"
                   [ngClass]="
                     filterAssetType() === 'EQUITY'
@@ -733,6 +750,7 @@
                   Equity
                 </button>
                 <button
+                  type="button"
                   (click)="filterAssetType.set('MUTUAL_FUND'); loadLedger()"
                   [ngClass]="
                     filterAssetType() === 'MUTUAL_FUND'
@@ -769,11 +787,22 @@
                   size="sm"
                   (click)="loadLedger()"
                   [loading]="ledgerLoading()"
+                  [disabled]="hasHalfOpenDateRange()"
                 >
                   Filter
                 </ui-button>
               </div>
             </div>
+
+            @if (hasHalfOpenDateRange()) {
+              <div
+                role="alert"
+                class="px-3 py-2 rounded-lg border border-warning/30 bg-warning/10 text-xs text-warning"
+              >
+                Select both From and To dates, or clear both to view all
+                charges.
+              </div>
+            }
 
             <!-- Ledger Table -->
             <div
@@ -784,18 +813,25 @@
                   <tr
                     class="border-b border-divider text-text-muted bg-surface/60"
                   >
-                    <th class="py-2.5 px-4">Date</th>
-                    <th class="py-2.5 px-3">Transaction ID</th>
-                    <th class="py-2.5 px-3">Stock / Scrip</th>
-                    <th class="py-2.5 px-3">Action</th>
-                    <th class="py-2.5 px-3">Broker</th>
-                    <th class="py-2.5 px-3 text-right">Total Charges</th>
-                    <th class="py-2.5 px-3">Resolution</th>
-                    <th class="py-2.5 px-4 text-right">Contract Note</th>
+                    <th scope="col" class="py-2.5 px-4">Date</th>
+                    <th scope="col" class="py-2.5 px-3">Transaction ID</th>
+                    <th scope="col" class="py-2.5 px-3">Stock / Scrip</th>
+                    <th scope="col" class="py-2.5 px-3">Action</th>
+                    <th scope="col" class="py-2.5 px-3">Broker</th>
+                    <th scope="col" class="py-2.5 px-3 text-right">
+                      Total Charges
+                    </th>
+                    <th scope="col" class="py-2.5 px-3">Resolution</th>
+                    <th scope="col" class="py-2.5 px-4 text-right">
+                      Contract Note
+                    </th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-border/50">
-                  @for (row of ledgerCharges(); track row.id) {
+                  @for (
+                    row of ledgerCharges();
+                    track row.transactionId + '-' + $index
+                  ) {
                     <tr class="hover:bg-surface-hover/40 transition-colors">
                       <td class="py-2.5 px-4 font-mono text-text-secondary">
                         {{ row.transactionDate }}
@@ -869,7 +905,7 @@
           [title]="'Linked Demat Accounts'"
           [subtitle]="'Manage depository accounts across brokers and track recurring maintenance fee schedules'"
           [titleIcon]="'Briefcase'"
-          [iconBgClass]="'bg-gradient-to-br from-blue-600 to-blue-700'"
+          [iconBgClass]="'bg-gradient-to-br from-blue-accent to-blue-accent-hover'"
           [(isExpanded)]="dematExpanded"
         >
           <div class="space-y-4">
@@ -953,7 +989,10 @@
                       >
                         Recent AMC Billings:
                       </span>
-                      @for (b of acc.billingEvents; track b.transactionId) {
+                      @for (
+                        b of acc.billingEvents;
+                        track b.userChargeId + '-' + $index
+                      ) {
                         <div
                           class="flex items-center justify-between text-2xs bg-surface px-2 py-1 rounded border border-border"
                         >
@@ -976,22 +1015,22 @@
     }
 
     <!-- ============================================================== -->
-    <!-- OPERATIONS & ADMIN CONSOLE (3 EXPANDABLE PANELS)                -->
+    <!-- OPERATIONS & ADMIN CONSOLE (SUPER_USER ONLY)                    -->
     <!-- ============================================================== -->
-    @if (viewMode() === 'admin') {
+    @if (isSuperUser() && viewMode() === 'admin') {
       <div class="space-y-6">
         <!-- PANEL 4: RATE CARDS & STATUTORY CATALOGUE -->
         <app-expansion-panel
           [title]="'Broker Rate Cards & Taxonomy'"
-          [subtitle]="'Inspect and manage broker fee schedules, unverified rates, drift audits, and statutory catalogue'"
+          [subtitle]="'Inspect and manage broker fee schedules, unverified rates, drift audits, and charge catalogue'"
           [titleIcon]="'Database'"
-          [iconBgClass]="'bg-gradient-to-br from-purple-600 to-purple-700'"
+          [iconBgClass]="'bg-gradient-to-br from-purple-accent to-accent'"
           [(isExpanded)]="rateCardsExpanded"
         >
           <div class="space-y-4">
             <!-- Top Action Header -->
             <div
-              class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-purple-950/20 border border-purple-500/20 rounded-xl"
+              class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-purple-accent/10 border border-purple-accent/30 rounded-xl"
             >
               <div>
                 <span class="text-xs font-semibold text-white">
@@ -1019,6 +1058,7 @@
             <!-- Sub Navigation Tabs -->
             <div class="flex items-center gap-2 border-b border-divider pb-2">
               <button
+                type="button"
                 (click)="rateCardSubTab.set('cards')"
                 [ngClass]="
                   rateCardSubTab() === 'cards'
@@ -1030,6 +1070,7 @@
                 Active Schedules
               </button>
               <button
+                type="button"
                 (click)="rateCardSubTab.set('unverified')"
                 [ngClass]="
                   rateCardSubTab() === 'unverified'
@@ -1046,6 +1087,7 @@
                 </span>
               </button>
               <button
+                type="button"
                 (click)="rateCardSubTab.set('drift')"
                 [ngClass]="
                   rateCardSubTab() === 'drift'
@@ -1057,6 +1099,7 @@
                 Drift Audit
               </button>
               <button
+                type="button"
                 (click)="rateCardSubTab.set('catalogue')"
                 [ngClass]="
                   rateCardSubTab() === 'catalogue'
@@ -1065,7 +1108,7 @@
                 "
                 class="px-3 py-1.5 text-xs transition-colors"
               >
-                Tax Catalogue
+                Charge Catalogue
               </button>
             </div>
 
@@ -1079,12 +1122,14 @@
                     <tr
                       class="border-b border-divider text-text-muted bg-surface/60"
                     >
-                      <th class="py-2.5 px-4">Schedule Code</th>
-                      <th class="py-2.5 px-3">Asset</th>
-                      <th class="py-2.5 px-3">Segment</th>
-                      <th class="py-2.5 px-3">Start Date</th>
-                      <th class="py-2.5 px-3">Status</th>
-                      <th class="py-2.5 px-4 text-right">Actions</th>
+                      <th scope="col" class="py-2.5 px-4">Schedule Code</th>
+                      <th scope="col" class="py-2.5 px-3">Asset</th>
+                      <th scope="col" class="py-2.5 px-3">Segment</th>
+                      <th scope="col" class="py-2.5 px-3">Start Date</th>
+                      <th scope="col" class="py-2.5 px-3">Status</th>
+                      <th scope="col" class="py-2.5 px-4 text-right">
+                        Actions
+                      </th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-border/50">
@@ -1173,29 +1218,38 @@
                 class="p-4 bg-surface-alt border border-border rounded-xl space-y-3"
               >
                 <span class="text-xs font-semibold text-white">
-                  Database vs Reference Git Files Drift
+                  Database vs Reference Shipped Files Drift
                 </span>
-                <div class="space-y-2">
-                  @for (d of driftItems(); track d.scheduleCode) {
-                    <div
-                      class="p-2.5 bg-surface border border-border rounded flex items-center justify-between text-xs"
-                    >
-                      <div>
-                        <span class="font-mono font-semibold text-white">
-                          {{ d.scheduleCode }}
-                        </span>
-                        <div class="text-2xs text-text-muted">
-                          {{ d.field }}: File={{ d.fileValue }}, DB={{
-                            d.databaseValue
-                          }}
+                @if (driftItems().length === 0) {
+                  <p class="text-xs text-text-muted">
+                    No drift detected between shipped rate cards and database
+                    records.
+                  </p>
+                } @else {
+                  <div class="space-y-2">
+                    @for (d of driftItems(); track d.scheduleCode) {
+                      <div
+                        class="p-2.5 bg-surface border border-border rounded flex items-center justify-between gap-3 text-xs"
+                      >
+                        <div>
+                          <span class="font-mono font-semibold text-white">
+                            {{ d.scheduleCode }}
+                          </span>
+                          <span class="text-2xs text-text-muted ml-2 font-mono">
+                            ({{ d.fileName }})
+                          </span>
+                          <div class="text-2xs text-text-muted mt-0.5">
+                            Differing fields:
+                            {{ d.differingFields.join(', ') }}
+                          </div>
                         </div>
+                        <ui-badge tone="warning" styleVariant="soft">
+                          Drift Detected
+                        </ui-badge>
                       </div>
-                      <ui-badge tone="info" styleVariant="soft">
-                        In Sync
-                      </ui-badge>
-                    </div>
-                  }
-                </div>
+                    }
+                  </div>
+                }
               </div>
             }
 
@@ -1209,11 +1263,12 @@
                     <tr
                       class="border-b border-divider text-text-muted bg-surface/60"
                     >
-                      <th class="py-2.5 px-4">Code</th>
-                      <th class="py-2.5 px-3">Name</th>
-                      <th class="py-2.5 px-3">Category</th>
-                      <th class="py-2.5 px-3">Capital Gains Deductible</th>
-                      <th class="py-2.5 px-4">Statutory Act</th>
+                      <th scope="col" class="py-2.5 px-4">Code</th>
+                      <th scope="col" class="py-2.5 px-3">Name</th>
+                      <th scope="col" class="py-2.5 px-3">Category</th>
+                      <th scope="col" class="py-2.5 px-3">Description</th>
+                      <th scope="col" class="py-2.5 px-3">Status</th>
+                      <th scope="col" class="py-2.5 px-4">Statutory Act</th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-border/50">
@@ -1230,18 +1285,17 @@
                         <td class="py-2.5 px-3 text-text-secondary font-mono">
                           {{ e.category }}
                         </td>
+                        <td class="py-2.5 px-3 text-text-secondary">
+                          {{ e.description || '—' }}
+                        </td>
                         <td class="py-2.5 px-3">
                           <ui-badge
                             [tone]="
-                              e.deductibleForCapitalGains ? 'success' : 'danger'
+                              e.status === 'ACTIVE' ? 'success' : 'neutral'
                             "
                             styleVariant="soft"
                           >
-                            {{
-                              e.deductibleForCapitalGains
-                                ? 'Yes (Deductible)'
-                                : 'No (Disallowed)'
-                            }}
+                            {{ e.status || 'ACTIVE' }}
                           </ui-badge>
                         </td>
                         <td class="py-2.5 px-4 text-text-muted italic">
@@ -1261,7 +1315,7 @@
           [title]="'Demat AMC Periodic Billing Operations'"
           [subtitle]="'Preview overdue demat accounts and execute automated maintenance billing runs'"
           [titleIcon]="'Clock'"
-          [iconBgClass]="'bg-gradient-to-br from-amber-600 to-amber-700'"
+          [iconBgClass]="'bg-warning/20 text-warning'"
           [(isExpanded)]="amcExpanded"
         >
           <div class="space-y-4">
@@ -1331,11 +1385,11 @@
                     <tr
                       class="border-b border-divider text-text-muted bg-surface/60"
                     >
-                      <th class="py-2.5 px-4">Demat Account ID</th>
-                      <th class="py-2.5 px-3">User</th>
-                      <th class="py-2.5 px-3">Broker</th>
-                      <th class="py-2.5 px-3">Frequency</th>
-                      <th class="py-2.5 px-4">Billed Through</th>
+                      <th scope="col" class="py-2.5 px-4">Demat Account ID</th>
+                      <th scope="col" class="py-2.5 px-3">User</th>
+                      <th scope="col" class="py-2.5 px-3">Broker</th>
+                      <th scope="col" class="py-2.5 px-3">Frequency</th>
+                      <th scope="col" class="py-2.5 px-4">Billed Through</th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-border/50">
@@ -1402,6 +1456,7 @@
 
               <div class="flex items-center gap-2">
                 <button
+                  type="button"
                   (click)="reconFilter.set('ALL')"
                   [ngClass]="
                     reconFilter() === 'ALL'
@@ -1413,6 +1468,7 @@
                   All
                 </button>
                 <button
+                  type="button"
                   (click)="reconFilter.set('DISCREPANCIES')"
                   [ngClass]="
                     reconFilter() === 'DISCREPANCIES'
@@ -1424,6 +1480,7 @@
                   Deltas Only
                 </button>
                 <button
+                  type="button"
                   (click)="reconFilter.set('UNRESOLVED')"
                   [ngClass]="
                     reconFilter() === 'UNRESOLVED'
@@ -1446,13 +1503,17 @@
                   <tr
                     class="border-b border-divider text-text-muted bg-surface/60"
                   >
-                    <th class="py-2.5 px-4">Date</th>
-                    <th class="py-2.5 px-3">Txn ID</th>
-                    <th class="py-2.5 px-3">Stock</th>
-                    <th class="py-2.5 px-3 text-right">Engine Computed</th>
-                    <th class="py-2.5 px-3 text-right">User Entered</th>
-                    <th class="py-2.5 px-3 text-right">Delta</th>
-                    <th class="py-2.5 px-4">Notes</th>
+                    <th scope="col" class="py-2.5 px-4">Date</th>
+                    <th scope="col" class="py-2.5 px-3">Txn ID</th>
+                    <th scope="col" class="py-2.5 px-3">Stock</th>
+                    <th scope="col" class="py-2.5 px-3 text-right">
+                      Engine Computed
+                    </th>
+                    <th scope="col" class="py-2.5 px-3 text-right">
+                      User Entered
+                    </th>
+                    <th scope="col" class="py-2.5 px-3 text-right">Delta</th>
+                    <th scope="col" class="py-2.5 px-4">Notes</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-border/50">
@@ -1470,10 +1531,16 @@
                       <td
                         class="py-2.5 px-3 text-right font-mono font-semibold text-accent"
                       >
-                        ₹{{ row.computedTotal | number: '1.2-2' }}
+                        ₹{{ row.computed | number: '1.2-2' }}
                       </td>
                       <td class="py-2.5 px-3 text-right font-mono text-white">
-                        ₹{{ row.enteredTotal || 0 | number: '1.2-2' }}
+                        @if (
+                          row.entered !== null && row.entered !== undefined
+                        ) {
+                          ₹{{ row.entered | number: '1.2-2' }}
+                        } @else {
+                          <span class="text-text-muted">—</span>
+                        }
                       </td>
                       <td
                         class="py-2.5 px-3 text-right font-mono font-semibold"
@@ -1507,13 +1574,19 @@
       class="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4"
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="contract-note-modal-title"
         class="bg-surface border border-border rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-modal animate-fade-in max-h-[90vh] overflow-y-auto"
       >
         <div
           class="flex items-center justify-between pb-3 border-b border-divider"
         >
           <div>
-            <h3 class="text-base font-bold text-white flex items-center gap-2">
+            <h3
+              id="contract-note-modal-title"
+              class="text-base font-bold text-white flex items-center gap-2"
+            >
               <lucide-icon
                 name="FileText"
                 class="w-4 h-4 text-accent"
@@ -1525,6 +1598,8 @@
             </span>
           </div>
           <button
+            type="button"
+            aria-label="Close contract note modal"
             (click)="closeContractNote()"
             class="text-text-muted hover:text-white"
           >
@@ -1537,19 +1612,19 @@
         >
           <div>
             <span class="text-2xs text-text-muted uppercase">
-              Deductible Expense
+              Statutory Levies (STT / Stamp)
             </span>
             <div
-              class="text-sm font-bold text-success font-mono"
+              class="text-sm font-bold text-danger font-mono"
               [title]="
-                !contractNoteDeductibility().classified
-                  ? 'Classification unavailable without charge catalogue'
+                !contractNoteCategorySummary().classified
+                  ? 'Category breakdown unavailable without charge catalogue'
                   : ''
               "
             >
-              @if (contractNoteDeductibility().deductibleCharges !== null) {
+              @if (contractNoteCategorySummary().statutoryCharges !== null) {
                 ₹{{
-                  contractNoteDeductibility().deductibleCharges
+                  contractNoteCategorySummary().statutoryCharges
                     | number: '1.2-2'
                 }}
               } @else {
@@ -1568,9 +1643,9 @@
         <table class="w-full text-left text-xs border-collapse">
           <thead>
             <tr class="border-b border-divider text-text-muted">
-              <th class="py-2 px-3">Item</th>
-              <th class="py-2 px-2">Category</th>
-              <th class="py-2 px-3 text-right">Amount</th>
+              <th scope="col" class="py-2 px-3">Item</th>
+              <th scope="col" class="py-2 px-2">Category</th>
+              <th scope="col" class="py-2 px-3 text-right">Amount</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-border/50">
@@ -1610,19 +1685,35 @@
       class="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4"
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="add-demat-modal-title"
         class="bg-surface border border-border rounded-2xl max-w-md w-full p-6 space-y-4 shadow-modal animate-fade-in"
       >
         <div
           class="flex items-center justify-between pb-2 border-b border-divider"
         >
-          <h3 class="text-base font-bold text-white">Link New Demat Account</h3>
+          <h3 id="add-demat-modal-title" class="text-base font-bold text-white">
+            Link New Demat Account
+          </h3>
           <button
+            type="button"
+            aria-label="Close link demat account modal"
             (click)="closeAddDematModal()"
             class="text-text-muted hover:text-white"
           >
             <lucide-icon name="X" class="w-5 h-5"></lucide-icon>
           </button>
         </div>
+
+        @if (isDemo()) {
+          <div
+            role="status"
+            class="p-3 rounded-lg border border-warning/30 bg-warning/10 text-xs text-warning"
+          >
+            Demo mode is read-only. Sign in to link a Demat account.
+          </div>
+        }
 
         <div class="space-y-3 text-xs">
           <div>
@@ -1659,15 +1750,49 @@
               for="new-demat-holder"
               class="block text-text-secondary mb-1"
             >
-              Account Holder Name
+              Account Holder
             </label>
-            <input
-              id="new-demat-holder"
-              type="text"
-              [(ngModel)]="newDematHolder"
-              placeholder="e.g. Self or Spouse"
-              class="w-full bg-surface border border-border rounded px-3 py-2 text-white"
-            />
+            @if (holdersLoading()) {
+              <div
+                class="w-full bg-surface-alt border border-border rounded px-3 py-2 text-text-muted"
+              >
+                Loading account holders...
+              </div>
+            } @else if (holdersError()) {
+              <div
+                role="alert"
+                class="p-2.5 rounded border border-danger/40 bg-danger/10 text-danger flex items-center justify-between gap-2"
+              >
+                <span>{{ holdersError() }}</span>
+                <ui-button
+                  variant="secondary"
+                  size="sm"
+                  (click)="loadAccountHolders()"
+                >
+                  Retry
+                </ui-button>
+              </div>
+            } @else if (accountHolders().length === 0) {
+              <div
+                class="p-2.5 rounded border border-warning/30 bg-warning/10 text-warning"
+              >
+                No account holders found. Add an account holder in Portfolio
+                first.
+              </div>
+            } @else {
+              <select
+                id="new-demat-holder"
+                [(ngModel)]="newDematHolderId"
+                class="w-full bg-surface border border-border rounded px-3 py-2 text-white"
+              >
+                <option value="" disabled>Select account holder</option>
+                @for (holder of accountHolders(); track holder.id) {
+                  <option [value]="holder.id">
+                    {{ holder.name }}{{ holder.own ? ' (Primary)' : '' }}
+                  </option>
+                }
+              </select>
+            }
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
@@ -1707,7 +1832,14 @@
           <ui-button variant="ghost" size="sm" (click)="closeAddDematModal()">
             Cancel
           </ui-button>
-          <ui-button variant="primary" size="sm" (click)="saveDematAccount()">
+          <ui-button
+            variant="primary"
+            size="sm"
+            (click)="saveDematAccount()"
+            [disabled]="
+              isDemo() || holdersLoading() || accountHolders().length === 0
+            "
+          >
             Save Demat Account
           </ui-button>
         </div>
@@ -1720,15 +1852,23 @@
       class="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4"
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="view-rules-modal-title"
         class="bg-surface border border-border rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-modal animate-fade-in max-h-[90vh] overflow-y-auto"
       >
         <div
           class="flex items-center justify-between pb-2 border-b border-divider"
         >
-          <h3 class="text-base font-bold text-white font-mono">
+          <h3
+            id="view-rules-modal-title"
+            class="text-base font-bold text-white font-mono"
+          >
             Rules: {{ selectedScheduleForView()?.scheduleCode }}
           </h3>
           <button
+            type="button"
+            aria-label="Close schedule rules modal"
             (click)="closeViewRulesModal()"
             class="text-text-muted hover:text-white"
           >
@@ -1739,10 +1879,10 @@
         <table class="w-full text-left text-xs border-collapse">
           <thead>
             <tr class="border-b border-divider text-text-muted">
-              <th class="py-2 px-3">Rule</th>
-              <th class="py-2 px-3">Basis</th>
-              <th class="py-2 px-3">Rate / Flat</th>
-              <th class="py-2 px-3">Taxable</th>
+              <th scope="col" class="py-2 px-3">Rule</th>
+              <th scope="col" class="py-2 px-3">Basis</th>
+              <th scope="col" class="py-2 px-3">Rate / Flat</th>
+              <th scope="col" class="py-2 px-3">Taxable</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-border/50">

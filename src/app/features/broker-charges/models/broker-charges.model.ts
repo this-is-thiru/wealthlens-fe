@@ -4,10 +4,40 @@ export type AssetType =
   | 'GOLD'
   | 'BOND'
   | 'REAL_ESTATE';
-export type TradeSegment = 'DELIVERY' | 'INTRADAY' | 'F_AND_O';
+export type TradeSegment =
+  | 'DELIVERY'
+  | 'INTRADAY'
+  | 'FUTURES'
+  | 'OPTIONS'
+  | 'NA';
 export type ExchangeName = 'NSE' | 'BSE';
-export type ChargeEvent = 'BUY' | 'SELL' | 'AMC_CYCLE' | 'CORPORATE_ACTION';
+export type ChargeEvent =
+  | 'BUY'
+  | 'SELL'
+  | 'ACCOUNT_OPENING'
+  | 'AMC_CYCLE'
+  | 'CALL_AND_TRADE'
+  | 'AUTO_SQUARE_OFF'
+  | 'PLEDGE';
+export type ChargeCategory =
+  | 'BROKERAGE'
+  | 'STATUTORY'
+  | 'EXCHANGE'
+  | 'REGULATORY'
+  | 'DEPOSITORY'
+  | 'TAX'
+  | 'SUBSCRIPTION'
+  | 'FUND';
+export type ChargeResolution =
+  | 'RESOLVED'
+  | 'NO_MATCHING_RULES'
+  | 'NO_SCHEDULE'
+  | 'NO_INSTRUMENT_PROFILE'
+  | 'NO_STATUTORY_SCHEDULE'
+  | 'RULE_NOT_PRICED'
+  | 'CORPORATE_ACTION_EXEMPT';
 export type AmcChargeFrequency = 'QUARTERLY' | 'ANNUALLY';
+export type EntityStatus = 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
 
 export interface LotSlice {
   quantity: number;
@@ -16,12 +46,14 @@ export interface LotSlice {
 }
 
 export interface ChargeSimulationRequest {
+  accountHolderId?: string;
   brokerName: string;
   assetType: AssetType;
   segment?: TradeSegment;
   exchange?: ExchangeName;
   event: ChargeEvent;
   stockCode?: string;
+  orderId?: string;
   quantity: number;
   price: number;
   transactionDate: string;
@@ -33,7 +65,7 @@ export interface ChargeSimulationRequest {
 export interface ChargeLine {
   code: string;
   displayName: string;
-  category: string;
+  category: ChargeCategory;
   basis?: string;
   source?: string;
   amount: number;
@@ -47,7 +79,7 @@ export interface ChargeBreakdownResponse {
   scheduleCode?: string;
   statutoryScheduleCode?: string;
   instrumentId?: string;
-  resolution: string;
+  resolution: ChargeResolution;
   totalCharges: number;
   lines: ChargeLine[];
   amountByCode?: Record<string, number>;
@@ -56,29 +88,38 @@ export interface ChargeBreakdownResponse {
 export interface ChargeCatalogueEntry {
   code: string;
   displayName: string;
-  category: string;
-  deductibleForCapitalGains: boolean;
-  status: string;
-  description: string;
+  category: ChargeCategory;
+  description?: string;
   statutoryReference?: string;
+  status?: EntityStatus | string;
 }
 
 export interface UserCharge {
-  id: string;
+  id?: string;
   email: string;
-  transactionId: string;
-  orderId?: string;
-  stockCode?: string;
+  accountHolderId?: string;
   accountHolder?: string;
   brokerName: string;
   assetType: AssetType;
+  segment?: TradeSegment;
+  exchange?: string;
+  stockCode?: string;
+  transactionId: string;
+  orderId?: string;
   event: ChargeEvent;
   transactionDate: string;
-  totalCharges: number;
+  computedOn?: string;
+  resolution: ChargeResolution;
+  scheduleId?: string;
   scheduleCode: string;
-  resolution: string;
-  amountByCode: Record<string, number>;
+  statutoryScheduleId?: string;
+  statutoryScheduleCode?: string;
+  instrumentId?: string;
+  turnover?: number;
+  quantity?: number;
   lines: ChargeLine[];
+  amountByCode: Record<string, number>;
+  totalCharges: number;
 }
 
 export interface ChargeReconciliationRow {
@@ -88,50 +129,58 @@ export interface ChargeReconciliationRow {
   brokerName: string;
   assetType: AssetType;
   event: ChargeEvent;
-  resolution: string;
-  scheduleCode: string;
-  computedTotal: number;
-  enteredTotal?: number;
-  delta?: number;
+  resolution: ChargeResolution;
+  scheduleCode?: string;
+  computed: number;
+  entered?: number | null;
+  delta?: number | null;
   comparable: boolean;
-  note?: string;
+  note?: string | null;
 }
 
 export interface ChargeReconciliationResponse {
   rows: ChargeReconciliationRow[];
   totalComputed: number;
   totalEntered: number;
-  netDelta: number;
+  totalDelta: number;
   comparableCount: number;
   unresolvedCount: number;
   transactionsWithoutComputation: number;
 }
 
 export interface BillingEvent {
-  transactionId: string;
+  userChargeId: string;
   periodFrom: string;
   periodTo: string;
-  billedOn: string;
+  chargedOn: string;
   amount: number;
 }
 
 /**
- * Strict request body for `POST /api/v1/me/charges/accounts` (`fail-on-unknown-properties: true`).
+ * Strict request body for `POST /api/v1/me/charges/charge-accounts` (`fail-on-unknown-properties: true`).
  */
 export interface ChargeAccountRequest {
-  dematAccountId: string;
+  accountHolderId: string;
   brokerName: string;
-  accountHolder: string;
-  openedOn: string;
-  amcFrequency: AmcChargeFrequency;
+  dematAccountId: string;
   planCode?: string;
+  openedOn?: string;
+  amcFrequency: AmcChargeFrequency;
+  status?: EntityStatus;
 }
 
-export interface ChargeAccount extends ChargeAccountRequest {
-  id?: string;
+export interface ChargeAccount {
   email: string;
+  accountHolderId?: string;
+  accountHolder?: string;
+  brokerName: string;
+  dematAccountId: string;
+  planCode?: string;
+  openedOn?: string;
+  amcFrequency: AmcChargeFrequency;
   lastBilledThrough?: string;
   billingEvents?: BillingEvent[];
+  status?: EntityStatus | string;
 }
 
 export interface ChargeSlab {
@@ -144,7 +193,7 @@ export interface ChargeSlab {
 export interface ChargeRule {
   code: string;
   displayName: string;
-  category: string;
+  category: ChargeCategory;
   basis: string;
   events: ChargeEvent[];
   rate?: number;
@@ -160,7 +209,7 @@ export interface ChargeRule {
 }
 
 /**
- * Strict request body for `POST /api/v1/admin/charges/schedules` (`fail-on-unknown-properties: true`).
+ * Strict request body for `POST /api/v1/admin/charges/charge-schedules` (`fail-on-unknown-properties: true`).
  */
 export interface ChargeScheduleRequest {
   scheduleCode: string;
@@ -177,19 +226,22 @@ export interface ChargeScheduleRequest {
 }
 
 export interface ChargeSchedule extends ChargeScheduleRequest {
-  id?: string;
+  status?: EntityStatus | string;
+  requiresInstrumentProfile?: boolean;
 }
 
 export interface ChargeScheduleDrift {
   scheduleCode: string;
-  field: string;
-  fileValue: string;
-  databaseValue: string;
+  fileName: string;
+  differingFields: string[];
 }
 
 export interface ChargeSeedReport {
-  catalogueEntriesWritten: number;
-  schedulesWritten: number;
-  instrumentProfilesWritten: number;
-  message?: string;
+  seededBy: string;
+  catalogueCreated: string[];
+  schedulesCreated: string[];
+  schedulesSkipped: string[];
+  instrumentsCreated: string[];
+  instrumentsSkipped: string[];
+  drift: ChargeScheduleDrift[];
 }
