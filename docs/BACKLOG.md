@@ -18,6 +18,7 @@ Every feature and chore, in priority order. Updated by the agent at each phase c
 | 12 | account-holders-management | Account Holders Management UI (`/api/v1/me/portfolio/account-holders` list, register, rename, merge, Demo guards, a11y) | Feature | 6 — Commit & Push | DONE | — | `docs/features/account-holders-management/` |
 | 13 | tax-filing-alignment | Tax Filing Alignment (`tax-filing`, `/api/v1/{public,me}/tax/*`, capital gains, ITR schedules, tax profile, Demo isolation, a11y) | Feature | 6 — Commit & Push | IN PROGRESS | — | `docs/features/tax-filing-alignment/` |
 | 14 | itr-workspace | ITR Filing Workspace (`/api/v1/me/tax/*` drafts, `If-Match` ETags, compute, regime comparison, PDF reports, imports, documents, erasure) | Feature | 6 — Commit & Push | IN PROGRESS | — | `docs/features/itr-workspace/` |
+| 15 | itr-workspace-imports-refs | ITR Workspace Milestone 2 (Reference Entities CRUD, Salary Workbook Import, Document Upload/Parse/Confirm, Declarations & Diagnostics) | Feature | 5 — Test Checklist | AWAITING APPROVAL | — | `docs/features/itr-workspace-imports-refs/` |
 
 **Phase values:** 0 Intake · 1 Discovery · 2 Planning · 3 Design · 4 Development · 5 Test Checklist · 6 Commit & Push
 **Status values:** NOT STARTED · IN PROGRESS · AWAITING APPROVAL · BLOCKED · DONE
