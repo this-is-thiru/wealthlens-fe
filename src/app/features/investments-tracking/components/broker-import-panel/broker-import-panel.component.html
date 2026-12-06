@@ -1,0 +1,223 @@
+<div class="space-y-5 mt-6 pt-6 border-t border-divider">
+  <!-- Broker Import Start Date -->
+  <ui-card>
+    <div class="space-y-4">
+      <div>
+        <h3
+          class="text-sm font-semibold text-text-primary flex items-center gap-2"
+        >
+          <lucide-icon
+            name="Calendar"
+            class="w-4 h-4 text-accent"
+            aria-hidden="true"
+          ></lucide-icon>
+          Broker Import Start Date
+        </h3>
+        <p class="text-xs text-text-muted mt-0.5">
+          Set the cutoff date from which native broker imports apply for a
+          broker and account holder.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label
+            for="bi-start-broker"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            Broker *
+          </label>
+          <select
+            id="bi-start-broker"
+            class="w-full rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+            [(ngModel)]="startBroker"
+          >
+            @for (b of brokers; track b) {
+              <option [value]="b">{{ b }}</option>
+            }
+          </select>
+        </div>
+
+        <div>
+          <label
+            for="bi-start-holder"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            Account Holder (Optional)
+          </label>
+          <select
+            id="bi-start-holder"
+            class="w-full rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+            [(ngModel)]="startHolderId"
+          >
+            <option value="">Own (Default)</option>
+            @for (h of holders(); track h.id) {
+              <option [value]="h.id">{{ h.name }}</option>
+            }
+          </select>
+        </div>
+
+        <div>
+          <label
+            for="bi-starts-on"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            Starts On *
+          </label>
+          <input
+            id="bi-starts-on"
+            type="date"
+            class="w-full rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+            [(ngModel)]="startsOn"
+          />
+        </div>
+      </div>
+
+      @if (startError(); as err) {
+        <p role="alert" class="text-xs text-danger">{{ err }}</p>
+      }
+      @if (startSuccess(); as msg) {
+        <p role="status" aria-live="polite" class="text-xs text-success">
+          {{ msg }}
+        </p>
+      }
+
+      <div class="flex items-center justify-end">
+        <ui-button
+          variant="secondary"
+          size="sm"
+          type="button"
+          [disabled]="savingStart() || isDemo()"
+          (clicked)="saveStartDate()"
+        >
+          {{ savingStart() ? 'Saving…' : 'Save Start Date' }}
+        </ui-button>
+      </div>
+    </div>
+  </ui-card>
+
+  <!-- Account-Holder-Aware Native Tradebook Upload -->
+  <ui-card>
+    <div class="space-y-4">
+      <div>
+        <h3
+          class="text-sm font-semibold text-text-primary flex items-center gap-2"
+        >
+          <lucide-icon
+            name="FileSpreadsheet"
+            class="w-4 h-4 text-accent"
+            aria-hidden="true"
+          ></lucide-icon>
+          Direct Broker Tradebook Import (Holder-Aware)
+        </h3>
+        <p class="text-xs text-text-muted mt-0.5">
+          Upload a native Zerodha, Upstox, or Fyers tradebook directly for a
+          specific account holder.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label
+            for="bi-broker"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            Broker *
+          </label>
+          <select
+            id="bi-broker"
+            class="w-full rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+            [(ngModel)]="importBroker"
+          >
+            @for (b of brokers; track b) {
+              <option [value]="b">{{ b }}</option>
+            }
+          </select>
+        </div>
+
+        <div>
+          <label
+            for="bi-holder"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            Account Holder (Optional)
+          </label>
+          <select
+            id="bi-holder"
+            class="w-full rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+            [(ngModel)]="importHolderId"
+          >
+            <option value="">Own (Default)</option>
+            @for (h of holders(); track h.id) {
+              <option [value]="h.id">{{ h.name }}</option>
+            }
+          </select>
+        </div>
+
+        @if (importBroker === 'FYERS') {
+          <div>
+            <label
+              for="bi-exchange"
+              class="block text-xs font-medium text-text-secondary mb-1"
+            >
+              Exchange Name (Fyers Optional)
+            </label>
+            <input
+              id="bi-exchange"
+              type="text"
+              placeholder="NSE or BSE"
+              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+              [(ngModel)]="importExchange"
+            />
+          </div>
+        }
+      </div>
+
+      <div>
+        <label
+          for="bi-file"
+          class="block text-xs font-medium text-text-secondary mb-1"
+        >
+          Tradebook File (.csv, .xlsx, .xls — max 15 MB) *
+        </label>
+        <input
+          id="bi-file"
+          type="file"
+          accept=".csv,.xlsx,.xls"
+          [disabled]="isDemo()"
+          class="block w-full text-xs text-text-secondary file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-border file:bg-surface-alt file:text-text-primary"
+          (change)="onFileSelected($event)"
+        />
+      </div>
+
+      @if (fileError(); as ferr) {
+        <p role="alert" class="text-xs text-danger">{{ ferr }}</p>
+      }
+      @if (importError(); as ierr) {
+        <p role="alert" class="text-xs text-danger">{{ ierr }}</p>
+      }
+      @if (importSuccess(); as imsg) {
+        <p role="status" aria-live="polite" class="text-xs text-success">
+          {{ imsg }}
+        </p>
+      }
+
+      <div class="flex items-center justify-end">
+        <ui-button
+          variant="primary"
+          size="sm"
+          type="button"
+          [disabled]="!selectedFile() || importing() || isDemo()"
+          (clicked)="submitImport()"
+        >
+          <lucide-icon
+            name="Upload"
+            class="w-3.5 h-3.5 mr-1.5"
+            aria-hidden="true"
+          ></lucide-icon>
+          {{ importing() ? 'Importing…' : 'Import Broker Tradebook' }}
+        </ui-button>
+      </div>
+    </div>
+  </ui-card>
+</div>

@@ -75,6 +75,11 @@ export class AccountHoldersPanelComponent implements OnInit {
   readonly mergeError = signal<string | null>(null);
   readonly merging = signal<boolean>(false);
 
+  // Move outsourced trades state
+  readonly movingOutsourcedId = signal<string | null>(null);
+  readonly outsourcedMoveSummary = signal<string | null>(null);
+  readonly outsourcedMoveError = signal<string | null>(null);
+
   ngOnInit(): void {
     this.loadHolders();
   }
@@ -322,6 +327,57 @@ export class AccountHoldersPanelComponent implements OnInit {
             extractErrorMessage(
               err,
               'Could not merge account holders. No changes were applied.',
+            ),
+          );
+        },
+      });
+  }
+
+  async moveOutsourcedTo(target: AccountHolderResponse): Promise<void> {
+    if (this.isDemo()) {
+      this.outsourcedMoveError.set(DEMO_READ_ONLY_MSG);
+      return;
+    }
+    if (target.own || this.movingOutsourcedId()) {
+      return;
+    }
+
+    this.outsourcedMoveError.set(null);
+    this.outsourcedMoveSummary.set(null);
+
+    const confirmed = await this.confirmDialog.confirm({
+      title: `Move OUTSOURCED trades to "${target.name}"?`,
+      message: `Move all OUTSOURCED lots, transactions, and trade outcomes from your primary holder to "${target.name}"? This reassignment cannot be automatically undone.`,
+      tone: 'danger',
+      confirmLabel: 'Move Outsourced Trades',
+      cancelLabel: 'Cancel',
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.movingOutsourcedId.set(target.id);
+    this.accountHolderService
+      .moveOutsourcedFromOwn(target.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => {
+          this.movingOutsourcedId.set(null);
+          const summary = `Moved to "${target.name}": ${res.lots} lots, ${res.transactions} transactions, ${res.tradeOutcomes} trade outcomes.`;
+          this.outsourcedMoveSummary.set(summary);
+          this.notificationService.addNotification(
+            'Outsourced trades moved',
+            summary,
+            'success',
+          );
+        },
+        error: (err) => {
+          this.movingOutsourcedId.set(null);
+          this.outsourcedMoveError.set(
+            extractErrorMessage(
+              err,
+              'Could not move outsourced trades. No changes were applied.',
             ),
           );
         },
