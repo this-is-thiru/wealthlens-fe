@@ -106,14 +106,47 @@
           ></p-select>
         </div>
 
+        <!-- Optional Date Range Filter (POST /api/v1/me/portfolio/stocks/search) -->
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <label for="portfolio-filter-start" class="sr-only">From date</label>
+          <input
+            id="portfolio-filter-start"
+            type="date"
+            [(ngModel)]="filterStartDate"
+            class="px-2.5 py-1.5 text-xs rounded-lg bg-surface-hover border border-border text-white focus:ring-1 focus:ring-purple-accent focus:outline-none"
+          />
+          <label for="portfolio-filter-end" class="sr-only">To date</label>
+          <input
+            id="portfolio-filter-end"
+            type="date"
+            [(ngModel)]="filterEndDate"
+            class="px-2.5 py-1.5 text-xs rounded-lg bg-surface-hover border border-border text-white focus:ring-1 focus:ring-purple-accent focus:outline-none"
+          />
+          <ui-button
+            variant="primary"
+            size="sm"
+            type="button"
+            [disabled]="loading"
+            (click)="applyFilters()"
+          >
+            Search
+          </ui-button>
+        </div>
+
         <!-- Action Buttons -->
         <div class="flex items-center gap-2 w-full sm:w-auto shrink-0">
           <ui-button
             variant="secondary"
             size="sm"
+            type="button"
             (click)="resetFilters()"
             [disabled]="
-              !searchQuery && !filterAssetType && !filterBroker && !filterType
+              !searchQuery &&
+              !filterAssetType &&
+              !filterBroker &&
+              !filterType &&
+              !filterStartDate &&
+              !filterEndDate
             "
             [fullWidth]="true"
             class="flex-1 sm:flex-initial"

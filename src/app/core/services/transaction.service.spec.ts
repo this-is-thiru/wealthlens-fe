@@ -529,4 +529,48 @@ describe('TransactionService (API v1 contracts)', () => {
       'Broker',
     ]);
   });
+
+  it('POSTs dateRange to /api/v1/me/portfolio/stocks/search and reads X-Held-Trades', () => {
+    let result: { holdings: unknown[]; heldTradesCount: number } | undefined;
+    service
+      .searchStocksByDateRangeWithMeta(USER_EMAIL, '2025-04-01', '2026-03-31')
+      .subscribe((r) => (result = r));
+
+    const req = http.expectOne(`${BASE}/api/v1/me/portfolio/stocks/search`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({
+      dateRange: { startDate: '2025-04-01', endDate: '2026-03-31' },
+    });
+    req.flush([{ stockCode: 'INFY' }], {
+      headers: { 'X-Held-Trades': '2' },
+    });
+
+    expect(result?.holdings).toHaveLength(1);
+    expect(result?.heldTradesCount).toBe(2);
+  });
+
+  it('POSTs snake_case queryFilters with isDateField to /api/v1/me/portfolio/assets/search', () => {
+    let result: { holdings: unknown[]; heldTradesCount: number } | undefined;
+    const filters = [
+      {
+        filterKey: 'broker_name' as const,
+        operation: 'EQUALS' as const,
+        value: 'ZERODHA',
+        isDateField: false,
+      },
+    ];
+    service
+      .searchAssetsWithMeta(USER_EMAIL, filters)
+      .subscribe((r) => (result = r));
+
+    const req = http.expectOne(`${BASE}/api/v1/me/portfolio/assets/search`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ queryFilters: filters });
+    req.flush([{ stockCode: 'INFY', brokerName: 'ZERODHA' }], {
+      headers: { 'X-Held-Trades': '1' },
+    });
+
+    expect(result?.holdings).toHaveLength(1);
+    expect(result?.heldTradesCount).toBe(1);
+  });
 });

@@ -38,6 +38,29 @@ export interface TemplateDownloadResult {
   filename: string;
 }
 
+export interface PortfolioQueryFilter {
+  filterKey:
+    | 'stock_code'
+    | 'broker_name'
+    | 'asset_type'
+    | 'transaction_type'
+    | 'exchange_name'
+    | 'transaction_date'
+    | 'account_holder_id';
+  operation:
+    | 'EQUALS'
+    | 'NOT_EQUALS'
+    | 'STARTS_WITH'
+    | 'CONTAINS'
+    | 'GREATER_THAN'
+    | 'LESSER_THAN'
+    | 'GREATER_THAN_OR_EQUAL_TO'
+    | 'LESSER_THAN_OR_EQUAL_TO';
+  value: string;
+  caseSensitive?: boolean;
+  isDateField: boolean;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -785,17 +808,65 @@ export class TransactionService {
     const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/portfolio/stocks`;
     return this.http
       .get<AssetHoldingResponse[]>(url, { observe: 'response' })
-      .pipe(
-        map((response: HttpResponse<AssetHoldingResponse[]>) => {
-          const rawHeader = response.headers.get('X-Held-Trades');
-          const parsedCount = rawHeader ? Number(rawHeader) : 0;
-          return {
-            holdings: Array.isArray(response.body) ? response.body : [],
-            heldTradesCount:
-              Number.isFinite(parsedCount) && parsedCount > 0 ? parsedCount : 0,
-          };
-        }),
-      );
+      .pipe(map((response) => this.mapHoldingsResponse(response)));
+  }
+
+  /**
+   * Server-side date-range holdings search (`POST /api/v1/me/portfolio/stocks/search`).
+   */
+  searchStocksByDateRangeWithMeta(
+    email: string,
+    startDate: string,
+    endDate: string,
+  ): Observable<HoldingsWithMeta> {
+    if (email === 'demo@wealthlens.com') {
+      return of({
+        holdings:
+          this.mockApiHoldingsData() as unknown as AssetHoldingResponse[],
+        heldTradesCount: 0,
+      });
+    }
+    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/portfolio/stocks/search`;
+    return this.http
+      .post<
+        AssetHoldingResponse[]
+      >(url, { dateRange: { startDate, endDate } }, { observe: 'response' })
+      .pipe(map((response) => this.mapHoldingsResponse(response)));
+  }
+
+  /**
+   * Server-side filtered asset search (`POST /api/v1/me/portfolio/assets/search`).
+   * Every `queryFilter` must include `isDateField: boolean` and a snake_case `AssetEntity.ALLOWED_FIELDS` key.
+   */
+  searchAssetsWithMeta(
+    email: string,
+    queryFilters: PortfolioQueryFilter[],
+  ): Observable<HoldingsWithMeta> {
+    if (email === 'demo@wealthlens.com') {
+      return of({
+        holdings:
+          this.mockApiHoldingsData() as unknown as AssetHoldingResponse[],
+        heldTradesCount: 0,
+      });
+    }
+    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/portfolio/assets/search`;
+    return this.http
+      .post<
+        AssetHoldingResponse[]
+      >(url, { queryFilters }, { observe: 'response' })
+      .pipe(map((response) => this.mapHoldingsResponse(response)));
+  }
+
+  private mapHoldingsResponse(
+    response: HttpResponse<AssetHoldingResponse[]>,
+  ): HoldingsWithMeta {
+    const rawHeader = response.headers.get('X-Held-Trades');
+    const parsedCount = rawHeader ? Number(rawHeader) : 0;
+    return {
+      holdings: Array.isArray(response.body) ? response.body : [],
+      heldTradesCount:
+        Number.isFinite(parsedCount) && parsedCount > 0 ? parsedCount : 0,
+    };
   }
 
   /** Fetch transactions for a single stock */
