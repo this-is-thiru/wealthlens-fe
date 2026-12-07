@@ -118,4 +118,12 @@ describe('PropertySalesPanelComponent', () => {
     expect(component.loadError()).toBe('Sales API down');
     expect(component.sales()).toEqual([]);
   });
+
+  it('renders inside an expandable/collapsible app-expansion-panel', () => {
+    const panel = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-expansion-panel',
+    );
+    expect(panel).toBeTruthy();
+    expect(component.expanded).toBe(true);
+  });
 });
