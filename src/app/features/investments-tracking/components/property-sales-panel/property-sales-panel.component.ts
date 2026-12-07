@@ -1,4 +1,11 @@
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  Input,
+  OnInit,
+  inject,
+  signal,
+} from '@angular/core';
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -10,9 +17,9 @@ import {
 import { NotificationService } from '@services/notification.service';
 import { extractErrorMessage } from '@core/utils/http-error.util';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
+import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
-import { CardComponent } from '@shared/ui/card/card.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
 import {
@@ -35,14 +42,15 @@ import {
     DecimalPipe,
     FormsModule,
     LucideIconsModule,
+    ExpansionPanelComponent,
     BadgeComponent,
     ButtonComponent,
-    CardComponent,
     EmptyStateComponent,
   ],
   templateUrl: './property-sales-panel.component.html',
 })
 export class PropertySalesPanelComponent implements OnInit {
+  @Input() expanded = true;
   private readonly workflows = inject(PortfolioWorkflowsService);
   private readonly holderService = inject(AccountHolderService);
   private readonly confirmDialog = inject(ConfirmDialogService);

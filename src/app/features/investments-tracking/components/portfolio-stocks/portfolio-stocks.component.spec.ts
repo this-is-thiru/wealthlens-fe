@@ -26,6 +26,12 @@ describe('PortfolioStocksComponent', () => {
       getAllHoldingsWithMeta: vi
         .fn()
         .mockName('TransactionService.getAllHoldingsWithMeta'),
+      searchAssetsWithMeta: vi
+        .fn()
+        .mockName('TransactionService.searchAssetsWithMeta'),
+      searchStocksByDateRangeWithMeta: vi
+        .fn()
+        .mockName('TransactionService.searchStocksByDateRangeWithMeta'),
       getTransactionsByStock: vi
         .fn()
         .mockName('TransactionService.getTransactionsByStock'),
@@ -91,11 +97,77 @@ describe('PortfolioStocksComponent', () => {
     expect(component.holdings).toHaveLength(2);
     expect(component.heldTradesHeaderCount).toBe(3);
 
-    // P2: Strict broker filter must exclude rows with empty brokerName
+    // P2: Server-side broker filter sends snake_case broker_name with isDateField: false
+    mockTransactionService.searchAssetsWithMeta.mockReturnValue(
+      of({
+        holdings: [
+          {
+            stockCode: 'AAPL',
+            stockName: 'Apple Inc',
+            assetType: 'EQUITY',
+            brokerName: 'ZERODHA',
+            totalQuantity: 10,
+            quantity: 10,
+            totalValue: 1000,
+            price: 100,
+          },
+        ],
+        heldTradesCount: 3,
+      }),
+    );
     component.filterBroker = 'ZERODHA';
     component.applyFilters();
+    expect(mockTransactionService.searchAssetsWithMeta).toHaveBeenCalledWith(
+      'user@example.com',
+      [
+        {
+          filterKey: 'broker_name',
+          operation: 'EQUALS',
+          value: 'ZERODHA',
+          isDateField: false,
+        },
+      ],
+    );
     expect(component.filteredHoldings.map((h) => h.stockCode)).toEqual([
       'AAPL',
+    ]);
+  });
+
+  it('calls server-side POST /stocks/search when date range is provided and validates inverted range', () => {
+    mockTransactionService.searchStocksByDateRangeWithMeta.mockReturnValue(
+      of({
+        holdings: [
+          {
+            stockCode: 'INFY',
+            stockName: 'Infosys',
+            assetType: 'EQUITY',
+            brokerName: 'ZERODHA',
+            totalQuantity: 5,
+            quantity: 5,
+            totalValue: 7500,
+            price: 1500,
+          },
+        ],
+        heldTradesCount: 1,
+      }),
+    );
+    component.userEmail = 'user@example.com';
+    component.filterStartDate = '2026-04-01';
+    component.filterEndDate = '2025-04-01';
+    component.applyFilters();
+    expect(
+      mockTransactionService.searchStocksByDateRangeWithMeta,
+    ).not.toHaveBeenCalled();
+    expect(component.loadError).toContain('From date');
+
+    component.filterStartDate = '2025-04-01';
+    component.filterEndDate = '2026-03-31';
+    component.applyFilters();
+    expect(
+      mockTransactionService.searchStocksByDateRangeWithMeta,
+    ).toHaveBeenCalledWith('user@example.com', '2025-04-01', '2026-03-31');
+    expect(component.filteredHoldings.map((h) => h.stockCode)).toEqual([
+      'INFY',
     ]);
   });
 

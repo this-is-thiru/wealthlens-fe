@@ -1,54 +1,41 @@
-<ui-card>
+<app-expansion-panel
+  [title]="'Property Sales (Land & Building Capital Gains)'"
+  [subtitle]="'Record land or building sales separately from broker trades for capital-gains tax computation.'"
+  [titleIcon]="'Home'"
+  [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg text-white shadow-md'"
+  [isExpanded]="expanded"
+  class="animate-fade-in-up stagger-2"
+>
   <div class="space-y-5">
-    <div
-      class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-divider"
-    >
-      <div>
-        <h2
-          class="text-base font-semibold text-text-primary flex items-center gap-2"
-        >
-          <lucide-icon
-            name="Home"
-            class="w-4 h-4 text-accent"
-            aria-hidden="true"
-          ></lucide-icon>
-          Property Sales (Land &amp; Building Capital Gains)
-        </h2>
-        <p class="text-xs text-text-muted mt-0.5">
-          Record land or building sales separately from broker trades for
-          capital-gains tax computation.
-        </p>
-      </div>
-      <div class="flex items-center gap-2">
-        <ui-button
-          variant="secondary"
-          size="sm"
-          type="button"
-          [disabled]="loading()"
-          (clicked)="loadSales(page())"
-        >
-          <lucide-icon
-            name="RotateCw"
-            class="w-3.5 h-3.5 mr-1"
-            aria-hidden="true"
-          ></lucide-icon>
-          Refresh
-        </ui-button>
-        <ui-button
-          variant="primary"
-          size="sm"
-          type="button"
-          [disabled]="isDemo()"
-          (clicked)="toggleForm()"
-        >
-          <lucide-icon
-            name="Plus"
-            class="w-3.5 h-3.5 mr-1"
-            aria-hidden="true"
-          ></lucide-icon>
-          {{ showForm() ? 'Close Form' : 'Record Sale' }}
-        </ui-button>
-      </div>
+    <div class="flex items-center justify-end gap-2">
+      <ui-button
+        variant="secondary"
+        size="sm"
+        type="button"
+        [disabled]="loading()"
+        (clicked)="loadSales(page())"
+      >
+        <lucide-icon
+          name="RotateCw"
+          class="w-3.5 h-3.5 mr-1"
+          aria-hidden="true"
+        ></lucide-icon>
+        Refresh
+      </ui-button>
+      <ui-button
+        variant="primary"
+        size="sm"
+        type="button"
+        [disabled]="isDemo()"
+        (clicked)="toggleForm()"
+      >
+        <lucide-icon
+          name="Plus"
+          class="w-3.5 h-3.5 mr-1"
+          aria-hidden="true"
+        ></lucide-icon>
+        {{ showForm() ? 'Close Form' : 'Record Sale' }}
+      </ui-button>
     </div>
 
     @if (loadError(); as err) {
@@ -451,4 +438,4 @@
       }
     }
   </div>
-</ui-card>
+</app-expansion-panel>

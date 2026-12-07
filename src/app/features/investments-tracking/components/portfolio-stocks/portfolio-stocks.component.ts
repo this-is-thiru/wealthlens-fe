@@ -13,7 +13,10 @@ import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { TransactionsResponse } from '@models/transactions-response.model';
 import { AssetHoldingResponse } from '@models/asset-request.model';
-import { TransactionService } from '@services/transaction.service';
+import {
+  PortfolioQueryFilter,
+  TransactionService,
+} from '@services/transaction.service';
 import { extractErrorMessage } from '@core/utils/http-error.util';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
 import { TooltipDirective } from '@shared/directives/tooltip/tooltip.directive';
@@ -94,6 +97,8 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
   filterAssetType: string | null = null;
   filterBroker: string | null = null;
   filterType: string | null = null;
+  filterStartDate = '';
+  filterEndDate = '';
   availableAssetTypes: string[] = [];
   availableBrokers: string[] = [];
   availableTypes: string[] = ['BUY', 'SELL'];
@@ -155,8 +160,133 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
   }
 
   applyFilters(): void {
+    if (!this.userEmail) {
+      this.filteredHoldings = this.holdings;
+      return;
+    }
+
+    const startDate = this.filterStartDate.trim();
+    const endDate = this.filterEndDate.trim();
+    if ((startDate && !endDate) || (!startDate && endDate)) {
+      this.loadError = 'Select both From and To dates to filter by date range.';
+      return;
+    }
+    if (startDate && endDate && startDate > endDate) {
+      this.loadError = 'From date cannot be later than To date.';
+      return;
+    }
+
+    if (startDate && endDate) {
+      this.loading = true;
+      this.loadError = null;
+      const sub = this.transactionService
+        .searchStocksByDateRangeWithMeta(this.userEmail, startDate, endDate)
+        .subscribe({
+          next: ({ holdings, heldTradesCount }) => {
+            this.heldTradesHeaderCount = heldTradesCount;
+            const mapped = this.mapHoldingsRows(holdings, false);
+            this.filteredHoldings = this.applyClientRefinement(mapped);
+            this.loading = false;
+            this.cdr.detectChanges();
+          },
+          error: (err) => {
+            this.loading = false;
+            this.loadError = extractErrorMessage(
+              err,
+              'Failed to search portfolio stocks by date range.',
+            );
+            this.cdr.detectChanges();
+          },
+        });
+      this.subscriptions.add(sub);
+      return;
+    }
+
+    const queryFilters = this.buildServerQueryFilters();
+    if (queryFilters.length === 0) {
+      this.loadError = null;
+      this.filteredHoldings = this.holdings;
+      return;
+    }
+
+    this.loading = true;
+    this.loadError = null;
+    const sub = this.transactionService
+      .searchAssetsWithMeta(this.userEmail, queryFilters)
+      .subscribe({
+        next: ({ holdings, heldTradesCount }) => {
+          this.heldTradesHeaderCount = heldTradesCount;
+          this.filteredHoldings = this.mapHoldingsRows(holdings, true);
+          this.loading = false;
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          this.loading = false;
+          this.loadError = extractErrorMessage(
+            err,
+            'Failed to search portfolio assets.',
+          );
+          this.cdr.detectChanges();
+        },
+      });
+    this.subscriptions.add(sub);
+  }
+
+  resetFilters(): void {
+    this.searchQuery = '';
+    this.filterAssetType = null;
+    this.filterBroker = null;
+    this.filterType = null;
+    this.filterStartDate = '';
+    this.filterEndDate = '';
+    this.loadError = null;
+    this.loadHoldings();
+  }
+
+  private buildServerQueryFilters(): PortfolioQueryFilter[] {
+    const filters: PortfolioQueryFilter[] = [];
+    const q = (this.searchQuery || '').trim();
+    if (q) {
+      filters.push({
+        filterKey: 'stock_code',
+        operation: 'CONTAINS',
+        value: q,
+        caseSensitive: false,
+        isDateField: false,
+      });
+    }
+    if (this.filterAssetType) {
+      filters.push({
+        filterKey: 'asset_type',
+        operation: 'EQUALS',
+        value: this.filterAssetType,
+        isDateField: false,
+      });
+    }
+    if (this.filterBroker) {
+      filters.push({
+        filterKey: 'broker_name',
+        operation: 'EQUALS',
+        value: this.filterBroker,
+        isDateField: false,
+      });
+    }
+    if (this.filterType) {
+      filters.push({
+        filterKey: 'transaction_type',
+        operation: 'EQUALS',
+        value: this.filterType,
+        isDateField: false,
+      });
+    }
+    return filters;
+  }
+
+  private applyClientRefinement(
+    rows: PortfolioStockRow[],
+  ): PortfolioStockRow[] {
     const q = (this.searchQuery || '').toLowerCase().trim();
-    this.filteredHoldings = this.holdings.filter((h) => {
+    return rows.filter((h) => {
       if (q) {
         const haystack =
           `${h.stockName} ${h.stockCode} ${h.assetType} ${h.brokerName || ''}`.toLowerCase();
@@ -165,24 +295,77 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
       if (this.filterAssetType && h.assetType !== this.filterAssetType) {
         return false;
       }
-      // P2: Strict broker match (do not leak rows with empty brokerName when a broker filter is active).
       if (this.filterBroker && h.brokerName !== this.filterBroker) {
         return false;
-      }
-      if (this.filterType) {
-        if (this.filterType === 'BUY' && h.totalBought <= 0) return false;
-        if (this.filterType === 'SELL' && h.totalSold <= 0) return false;
       }
       return true;
     });
   }
 
-  resetFilters(): void {
-    this.searchQuery = '';
-    this.filterAssetType = null;
-    this.filterBroker = null;
-    this.filterType = null;
-    this.applyFilters();
+  private mapHoldingsRows(
+    holdings: AssetHoldingResponse[],
+    aggregateLots: boolean,
+  ): PortfolioStockRow[] {
+    const data = Array.isArray(holdings) ? holdings : [];
+    const grouped = new Map<string, PortfolioStockRow>();
+
+    for (const d of data) {
+      const key = aggregateLots
+        ? `${d.stockCode}::${d.brokerName || ''}`
+        : `${d.stockCode}::${d.brokerName || ''}::${grouped.size}`;
+      const invested = d.totalValue || (d.price || 0) * (d.quantity || 0);
+      const bought = d.totalQuantity ?? d.quantity ?? 0;
+      const held = d.quantity || 0;
+      const sold = Math.max(0, bought - held);
+      const charges =
+        (d.brokerCharges ?? d.allocatedBuyCharges ?? 0) +
+        (d.miscCharges ?? d.allocatedBuyMiscCharges ?? 0);
+      const txnCount =
+        (d.buyTransactionIds?.length || 0) +
+          (d.sellTransactionIds?.length || 0) ||
+        Object.keys(d.transactionQuantities || {}).length ||
+        1;
+
+      const existing = grouped.get(key);
+      if (existing) {
+        existing.totalBought += bought;
+        existing.totalSold += sold;
+        existing.netHeld += held;
+        existing.totalInvested += invested;
+        existing.netInvested += invested;
+        existing.txnCount += txnCount;
+        existing.totalCharges += charges;
+        existing.avgPrice =
+          existing.netHeld > 0 ? existing.totalInvested / existing.netHeld : 0;
+      } else {
+        grouped.set(key, {
+          stockCode: d.stockCode,
+          stockName: d.stockName,
+          assetType: d.assetType,
+          brokerName: d.brokerName || '',
+          totalBought: bought,
+          totalSold: sold,
+          netHeld: held,
+          totalInvested: invested,
+          totalSoldValue: 0,
+          netInvested: invested,
+          txnCount,
+          avgPrice: d.price || (held > 0 ? invested / held : 0),
+          totalCharges: charges,
+          sharePercent: 0,
+        });
+      }
+    }
+
+    const rows = Array.from(grouped.values());
+    const totalAllInvested = rows.reduce((sum, r) => sum + r.totalInvested, 0);
+    if (totalAllInvested > 0) {
+      rows.forEach((h) => {
+        h.sharePercent = (h.totalInvested / totalAllInvested) * 100;
+      });
+    }
+    rows.sort((a, b) => b.totalInvested - a.totalInvested);
+    return rows;
   }
 
   loadHoldings(): void {
@@ -195,44 +378,7 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
       .subscribe({
         next: ({ holdings, heldTradesCount }) => {
           this.heldTradesHeaderCount = heldTradesCount;
-          const data = Array.isArray(holdings) ? holdings : [];
-          let totalAllInvested = 0;
-
-          this.holdings = data.map((d: AssetHoldingResponse) => {
-            const totalInvested = d.totalValue || 0;
-            totalAllInvested += totalInvested;
-            const totalBought = d.totalQuantity ?? d.quantity ?? 0;
-            const netHeld = d.quantity || 0;
-            const totalSold = Math.max(0, totalBought - netHeld);
-            const brokerCharges = d.brokerCharges ?? d.allocatedBuyCharges ?? 0;
-            const miscCharges = d.miscCharges ?? d.allocatedBuyMiscCharges ?? 0;
-            return {
-              stockCode: d.stockCode,
-              stockName: d.stockName,
-              assetType: d.assetType,
-              brokerName: d.brokerName || '',
-              totalBought,
-              totalSold,
-              netHeld,
-              totalInvested,
-              totalSoldValue: 0,
-              netInvested: totalInvested,
-              txnCount:
-                (d.buyTransactionIds?.length || 0) +
-                  (d.sellTransactionIds?.length || 0) ||
-                Object.keys(d.transactionQuantities || {}).length,
-              avgPrice: d.price || 0,
-              totalCharges: brokerCharges + miscCharges,
-              sharePercent: 0,
-            };
-          });
-
-          if (totalAllInvested > 0) {
-            this.holdings.forEach((h) => {
-              h.sharePercent = (h.totalInvested / totalAllInvested) * 100;
-            });
-          }
-          this.holdings.sort((a, b) => b.totalInvested - a.totalInvested);
+          this.holdings = this.mapHoldingsRows(holdings, false);
 
           this.availableAssetTypes = Array.from(
             new Set(this.holdings.map((h) => h.assetType).filter(Boolean)),
@@ -246,7 +392,7 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
             ),
           ).sort((a, b) => a.localeCompare(b));
 
-          this.applyFilters();
+          this.filteredHoldings = this.holdings;
           this.holdingsLoaded.emit(this.holdings.length);
 
           this.loading = false;
