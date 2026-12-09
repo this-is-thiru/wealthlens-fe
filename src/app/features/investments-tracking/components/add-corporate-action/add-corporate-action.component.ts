@@ -75,9 +75,10 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
   dividendAmount: number | null = null;
   actionPrice = '';
 
-  // Name or Symbol Change fields
+  // Name or Symbol Change / ISIN fields
   toStockCode = '';
   toStockName = '';
+  toIsin = '';
 
   // Demerger fields
   demergerRatio = '';
@@ -95,6 +96,7 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
     { label: 'Buyback', value: 'BUYBACK' },
     { label: 'Rights Issue', value: 'RIGHTS_ISSUANCE' },
     { label: 'Name / Symbol Change', value: 'NAME_OR_SYMBOL_CHANGE' },
+    { label: 'ISIN Change', value: 'ISIN_CHANGE' },
   ];
 
   assetTypes: { label: string; value: AssetType }[] = [
@@ -170,6 +172,8 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
         return 'info';
       case 'NAME_OR_SYMBOL_CHANGE':
         return 'warning';
+      case 'ISIN_CHANGE':
+        return 'info';
       default:
         return 'neutral';
     }
@@ -258,6 +262,19 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
 
   private isRatio(value: string): boolean {
     return /^\d+(?:\.\d+)?:\d+(?:\.\d+)?$/.test(value.replace(/\s/g, ''));
+  }
+
+  get supportsToIsin(): boolean {
+    return (
+      this.type === 'ISIN_CHANGE' ||
+      this.type === 'STOCK_SPLIT' ||
+      this.type === 'DEMERGER' ||
+      this.type === 'NAME_OR_SYMBOL_CHANGE'
+    );
+  }
+
+  private isValidIsin(value: string): boolean {
+    return /^[A-Z]{2}[A-Z0-9]{9}[0-9]$/.test(value);
   }
 
   private isValidDemergerPriceRatio(value: string): boolean {
@@ -397,6 +414,32 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
       payload.toStockName = this.toStockName.trim() || payload.stockName;
     }
 
+    if (this.type === 'ISIN_CHANGE') {
+      const normalizedToIsin = this.toIsin.trim().toUpperCase();
+      if (!normalizedToIsin) {
+        this.showValidationError('Enter the new 12-character ISIN.');
+        return;
+      }
+      if (!this.isValidIsin(normalizedToIsin)) {
+        this.showValidationError(
+          'Enter a valid 12-character ISIN (e.g. INE009A01021).',
+        );
+        return;
+      }
+      payload.toIsin = normalizedToIsin;
+    } else if (this.supportsToIsin) {
+      const normalizedToIsin = this.toIsin.trim().toUpperCase();
+      if (normalizedToIsin) {
+        if (!this.isValidIsin(normalizedToIsin)) {
+          this.showValidationError(
+            'New ISIN must be a valid 12-character ISIN (e.g. INE009A01021), or leave it blank.',
+          );
+          return;
+        }
+        payload.toIsin = normalizedToIsin;
+      }
+    }
+
     if (this.type === 'DIVIDEND') {
       if (this.dividendAmount === null || !(Number(this.dividendAmount) > 0)) {
         this.showValidationError(
@@ -421,12 +464,24 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
         return;
       }
 
-      const validDemergerStocks = this.demergerStocks
-        .map((s) => ({
-          stockCode: (s.stockCode || '').trim().toUpperCase(),
-          stockName: (s.stockName || '').trim(),
-        }))
-        .filter((s) => s.stockCode && s.stockName);
+      const validDemergerStocks: DemergerStock[] = [];
+      for (const s of this.demergerStocks) {
+        const childCode = (s.stockCode || '').trim().toUpperCase();
+        const childName = (s.stockName || '').trim();
+        if (!childCode || !childName) continue;
+        const childIsin = (s.isin || '').trim().toUpperCase();
+        if (childIsin && !this.isValidIsin(childIsin)) {
+          this.showValidationError(
+            `Resulting company ${childCode} ISIN must be a valid 12-character ISIN, or leave it blank.`,
+          );
+          return;
+        }
+        validDemergerStocks.push(
+          childIsin
+            ? { stockCode: childCode, stockName: childName, isin: childIsin }
+            : { stockCode: childCode, stockName: childName },
+        );
+      }
 
       if (validDemergerStocks.length === 0) {
         this.showValidationError(
@@ -498,6 +553,7 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
     this.actionPrice = '';
     this.toStockCode = '';
     this.toStockName = '';
+    this.toIsin = '';
     this.demergerRatio = '';
     this.demergerPriceRatio = '';
     this.mainStockCode = '';

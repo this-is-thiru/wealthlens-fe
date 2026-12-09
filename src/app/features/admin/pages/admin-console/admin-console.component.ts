@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -24,6 +24,7 @@ import { AdminPrivacyPanelComponent } from '../../components/admin-privacy-panel
 import {
   GazetteCursorResponse,
   GazetteLeadResponse,
+  JobFailureResponse,
   JobRunReceipt,
   KNOWN_TAX_JOBS,
   KnownTaxJobName,
@@ -56,7 +57,7 @@ export type AdminTab =
   ],
   templateUrl: './admin-console.component.html',
 })
-export class AdminConsoleComponent {
+export class AdminConsoleComponent implements OnInit {
   private readonly adminService = inject(AdminOperationsService);
   private readonly brokerChargesService = inject(BrokerChargesService);
   private readonly confirmDialog = inject(ConfirmDialogService);
@@ -83,6 +84,19 @@ export class AdminConsoleComponent {
   jobLoading = signal(false);
   jobError = signal<string | null>(null);
   jobReceipt = signal<JobRunReceipt | null>(null);
+
+  jobFailures = signal<JobFailureResponse[]>([]);
+  jobFailuresPage = signal(0);
+  jobFailuresSize = 10;
+  jobFailuresTotalPages = signal(0);
+  jobFailuresTotalElements = signal(0);
+  jobFailuresLoading = signal(false);
+  jobFailuresError = signal<string | null>(null);
+  dismissingFailureId = signal<string | null>(null);
+
+  ngOnInit(): void {
+    this.loadJobFailures(0);
+  }
 
   // --- Tab 3: Gazette Watch ---
   cursorYear: number | null = new Date().getFullYear();
@@ -165,6 +179,70 @@ export class AdminConsoleComponent {
             extractErrorMessage(err, `Could not run tax job "${jobName}".`),
           );
           this.jobLoading.set(false);
+        },
+      });
+  }
+
+  loadJobFailures(page = this.jobFailuresPage()): void {
+    this.jobFailuresLoading.set(true);
+    this.jobFailuresError.set(null);
+
+    this.adminService
+      .getJobFailures(page, this.jobFailuresSize)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => {
+          this.jobFailures.set(res.content ?? []);
+          this.jobFailuresPage.set(res.page?.number ?? page);
+          this.jobFailuresTotalPages.set(res.page?.totalPages ?? 0);
+          this.jobFailuresTotalElements.set(res.page?.totalElements ?? 0);
+          this.jobFailuresLoading.set(false);
+        },
+        error: (err: unknown) => {
+          this.jobFailuresError.set(
+            extractErrorMessage(err, 'Failed to load open job failures.'),
+          );
+          this.jobFailuresLoading.set(false);
+        },
+      });
+  }
+
+  async dismissJobFailure(failure: JobFailureResponse): Promise<void> {
+    if (this.dismissingFailureId()) {
+      return;
+    }
+
+    const confirmed = await this.confirmDialog.confirm({
+      title: `Dismiss job failure for "${failure.job}"?`,
+      message: `Dismiss dead-letter failure on "${failure.subject}"? Only dismiss after you have investigated or resolved the refusal.`,
+      tone: 'danger',
+      confirmLabel: 'Dismiss Failure',
+      cancelLabel: 'Cancel',
+    });
+    if (!confirmed) {
+      return;
+    }
+
+    this.dismissingFailureId.set(failure.id);
+    this.jobFailuresError.set(null);
+
+    this.adminService
+      .dismissJobFailure(failure.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.dismissingFailureId.set(null);
+          const nextPage =
+            this.jobFailures().length <= 1 && this.jobFailuresPage() > 0
+              ? this.jobFailuresPage() - 1
+              : this.jobFailuresPage();
+          this.loadJobFailures(nextPage);
+        },
+        error: (err: unknown) => {
+          this.jobFailuresError.set(
+            extractErrorMessage(err, 'Could not dismiss job failure.'),
+          );
+          this.dismissingFailureId.set(null);
         },
       });
   }

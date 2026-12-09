@@ -6,6 +6,7 @@ import {
   GazetteCursorRequest,
   GazetteCursorResponse,
   GazetteLeadResponse,
+  JobFailureResponse,
   JobRunReceipt,
   PagedAdminResponse,
 } from '../models/admin-operations.model';
@@ -32,6 +33,25 @@ export class AdminOperationsService {
     return this.http.post<JobRunReceipt>(
       `${this.adminBase}/tax/jobs/${encodeURIComponent(name)}/run`,
       null,
+    );
+  }
+
+  getJobFailures(
+    page = 0,
+    size = 10,
+  ): Observable<PagedAdminResponse<JobFailureResponse>> {
+    const params = new HttpParams()
+      .set('page', String(page))
+      .set('size', String(size));
+    return this.http.get<PagedAdminResponse<JobFailureResponse>>(
+      `${this.adminBase}/tax/jobs/failures`,
+      { params },
+    );
+  }
+
+  dismissJobFailure(id: string): Observable<void> {
+    return this.http.delete<void>(
+      `${this.adminBase}/tax/jobs/failures/${encodeURIComponent(id)}`,
     );
   }
 

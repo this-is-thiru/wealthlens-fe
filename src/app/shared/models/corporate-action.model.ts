@@ -9,11 +9,13 @@ export type CorporateActionType =
   | 'BUYBACK'
   | 'RIGHTS_ISSUANCE'
   | 'DEMERGER'
-  | 'NAME_OR_SYMBOL_CHANGE';
+  | 'NAME_OR_SYMBOL_CHANGE'
+  | 'ISIN_CHANGE';
 
 export interface DemergerStock {
   stockCode: string;
   stockName: string;
+  isin?: string | null;
 }
 
 export interface DemergerDetail {
@@ -35,6 +37,7 @@ export interface CorporateActionDto {
   stockName?: string;
   toStockCode?: string;
   toStockName?: string;
+  toIsin?: string | null;
   type: CorporateActionType;
   assetType?: AssetType | string;
   description?: string;

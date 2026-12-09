@@ -182,4 +182,37 @@ describe('AddCorporateActionComponent', () => {
     component.onStockCodeChange('relianc');
     expect(component.mainStockCode).toBe('PARENT');
   });
+
+  it('should require valid 12-char toIsin for ISIN_CHANGE and omit blank toIsin on STOCK_SPLIT', () => {
+    component.stockCode = 'INFY';
+    component.stockName = 'Infosys Limited';
+    component.type = 'ISIN_CHANGE';
+    component.onExDateChange('2026-06-15');
+    component.toIsin = 'BAD';
+    component.submitForm();
+    expect(
+      mockCorporateActionService.addCorporateAction,
+    ).not.toHaveBeenCalled();
+
+    component.toIsin = ' ine009a01021 ';
+    component.submitForm();
+    expect(mockCorporateActionService.addCorporateAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'ISIN_CHANGE',
+        toIsin: 'INE009A01021',
+      }),
+    );
+
+    mockCorporateActionService.addCorporateAction.mockClear();
+    component.stockCode = 'TCS';
+    component.stockName = 'TCS Ltd';
+    component.type = 'STOCK_SPLIT';
+    component.ratio = '2:1';
+    component.toIsin = '   ';
+    component.onExDateChange('2026-07-01');
+    component.submitForm();
+    const sent = mockCorporateActionService.addCorporateAction.mock.calls[0][0];
+    expect(sent.toIsin).toBeUndefined();
+    expect(Object.prototype.hasOwnProperty.call(sent, 'toIsin')).toBe(false);
+  });
 });

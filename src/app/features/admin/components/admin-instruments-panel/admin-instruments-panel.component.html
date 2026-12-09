@@ -225,6 +225,39 @@
             />
           </div>
 
+          @if (aliasForm.kind === 'ISIN') {
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label
+                  for="alias-valid-from"
+                  class="block text-sm font-medium text-text-secondary mb-1.5"
+                >
+                  Valid From (optional)
+                </label>
+                <input
+                  id="alias-valid-from"
+                  type="date"
+                  [(ngModel)]="aliasForm.validFrom"
+                  class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+                />
+              </div>
+              <div>
+                <label
+                  for="alias-valid-to"
+                  class="block text-sm font-medium text-text-secondary mb-1.5"
+                >
+                  Valid To (optional)
+                </label>
+                <input
+                  id="alias-valid-to"
+                  type="date"
+                  [(ngModel)]="aliasForm.validTo"
+                  class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+                />
+              </div>
+            </div>
+          }
+
           @if (aliasSubmitError()) {
             <div
               role="alert"
@@ -310,7 +343,9 @@
                   <th scope="col" class="py-2 pr-4">Kind</th>
                   <th scope="col" class="py-2 pr-4">Broker</th>
                   <th scope="col" class="py-2 pr-4">Value</th>
-                  <th scope="col" class="py-2">Stock Code</th>
+                  <th scope="col" class="py-2 pr-4">Stock Code</th>
+                  <th scope="col" class="py-2 pr-4">Validity</th>
+                  <th scope="col" class="py-2 text-right">Action</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-divider">
@@ -323,10 +358,97 @@
                       {{ row.brokerName || '—' }}
                     </td>
                     <td class="py-2.5 pr-4 font-medium">{{ row.value }}</td>
-                    <td class="py-2.5 font-semibold text-accent">
+                    <td class="py-2.5 pr-4 font-semibold text-accent">
                       {{ row.stockCode }}
                     </td>
+                    <td class="py-2.5 pr-4 text-xs text-text-secondary">
+                      @if (row.kind === 'ISIN') {
+                        {{ row.validFrom || 'Open' }} →
+                        {{ row.validTo || 'Open' }}
+                      } @else {
+                        —
+                      }
+                    </td>
+                    <td class="py-2.5 text-right">
+                      @if (row.kind === 'ISIN') {
+                        <ui-button
+                          variant="secondary"
+                          size="sm"
+                          type="button"
+                          (click)="startEditIsinValidity(row)"
+                        >
+                          Edit Dates
+                        </ui-button>
+                      }
+                    </td>
                   </tr>
+                  @if (row.kind === 'ISIN' && editingIsin() === row.value) {
+                    <tr class="bg-surface-alt/60">
+                      <td colspan="6" class="p-3">
+                        <div class="space-y-3">
+                          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                              <label
+                                [for]="'edit-from-' + row.value"
+                                class="block text-xs font-medium text-text-secondary mb-1"
+                              >
+                                Valid From (blank = open)
+                              </label>
+                              <input
+                                [id]="'edit-from-' + row.value"
+                                type="date"
+                                [(ngModel)]="editValidFrom"
+                                class="w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-text-primary focus:outline-none focus:border-accent"
+                              />
+                            </div>
+                            <div>
+                              <label
+                                [for]="'edit-to-' + row.value"
+                                class="block text-xs font-medium text-text-secondary mb-1"
+                              >
+                                Valid To (blank = open)
+                              </label>
+                              <input
+                                [id]="'edit-to-' + row.value"
+                                type="date"
+                                [(ngModel)]="editValidTo"
+                                class="w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-text-primary focus:outline-none focus:border-accent"
+                              />
+                            </div>
+                          </div>
+                          @if (validityError()) {
+                            <div
+                              role="alert"
+                              class="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger"
+                            >
+                              {{ validityError() }}
+                            </div>
+                          }
+                          <div class="flex justify-end gap-2">
+                            <ui-button
+                              variant="ghost"
+                              size="sm"
+                              type="button"
+                              [disabled]="validitySaving()"
+                              (click)="cancelEditIsinValidity()"
+                            >
+                              Cancel
+                            </ui-button>
+                            <ui-button
+                              variant="primary"
+                              size="sm"
+                              type="button"
+                              [loading]="validitySaving()"
+                              [disabled]="validitySaving()"
+                              (click)="saveIsinValidity(row.value)"
+                            >
+                              Save Dates
+                            </ui-button>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  }
                 }
               </tbody>
             </table>
@@ -849,6 +971,187 @@
             </div>
           }
         }
+      </ui-card>
+    </div>
+  }
+
+  <!-- ==================== 5. STOCK CODE FOLD (W-532) ==================== -->
+  @if (activeSubTab() === 'fold') {
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <ui-card variant="default" padding="lg" class="lg:col-span-5">
+        <h2 class="text-lg font-semibold text-text-primary mb-1">
+          Fold Duplicate Stock Code
+        </h2>
+        <p class="text-xs text-text-muted mb-4">
+          Moves every row under a duplicate or typo stock code into its
+          canonical code across all 11 tables without creating a corporate
+          action. Refused if both codes carry an ISIN.
+        </p>
+
+        <div class="space-y-4">
+          <div>
+            <label
+              for="fold-source-code"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              Source Stock Code (to retire)
+            </label>
+            <input
+              id="fold-source-code"
+              type="text"
+              [(ngModel)]="foldForm.stockCode"
+              placeholder="INFY_OLD"
+              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+            />
+          </div>
+
+          <div>
+            <label
+              for="fold-target-code"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              Target Stock Code (to keep)
+            </label>
+            <input
+              id="fold-target-code"
+              type="text"
+              [(ngModel)]="foldForm.toStockCode"
+              placeholder="INFY"
+              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+            />
+          </div>
+
+          <div>
+            <label
+              for="fold-target-name"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              Target Stock Name
+            </label>
+            <input
+              id="fold-target-name"
+              type="text"
+              [(ngModel)]="foldForm.toStockName"
+              placeholder="Infosys Limited"
+              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+            />
+          </div>
+
+          @if (foldError()) {
+            <div
+              role="alert"
+              class="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
+            >
+              {{ foldError() }}
+            </div>
+          }
+
+          <div class="flex justify-end">
+            <ui-button
+              variant="danger"
+              size="md"
+              type="button"
+              [loading]="foldSubmitting()"
+              [disabled]="foldSubmitting()"
+              (click)="foldStockCode()"
+            >
+              Fold Stock Code
+            </ui-button>
+          </div>
+        </div>
+      </ui-card>
+
+      <ui-card variant="default" padding="lg" class="lg:col-span-7">
+        <h2 class="text-lg font-semibold text-text-primary mb-4">
+          Fold Move Receipt (11 Tables)
+        </h2>
+
+        <div role="status" aria-live="polite">
+          @if (foldResult(); as res) {
+            <p class="text-xs text-success mb-4">
+              Folded
+              <strong>{{ res.fromCode }}</strong>
+              into
+              <strong>{{ res.toCode }}</strong>
+              .
+            </p>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+              <div class="rounded-lg border border-border bg-surface-alt p-3">
+                <p class="text-text-muted">Lots</p>
+                <p class="text-lg font-bold text-text-primary">
+                  {{ res.counts.lots }}
+                </p>
+              </div>
+              <div class="rounded-lg border border-border bg-surface-alt p-3">
+                <p class="text-text-muted">Transactions</p>
+                <p class="text-lg font-bold text-text-primary">
+                  {{ res.counts.transactions }}
+                </p>
+              </div>
+              <div class="rounded-lg border border-border bg-surface-alt p-3">
+                <p class="text-text-muted">Held Trades</p>
+                <p class="text-lg font-bold text-text-primary">
+                  {{ res.counts.heldTrades }}
+                </p>
+              </div>
+              <div class="rounded-lg border border-border bg-surface-alt p-3">
+                <p class="text-text-muted">Sale Outcomes</p>
+                <p class="text-lg font-bold text-text-primary">
+                  {{ res.counts.saleOutcomes }}
+                </p>
+              </div>
+              <div class="rounded-lg border border-border bg-surface-alt p-3">
+                <p class="text-text-muted">Aliases</p>
+                <p class="text-lg font-bold text-text-primary">
+                  {{ res.counts.aliases }}
+                </p>
+              </div>
+              <div class="rounded-lg border border-border bg-surface-alt p-3">
+                <p class="text-text-muted">Fund Shares</p>
+                <p class="text-lg font-bold text-text-primary">
+                  {{ res.counts.fundShares }}
+                </p>
+              </div>
+              <div class="rounded-lg border border-border bg-surface-alt p-3">
+                <p class="text-text-muted">Bond Facts</p>
+                <p class="text-lg font-bold text-text-primary">
+                  {{ res.counts.bondFacts }}
+                </p>
+              </div>
+              <div class="rounded-lg border border-border bg-surface-alt p-3">
+                <p class="text-text-muted">Charge Profiles</p>
+                <p class="text-lg font-bold text-text-primary">
+                  {{ res.counts.chargeProfiles }}
+                </p>
+              </div>
+              <div class="rounded-lg border border-border bg-surface-alt p-3">
+                <p class="text-text-muted">Recorded Charges</p>
+                <p class="text-lg font-bold text-text-primary">
+                  {{ res.counts.recordedCharges }}
+                </p>
+              </div>
+              <div class="rounded-lg border border-border bg-surface-alt p-3">
+                <p class="text-text-muted">Corporate Actions</p>
+                <p class="text-lg font-bold text-text-primary">
+                  {{ res.counts.corporateActions }}
+                </p>
+              </div>
+              <div class="rounded-lg border border-border bg-surface-alt p-3">
+                <p class="text-text-muted">Guards</p>
+                <p class="text-lg font-bold text-text-primary">
+                  {{ res.counts.guards }}
+                </p>
+              </div>
+            </div>
+          } @else {
+            <ui-empty-state
+              icon="GitBranch"
+              title="No stock code folded yet"
+              message="Enter a source code and target code/name on the left to fold duplicate rows."
+              size="sm"
+            ></ui-empty-state>
+          }
+        </div>
       </ui-card>
     </div>
   }

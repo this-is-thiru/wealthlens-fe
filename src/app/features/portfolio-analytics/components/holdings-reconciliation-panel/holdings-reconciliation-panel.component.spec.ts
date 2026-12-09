@@ -51,6 +51,8 @@ describe('HoldingsReconciliationPanelComponent', () => {
             },
             quantityGap: 2,
             status: 'QUANTITY_DIFFERS',
+            isinNotice:
+              'Statement ISIN INE467B01029 differs from registry ISIN INE467B01037 on 2026-12-01',
           },
         ],
       }),
@@ -95,8 +97,12 @@ describe('HoldingsReconciliationPanelComponent', () => {
     expect(component.filteredLines).toHaveLength(2);
 
     component.statusFilter = 'QUANTITY_DIFFERS';
+    fixture.detectChanges();
     expect(component.filteredLines).toHaveLength(1);
     expect(component.filteredLines[0].stockCode).toBe('TCS');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Statement ISIN INE467B01029 differs from registry ISIN INE467B01037',
+    );
   });
 
   it('shows inline error on API failure and hides upload form in Demo mode', () => {

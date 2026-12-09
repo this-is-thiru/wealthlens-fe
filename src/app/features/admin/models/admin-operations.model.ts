@@ -15,6 +15,14 @@ export interface JobRunReceipt {
   ran: boolean;
 }
 
+export interface JobFailureResponse {
+  id: string;
+  job: string;
+  subject: string;
+  reason: string;
+  failedAt: string;
+}
+
 export interface GazetteLeadResponse {
   id: string;
   url: string;

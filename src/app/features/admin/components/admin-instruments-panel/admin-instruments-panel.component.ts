@@ -15,16 +15,24 @@ import {
   AdminHoldingAsset,
   INSTRUMENT_ALIAS_KINDS,
   InstrumentAliasKind,
+  InstrumentAliasRequest,
   InstrumentAliasResponse,
   InstrumentBondFactsResponse,
   InstrumentFundSharesResponse,
   RegistrationReport,
+  StockCodeFold,
   isValidBasisPoints,
+  isValidDateRange,
   isValidFinancialYear,
 } from '../../models/admin-instruments.model';
 import { AdminInstrumentsService } from '../../services/admin-instruments.service';
 
-export type InstrumentsSubTab = 'holdings' | 'aliases' | 'bonds' | 'funds';
+export type InstrumentsSubTab =
+  | 'holdings'
+  | 'aliases'
+  | 'bonds'
+  | 'funds'
+  | 'fold';
 
 @Component({
   selector: 'app-admin-instruments-panel',
@@ -51,6 +59,7 @@ export class AdminInstrumentsPanelComponent {
     { label: 'Aliases', value: 'aliases', icon: 'FileText' },
     { label: 'Bond Facts', value: 'bonds', icon: 'Database' },
     { label: 'Fund Shares', value: 'funds', icon: 'Layers' },
+    { label: 'Stock Code Fold', value: 'fold', icon: 'GitBranch' },
   ];
 
   readonly aliasKinds: readonly InstrumentAliasKind[] = INSTRUMENT_ALIAS_KINDS;
@@ -71,6 +80,8 @@ export class AdminInstrumentsPanelComponent {
     brokerName: 'ZERODHA' as BrokerName,
     value: '',
     stockCode: '',
+    validFrom: '',
+    validTo: '',
   };
   aliasRows = signal<InstrumentAliasResponse[]>([]);
   aliasPage = signal(0);
@@ -81,6 +92,26 @@ export class AdminInstrumentsPanelComponent {
   aliasSubmitError = signal<string | null>(null);
   aliasReport = signal<RegistrationReport | null>(null);
   private aliasesLoadedOnce = false;
+
+  editingIsin = signal<string | null>(null);
+  editValidFrom = '';
+  editValidTo = '';
+  validitySaving = signal(false);
+  validityError = signal<string | null>(null);
+
+  // --- 5. Stock Code Fold ---
+  foldForm = {
+    stockCode: '',
+    toStockCode: '',
+    toStockName: '',
+  };
+  foldSubmitting = signal(false);
+  foldError = signal<string | null>(null);
+  foldResult = signal<{
+    fromCode: string;
+    toCode: string;
+    counts: StockCodeFold;
+  } | null>(null);
 
   // --- 3. Bond Facts ---
   bondForm = {
@@ -123,7 +154,8 @@ export class AdminInstrumentsPanelComponent {
       tab === 'holdings' ||
       tab === 'aliases' ||
       tab === 'bonds' ||
-      tab === 'funds'
+      tab === 'funds' ||
+      tab === 'fold'
     ) {
       this.activeSubTab.set(tab);
       if (tab === 'aliases' && !this.aliasesLoadedOnce) {
@@ -215,6 +247,15 @@ export class AdminInstrumentsPanelComponent {
       return;
     }
 
+    const validFrom =
+      kind === 'ISIN' ? this.aliasForm.validFrom.trim() || null : null;
+    const validTo =
+      kind === 'ISIN' ? this.aliasForm.validTo.trim() || null : null;
+    if (kind === 'ISIN' && !isValidDateRange(validFrom, validTo)) {
+      this.aliasSubmitError.set('Valid From date cannot be after Valid To.');
+      return;
+    }
+
     const confirmed = await this.confirmDialog.confirm({
       title: 'Register Instrument Alias',
       message: `Register ${kind}${brokerName ? ` (${brokerName})` : ''} "${value}" -> ${stockCode}? Existing conflicting aliases will refuse the batch.`,
@@ -227,9 +268,14 @@ export class AdminInstrumentsPanelComponent {
     this.aliasSubmitting.set(true);
     this.aliasSubmitError.set(null);
 
+    const aliasPayload: InstrumentAliasRequest =
+      kind === 'ISIN'
+        ? { kind, brokerName, value, stockCode, validFrom, validTo }
+        : { kind, brokerName, value, stockCode };
+
     this.instrumentsService
       .registerAliases({
-        aliases: [{ kind, brokerName, value, stockCode }],
+        aliases: [aliasPayload],
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -237,6 +283,8 @@ export class AdminInstrumentsPanelComponent {
           this.aliasReport.set(report);
           this.aliasForm.value = '';
           this.aliasForm.stockCode = '';
+          this.aliasForm.validFrom = '';
+          this.aliasForm.validTo = '';
           this.aliasSubmitting.set(false);
           this.loadAliases(0);
         },
@@ -245,6 +293,102 @@ export class AdminInstrumentsPanelComponent {
             extractErrorMessage(err, 'Failed to register instrument alias.'),
           );
           this.aliasSubmitting.set(false);
+        },
+      });
+  }
+
+  startEditIsinValidity(row: InstrumentAliasResponse): void {
+    this.editingIsin.set(row.value);
+    this.editValidFrom = row.validFrom ?? '';
+    this.editValidTo = row.validTo ?? '';
+    this.validityError.set(null);
+  }
+
+  cancelEditIsinValidity(): void {
+    this.editingIsin.set(null);
+    this.validityError.set(null);
+  }
+
+  saveIsinValidity(isin: string): void {
+    const validFrom = this.editValidFrom.trim() || null;
+    const validTo = this.editValidTo.trim() || null;
+
+    if (!isValidDateRange(validFrom, validTo)) {
+      this.validityError.set('Valid From date cannot be after Valid To.');
+      return;
+    }
+
+    this.validitySaving.set(true);
+    this.validityError.set(null);
+
+    this.instrumentsService
+      .setIsinValidity(isin, { validFrom, validTo })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.validitySaving.set(false);
+          this.editingIsin.set(null);
+          this.loadAliases(this.aliasPage());
+        },
+        error: (err: unknown) => {
+          this.validityError.set(
+            extractErrorMessage(err, 'Failed to update ISIN validity dates.'),
+          );
+          this.validitySaving.set(false);
+        },
+      });
+  }
+
+  // ==================== 5. Stock Code Fold ====================
+
+  async foldStockCode(): Promise<void> {
+    const stockCode = this.foldForm.stockCode.trim();
+    const toStockCode = this.foldForm.toStockCode.trim();
+    const toStockName = this.foldForm.toStockName.trim();
+
+    if (!stockCode || !toStockCode || !toStockName) {
+      this.foldError.set(
+        'Source stock code, target stock code, and target stock name are all required.',
+      );
+      return;
+    }
+    if (stockCode === toStockCode) {
+      this.foldError.set('A stock code cannot be folded into itself.');
+      return;
+    }
+
+    const confirmed = await this.confirmDialog.confirm({
+      title: `Fold "${stockCode}" into "${toStockCode}"?`,
+      message: `Permanently fold stock code "${stockCode}" into "${toStockCode}" (${toStockName}) across all 11 tables (lots, transactions, held trades, sale outcomes, aliases, fund shares, bond facts, charge profiles, recorded charges, corporate actions, and guards). This cannot be undone.`,
+      tone: 'danger',
+      confirmLabel: 'Fold Stock Code',
+      cancelLabel: 'Cancel',
+    });
+    if (!confirmed) {
+      return;
+    }
+
+    this.foldSubmitting.set(true);
+    this.foldError.set(null);
+
+    this.instrumentsService
+      .foldStockCode(stockCode, { toStockCode, toStockName })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (counts) => {
+          this.foldResult.set({
+            fromCode: stockCode,
+            toCode: toStockCode,
+            counts,
+          });
+          this.foldForm = { stockCode: '', toStockCode: '', toStockName: '' };
+          this.foldSubmitting.set(false);
+        },
+        error: (err: unknown) => {
+          this.foldError.set(
+            extractErrorMessage(err, 'Failed to fold stock code.'),
+          );
+          this.foldSubmitting.set(false);
         },
       });
   }

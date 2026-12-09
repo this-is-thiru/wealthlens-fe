@@ -7,7 +7,9 @@ import {
 import { BaseurlService } from '@core/services/baseurl.service';
 import {
   isValidBasisPoints,
+  isValidDateRange,
   isValidFinancialYear,
+  isValidIsinFormat,
 } from '../models/admin-instruments.model';
 import { AdminInstrumentsService } from './admin-instruments.service';
 
@@ -41,6 +43,12 @@ describe('AdminInstrumentsService (8 Holdings & Instruments @AdminApi endpoints)
     expect(isValidBasisPoints(-1)).toBe(false);
     expect(isValidBasisPoints(10001)).toBe(false);
     expect(isValidBasisPoints(65.5)).toBe(false);
+
+    expect(isValidIsinFormat('INE009A01021')).toBe(true);
+    expect(isValidIsinFormat('bad')).toBe(false);
+    expect(isValidDateRange('2024-01-01', '2025-01-01')).toBe(true);
+    expect(isValidDateRange('2025-01-01', '2024-01-01')).toBe(false);
+    expect(isValidDateRange(null, '2025-01-01')).toBe(true);
   });
 
   it('calls HoldingsAdminController endpoints (stocks and mutual-funds)', () => {
@@ -88,6 +96,57 @@ describe('AdminInstrumentsService (8 Holdings & Instruments @AdminApi endpoints)
     expect(pReq.request.method).toBe('POST');
     expect(pReq.request.body.aliases[0].brokerName).toBeNull();
     pReq.flush({ created: ['ISIN INE009A01021 -> INFY'], skipped: [] });
+
+    service
+      .setIsinValidity('INE009A01021', {
+        validFrom: '2024-01-01',
+        validTo: null,
+      })
+      .subscribe();
+    const vReq = http.expectOne(
+      `${BASE}/api/v1/admin/portfolio/instrument-aliases/isins/INE009A01021/validity`,
+    );
+    expect(vReq.request.method).toBe('PUT');
+    expect(vReq.request.body).toEqual({
+      validFrom: '2024-01-01',
+      validTo: null,
+    });
+    vReq.flush({
+      kind: 'ISIN',
+      brokerName: null,
+      value: 'INE009A01021',
+      stockCode: 'INFY',
+      validFrom: '2024-01-01',
+      validTo: null,
+    });
+
+    service
+      .foldStockCode('INFY/OLD', {
+        toStockCode: 'INFY',
+        toStockName: 'Infosys Limited',
+      })
+      .subscribe();
+    const fReq = http.expectOne(
+      `${BASE}/api/v1/admin/portfolio/stock-codes/INFY%2FOLD/fold`,
+    );
+    expect(fReq.request.method).toBe('POST');
+    expect(fReq.request.body).toEqual({
+      toStockCode: 'INFY',
+      toStockName: 'Infosys Limited',
+    });
+    fReq.flush({
+      lots: 2,
+      transactions: 4,
+      heldTrades: 0,
+      saleOutcomes: 1,
+      aliases: 1,
+      fundShares: 0,
+      bondFacts: 0,
+      chargeProfiles: 0,
+      recordedCharges: 4,
+      corporateActions: 1,
+      guards: 1,
+    });
   });
 
   it('calls InstrumentBondFactsAdminController & InstrumentFundSharesAdminController endpoints', () => {

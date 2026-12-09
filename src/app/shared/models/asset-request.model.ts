@@ -73,6 +73,8 @@ export interface AssetRequest {
   email?: string;
   stockCode: string;
   stockName?: string;
+  /** Optional 12-char ISIN for depository securities (`EQUITY`, `MUTUAL_FUND`, `BOND`, `GOLD_BOND`). */
+  isin?: string | null;
   exchangeName?: string;
   brokerName: BrokerName | string;
   assetType: AssetType | string;

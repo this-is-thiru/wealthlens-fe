@@ -9,6 +9,7 @@ import { AdminOperationsService } from './admin-operations.service';
 import {
   GazetteCursorResponse,
   GazetteLeadResponse,
+  JobFailureResponse,
   JobRunReceipt,
   PagedAdminResponse,
 } from '../models/admin-operations.model';
@@ -43,6 +44,38 @@ describe('AdminOperationsService', () => {
     req.flush({ job: 'staleness-sweep', ran: true });
 
     expect(receipt).toEqual({ job: 'staleness-sweep', ran: true });
+  });
+
+  it('GETs paginated /api/v1/admin/tax/jobs/failures and DELETEs /failures/{id} encoded', () => {
+    let page: PagedAdminResponse<JobFailureResponse> | undefined;
+    service.getJobFailures(0, 10).subscribe((r) => (page = r));
+
+    const getReq = http.expectOne(
+      `${BASE}/api/v1/admin/tax/jobs/failures?page=0&size=10`,
+    );
+    expect(getReq.request.method).toBe('GET');
+    getReq.flush({
+      content: [
+        {
+          id: 'fail/1',
+          job: 'parse-documents',
+          subject: 'doc-123',
+          reason: 'PDF text truncated',
+          failedAt: '2026-12-08T10:00:00',
+        },
+      ],
+      page: { size: 10, number: 0, totalElements: 1, totalPages: 1 },
+    });
+    expect(page?.content.length).toBe(1);
+
+    let dismissed = false;
+    service.dismissJobFailure('fail/1').subscribe(() => (dismissed = true));
+    const delReq = http.expectOne(
+      `${BASE}/api/v1/admin/tax/jobs/failures/fail%2F1`,
+    );
+    expect(delReq.request.method).toBe('DELETE');
+    delReq.flush(null, { status: 204, statusText: 'No Content' });
+    expect(dismissed).toBe(true);
   });
 
   it('GETs paginated /api/v1/admin/tax/gazette-leads', () => {

@@ -413,6 +413,40 @@
       </div>
     }
 
+    <!-- New ISIN (required for ISIN_CHANGE; optional for split, demerger, rename) -->
+    @if (supportsToIsin) {
+      <div
+        class="bg-surface/50 border border-border rounded-xl p-4 space-y-2 animate-fade-in"
+      >
+        <label
+          for="reg-to-isin"
+          class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider"
+        >
+          New ISIN (toIsin)
+          @if (type === 'ISIN_CHANGE') {
+            <span class="text-danger">*</span>
+          } @else {
+            <span class="text-text-muted font-normal normal-case">
+              (optional)
+            </span>
+          }
+        </label>
+        <input
+          id="reg-to-isin"
+          name="toIsin"
+          type="text"
+          autocomplete="off"
+          [(ngModel)]="toIsin"
+          placeholder="INE009A01021"
+          class="w-full sm:max-w-xs px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono uppercase"
+        />
+        <p class="text-2xs text-text-muted">
+          12-character ISIN issued by this action. Leave blank if the ISIN did
+          not change.
+        </p>
+      </div>
+    }
+
     <!-- Name / symbol change -->
     @if (type === 'NAME_OR_SYMBOL_CHANGE') {
       <div
@@ -633,6 +667,15 @@
                 placeholder="Name, e.g. Jio Financial Services Ltd"
                 aria-label="Resulting company name"
                 class="flex-1 px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none"
+              />
+              <input
+                type="text"
+                [name]="'childIsin' + $index"
+                autocomplete="off"
+                [(ngModel)]="stock.isin"
+                placeholder="ISIN (optional)"
+                aria-label="Resulting company ISIN"
+                class="sm:w-44 px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono uppercase"
               />
               <ui-button
                 variant="icon"

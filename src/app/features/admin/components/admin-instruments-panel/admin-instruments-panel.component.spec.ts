@@ -13,6 +13,8 @@ describe('AdminInstrumentsPanelComponent', () => {
     getUserMutualFunds: ReturnType<typeof vi.fn>;
     getAliases: ReturnType<typeof vi.fn>;
     registerAliases: ReturnType<typeof vi.fn>;
+    setIsinValidity: ReturnType<typeof vi.fn>;
+    foldStockCode: ReturnType<typeof vi.fn>;
     getBondFacts: ReturnType<typeof vi.fn>;
     registerBondFacts: ReturnType<typeof vi.fn>;
     getFundShares: ReturnType<typeof vi.fn>;
@@ -39,6 +41,31 @@ describe('AdminInstrumentsPanelComponent', () => {
         .mockReturnValue(
           of({ created: ['ISIN INE009A01021 -> INFY'], skipped: [] }),
         ),
+      setIsinValidity: vi.fn().mockReturnValue(
+        of({
+          kind: 'ISIN',
+          brokerName: null,
+          value: 'INE009A01021',
+          stockCode: 'INFY',
+          validFrom: '2024-01-01',
+          validTo: null,
+        }),
+      ),
+      foldStockCode: vi.fn().mockReturnValue(
+        of({
+          lots: 2,
+          transactions: 5,
+          heldTrades: 0,
+          saleOutcomes: 1,
+          aliases: 1,
+          fundShares: 0,
+          bondFacts: 0,
+          chargeProfiles: 0,
+          recordedCharges: 5,
+          corporateActions: 1,
+          guards: 1,
+        }),
+      ),
       getBondFacts: vi.fn().mockReturnValue(of(emptyPage)),
       registerBondFacts: vi
         .fn()
@@ -87,6 +114,8 @@ describe('AdminInstrumentsPanelComponent', () => {
       brokerName: 'ZERODHA',
       value: 'INE009A01021',
       stockCode: 'INFY',
+      validFrom: '2024-01-01',
+      validTo: '',
     };
 
     confirmDialogMock.confirm.mockResolvedValueOnce(false);
@@ -102,10 +131,68 @@ describe('AdminInstrumentsPanelComponent', () => {
           brokerName: null,
           value: 'INE009A01021',
           stockCode: 'INFY',
+          validFrom: '2024-01-01',
+          validTo: null,
         },
       ],
     });
     expect(component.aliasReport()?.created).toHaveLength(1);
+  });
+
+  it('validates date order and updates ISIN validity via PUT /isins/{isin}/validity', () => {
+    component.startEditIsinValidity({
+      kind: 'ISIN',
+      brokerName: null,
+      value: 'INE009A01021',
+      stockCode: 'INFY',
+      validFrom: null,
+      validTo: null,
+    });
+    component.editValidFrom = '2025-05-01';
+    component.editValidTo = '2024-01-01';
+    component.saveIsinValidity('INE009A01021');
+    expect(instrumentsServiceMock.setIsinValidity).not.toHaveBeenCalled();
+    expect(component.validityError()).toContain('after Valid To');
+
+    component.editValidFrom = '2024-01-01';
+    component.editValidTo = '';
+    component.saveIsinValidity('INE009A01021');
+    expect(instrumentsServiceMock.setIsinValidity).toHaveBeenCalledWith(
+      'INE009A01021',
+      { validFrom: '2024-01-01', validTo: null },
+    );
+  });
+
+  it('rejects self-fold, requires Danger confirmation, and displays 11-table fold receipt', async () => {
+    component.onSubTabChange('fold');
+    component.foldForm = {
+      stockCode: 'INFY',
+      toStockCode: 'INFY',
+      toStockName: 'Infosys',
+    };
+    await component.foldStockCode();
+    expect(instrumentsServiceMock.foldStockCode).not.toHaveBeenCalled();
+    expect(component.foldError()).toContain('itself');
+
+    component.foldForm = {
+      stockCode: 'INFY_OLD',
+      toStockCode: 'INFY',
+      toStockName: 'Infosys Limited',
+    };
+    confirmDialogMock.confirm.mockResolvedValueOnce(false);
+    await component.foldStockCode();
+    expect(instrumentsServiceMock.foldStockCode).not.toHaveBeenCalled();
+
+    confirmDialogMock.confirm.mockResolvedValueOnce(true);
+    await component.foldStockCode();
+    expect(confirmDialogMock.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ tone: 'danger' }),
+    );
+    expect(instrumentsServiceMock.foldStockCode).toHaveBeenCalledWith(
+      'INFY_OLD',
+      { toStockCode: 'INFY', toStockName: 'Infosys Limited' },
+    );
+    expect(component.foldResult()?.counts.lots).toBe(2);
   });
 
   it('validates consecutive taxYear and 0-10000 integer basis points before registering fund shares', async () => {

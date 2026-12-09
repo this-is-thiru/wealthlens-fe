@@ -14,6 +14,7 @@ export interface TransactionsResponse {
   email: string;
   stockCode: string;
   stockName: string;
+  isin?: string | null;
   assetType: string;
   exchangeName: string;
   brokerName: string;

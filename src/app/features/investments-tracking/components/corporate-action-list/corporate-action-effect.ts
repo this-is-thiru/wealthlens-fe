@@ -143,7 +143,23 @@ export function describeEffect(action: any): ActionEffect | null {
             tone: 'accent',
           },
         ],
-        summary: `${code} is renamed${action.toStockName ? ' to ' + action.toStockName : ''}. Quantity and cost carry over unchanged.`,
+        summary: `${code} is renamed${action.toStockName ? ' to ' + action.toStockName : ''}${action.toIsin ? ' (ISIN ' + action.toIsin + ')' : ''}. Quantity and cost carry over unchanged.`,
+      };
+    }
+    case 'ISIN_CHANGE': {
+      if (!action.toIsin) return null;
+      return {
+        before,
+        after: [
+          {
+            label: code,
+            shares: n,
+            costPerShare: cost,
+            caption: `ISIN ${action.toIsin}`,
+            tone: 'accent',
+          },
+        ],
+        summary: `${code} changes ISIN to ${action.toIsin}. Quantity and cost carry over unchanged.`,
       };
     }
     case 'RIGHTS_ISSUANCE': {
