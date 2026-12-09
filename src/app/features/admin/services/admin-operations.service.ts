@@ -8,12 +8,10 @@ import {
   GazetteLeadResponse,
   JobRunReceipt,
   PagedAdminResponse,
-  ProfitAndLossRebuildResponse,
 } from '../models/admin-operations.model';
 
 /**
- * Strictly `SUPER_USER`-only `@AdminApi` client for Milestone 1 platform operations:
- * - Profit & Loss rebuild (`/api/v1/admin/portfolio/users/{email}/profit-and-loss/by-holder`)
+ * Strictly `SUPER_USER`-only `@AdminApi` client for platform operations:
  * - Tax jobs (`/api/v1/admin/tax/jobs/{name}/run`)
  * - Gazette watch (`/api/v1/admin/tax/gazette-leads`, `/api/v1/admin/tax/gazette-cursor`)
  *
@@ -28,18 +26,6 @@ export class AdminOperationsService {
 
   private get adminBase(): string {
     return `${this.baseurl.getBaseUrl()}/api/v1/admin`;
-  }
-
-  rebuildProfitAndLoss(
-    email: string,
-    dryRun: boolean,
-  ): Observable<ProfitAndLossRebuildResponse> {
-    const params = new HttpParams().set('dryRun', String(dryRun));
-    return this.http.post<ProfitAndLossRebuildResponse>(
-      `${this.adminBase}/portfolio/users/${encodeURIComponent(email)}/profit-and-loss/by-holder`,
-      null,
-      { params },
-    );
   }
 
   runTaxJob(name: string): Observable<JobRunReceipt> {

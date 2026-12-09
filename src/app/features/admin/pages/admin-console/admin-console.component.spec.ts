@@ -13,7 +13,6 @@ describe('AdminConsoleComponent', () => {
   let component: AdminConsoleComponent;
   let fixture: ComponentFixture<AdminConsoleComponent>;
   let adminServiceMock: {
-    rebuildProfitAndLoss: ReturnType<typeof vi.fn>;
     runTaxJob: ReturnType<typeof vi.fn>;
     getGazetteLeads: ReturnType<typeof vi.fn>;
     seedGazetteCursor: ReturnType<typeof vi.fn>;
@@ -29,7 +28,6 @@ describe('AdminConsoleComponent', () => {
 
   beforeEach(async () => {
     adminServiceMock = {
-      rebuildProfitAndLoss: vi.fn(),
       runTaxJob: vi.fn(),
       getGazetteLeads: vi.fn().mockReturnValue(
         of({
@@ -77,33 +75,8 @@ describe('AdminConsoleComponent', () => {
     fixture.detectChanges();
   });
 
-  it('runs dry-run P&L rebuild without confirmation and requires Danger confirmation for live rebuild', async () => {
-    adminServiceMock.rebuildProfitAndLoss.mockReturnValue(
-      of({ written: false, legacyRows: 10, rebuiltRows: 12, differences: [] }),
-    );
-    component.pnlEmail = 'investor@example.com';
-
-    await component.runPnlRebuild(true);
-    expect(confirmDialogMock.confirm).not.toHaveBeenCalled();
-    expect(adminServiceMock.rebuildProfitAndLoss).toHaveBeenCalledWith(
-      'investor@example.com',
-      true,
-    );
-
-    confirmDialogMock.confirm.mockResolvedValueOnce(false);
-    await component.runPnlRebuild(false);
-    expect(confirmDialogMock.confirm).toHaveBeenCalledTimes(1);
-    expect(adminServiceMock.rebuildProfitAndLoss).toHaveBeenCalledTimes(1);
-
-    confirmDialogMock.confirm.mockResolvedValueOnce(true);
-    await component.runPnlRebuild(false);
-    expect(adminServiceMock.rebuildProfitAndLoss).toHaveBeenCalledWith(
-      'investor@example.com',
-      false,
-    );
-  });
-
-  it('confirms before running a Tax Job and surfaces lease-held receipt', async () => {
+  it('defaults to Tax Jobs tab and confirms before running a Tax Job', async () => {
+    expect(component.activeTab()).toBe('tax-jobs');
     adminServiceMock.runTaxJob.mockReturnValue(
       of({ job: 'staleness-sweep', ran: false }),
     );
@@ -178,9 +151,8 @@ describe('AdminConsoleComponent', () => {
     expect(component.reconciliationResult()?.totalDelta).toBe(5);
   });
 
-  it('switches to the 5th DPDP Privacy and 6th Holdings & Instruments tabs without regressing earlier tabs', () => {
+  it('exposes the 5 active admin tabs and switches cleanly to DPDP Privacy and Holdings & Instruments', () => {
     expect(component.tabs.map((t) => t.value)).toEqual([
-      'pnl-rebuild',
       'tax-jobs',
       'gazette-watch',
       'charges-admin',

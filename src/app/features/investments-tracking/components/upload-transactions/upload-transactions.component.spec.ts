@@ -13,6 +13,7 @@ import { MessageService } from 'primeng/api';
 
 import { UploadTransactionsComponent } from './upload-transactions.component';
 import { TransactionService } from '@services/transaction.service';
+import { AccountHolderService } from '@services/account-holder.service';
 import { AuthService } from '@services/auth.service';
 import { NotificationService } from '@services/notification.service';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
@@ -23,6 +24,7 @@ describe('UploadTransactionsComponent', () => {
   let component: UploadTransactionsComponent;
   let fixture: ComponentFixture<UploadTransactionsComponent>;
   let mockTransactionService: MockedObject<TransactionService>;
+  let mockAccountHolderService: MockedObject<AccountHolderService>;
   let mockAuthService: MockedObject<AuthService>;
   let mockNotificationService: MockedObject<NotificationService>;
 
@@ -73,6 +75,18 @@ describe('UploadTransactionsComponent', () => {
     mockTransactionService.getTemporaryTransactions.mockReturnValue(of([]));
     mockTransactionService.getOpenHeldTradesCount.mockReturnValue(of(0));
 
+    mockAccountHolderService = {
+      getAccountHolders: vi
+        .fn()
+        .mockName('AccountHolderService.getAccountHolders')
+        .mockReturnValue(
+          of([
+            { id: 'holder-own', name: 'Thiru', own: true },
+            { id: 'holder-spouse', name: 'Priya', own: false },
+          ]),
+        ),
+    } as unknown as MockedObject<AccountHolderService>;
+
     mockAuthService = {
       getUserEmail: vi.fn().mockName('AuthService.getUserEmail'),
     } as unknown as MockedObject<AuthService>;
@@ -92,6 +106,7 @@ describe('UploadTransactionsComponent', () => {
       ],
       providers: [
         { provide: TransactionService, useValue: mockTransactionService },
+        { provide: AccountHolderService, useValue: mockAccountHolderService },
         { provide: AuthService, useValue: mockAuthService },
         { provide: NotificationService, useValue: mockNotificationService },
         MessageService,
@@ -185,7 +200,7 @@ describe('UploadTransactionsComponent', () => {
     expect(mockTransactionService.uploadTransactions).not.toHaveBeenCalled();
 
     component.onModeChange('broker');
-    component.brokerAccountHolder = 'Thiru';
+    component.brokerAccountHolderId = 'holder-own';
     component.onBrokerFilePicked(makeFile('zerodha.xlsx', 1024));
     expect(component.canSubmitBrokerImport).toBe(false);
     component.startBrokerImport();
@@ -229,9 +244,9 @@ describe('UploadTransactionsComponent', () => {
     expect(component.brokerFile).toBeNull();
     expect(component.brokerFileError).toContain('.csv');
 
-    // Accept .csv for FYERS and submit with exchangeName
+    // Accept .csv for FYERS and submit with exchangeName & selected accountHolderId
     const fFile = makeFile('fyers.csv', 1024);
-    component.brokerAccountHolder = 'Thiru';
+    component.brokerAccountHolderId = 'holder-spouse';
     component.brokerExchangeName = 'BSE';
     component.onBrokerFilePicked(fFile);
     expect(component.canSubmitBrokerImport).toBe(true);
@@ -252,8 +267,7 @@ describe('UploadTransactionsComponent', () => {
       'user@example.com',
       expect.objectContaining({
         brokerName: 'FYERS',
-        accountHolder: 'Thiru',
-        accountType: 'SELF',
+        accountHolderId: 'holder-spouse',
         exchangeName: 'BSE',
         file: fFile,
       }),
@@ -262,14 +276,60 @@ describe('UploadTransactionsComponent', () => {
     expect(emitted).toHaveBeenCalledTimes(1);
   });
 
-  it('should save broker import start date via PUT /broker-import-starts', () => {
+  it('should default broker import and start date to own account (accountHolderId: null) when unselected and remain usable when holder list fails', () => {
+    mockAuthService.getUserEmail.mockReturnValue('user@example.com');
+    mockAccountHolderService.getAccountHolders.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+    mockTransactionService.importBrokerTradebook.mockReturnValue(
+      of(new HttpResponse({ body: 'From zerodha.xlsx: 1 recorded' })),
+    );
+    mockTransactionService.setBrokerImportStart.mockReturnValue(
+      of('Imports from ZERODHA start on 2025-04-01'),
+    );
+
+    component.ngOnInit();
+    expect(component.accountHolders).toEqual([]);
+    expect(component.accountHoldersError).toContain('own account');
+
+    component.onModeChange('broker');
+    expect(component.brokerAccountHolderId).toBe('');
+    expect(component.selectedBrokerHolderLabel).toBe('My Own Account');
+
+    const zFile = makeFile('zerodha.xlsx', 1024);
+    component.onBrokerFilePicked(zFile);
+    expect(component.canSubmitBrokerImport).toBe(true);
+    component.startBrokerImport();
+    expect(mockTransactionService.importBrokerTradebook).toHaveBeenCalledWith(
+      'user@example.com',
+      expect.objectContaining({
+        brokerName: 'ZERODHA',
+        accountHolderId: null,
+        file: zFile,
+      }),
+    );
+
+    component.brokerImportStartDate = '2025-04-01';
+    expect(component.canSaveImportStart).toBe(true);
+    component.saveBrokerImportStart();
+    expect(mockTransactionService.setBrokerImportStart).toHaveBeenCalledWith(
+      'user@example.com',
+      {
+        brokerName: 'ZERODHA',
+        accountHolderId: null,
+        startsOn: '2025-04-01',
+      },
+    );
+  });
+
+  it('should save broker import start date via PUT /broker-import-starts with selected holder', () => {
     mockAuthService.getUserEmail.mockReturnValue('user@example.com');
     mockTransactionService.setBrokerImportStart.mockReturnValue(
-      of('Imports from ZERODHA for Thiru start on 2025-04-01'),
+      of('Imports from ZERODHA start on 2025-04-01'),
     );
 
     component.onModeChange('broker');
-    component.brokerAccountHolder = 'Thiru';
+    component.brokerAccountHolderId = 'holder-own';
     component.brokerImportStartDate = '2025-04-01';
     component.saveBrokerImportStart();
 
@@ -277,7 +337,7 @@ describe('UploadTransactionsComponent', () => {
       'user@example.com',
       {
         brokerName: 'ZERODHA',
-        accountHolder: 'Thiru',
+        accountHolderId: 'holder-own',
         startsOn: '2025-04-01',
       },
     );
@@ -345,7 +405,7 @@ describe('UploadTransactionsComponent', () => {
     component.onModeChange('broker');
     component.toggleImportStartPanel();
     expect(component.showImportStartPanel).toBe(true);
-    component.brokerAccountHolder = 'Thiru';
+    component.brokerAccountHolderId = 'holder-own';
     component.brokerImportStartDate = '2025-01-01';
     mockTransactionService.setBrokerImportStart.mockReturnValue(
       throwError(

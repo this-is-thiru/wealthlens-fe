@@ -233,15 +233,14 @@ describe('TransactionService (API v1 contracts)', () => {
     expect(result?.filename).toBe('transactions-template.xlsx');
   });
 
-  it('POSTs raw broker tradebook to /api/v1/me/portfolio/transactions/broker-imports (Zerodha omits exchangeName; Fyers includes it)', () => {
+  it('POSTs raw broker tradebook to /api/v1/me/portfolio/transactions/broker-imports (omits accountHolderId when unselected, sends it when selected, never sends accountType)', () => {
     const zFile = new File(['xlsx'], 'zerodha.xlsx');
     let zBody: string | null = null;
     service
       .importBrokerTradebook(USER_EMAIL, {
         file: zFile,
         brokerName: 'ZERODHA',
-        accountHolder: 'Thiru',
-        accountType: 'SELF',
+        accountHolderId: '',
         exchangeName: 'NSE',
       })
       .subscribe((ev) => {
@@ -255,8 +254,9 @@ describe('TransactionService (API v1 contracts)', () => {
     expect(zReq.request.responseType).toBe('text');
     const zForm = zReq.request.body as FormData;
     expect(zForm.get('brokerName')).toBe('ZERODHA');
-    expect(zForm.get('accountHolder')).toBe('Thiru');
-    expect(zForm.get('accountType')).toBe('SELF');
+    expect(zForm.has('accountHolderId')).toBe(false);
+    expect(zForm.has('accountHolder')).toBe(false);
+    expect(zForm.has('accountType')).toBe(false);
     expect(zForm.get('exchangeName')).toBeNull();
     zReq.flush(
       'From zerodha.xlsx: 4 recorded, 0 already recorded by an earlier import or upload',
@@ -268,8 +268,7 @@ describe('TransactionService (API v1 contracts)', () => {
       .importBrokerTradebook(USER_EMAIL, {
         file: fFile,
         brokerName: 'FYERS',
-        accountHolder: 'Thiru',
-        accountType: 'OUTSOURCED',
+        accountHolderId: ' holder-spouse ',
         exchangeName: 'BSE',
       })
       .subscribe();
@@ -279,6 +278,8 @@ describe('TransactionService (API v1 contracts)', () => {
     );
     const fForm = fReq.request.body as FormData;
     expect(fForm.get('brokerName')).toBe('FYERS');
+    expect(fForm.get('accountHolderId')).toBe('holder-spouse');
+    expect(fForm.has('accountType')).toBe(false);
     expect(fForm.get('exchangeName')).toBe('BSE');
     fReq.flush(
       'From fyers.csv: 2 recorded, 0 already recorded by an earlier import or upload',
@@ -293,8 +294,7 @@ describe('TransactionService (API v1 contracts)', () => {
         service.importBrokerTradebook(DEMO_EMAIL, {
           file,
           brokerName: 'ZERODHA',
-          accountHolder: 'Demo',
-          accountType: 'SELF',
+          accountHolderId: null,
         }),
       );
     } catch (e) {
@@ -308,8 +308,7 @@ describe('TransactionService (API v1 contracts)', () => {
         service.importBrokerTradebook(USER_EMAIL, {
           file,
           brokerName: 'FYERS',
-          accountHolder: 'Thiru',
-          accountType: 'SELF',
+          accountHolderId: 'holder-1',
         }),
       );
     } catch (e) {
@@ -318,12 +317,12 @@ describe('TransactionService (API v1 contracts)', () => {
     expect(fyersErr?.status).toBe(400);
   });
 
-  it('PUTs /api/v1/me/portfolio/broker-import-starts and refuses demo user with 403', async () => {
+  it('PUTs /api/v1/me/portfolio/broker-import-starts with accountHolderId (selected vs null) and refuses demo user with 403', async () => {
     let response = '';
     service
       .setBrokerImportStart(USER_EMAIL, {
         brokerName: 'ZERODHA',
-        accountHolder: ' Thiru ',
+        accountHolderId: ' holder-1 ',
         startsOn: '2025-04-01',
       })
       .subscribe((r) => (response = r));
@@ -335,18 +334,36 @@ describe('TransactionService (API v1 contracts)', () => {
     expect(req.request.responseType).toBe('text');
     expect(req.request.body).toEqual({
       brokerName: 'ZERODHA',
-      accountHolder: 'Thiru',
+      accountHolderId: 'holder-1',
       startsOn: '2025-04-01',
     });
-    req.flush('Imports from ZERODHA for Thiru start on 2025-04-01');
+    req.flush('Imports from ZERODHA start on 2025-04-01');
     expect(response).toContain('2025-04-01');
+
+    // Empty string must normalize to null, never ''
+    service
+      .setBrokerImportStart(USER_EMAIL, {
+        brokerName: 'UPSTOX',
+        accountHolderId: '',
+        startsOn: '2025-04-01',
+      })
+      .subscribe();
+    const ownReq = http.expectOne(
+      `${BASE}/api/v1/me/portfolio/broker-import-starts`,
+    );
+    expect(ownReq.request.body).toEqual({
+      brokerName: 'UPSTOX',
+      accountHolderId: null,
+      startsOn: '2025-04-01',
+    });
+    ownReq.flush('Imports from UPSTOX start on 2025-04-01');
 
     let demoErr: HttpErrorResponse | undefined;
     try {
       await firstValueFrom(
         service.setBrokerImportStart(DEMO_EMAIL, {
           brokerName: 'ZERODHA',
-          accountHolder: 'Demo',
+          accountHolderId: null,
           startsOn: '2025-04-01',
         }),
       );

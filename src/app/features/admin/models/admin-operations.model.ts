@@ -1,10 +1,3 @@
-export interface ProfitAndLossRebuildResponse {
-  written: boolean;
-  legacyRows: number;
-  rebuiltRows: number;
-  differences: string[];
-}
-
 export const KNOWN_TAX_JOBS = [
   'account-erasure',
   'auto-archive',

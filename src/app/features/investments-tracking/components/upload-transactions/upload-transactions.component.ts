@@ -6,6 +6,7 @@ import {
   OnInit,
   OnDestroy,
   ChangeDetectorRef,
+  inject,
 } from '@angular/core';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
 import { CommonModule } from '@angular/common';
@@ -21,13 +22,15 @@ import { TooltipDirective } from '@shared/directives/tooltip/tooltip.directive';
 
 import { ToastType } from '@models/toast.model';
 import {
-  AccountType,
-  ALLOWED_ACCOUNT_TYPES,
   ALLOWED_BROKERS,
   ALLOWED_FYERS_EXCHANGES,
   BrokerName,
   FyersExchange,
 } from '@models/asset-request.model';
+import {
+  AccountHolderResponse,
+  AccountHolderService,
+} from '@services/account-holder.service';
 import { TransactionService } from '@services/transaction.service';
 import { AuthService } from '@services/auth.service';
 import { NotificationService } from '@services/notification.service';
@@ -154,13 +157,13 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
 
   // ========== Mode 2: Broker Tradebook State ==========
   readonly brokerOptions: readonly BrokerName[] = ALLOWED_BROKERS;
-  readonly accountTypeOptions: readonly AccountType[] = ALLOWED_ACCOUNT_TYPES;
   readonly fyersExchangeOptions: readonly FyersExchange[] =
     ALLOWED_FYERS_EXCHANGES;
 
   brokerName: BrokerName = 'ZERODHA';
-  brokerAccountHolder = '';
-  brokerAccountType: AccountType = 'SELF';
+  brokerAccountHolderId = '';
+  accountHolders: AccountHolderResponse[] = [];
+  accountHoldersError: string | null = null;
   brokerExchangeName: FyersExchange = 'NSE';
 
   brokerFile: File | null = null;
@@ -181,6 +184,8 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
     null;
   private brokerProgressResetTimer: ReturnType<typeof setTimeout> | null = null;
 
+  private readonly accountHolderService = inject(AccountHolderService);
+
   constructor(
     private transactionService: TransactionService,
     private authService: AuthService,
@@ -191,6 +196,24 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.checkPreUploadBlockers();
     this.loadTemplateFields();
+    this.loadAccountHolders();
+  }
+
+  private loadAccountHolders(): void {
+    const sub = this.accountHolderService.getAccountHolders().subscribe({
+      next: (holders) => {
+        this.accountHolders = holders ?? [];
+        this.accountHoldersError = null;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.accountHolders = [];
+        this.accountHoldersError =
+          'Could not load additional account holders. You can still import for your own account.';
+        this.cdr.markForCheck();
+      },
+    });
+    this.subscriptions.add(sub);
   }
 
   loadTemplateFields(): void {
@@ -235,19 +258,23 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
     return BROKER_FORMAT_SPECS[this.brokerName];
   }
 
+  get selectedBrokerHolderLabel(): string {
+    if (!this.brokerAccountHolderId) return 'My Own Account';
+    const match = this.accountHolders.find(
+      (h) => h.id === this.brokerAccountHolderId,
+    );
+    return match ? match.name : 'Selected Holder';
+  }
+
   get canSubmitBrokerImport(): boolean {
     if (this.isBrokerImporting || this.hasUploadBlockers) return false;
-    if (!this.brokerFile || !this.brokerAccountHolder.trim()) return false;
+    if (!this.brokerFile) return false;
     if (this.brokerName === 'FYERS' && !this.brokerExchangeName) return false;
     return true;
   }
 
   get canSaveImportStart(): boolean {
-    return (
-      !this.isSavingImportStart &&
-      Boolean(this.brokerAccountHolder.trim()) &&
-      Boolean(this.brokerImportStartDate)
-    );
+    return !this.isSavingImportStart && Boolean(this.brokerImportStartDate);
   }
 
   private mapResultTone(
@@ -731,7 +758,7 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
     const sub = this.transactionService
       .setBrokerImportStart(email, {
         brokerName: this.brokerName,
-        accountHolder: this.brokerAccountHolder.trim(),
+        accountHolderId: this.brokerAccountHolderId || null,
         startsOn: this.brokerImportStartDate,
       })
       .subscribe({
@@ -779,8 +806,7 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
       .importBrokerTradebook(email, {
         file: this.brokerFile,
         brokerName: this.brokerName,
-        accountHolder: this.brokerAccountHolder.trim(),
-        accountType: this.brokerAccountType,
+        accountHolderId: this.brokerAccountHolderId || null,
         exchangeName:
           this.brokerName === 'FYERS' ? this.brokerExchangeName : undefined,
       })

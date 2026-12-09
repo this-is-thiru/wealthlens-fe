@@ -11,7 +11,6 @@ import {
   GazetteLeadResponse,
   JobRunReceipt,
   PagedAdminResponse,
-  ProfitAndLossRebuildResponse,
 } from '../models/admin-operations.model';
 
 describe('AdminOperationsService', () => {
@@ -32,28 +31,6 @@ describe('AdminOperationsService', () => {
   });
 
   afterEach(() => http.verify());
-
-  it('POSTs dryRun query param to /api/v1/admin/portfolio/users/{email}/profit-and-loss/by-holder', () => {
-    let result: ProfitAndLossRebuildResponse | undefined;
-    service
-      .rebuildProfitAndLoss('user+1@example.com', true)
-      .subscribe((r) => (result = r));
-
-    const req = http.expectOne(
-      `${BASE}/api/v1/admin/portfolio/users/user%2B1%40example.com/profit-and-loss/by-holder?dryRun=true`,
-    );
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body).toBeNull();
-
-    const mock: ProfitAndLossRebuildResponse = {
-      written: false,
-      legacyRows: 12,
-      rebuiltRows: 15,
-      differences: [],
-    };
-    req.flush(mock);
-    expect(result).toEqual(mock);
-  });
 
   it('POSTs /api/v1/admin/tax/jobs/{name}/run and returns JobRunReceipt', () => {
     let receipt: JobRunReceipt | undefined;

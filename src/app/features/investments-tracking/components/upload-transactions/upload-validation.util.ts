@@ -1,6 +1,5 @@
 import * as XLSX from 'xlsx';
 import {
-  ALLOWED_ACCOUNT_TYPES,
   ALLOWED_BROKERS,
   ALLOWED_TRADE_ASSET_TYPES,
   ALLOWED_TRADE_SEGMENTS,
@@ -56,7 +55,6 @@ const REQUIRED_ENUM_COLUMNS: Record<string, readonly string[]> = {
 
 const OPTIONAL_ENUM_COLUMNS: Record<string, readonly string[]> = {
   segment: ALLOWED_TRADE_SEGMENTS,
-  'account type': ALLOWED_ACCOUNT_TYPES,
 };
 
 const BACKEND_DATE_COLUMNS = new Set(['transaction date', 'maturity date']);
@@ -218,6 +216,7 @@ interface SheetColumnMeta {
   priceIndex: number;
   quantityIndex: number;
   transactionDateIndex: number;
+  hasRetiredAccountTypeColumn: boolean;
 }
 
 function inspectHeaderRow(headerRow: unknown[]): SheetColumnMeta {
@@ -231,6 +230,7 @@ function inspectHeaderRow(headerRow: unknown[]): SheetColumnMeta {
     priceIndex: -1,
     quantityIndex: -1,
     transactionDateIndex: -1,
+    hasRetiredAccountTypeColumn: false,
   };
 
   headerRow.forEach((rawHeader, index) => {
@@ -241,6 +241,7 @@ function inspectHeaderRow(headerRow: unknown[]): SheetColumnMeta {
     }
 
     const lower = trimmed.toLowerCase();
+    if (lower === 'account type') meta.hasRetiredAccountTypeColumn = true;
     if (BACKEND_DATE_COLUMNS.has(lower)) meta.strictDateIndexes.push(index);
     if (lower === 'transaction date') meta.transactionDateIndex = index;
     if (lower === 'stock code') meta.stockCodeIndex = index;
@@ -388,6 +389,12 @@ export function parseTemplateSheet(
   const rows: Record<string, unknown>[] = [];
   const rowIssues: string[] = [];
   let textDateRows = 0;
+
+  if (meta.hasRetiredAccountTypeColumn) {
+    rowIssues.push(
+      "The ACCOUNT TYPE column is no longer read: a row's ACCOUNT HOLDER names whose trade it is; remove the column",
+    );
+  }
 
   for (let r = 1; r < rawData.length; r++) {
     const row = rawData[r] || [];

@@ -82,7 +82,6 @@ describe('upload-validation.util', () => {
         'ASSET TYPE',
         'TRANSACTION TYPE',
         'SEGMENT',
-        'ACCOUNT TYPE',
         'QUANTITY',
         'PRICE',
         'TRANSACTION DATE',
@@ -94,7 +93,6 @@ describe('upload-validation.util', () => {
         'LAND_OR_BUILDING',
         'BUY',
         'F_AND_O',
-        'PERSONAL',
         0,
         -10,
         46144,
@@ -105,15 +103,38 @@ describe('upload-validation.util', () => {
 
     expect(parsed.rowIssues).toEqual(
       expect.arrayContaining([
-        expect.stringContaining('column 10, which has no header'),
+        expect.stringContaining('column 9, which has no header'),
         expect.stringContaining('BROKER NAME "Zerodha"'),
         expect.stringContaining('LAND_OR_BUILDING'),
         expect.stringContaining('SEGMENT "F_AND_O"'),
-        expect.stringContaining('ACCOUNT TYPE "PERSONAL"'),
         expect.stringContaining('leading or trailing spaces'),
         expect.stringContaining('QUANTITY must be greater than 0'),
         expect.stringContaining('PRICE must be 0 or greater'),
         expect.stringContaining('cannot be in the future'),
+      ]),
+    );
+  });
+
+  it('rejects a legacy template carrying the retired ACCOUNT TYPE column matching backend AssetRequestParser', () => {
+    const sheet = XLSX.utils.aoa_to_sheet([
+      [
+        'STOCK CODE',
+        'BROKER NAME',
+        'ACCOUNT TYPE',
+        'ASSET TYPE',
+        'TRANSACTION TYPE',
+        'QUANTITY',
+        'PRICE',
+        'TRANSACTION DATE',
+      ],
+      ['INFY', 'ZERODHA', 'OUTSOURCED', 'EQUITY', 'BUY', 2, 1500, 46140],
+    ]);
+
+    const parsed = parseTemplateSheet(sheet, '2026-05-01');
+
+    expect(parsed.rowIssues).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('ACCOUNT TYPE column is no longer read'),
       ]),
     );
   });
