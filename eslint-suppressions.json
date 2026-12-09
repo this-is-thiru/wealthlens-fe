@@ -80,16 +80,6 @@
       "count": 1
     }
   },
-  "src/app/features/investments-tracking/components/upload-transactions/upload-transactions.component.html": {
-    "@angular-eslint/template/prefer-control-flow": {
-      "count": 7
-    }
-  },
-  "src/app/features/investments-tracking/components/upload-transactions/upload-transactions.component.ts": {
-    "@angular-eslint/prefer-inject": {
-      "count": 4
-    }
-  },
   "src/app/features/portfolio-analytics/pages/portfolio-analytics/portfolio-analytics.component.ts": {
     "@typescript-eslint/consistent-generic-constructors": {
       "count": 1
