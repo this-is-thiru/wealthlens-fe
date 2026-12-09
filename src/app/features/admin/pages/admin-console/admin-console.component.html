@@ -141,6 +141,157 @@
             }
           </div>
         </ui-card>
+
+        <!-- Open Job Failures Dead-Letter Queue (W-488) -->
+        <ui-card variant="default" padding="lg" class="lg:col-span-12">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-lg font-semibold text-text-primary">
+                Open Job Failures (Dead-Letter Queue)
+              </h2>
+              <p class="text-xs text-text-muted mt-0.5">
+                Unresolved job refusals, newest first. Dismiss an entry once
+                investigated.
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <ui-badge tone="neutral">
+                Total: {{ jobFailuresTotalElements() }}
+              </ui-badge>
+              <ui-button
+                variant="secondary"
+                size="sm"
+                type="button"
+                [loading]="jobFailuresLoading()"
+                [disabled]="jobFailuresLoading()"
+                (click)="loadJobFailures(jobFailuresPage())"
+              >
+                Refresh
+              </ui-button>
+            </div>
+          </div>
+
+          @if (jobFailuresError()) {
+            <div
+              role="alert"
+              class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger mb-4"
+            >
+              <div class="flex items-start gap-2">
+                <lucide-icon
+                  name="AlertTriangle"
+                  class="w-4 h-4 shrink-0 mt-0.5"
+                  aria-hidden="true"
+                ></lucide-icon>
+                <span>{{ jobFailuresError() }}</span>
+              </div>
+              <ui-button
+                variant="secondary"
+                size="sm"
+                type="button"
+                (click)="loadJobFailures(jobFailuresPage())"
+              >
+                Retry
+              </ui-button>
+            </div>
+          }
+
+          @if (jobFailures().length > 0) {
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr
+                    class="border-b border-divider text-xs uppercase tracking-wider text-text-muted"
+                  >
+                    <th scope="col" class="py-2.5 pr-4 font-medium">Job</th>
+                    <th scope="col" class="py-2.5 pr-4 font-medium">Subject</th>
+                    <th scope="col" class="py-2.5 pr-4 font-medium">Reason</th>
+                    <th scope="col" class="py-2.5 pr-4 font-medium">
+                      Failed At
+                    </th>
+                    <th scope="col" class="py-2.5 text-right font-medium">
+                      Action
+                    </th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-divider">
+                  @for (failure of jobFailures(); track failure.id) {
+                    <tr class="hover:bg-surface-hover/40">
+                      <td class="py-3 pr-4 font-medium text-text-primary">
+                        {{ failure.job }}
+                      </td>
+                      <td
+                        class="py-3 pr-4 font-mono text-xs text-text-secondary"
+                      >
+                        {{ failure.subject }}
+                      </td>
+                      <td class="py-3 pr-4 text-text-secondary">
+                        {{ failure.reason }}
+                      </td>
+                      <td
+                        class="py-3 pr-4 text-xs text-text-muted whitespace-nowrap"
+                      >
+                        {{ failure.failedAt }}
+                      </td>
+                      <td class="py-3 text-right">
+                        <ui-button
+                          variant="secondary"
+                          size="sm"
+                          type="button"
+                          [loading]="dismissingFailureId() === failure.id"
+                          [disabled]="!!dismissingFailureId()"
+                          (click)="dismissJobFailure(failure)"
+                        >
+                          Dismiss
+                        </ui-button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            @if (jobFailuresTotalPages() > 1) {
+              <div
+                class="flex items-center justify-between gap-3 pt-4 mt-4 border-t border-divider text-xs text-text-muted"
+              >
+                <span>
+                  Page {{ jobFailuresPage() + 1 }} of
+                  {{ jobFailuresTotalPages() }}
+                </span>
+                <div class="flex items-center gap-2">
+                  <ui-button
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    [disabled]="jobFailuresLoading() || jobFailuresPage() <= 0"
+                    (click)="loadJobFailures(jobFailuresPage() - 1)"
+                  >
+                    Previous
+                  </ui-button>
+                  <ui-button
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    [disabled]="
+                      jobFailuresLoading() ||
+                      jobFailuresPage() + 1 >= jobFailuresTotalPages()
+                    "
+                    (click)="loadJobFailures(jobFailuresPage() + 1)"
+                  >
+                    Next
+                  </ui-button>
+                </div>
+              </div>
+            }
+          } @else if (!jobFailuresLoading() && !jobFailuresError()) {
+            <ui-empty-state
+              icon="CheckCircle2"
+              title="No open job failures"
+              message="All scheduled and manual tax jobs have completed without open dead-letter refusals."
+              size="sm"
+            ></ui-empty-state>
+          }
+        </ui-card>
       </div>
     }
 

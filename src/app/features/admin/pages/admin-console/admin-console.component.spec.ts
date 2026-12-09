@@ -14,6 +14,8 @@ describe('AdminConsoleComponent', () => {
   let fixture: ComponentFixture<AdminConsoleComponent>;
   let adminServiceMock: {
     runTaxJob: ReturnType<typeof vi.fn>;
+    getJobFailures: ReturnType<typeof vi.fn>;
+    dismissJobFailure: ReturnType<typeof vi.fn>;
     getGazetteLeads: ReturnType<typeof vi.fn>;
     seedGazetteCursor: ReturnType<typeof vi.fn>;
   };
@@ -29,6 +31,13 @@ describe('AdminConsoleComponent', () => {
   beforeEach(async () => {
     adminServiceMock = {
       runTaxJob: vi.fn(),
+      getJobFailures: vi.fn().mockReturnValue(
+        of({
+          content: [],
+          page: { size: 10, number: 0, totalElements: 0, totalPages: 0 },
+        }),
+      ),
+      dismissJobFailure: vi.fn().mockReturnValue(of(void 0)),
       getGazetteLeads: vi.fn().mockReturnValue(
         of({
           content: [],
@@ -88,6 +97,26 @@ describe('AdminConsoleComponent', () => {
       job: 'staleness-sweep',
       ran: false,
     });
+  });
+
+  it('loads open job failures on init and requires Danger confirmation before dismissing', async () => {
+    const failure = {
+      id: 'fail-1',
+      job: 'parse-documents',
+      subject: 'doc-42',
+      reason: 'Truncated PDF',
+      failedAt: '2026-12-08T10:00:00',
+    };
+    expect(adminServiceMock.getJobFailures).toHaveBeenCalledWith(0, 10);
+
+    confirmDialogMock.confirm.mockResolvedValueOnce(false);
+    await component.dismissJobFailure(failure);
+    expect(adminServiceMock.dismissJobFailure).not.toHaveBeenCalled();
+
+    confirmDialogMock.confirm.mockResolvedValueOnce(true);
+    await component.dismissJobFailure(failure);
+    expect(adminServiceMock.dismissJobFailure).toHaveBeenCalledWith('fail-1');
+    expect(adminServiceMock.getJobFailures).toHaveBeenCalledTimes(2);
   });
 
   it('loads Gazette leads on tab activation and seeds Gazette cursor', () => {
