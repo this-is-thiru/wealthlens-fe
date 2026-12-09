@@ -26,6 +26,10 @@ export interface InstrumentAliasRequest {
   brokerName: BrokerName | null;
   value: string;
   stockCode: string;
+  /** Inclusive `yyyy-MM-dd` start date (ISIN only; null/omitted = open start). */
+  validFrom?: string | null;
+  /** Inclusive `yyyy-MM-dd` end date (ISIN only; null/omitted = open end). */
+  validTo?: string | null;
 }
 
 export interface InstrumentAliasesRequest {
@@ -37,6 +41,32 @@ export interface InstrumentAliasResponse {
   brokerName: BrokerName | null;
   value: string;
   stockCode: string;
+  validFrom?: string | null;
+  validTo?: string | null;
+}
+
+export interface IsinValidityRequest {
+  validFrom: string | null;
+  validTo: string | null;
+}
+
+export interface StockCodeFoldRequest {
+  toStockCode: string;
+  toStockName: string;
+}
+
+export interface StockCodeFold {
+  lots: number;
+  transactions: number;
+  heldTrades: number;
+  saleOutcomes: number;
+  aliases: number;
+  fundShares: number;
+  bondFacts: number;
+  chargeProfiles: number;
+  recordedCharges: number;
+  corporateActions: number;
+  guards: number;
 }
 
 export interface InstrumentBondFactsRequest {
@@ -98,4 +128,22 @@ export function isValidFinancialYear(taxYear: string): boolean {
 /** Validates an integer basis-points share in `[0, 10000]` (6500 = 65%). */
 export function isValidBasisPoints(value: number): boolean {
   return Number.isInteger(value) && value >= 0 && value <= 10000;
+}
+
+const ISIN_RE = /^[A-Z]{2}[A-Z0-9]{9}[0-9]$/;
+
+/** Validates 12-character ISIN shape (no outer whitespace). */
+export function isValidIsinFormat(value: string): boolean {
+  return ISIN_RE.test(value);
+}
+
+/** Validates inclusive ISO `yyyy-MM-dd` bounds where either or both may be null/open. */
+export function isValidDateRange(
+  validFrom: string | null | undefined,
+  validTo: string | null | undefined,
+): boolean {
+  if (!validFrom || !validTo) {
+    return true;
+  }
+  return validFrom <= validTo;
 }

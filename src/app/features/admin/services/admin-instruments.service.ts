@@ -11,7 +11,10 @@ import {
   InstrumentBondFactsResponse,
   InstrumentFundSharesListRequest,
   InstrumentFundSharesResponse,
+  IsinValidityRequest,
   RegistrationReport,
+  StockCodeFold,
+  StockCodeFoldRequest,
 } from '../models/admin-instruments.model';
 
 /**
@@ -63,6 +66,28 @@ export class AdminInstrumentsService {
   ): Observable<RegistrationReport> {
     return this.http.post<RegistrationReport>(
       `${this.portfolioAdminBase}/instrument-aliases`,
+      request,
+    );
+  }
+
+  setIsinValidity(
+    isin: string,
+    request: IsinValidityRequest,
+  ): Observable<InstrumentAliasResponse> {
+    return this.http.put<InstrumentAliasResponse>(
+      `${this.portfolioAdminBase}/instrument-aliases/isins/${encodeURIComponent(isin)}/validity`,
+      request,
+    );
+  }
+
+  // --- StockCodeAdminController (1 endpoint) ---
+
+  foldStockCode(
+    stockCode: string,
+    request: StockCodeFoldRequest,
+  ): Observable<StockCodeFold> {
+    return this.http.post<StockCodeFold>(
+      `${this.portfolioAdminBase}/stock-codes/${encodeURIComponent(stockCode)}/fold`,
       request,
     );
   }
