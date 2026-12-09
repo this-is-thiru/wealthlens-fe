@@ -18,12 +18,6 @@ export interface AccountHolderMergeRequest {
   intoId: string;
 }
 
-export interface OutsourcedTradeMoveResponse {
-  lots: number;
-  transactions: number;
-  tradeOutcomes: number;
-}
-
 const DEMO_ACCOUNT_HOLDERS: AccountHolderResponse[] = [
   { id: 'demo-holder-primary', name: 'Thiru (Primary)', own: true },
   { id: 'demo-holder-spouse', name: 'Priya (Spouse)', own: false },
@@ -84,18 +78,6 @@ export class AccountHolderService {
     return this.http.post<AccountHolderResponse>(
       `${this.baseUrl}/${encodeURIComponent(id)}/merge`,
       payload,
-    );
-  }
-
-  moveOutsourcedFromOwn(
-    targetHolderId: string,
-  ): Observable<OutsourcedTradeMoveResponse> {
-    if (this.authService.isDemo()) {
-      return throwError(() => new Error(DEMO_MUTATION_ERROR));
-    }
-    return this.http.post<OutsourcedTradeMoveResponse>(
-      `${this.baseUrl}/${encodeURIComponent(targetHolderId)}/outsourced-from-own`,
-      {},
     );
   }
 }
