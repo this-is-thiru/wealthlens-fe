@@ -27,12 +27,10 @@ import {
   JobRunReceipt,
   KNOWN_TAX_JOBS,
   KnownTaxJobName,
-  ProfitAndLossRebuildResponse,
 } from '../../models/admin-operations.model';
 import { AdminOperationsService } from '../../services/admin-operations.service';
 
 export type AdminTab =
-  | 'pnl-rebuild'
   | 'tax-jobs'
   | 'gazette-watch'
   | 'charges-admin'
@@ -65,7 +63,6 @@ export class AdminConsoleComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly tabs: TabItem[] = [
-    { label: 'P&L Rebuild', value: 'pnl-rebuild', icon: 'Database' },
     { label: 'Tax Jobs', value: 'tax-jobs', icon: 'PlayCircle' },
     { label: 'Gazette Watch', value: 'gazette-watch', icon: 'Globe' },
     { label: 'Charges Admin', value: 'charges-admin', icon: 'CreditCard' },
@@ -79,16 +76,9 @@ export class AdminConsoleComponent {
 
   readonly knownTaxJobs: readonly KnownTaxJobName[] = KNOWN_TAX_JOBS;
 
-  activeTab = signal<AdminTab>('pnl-rebuild');
+  activeTab = signal<AdminTab>('tax-jobs');
 
-  // --- Tab 1: P&L Rebuild ---
-  pnlEmail = '';
-  pnlLoading = signal(false);
-  pnlError = signal<string | null>(null);
-  pnlResult = signal<ProfitAndLossRebuildResponse | null>(null);
-  pnlLastWasDryRun = signal(true);
-
-  // --- Tab 2: Tax Jobs ---
+  // --- Tab 1: Tax Jobs ---
   selectedJob: KnownTaxJobName = 'staleness-sweep';
   jobLoading = signal(false);
   jobError = signal<string | null>(null);
@@ -128,7 +118,6 @@ export class AdminConsoleComponent {
 
   onTabChange(tab: string): void {
     if (
-      tab === 'pnl-rebuild' ||
       tab === 'tax-jobs' ||
       tab === 'gazette-watch' ||
       tab === 'charges-admin' ||
@@ -145,53 +134,7 @@ export class AdminConsoleComponent {
     }
   }
 
-  // ==================== Tab 1: P&L Rebuild ====================
-
-  async runPnlRebuild(dryRun: boolean): Promise<void> {
-    const email = this.pnlEmail.trim();
-    if (!email || !email.includes('@')) {
-      this.pnlError.set('Enter a valid target user email address.');
-      return;
-    }
-
-    if (!dryRun) {
-      const confirmed = await this.confirmDialog.confirm({
-        title: 'Confirm Live P&L Rebuild',
-        message: `This will replace stored per-holder Profit & Loss rows for ${email}. Run a Dry Run first and verify zero unexpected differences before proceeding.`,
-        tone: 'danger',
-        confirmLabel: 'Run Live Rebuild',
-        cancelLabel: 'Cancel',
-      });
-      if (!confirmed) {
-        return;
-      }
-    }
-
-    this.pnlLoading.set(true);
-    this.pnlError.set(null);
-    this.pnlLastWasDryRun.set(dryRun);
-
-    this.adminService
-      .rebuildProfitAndLoss(email, dryRun)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (response) => {
-          this.pnlResult.set(response);
-          this.pnlLoading.set(false);
-        },
-        error: (err: unknown) => {
-          this.pnlError.set(
-            extractErrorMessage(
-              err,
-              'Profit & Loss rebuild failed. Verify the user email and try again.',
-            ),
-          );
-          this.pnlLoading.set(false);
-        },
-      });
-  }
-
-  // ==================== Tab 2: Tax Jobs ====================
+  // ==================== Tab 1: Tax Jobs ====================
 
   async runSelectedTaxJob(): Promise<void> {
     const jobName = this.selectedJob;
