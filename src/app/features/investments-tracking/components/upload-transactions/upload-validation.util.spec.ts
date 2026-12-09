@@ -114,4 +114,28 @@ describe('upload-validation.util', () => {
       ]),
     );
   });
+
+  it('rejects a legacy template carrying the retired ACCOUNT TYPE column matching backend AssetRequestParser', () => {
+    const sheet = XLSX.utils.aoa_to_sheet([
+      [
+        'STOCK CODE',
+        'BROKER NAME',
+        'ACCOUNT TYPE',
+        'ASSET TYPE',
+        'TRANSACTION TYPE',
+        'QUANTITY',
+        'PRICE',
+        'TRANSACTION DATE',
+      ],
+      ['INFY', 'ZERODHA', 'OUTSOURCED', 'EQUITY', 'BUY', 2, 1500, 46140],
+    ]);
+
+    const parsed = parseTemplateSheet(sheet, '2026-05-01');
+
+    expect(parsed.rowIssues).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('ACCOUNT TYPE column is no longer read'),
+      ]),
+    );
+  });
 });
