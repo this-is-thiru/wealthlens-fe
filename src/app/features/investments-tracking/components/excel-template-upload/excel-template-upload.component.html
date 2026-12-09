@@ -1,0 +1,143 @@
+<div class="space-y-6">
+  @if (!file) {
+    <div
+      role="button"
+      tabindex="0"
+      aria-label="Select or drop an Excel template file (.xlsx, max 20 MB)"
+      (click)="fileInput.click()"
+      (keydown.enter)="fileInput.click()"
+      (keydown.space)="$event.preventDefault(); fileInput.click()"
+      class="border-2 border-dashed border-border rounded-xl p-6 sm:p-10 text-center hover:border-accent/50 hover:bg-accent/5 transition-all cursor-pointer"
+    >
+      <p class="text-white mb-2 font-medium">
+        Drag and drop your Excel template file here
+      </p>
+      <p class="text-text-secondary text-sm mb-4">or click to browse files</p>
+      <ui-button
+        variant="primary"
+        (click)="$event.stopPropagation(); fileInput.click()"
+      >
+        Select File
+      </ui-button>
+      <p class="text-xs text-text-muted mt-4">
+        Supported format: XLSX (Max 20 MB)
+      </p>
+      <input
+        #fileInput
+        type="file"
+        accept=".xlsx"
+        class="hidden"
+        (change)="onFilePicked($event)"
+      />
+    </div>
+
+    <div class="pt-1">
+      <ui-button
+        variant="secondary"
+        size="sm"
+        [loading]="isDownloadingTemplate"
+        [disabled]="isDownloadingTemplate"
+        (click)="handleDownloadTemplate()"
+      >
+        Download Template
+      </ui-button>
+    </div>
+  } @else {
+    <div
+      class="bg-surface-alt border border-border rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"
+    >
+      <div>
+        <h4 class="text-white font-semibold text-sm">{{ file.name }}</h4>
+        <p class="text-xs text-text-secondary mt-0.5">
+          {{ formatSize(file.size) }} · {{ previewRows.length }} rows parsed
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        @for (q of baseQuarters; track q) {
+          <button
+            type="button"
+            (click)="onQuarterChange(q)"
+            class="px-2.5 py-1 rounded text-xs font-semibold"
+            [ngClass]="
+              quarter === q
+                ? 'bg-accent text-white'
+                : 'text-text-secondary hover:text-white bg-surface'
+            "
+          >
+            {{ q }}
+          </button>
+        }
+        <ui-button variant="secondary" size="sm" (click)="clearFile()">
+          Choose Different
+        </ui-button>
+      </div>
+    </div>
+
+    @if (rowIssues.length > 0) {
+      <ui-alert tone="danger" title="Fix validation issues before uploading">
+        <ul class="list-disc pl-5 text-xs space-y-0.5">
+          @for (issue of rowIssues; track $index) {
+            <li>{{ issue }}</li>
+          }
+        </ul>
+      </ui-alert>
+    }
+
+    @if (previewHeaders.length > 0 && previewRows.length > 0) {
+      <div
+        class="overflow-x-auto max-h-72 rounded-xl border border-border bg-surface"
+      >
+        <table class="w-full text-left text-xs border-collapse">
+          <thead class="bg-surface-alt text-text-muted uppercase">
+            <tr>
+              @for (header of previewHeaders; track header) {
+                <th scope="col" class="px-3 py-2 font-medium whitespace-nowrap">
+                  {{ header }}
+                </th>
+              }
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-divider">
+            @for (row of previewRows.slice(0, 100); track $index) {
+              <tr>
+                @for (header of previewHeaders; track header) {
+                  <td class="px-3 py-2 text-text-secondary whitespace-nowrap">
+                    {{ row[header] }}
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    <div class="flex justify-end gap-3 pt-3 border-t border-divider">
+      <ui-button
+        variant="secondary"
+        [disabled]="isUploading"
+        (click)="clearFile()"
+      >
+        Clear
+      </ui-button>
+      <ui-button
+        variant="primary"
+        [loading]="isUploading"
+        [disabled]="!canSubmitUpload"
+        (click)="startUpload()"
+      >
+        Upload Transactions
+      </ui-button>
+    </div>
+  }
+
+  @if (fileError) {
+    <ui-alert tone="danger" title="Invalid file">{{ fileError }}</ui-alert>
+  }
+
+  @if (uploadResult; as res) {
+    <ui-alert [tone]="uploadResultTone" [title]="res.title">
+      {{ res.message }}
+    </ui-alert>
+  }
+</div>
