@@ -105,6 +105,7 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
     { label: 'Buyback', value: 'BUYBACK' },
     { label: 'Rights Issue', value: 'RIGHTS_ISSUANCE' },
     { label: 'Symbol / Name Change', value: 'NAME_OR_SYMBOL_CHANGE' },
+    { label: 'ISIN Change', value: 'ISIN_CHANGE' },
   ];
 
   get bonusCount(): number {

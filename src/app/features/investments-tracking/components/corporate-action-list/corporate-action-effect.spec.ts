@@ -67,6 +67,20 @@ describe('corporate action effect', () => {
     expect(e.after[0].shares).toBe(100);
   });
 
+  it('describes an ISIN_CHANGE carrying quantity and cost over to the new ISIN', () => {
+    const e = describeEffect({
+      type: 'ISIN_CHANGE',
+      stockCode: 'INFY',
+      toIsin: 'INE009A01021',
+    })!;
+    expect(e.after[0].label).toBe('INFY');
+    expect(e.after[0].caption).toContain('INE009A01021');
+    expect(e.summary).toContain('INE009A01021');
+    expect(
+      describeEffect({ type: 'ISIN_CHANGE', stockCode: 'INFY' }),
+    ).toBeNull();
+  });
+
   it('returns null when terms are missing', () => {
     expect(describeEffect({ type: 'BONUS', stockCode: 'X' })).toBeNull();
     expect(describeEffect({ type: 'DIVIDEND', stockCode: 'X' })).toBeNull();
