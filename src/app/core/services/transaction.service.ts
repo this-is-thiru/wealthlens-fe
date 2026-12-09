@@ -12,7 +12,6 @@ import { BaseurlService } from './baseurl.service';
 import { TransactionsResponse } from '../../shared/models/transactions-response.model';
 import { RedriveResult } from '../../shared/models/redrive-result.model';
 import {
-  ALLOWED_ACCOUNT_TYPES,
   ALLOWED_BROKERS,
   ALLOWED_FYERS_EXCHANGES,
   ALLOWED_UPLOAD_QUARTERS,
@@ -258,17 +257,6 @@ export class TransactionService {
       );
     }
 
-    const holder = request.accountHolder?.trim();
-    if (!holder) {
-      return throwError(
-        () =>
-          new HttpErrorResponse({
-            status: 400,
-            error: { detail: 'Account holder is required.' },
-          }),
-      );
-    }
-
     if (!ALLOWED_BROKERS.includes(request.brokerName)) {
       return throwError(
         () =>
@@ -276,18 +264,6 @@ export class TransactionService {
             status: 400,
             error: {
               detail: `Unsupported broker: ${request.brokerName}. Allowed: ${ALLOWED_BROKERS.join(', ')}.`,
-            },
-          }),
-      );
-    }
-
-    if (!ALLOWED_ACCOUNT_TYPES.includes(request.accountType)) {
-      return throwError(
-        () =>
-          new HttpErrorResponse({
-            status: 400,
-            error: {
-              detail: `Unsupported account type: ${request.accountType}.`,
             },
           }),
       );
@@ -312,8 +288,10 @@ export class TransactionService {
     const formData = new FormData();
     formData.append('file', request.file);
     formData.append('brokerName', request.brokerName);
-    formData.append('accountHolder', holder);
-    formData.append('accountType', request.accountType);
+    const holderId = request.accountHolderId?.trim();
+    if (holderId) {
+      formData.append('accountHolderId', holderId);
+    }
     // Backend refuses exchangeName for non-Fyers brokers (their files carry exchange per row).
     if (request.brokerName === 'FYERS' && request.exchangeName) {
       formData.append('exchangeName', request.exchangeName);
@@ -348,11 +326,12 @@ export class TransactionService {
       );
     }
     const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/portfolio/broker-import-starts`;
+    const holderId = request.accountHolderId?.trim() || null;
     return this.http.put(
       url,
       {
         brokerName: request.brokerName,
-        accountHolder: request.accountHolder.trim(),
+        accountHolderId: holderId,
         startsOn: request.startsOn,
       },
       { responseType: 'text' },

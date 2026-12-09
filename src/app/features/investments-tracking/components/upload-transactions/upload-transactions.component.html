@@ -618,51 +618,31 @@
               </div>
             </div>
 
-            <!-- Account Type Selector -->
-            <div class="space-y-1.5">
-              <span
-                class="block text-xs font-semibold uppercase tracking-wider text-text-secondary"
-              >
-                Account Type
-              </span>
-              <div
-                role="radiogroup"
-                aria-label="Account type"
-                class="inline-flex items-center gap-1 p-1 rounded-lg border border-border bg-surface-alt"
-              >
-                @for (t of accountTypeOptions; track t) {
-                  <button
-                    type="button"
-                    role="radio"
-                    [attr.aria-checked]="brokerAccountType === t"
-                    (click)="brokerAccountType = t"
-                    class="px-3 py-1.5 rounded-md text-xs font-semibold transition-colors"
-                    [ngClass]="
-                      brokerAccountType === t
-                        ? 'bg-accent text-white shadow-sm'
-                        : 'text-text-secondary hover:text-white hover:bg-surface-hover'
-                    "
-                  >
-                    {{ t }}
-                  </button>
-                }
-              </div>
-            </div>
-
-            <!-- Account Holder -->
+            <!-- Account Holder (optional; empty = own account) -->
             <div class="space-y-1.5">
               <label
                 for="broker-account-holder"
                 class="block text-xs font-semibold uppercase tracking-wider text-text-secondary"
               >
-                Account Holder
+                Account Holder (optional)
               </label>
-              <ui-input
+              <select
                 id="broker-account-holder"
-                type="text"
-                placeholder="Enter account holder name"
-                [(ngModel)]="brokerAccountHolder"
-              ></ui-input>
+                [(ngModel)]="brokerAccountHolderId"
+                class="w-full px-3 py-2 text-sm rounded-lg bg-surface-hover border border-border text-white focus:ring-1 focus:ring-purple-accent focus:outline-none"
+              >
+                <option value="">My Own Account (Default)</option>
+                @for (holder of accountHolders; track holder.id) {
+                  <option [value]="holder.id">
+                    {{ holder.name }}{{ holder.own ? ' (Own)' : '' }}
+                  </option>
+                }
+              </select>
+              @if (accountHoldersError) {
+                <p role="status" class="text-xs text-error">
+                  {{ accountHoldersError }}
+                </p>
+              }
             </div>
 
             <!-- Conditional Exchange Selector (FYERS only) -->
@@ -853,7 +833,9 @@
                   <span
                     class="inline-block w-1.5 h-1.5 rounded-full bg-border"
                   ></span>
-                  <span>{{ brokerName }} · {{ brokerAccountType }}</span>
+                  <span>
+                    {{ brokerName }} · {{ selectedBrokerHolderLabel }}
+                  </span>
                 </p>
               </div>
             </div>

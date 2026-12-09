@@ -55,13 +55,6 @@ export const ALLOWED_TRADE_SEGMENTS: readonly TradeSegment[] = [
   'NA',
 ];
 
-export type AccountType = 'SELF' | 'OUTSOURCED';
-
-export const ALLOWED_ACCOUNT_TYPES: readonly AccountType[] = [
-  'SELF',
-  'OUTSOURCED',
-];
-
 export type FyersExchange = 'NSE' | 'BSE';
 
 export const ALLOWED_FYERS_EXCHANGES: readonly FyersExchange[] = ['NSE', 'BSE'];
@@ -86,8 +79,7 @@ export interface AssetRequest {
   price: number;
   quantity: number;
   transactionType: TransactionType | string;
-  accountType?: AccountType | string;
-  accountHolder?: string;
+  accountHolderId?: string;
   orderId?: string;
   segment?: TradeSegment;
   brokerCharges?: number;
@@ -103,8 +95,8 @@ export interface AssetRequest {
 export interface BrokerImportRequest {
   file: File;
   brokerName: BrokerName;
-  accountHolder: string;
-  accountType: AccountType;
+  /** Optional account holder id; omitted / `null` means the login's own account. */
+  accountHolderId?: string | null;
   /** Required for `FYERS` only (`NSE` | `BSE`); must be omitted for `ZERODHA` and `UPSTOX`. */
   exchangeName?: FyersExchange;
 }
@@ -112,7 +104,8 @@ export interface BrokerImportRequest {
 /** Request payload for `PUT /api/v1/me/portfolio/broker-import-starts`. */
 export interface BrokerImportStartRequest {
   brokerName: BrokerName;
-  accountHolder: string;
+  /** Optional account holder id; `null` means the login's own account. */
+  accountHolderId?: string | null;
   /** `yyyy-MM-dd` */
   startsOn: string;
 }

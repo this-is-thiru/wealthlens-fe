@@ -1,6 +1,5 @@
 import * as XLSX from 'xlsx';
 import {
-  ALLOWED_ACCOUNT_TYPES,
   ALLOWED_BROKERS,
   ALLOWED_TRADE_ASSET_TYPES,
   ALLOWED_TRADE_SEGMENTS,
@@ -56,7 +55,6 @@ const REQUIRED_ENUM_COLUMNS: Record<string, readonly string[]> = {
 
 const OPTIONAL_ENUM_COLUMNS: Record<string, readonly string[]> = {
   segment: ALLOWED_TRADE_SEGMENTS,
-  'account type': ALLOWED_ACCOUNT_TYPES,
 };
 
 const BACKEND_DATE_COLUMNS = new Set(['transaction date', 'maturity date']);
