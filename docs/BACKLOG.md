@@ -25,7 +25,8 @@ Every feature and chore, in priority order. Updated by the agent at each phase c
 | 19 | admin-operations-console | Admin Operations Console — Milestone 1 (Core `/admin` + `superUserGuard`, P&L Rebuild, Tax Jobs, Gazette Watch, Charges Admin & 2 Admin URL Bug Fixes) | Feature | 6 — Commit & Push | IN PROGRESS | — | `docs/features/admin-operations-console/` |
 | 20 | admin-dpdp-privacy | Admin Operations Console — Milestone 2 (DPDP Privacy Admin: Grievance Queue, Account Erasure Admin, Breach Notices — 10 endpoints) | Feature | 6 — Commit & Push | IN PROGRESS | — | `docs/features/admin-dpdp-privacy/` |
 | 21 | admin-instruments-holdings | Admin Operations Console — Milestone 3 (Holdings & Instruments Admin: Holdings Lookup, Aliases, Bond Facts, Fund Shares — 8 endpoints) | Feature | 6 — Commit & Push | IN PROGRESS | — | `docs/features/admin-instruments-holdings/` |
-| 22 | portfolio-search-property-panel-fix | Portfolio Server-Side Search (`POST /stocks/search`, `POST /assets/search`) & Property Sales `<app-expansion-panel>` Fix | Feature | 6 — Commit & Push | IN PROGRESS | — | `docs/features/portfolio-search-property-panel-fix/` |
+| 22 | portfolio-search-property-panel-fix | Portfolio Server-Side Search (`POST /stocks/search`, `POST /assets/search`) & Property Sales `<app-expansion-panel>` Fix | Feature | 6 — Commit & Push | DONE | — | `docs/features/portfolio-search-property-panel-fix/` |
+| 23 | account-type-holds-portfolio-removal | Breaking Backend Alignment (`W-505a`/`W-505b`): Remove `accountType` & `holdsPortfolio`, wire P&L `accountHolderId` | Feature | 6 — Commit & Push | IN PROGRESS | — | `docs/features/account-type-holds-portfolio-removal/` |
 
 **Phase values:** 0 Intake · 1 Discovery · 2 Planning · 3 Design · 4 Development · 5 Test Checklist · 6 Commit & Push
 **Status values:** NOT STARTED · IN PROGRESS · AWAITING APPROVAL · BLOCKED · DONE
