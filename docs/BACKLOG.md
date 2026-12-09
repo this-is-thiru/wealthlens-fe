@@ -26,7 +26,8 @@ Every feature and chore, in priority order. Updated by the agent at each phase c
 | 20 | admin-dpdp-privacy | Admin Operations Console — Milestone 2 (DPDP Privacy Admin: Grievance Queue, Account Erasure Admin, Breach Notices — 10 endpoints) | Feature | 6 — Commit & Push | IN PROGRESS | — | `docs/features/admin-dpdp-privacy/` |
 | 21 | admin-instruments-holdings | Admin Operations Console — Milestone 3 (Holdings & Instruments Admin: Holdings Lookup, Aliases, Bond Facts, Fund Shares — 8 endpoints) | Feature | 6 — Commit & Push | IN PROGRESS | — | `docs/features/admin-instruments-holdings/` |
 | 22 | portfolio-search-property-panel-fix | Portfolio Server-Side Search (`POST /stocks/search`, `POST /assets/search`) & Property Sales `<app-expansion-panel>` Fix | Feature | 6 — Commit & Push | DONE | — | `docs/features/portfolio-search-property-panel-fix/` |
-| 23 | account-type-holds-portfolio-removal | Breaking Backend Alignment (`W-505a`/`W-505b`): Remove `accountType` & `holdsPortfolio`, wire P&L `accountHolderId` | Feature | 6 — Commit & Push | IN PROGRESS | — | `docs/features/account-type-holds-portfolio-removal/` |
+| 23 | account-type-holds-portfolio-removal | Breaking Backend Alignment (`W-505a`/`W-505b`): Remove `accountType` & `holdsPortfolio`, wire P&L `accountHolderId` | Feature | 6 — Commit & Push | DONE | — | `docs/features/account-type-holds-portfolio-removal/` |
+| 24 | admin-isin-alignment | Admin Dead-Letter, Stock Code Fold & ISIN Alignment (`W-488`, `W-521`–`W-523`, `W-532`: 4 `@AdminApi` endpoints + ISIN fields/enum) | Feature | 6 — Commit & Push | IN PROGRESS | — | `docs/features/admin-isin-alignment/` |
 
 **Phase values:** 0 Intake · 1 Discovery · 2 Planning · 3 Design · 4 Development · 5 Test Checklist · 6 Commit & Push
 **Status values:** NOT STARTED · IN PROGRESS · AWAITING APPROVAL · BLOCKED · DONE
