@@ -341,6 +341,19 @@ const ALLOWED_EXTENSIONS = ['.xlsx', '.xls', '.csv'];
                               {{ line.broker?.isin }}
                             </div>
                           }
+                          @if (line.isinNotice) {
+                            <div
+                              role="status"
+                              class="mt-1 inline-flex items-start gap-1 rounded border border-warning/30 bg-warning/10 px-1.5 py-0.5 text-2xs text-warning"
+                            >
+                              <lucide-icon
+                                name="AlertTriangle"
+                                class="w-3 h-3 shrink-0 mt-0.5"
+                                aria-hidden="true"
+                              ></lucide-icon>
+                              <span>{{ line.isinNotice }}</span>
+                            </div>
+                          }
                         </td>
                         <td class="px-3 py-2.5">
                           <ui-badge [tone]="badgeTone(line.status)">

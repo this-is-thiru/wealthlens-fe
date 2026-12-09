@@ -99,6 +99,8 @@ export interface ReconciliationLine {
   app: ReconciliationAppSide | null;
   quantityGap: number | null;
   status: ReconciliationStatus;
+  /** Present when the broker statement ISIN differs from the registry ISIN in force on statementDate (W-523). */
+  isinNotice?: string | null;
 }
 
 export interface HoldingsReconciliation {
