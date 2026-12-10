@@ -158,4 +158,19 @@ describe('BrokerTradebookUploadComponent', () => {
     component.onBrokerChange('FYERS');
     expect(component.brokerFile).toBeNull();
   });
+
+  it('classifies preview side and numeric columns for visual table formatting', () => {
+    expect(component.isSideColumn('Side')).toBe(true);
+    expect(component.isSideColumn('Trade Type')).toBe(true);
+    expect(component.isSideColumn('Symbol')).toBe(false);
+
+    expect(component.isNumericColumn('Qty')).toBe(true);
+    expect(component.isNumericColumn('Traded price')).toBe(true);
+    expect(component.isNumericColumn('Total value')).toBe(true);
+    expect(component.isNumericColumn('Symbol name')).toBe(false);
+
+    expect(component.sideTone('BUY')).toBe('success');
+    expect(component.sideTone('sell')).toBe('danger');
+    expect(component.sideTone('other')).toBe('neutral');
+  });
 });

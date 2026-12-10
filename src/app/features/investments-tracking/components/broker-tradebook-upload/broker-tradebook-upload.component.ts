@@ -175,6 +175,30 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
     return formatFileSize(size);
   }
 
+  isSideColumn(header: string): boolean {
+    const h = header.trim().toLowerCase();
+    return h === 'side' || h === 'trade type';
+  }
+
+  isNumericColumn(header: string): boolean {
+    const h = header.trim().toLowerCase();
+    return (
+      h === 'qty' ||
+      h === 'quantity' ||
+      h === 'price' ||
+      h === 'traded price' ||
+      h === 'total value' ||
+      h === 'amount'
+    );
+  }
+
+  sideTone(value: string | undefined): 'success' | 'danger' | 'neutral' {
+    const v = (value ?? '').trim().toLowerCase();
+    if (v === 'buy') return 'success';
+    if (v === 'sell') return 'danger';
+    return 'neutral';
+  }
+
   private loadAccountHolders(): void {
     const sub = this.accountHolderService.getAccountHolders().subscribe({
       next: (holders) => {
