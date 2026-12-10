@@ -14,6 +14,7 @@ import { HttpEvent, HttpEventType } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
+import { PrimeNgModule } from '@core/prime-ng.module';
 import { ToastType } from '@models/toast.model';
 import {
   ALLOWED_BROKERS,
@@ -60,6 +61,7 @@ const MAX_PREVIEW_ROWS = 100;
     CommonModule,
     FormsModule,
     LucideIconsModule,
+    PrimeNgModule,
     ButtonComponent,
     BadgeComponent,
     AlertComponent,
@@ -133,6 +135,16 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
       (h) => h.id === this.brokerAccountHolderId,
     );
     return match ? match.name : 'Selected Holder';
+  }
+
+  get accountHolderOptions(): { label: string; value: string }[] {
+    return [
+      { label: 'My Own Account (Default)', value: '' },
+      ...this.accountHolders.map((h) => ({
+        label: h.own ? `${h.name} (Own)` : h.name,
+        value: h.id,
+      })),
+    ];
   }
 
   get filteredPreviewRows(): Record<string, string>[] {

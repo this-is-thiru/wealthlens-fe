@@ -74,18 +74,16 @@
         >
           Account Holder (optional)
         </label>
-        <select
-          id="broker-account-holder"
+        <p-select
+          inputId="broker-account-holder"
+          name="brokerAccountHolderId"
+          [options]="accountHolderOptions"
           [(ngModel)]="brokerAccountHolderId"
-          class="w-full px-3 py-2 text-sm rounded-lg bg-surface-hover border border-border text-white focus:ring-1 focus:ring-purple-accent focus:outline-none"
-        >
-          <option value="">My Own Account (Default)</option>
-          @for (holder of accountHolders; track holder.id) {
-            <option [value]="holder.id">
-              {{ holder.name }}{{ holder.own ? ' (Own)' : '' }}
-            </option>
-          }
-        </select>
+          optionLabel="label"
+          optionValue="value"
+          styleClass="w-full text-sm"
+          appendTo="body"
+        ></p-select>
         @if (accountHoldersError) {
           <p role="status" class="text-xs text-error">
             {{ accountHoldersError }}
