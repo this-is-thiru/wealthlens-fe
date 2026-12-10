@@ -463,6 +463,20 @@ export class TransactionService {
     }
 
     if (text.startsWith('From ') && text.includes('recorded')) {
+      const recordedCount = this.extractCountBefore(text, ' recorded');
+      const alreadyRecordedCount =
+        this.extractCountBefore(text, ' already recorded') ?? 0;
+      if (recordedCount === 0) {
+        return {
+          tone: 'warn',
+          title:
+            alreadyRecordedCount > 0
+              ? 'Already imported'
+              : 'No new transactions recorded',
+          message: text,
+          details: [],
+        };
+      }
       return {
         tone: 'success',
         title: 'Transactions imported',
@@ -481,16 +495,32 @@ export class TransactionService {
 
   /** Linear-time extraction of `<n> held for your answer` count (avoids regex backtracking). */
   private extractHeldForAnswerCount(text: string): number {
-    const marker = ' held for your answer';
-    const markerIdx = text.toLowerCase().indexOf(marker);
-    if (markerIdx <= 0) return 0;
-    const prefix = text.slice(0, markerIdx).trimEnd();
-    let start = prefix.length;
-    while (start > 0 && prefix[start - 1] >= '0' && prefix[start - 1] <= '9') {
-      start--;
+    return this.extractCountBefore(text, ' held for your answer') ?? 0;
+  }
+
+  /** Linear-time extraction of an integer immediately preceding `marker` (avoids regex backtracking). */
+  private extractCountBefore(text: string, marker: string): number | null {
+    const lowerText = text.toLowerCase();
+    const lowerMarker = marker.toLowerCase();
+    let searchFrom = 0;
+    while (searchFrom < lowerText.length) {
+      const markerIdx = lowerText.indexOf(lowerMarker, searchFrom);
+      if (markerIdx <= 0) return null;
+      const prefix = text.slice(0, markerIdx).trimEnd();
+      let start = prefix.length;
+      while (
+        start > 0 &&
+        prefix[start - 1] >= '0' &&
+        prefix[start - 1] <= '9'
+      ) {
+        start--;
+      }
+      if (start < prefix.length) {
+        return Number(prefix.slice(start));
+      }
+      searchFrom = markerIdx + lowerMarker.length;
     }
-    if (start === prefix.length) return 0;
-    return Number(prefix.slice(start));
+    return null;
   }
 
   /**

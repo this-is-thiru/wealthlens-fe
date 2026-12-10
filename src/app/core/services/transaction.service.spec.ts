@@ -485,6 +485,19 @@ describe('TransactionService (API v1 contracts)', () => {
     expect(heldForAnswer.details[0]).toContain(
       '2 trades are held for your answer',
     );
+
+    const allDuplicates = service.interpretUploadResponse(
+      'From FYERS_tradebook_YM00915_2025-04-21_to_2025-04-21.csv: 0 recorded, 4 already recorded by an earlier import or upload',
+    );
+    expect(allDuplicates.tone).toBe('warn');
+    expect(allDuplicates.title).toBe('Already imported');
+    expect(allDuplicates.message).toContain('0 recorded, 4 already recorded');
+
+    const noneRecorded = service.interpretUploadResponse(
+      'From fyers.csv: 0 recorded, 0 already recorded by an earlier import or upload',
+    );
+    expect(noneRecorded.tone).toBe('warn');
+    expect(noneRecorded.title).toBe('No new transactions recorded');
   });
 
   it('classifies RFC 9457 ProblemDetail, 409 collision (G2), 20 MB too-large (D3), and 5xx request ID (G7)', () => {

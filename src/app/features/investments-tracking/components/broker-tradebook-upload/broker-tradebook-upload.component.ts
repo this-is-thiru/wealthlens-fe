@@ -406,7 +406,7 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
               event.body,
             );
             this.brokerResult = result;
-            this.notify(result.message, result.tone);
+            this.notify(result.message, result.tone, result.title);
             if (result.tone !== 'error') {
               this.importComplete.emit();
               this.blockersRefreshRequested.emit();
@@ -436,19 +436,20 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
     this.subscriptions.add(sub);
   }
 
-  private notify(message: string, type: ToastType): void {
+  private notify(message: string, type: ToastType, customTitle?: string): void {
     if (this.showToast) {
       this.showToast(message, type);
       return;
     }
     const title =
-      type === 'error'
+      customTitle ||
+      (type === 'error'
         ? 'Error'
         : type === 'success'
           ? 'Success'
           : type === 'warn'
             ? 'Warning'
-            : 'Info';
+            : 'Info');
     this.notificationService.addNotification(
       title,
       message,

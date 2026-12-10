@@ -173,4 +173,26 @@ describe('BrokerTradebookUploadComponent', () => {
     expect(component.sideTone('sell')).toBe('danger');
     expect(component.sideTone('other')).toBe('neutral');
   });
+
+  it('shows warning alert and warning notification when 0 rows are recorded because all were already imported', () => {
+    const duplicateSummary =
+      'From FYERS_tradebook_YM00915_2025-04-21_to_2025-04-21.csv: 0 recorded, 4 already recorded by an earlier import or upload';
+    transactionMock.importBrokerTradebook.mockReturnValueOnce(
+      of(new HttpResponse({ body: duplicateSummary })),
+    );
+    const notifService = TestBed.inject(NotificationService);
+
+    component.onBrokerChange('FYERS');
+    component.brokerFile = new File(['csv'], 'fyers.csv', { type: 'text/csv' });
+    component.startBrokerImport();
+
+    expect(component.brokerResult?.tone).toBe('warn');
+    expect(component.brokerResult?.title).toBe('Already imported');
+    expect(component.brokerResultTone).toBe('warning');
+    expect(notifService.addNotification).toHaveBeenCalledWith(
+      'Already imported',
+      duplicateSummary,
+      'warning',
+    );
+  });
 });
