@@ -1,18 +1,63 @@
-<div class="space-y-4 animate-fadeIn">
+<div class="space-y-5 animate-fadeIn">
   <!-- ==================== STEP 1: BROKER & ACCOUNT HOLDER ==================== -->
-  <div class="bg-surface-alt border border-border rounded-xl p-4 space-y-3">
-    <div class="flex flex-wrap items-end gap-4">
+  <div class="bg-surface-alt border border-border rounded-xl p-5 space-y-4">
+    <div
+      class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-divider"
+    >
+      <div class="flex items-start gap-3">
+        <span
+          class="w-6 h-6 shrink-0 rounded-full bg-accent/15 text-accent text-xs font-bold flex items-center justify-center"
+          aria-hidden="true"
+        >
+          1
+        </span>
+        <div>
+          <h3 class="text-sm font-semibold text-white">
+            Broker &amp; Account Holder
+          </h3>
+          <p class="text-xs text-text-muted mt-0.5">
+            {{ currentBrokerSpec.description }}
+            @if (currentBrokerSpec.note) {
+              <span class="text-warning ml-1">
+                {{ currentBrokerSpec.note }}
+              </span>
+            }
+          </p>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        (click)="toggleImportStartPanel()"
+        [attr.aria-expanded]="showImportStartPanel"
+        class="inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:text-accent-hover transition-colors"
+      >
+        <lucide-icon
+          name="calendar"
+          class="h-3.5 w-3.5 flex-shrink-0"
+          aria-hidden="true"
+        ></lucide-icon>
+        <span>First time for {{ brokerName }}? Set Import Start Date</span>
+        <lucide-icon
+          [name]="showImportStartPanel ? 'chevron-down' : 'chevron-right'"
+          class="h-3.5 w-3.5 flex-shrink-0"
+          aria-hidden="true"
+        ></lucide-icon>
+      </button>
+    </div>
+
+    <div class="flex flex-wrap items-start gap-5">
       <!-- Broker Selector -->
       <div class="space-y-1.5">
         <span
           class="block text-xs font-semibold uppercase tracking-wider text-text-secondary"
         >
-          1. Broker
+          Broker
         </span>
         <div
           role="radiogroup"
           aria-label="Broker"
-          class="inline-flex items-center gap-1 p-1 rounded-lg border border-border bg-surface"
+          class="h-[42px] inline-flex items-center gap-1 p-1 rounded-lg border border-border bg-surface"
         >
           @for (b of brokerOptions; track b) {
             <button
@@ -20,7 +65,7 @@
               role="radio"
               [attr.aria-checked]="brokerName === b"
               (click)="onBrokerChange(b)"
-              class="px-3 py-1.5 rounded-md text-xs font-semibold transition-colors"
+              class="h-full px-3.5 rounded-md text-xs font-semibold transition-colors"
               [ngClass]="
                 brokerName === b
                   ? 'bg-accent text-white shadow-sm'
@@ -44,7 +89,7 @@
           <div
             role="radiogroup"
             aria-label="Fyers exchange"
-            class="inline-flex items-center gap-1 p-1 rounded-lg border border-border bg-surface"
+            class="h-[42px] inline-flex items-center gap-1 p-1 rounded-lg border border-border bg-surface"
           >
             @for (ex of fyersExchangeOptions; track ex) {
               <button
@@ -52,7 +97,7 @@
                 role="radio"
                 [attr.aria-checked]="brokerExchangeName === ex"
                 (click)="brokerExchangeName = ex"
-                class="px-3 py-1.5 rounded-md text-xs font-semibold transition-colors"
+                class="h-full px-3.5 rounded-md text-xs font-semibold transition-colors"
                 [ngClass]="
                   brokerExchangeName === ex
                     ? 'bg-accent text-white shadow-sm'
@@ -67,7 +112,7 @@
       }
 
       <!-- Account Holder (optional; empty = own account) -->
-      <div class="space-y-1.5 w-full sm:w-64">
+      <div class="space-y-1.5 w-full sm:w-72">
         <label
           for="broker-account-holder"
           class="block text-xs font-semibold uppercase tracking-wider text-text-secondary"
@@ -92,38 +137,8 @@
       </div>
     </div>
 
-    <div
-      class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-divider text-xs"
-    >
-      <p class="text-text-muted">
-        {{ currentBrokerSpec.description }}
-        @if (currentBrokerSpec.note) {
-          <span class="text-warning ml-1">{{ currentBrokerSpec.note }}</span>
-        }
-      </p>
-
-      <button
-        type="button"
-        (click)="toggleImportStartPanel()"
-        [attr.aria-expanded]="showImportStartPanel"
-        class="inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:text-accent-hover transition-colors"
-      >
-        <lucide-icon
-          name="calendar"
-          class="h-3.5 w-3.5 flex-shrink-0"
-          aria-hidden="true"
-        ></lucide-icon>
-        <span>First time for {{ brokerName }}? Set Import Start Date</span>
-        <lucide-icon
-          [name]="showImportStartPanel ? 'chevron-down' : 'chevron-right'"
-          class="h-3.5 w-3.5 flex-shrink-0"
-          aria-hidden="true"
-        ></lucide-icon>
-      </button>
-    </div>
-
     @if (showImportStartPanel) {
-      <div class="pt-3 border-t border-divider space-y-3">
+      <div class="rounded-lg border border-border bg-surface p-4 space-y-3">
         <p class="text-xs text-text-secondary">
           Set once per broker and account holder. Trades dated before this start
           date are refused to avoid duplicating earlier manually entered trades.
@@ -134,7 +149,7 @@
               for="broker-import-start-date"
               class="block text-xs font-semibold uppercase tracking-wider text-text-secondary"
             >
-              Start Date (YYYY-MM-DD)
+              Import Start Date
             </label>
             <ui-input
               id="broker-import-start-date"
@@ -144,7 +159,7 @@
           </div>
           <ui-button
             variant="secondary"
-            size="sm"
+            size="md"
             type="button"
             [loading]="isSavingImportStart"
             [disabled]="!canSaveImportStart"
@@ -163,12 +178,23 @@
   </div>
 
   <!-- ==================== STEP 2: DROP FILE & LIVE PREVIEW ==================== -->
-  <div class="space-y-4">
-    <div class="flex items-center gap-2">
-      <ui-badge tone="accent">Step 2</ui-badge>
-      <h3 class="text-sm font-semibold text-white">
-        Select Tradebook &amp; Review Preview
-      </h3>
+  <div class="bg-surface-alt border border-border rounded-xl p-5 space-y-4">
+    <div class="flex items-start gap-3 pb-3 border-b border-divider">
+      <span
+        class="w-6 h-6 shrink-0 rounded-full bg-accent/15 text-accent text-xs font-bold flex items-center justify-center"
+        aria-hidden="true"
+      >
+        2
+      </span>
+      <div>
+        <h3 class="text-sm font-semibold text-white">
+          Select Tradebook &amp; Review Preview
+        </h3>
+        <p class="text-xs text-text-muted mt-0.5">
+          Drop your {{ brokerName }} export to verify parsed trade rows before
+          importing.
+        </p>
+      </div>
     </div>
 
     @if (!brokerFile) {
@@ -187,7 +213,7 @@
         (click)="brokerFileInput.click()"
         (keydown.enter)="brokerFileInput.click()"
         (keydown.space)="$event.preventDefault(); brokerFileInput.click()"
-        class="border-2 border-dashed border-border rounded-xl px-6 py-7 text-center hover:border-accent/50 hover:bg-accent/5 transition-all cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        class="bg-surface/60 border-2 border-dashed border-border rounded-xl px-6 py-7 text-center hover:border-accent/50 hover:bg-accent/5 transition-all cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
         <div
           class="bg-accent/10 w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-3 group-hover:scale-110 transition-transform"
