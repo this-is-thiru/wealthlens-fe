@@ -1,0 +1,260 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
+import { of, throwError } from 'rxjs';
+import { vi } from 'vitest';
+import { TransactionService } from '@services/transaction.service';
+import { AccountHolderService } from '@services/account-holder.service';
+import { AuthService } from '@services/auth.service';
+import { NotificationService } from '@services/notification.service';
+import { BrokerTradebookUploadComponent } from './broker-tradebook-upload.component';
+
+describe('BrokerTradebookUploadComponent', () => {
+  let component: BrokerTradebookUploadComponent;
+  let fixture: ComponentFixture<BrokerTradebookUploadComponent>;
+  let transactionMock: {
+    importBrokerTradebook: ReturnType<typeof vi.fn>;
+    setBrokerImportStart: ReturnType<typeof vi.fn>;
+    interpretUploadResponse: ReturnType<typeof vi.fn>;
+    classifyUploadError: ReturnType<typeof vi.fn>;
+  };
+  let holderMock: { getAccountHolders: ReturnType<typeof vi.fn> };
+
+  beforeEach(async () => {
+    transactionMock = {
+      importBrokerTradebook: vi
+        .fn()
+        .mockReturnValue(
+          of(new HttpResponse({ body: 'From zerodha.xlsx: 3 recorded' })),
+        ),
+      setBrokerImportStart: vi
+        .fn()
+        .mockReturnValue(of('Imports from ZERODHA start on 2025-04-01')),
+      interpretUploadResponse: vi
+        .fn()
+        .mockImplementation((body) =>
+          TransactionService.prototype.interpretUploadResponse.call(
+            TransactionService.prototype,
+            body,
+          ),
+        ),
+      classifyUploadError: vi
+        .fn()
+        .mockImplementation((err) =>
+          TransactionService.prototype.classifyUploadError.call(
+            TransactionService.prototype,
+            err,
+          ),
+        ),
+    };
+    holderMock = {
+      getAccountHolders: vi.fn().mockReturnValue(
+        of([
+          { id: 'holder-own', name: 'Self', own: true },
+          { id: 'holder-spouse', name: 'Priya', own: false },
+        ]),
+      ),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [BrokerTradebookUploadComponent],
+      providers: [
+        { provide: TransactionService, useValue: transactionMock },
+        { provide: AccountHolderService, useValue: holderMock },
+        {
+          provide: AuthService,
+          useValue: { getUserEmail: () => 'user@example.com' },
+        },
+        {
+          provide: NotificationService,
+          useValue: { addNotification: vi.fn() },
+        },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(BrokerTradebookUploadComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('starts with no broker selected, defaults account holder to Self, and locks Step 2 until Step 1 is confirmed', () => {
+    expect(component.brokerName).toBeNull();
+    expect(component.step1Confirmed).toBe(false);
+    expect(component.canConfirmStep1).toBe(false);
+    expect(component.canSubmitBrokerImport).toBe(false);
+    expect(component.brokerAccountHolderId).toBe('holder-own');
+    expect(component.accountHolderOptions).toEqual([
+      { label: 'Self', value: 'holder-own' },
+      { label: 'Priya', value: 'holder-spouse' },
+    ]);
+
+    component.onBrokerChange('ZERODHA');
+    expect(component.canConfirmStep1).toBe(true);
+    expect(component.step1Summary).toBe('ZERODHA · Self');
+
+    component.confirmStep1();
+    expect(component.step1Confirmed).toBe(true);
+
+    component.editStep1(true);
+    expect(component.step1Confirmed).toBe(false);
+    expect(component.showImportStartPanel).toBe(true);
+  });
+
+  it('parses a Fyers CSV tradebook preview, filters preview rows, submits selected accountHolderId, and locks duplicate re-submit', async () => {
+    component.onBrokerChange('FYERS');
+    component.brokerExchangeName = 'BSE';
+    component.brokerAccountHolderId = 'holder-spouse';
+    component.confirmStep1();
+
+    const csvContent = [
+      'Client Name,Test User',
+      'Symbol name,Symbol code,Date & time,Side,Product type,Qty,Traded price,Total value,Segment,Exchange order ID,OMS order ID',
+      'Infosys,INFY,"02 Apr 2025, 12:38:01 PM",SELL,CNC,5,"1,500.00","7,500.00",EQ,"=""1100001""","=""2200002"""',
+      'TCS,TCS,"03 Apr 2025, 11:10:00 AM",SELL,CNC,2,"3,800.00","7,600.00",EQ,"=""1100003""","=""2200004"""',
+    ].join('\n');
+    const file = new File([csvContent], 'fyers.csv', { type: 'text/csv' });
+
+    component.brokerFile = file;
+    await component.parsePreview(file, 'FYERS');
+    expect(component.preview?.totalRows).toBe(2);
+    expect(component.preview?.detectedHeaderMatched).toBe(true);
+
+    component.previewSearch = 'INFY';
+    expect(component.visiblePreviewRows).toHaveLength(1);
+    expect(component.visiblePreviewRows[0]['Symbol code']).toBe('INFY');
+
+    const emitted = vi.fn();
+    component.importComplete.subscribe(emitted);
+    component.startBrokerImport();
+    expect(transactionMock.importBrokerTradebook).toHaveBeenCalledWith(
+      'user@example.com',
+      expect.objectContaining({
+        brokerName: 'FYERS',
+        accountHolderId: 'holder-spouse',
+        exchangeName: 'BSE',
+        file,
+      }),
+    );
+    expect(emitted).toHaveBeenCalledTimes(1);
+    expect(component.hasCompletedImportForCurrentFile).toBe(true);
+    expect(component.canSubmitBrokerImport).toBe(false);
+
+    component.importAnotherFile();
+    expect(component.brokerFile).toBeNull();
+    expect(component.hasCompletedImportForCurrentFile).toBe(false);
+    expect(component.step1Confirmed).toBe(true);
+  });
+
+  it('falls back to Self (null accountHolderId) and stays usable when getAccountHolders() fails', () => {
+    holderMock.getAccountHolders.mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+    component.ngOnInit();
+    expect(component.accountHoldersError).toContain('Self');
+    expect(component.brokerAccountHolderId).toBe('');
+    expect(component.accountHolderOptions).toEqual([
+      { label: 'Self', value: '' },
+    ]);
+
+    component.onBrokerChange('ZERODHA');
+    component.confirmStep1();
+    const file = new File(['xlsx'], 'zerodha.xlsx');
+    vi.spyOn(component, 'parsePreview').mockResolvedValue(undefined);
+    component.onBrokerFilePicked(file);
+    component.startBrokerImport();
+    expect(transactionMock.importBrokerTradebook).toHaveBeenCalledWith(
+      'user@example.com',
+      expect.objectContaining({
+        brokerName: 'ZERODHA',
+        accountHolderId: null,
+        file,
+      }),
+    );
+
+    component.brokerImportStartDate = '2025-04-01';
+    component.saveBrokerImportStart();
+    expect(transactionMock.setBrokerImportStart).toHaveBeenCalledWith(
+      'user@example.com',
+      {
+        brokerName: 'ZERODHA',
+        accountHolderId: null,
+        startsOn: '2025-04-01',
+      },
+    );
+  });
+
+  it('clears mismatched file when switching brokers and blocks import when hasUploadBlockers is true', () => {
+    component.onBrokerChange('ZERODHA');
+    component.confirmStep1();
+    const zFile = new File(['xlsx'], 'zerodha.xlsx');
+    vi.spyOn(component, 'parsePreview').mockResolvedValue(undefined);
+    component.onBrokerFilePicked(zFile);
+    expect(component.brokerFile).toBe(zFile);
+
+    component.hasUploadBlockers = true;
+    expect(component.canSubmitBrokerImport).toBe(false);
+
+    component.onBrokerChange('FYERS');
+    expect(component.brokerFile).toBeNull();
+  });
+
+  it('classifies preview side and numeric columns for visual table formatting', () => {
+    expect(component.isSideColumn('Side')).toBe(true);
+    expect(component.isSideColumn('Trade Type')).toBe(true);
+    expect(component.isSideColumn('Symbol')).toBe(false);
+
+    expect(component.isNumericColumn('Qty')).toBe(true);
+    expect(component.isNumericColumn('Traded price')).toBe(true);
+    expect(component.isNumericColumn('Total value')).toBe(true);
+    expect(component.isNumericColumn('Symbol name')).toBe(false);
+
+    expect(component.sideTone('BUY')).toBe('success');
+    expect(component.sideTone('sell')).toBe('danger');
+    expect(component.sideTone('other')).toBe('neutral');
+  });
+
+  it('shows warning alert and warning notification when 0 rows are recorded because all were already imported', () => {
+    const duplicateSummary =
+      'From FYERS_tradebook_YM00915_2025-04-21_to_2025-04-21.csv: 0 recorded, 4 already recorded by an earlier import or upload';
+    transactionMock.importBrokerTradebook.mockReturnValueOnce(
+      of(new HttpResponse({ body: duplicateSummary })),
+    );
+    const notifService = TestBed.inject(NotificationService);
+
+    component.onBrokerChange('FYERS');
+    component.confirmStep1();
+    component.brokerFile = new File(['csv'], 'fyers.csv', { type: 'text/csv' });
+    component.startBrokerImport();
+
+    expect(component.brokerResult?.tone).toBe('warn');
+    expect(component.brokerResult?.title).toBe('Already imported');
+    expect(component.brokerResultTone).toBe('warning');
+    expect(component.hasCompletedImportForCurrentFile).toBe(true);
+    expect(notifService.addNotification).toHaveBeenCalledWith(
+      'Already imported',
+      duplicateSummary,
+      'warning',
+    );
+  });
+
+  it('flags missing start-date 400 error so user can jump straight to Set Import Start Date', () => {
+    transactionMock.importBrokerTradebook.mockReturnValueOnce(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: JSON.stringify({
+              detail: 'Set an import start date for ZERODHA first.',
+            }),
+          }),
+      ),
+    );
+    component.onBrokerChange('ZERODHA');
+    component.confirmStep1();
+    component.brokerFile = new File(['xlsx'], 'zerodha.xlsx');
+    component.startBrokerImport();
+
+    expect(component.brokerResult?.tone).toBe('error');
+    expect(component.isMissingStartDateError).toBe(true);
+    expect(component.hasCompletedImportForCurrentFile).toBe(false);
+  });
+});
