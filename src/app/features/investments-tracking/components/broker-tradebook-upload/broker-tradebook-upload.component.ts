@@ -89,12 +89,13 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
     ALLOWED_FYERS_EXCHANGES;
   readonly maxPreviewRows = MAX_PREVIEW_ROWS;
 
-  // Step 1 — Broker & Account Holder
-  brokerName: BrokerName = 'ZERODHA';
+  // Step 1 — Broker & Account Holder (starts unselected to prevent wrong-broker uploads)
+  brokerName: BrokerName | null = null;
   brokerAccountHolderId = '';
   accountHolders: AccountHolderResponse[] = [];
   accountHoldersError: string | null = null;
   brokerExchangeName: FyersExchange = 'NSE';
+  step1Confirmed = false;
 
   // Collapsible one-time Import Start Date
   showImportStartPanel = false;
@@ -113,6 +114,7 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
   isBrokerImporting = false;
   brokerProgress = 0;
   brokerResult: UploadResultState | null = null;
+  hasCompletedImportForCurrentFile = false;
 
   private progressResetTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -125,26 +127,48 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
     this.clearProgressTimer();
   }
 
-  get currentBrokerSpec(): BrokerFormatSpec {
-    return BROKER_FORMAT_SPECS[this.brokerName];
+  get currentBrokerSpec(): BrokerFormatSpec | null {
+    return this.brokerName ? BROKER_FORMAT_SPECS[this.brokerName] : null;
+  }
+
+  get canConfirmStep1(): boolean {
+    if (!this.brokerName) return false;
+    if (this.brokerName === 'FYERS' && !this.brokerExchangeName) return false;
+    return true;
+  }
+
+  get step1Summary(): string {
+    if (!this.brokerName) return '';
+    const brokerPart =
+      this.brokerName === 'FYERS'
+        ? `${this.brokerName} (${this.brokerExchangeName})`
+        : this.brokerName;
+    return `${brokerPart} · ${this.selectedBrokerHolderLabel}`;
+  }
+
+  get isMissingStartDateError(): boolean {
+    return (
+      this.brokerResult?.tone === 'error' &&
+      /start\s*date/i.test(this.brokerResult.message)
+    );
   }
 
   get selectedBrokerHolderLabel(): string {
-    if (!this.brokerAccountHolderId) return 'My Own Account';
+    if (!this.brokerAccountHolderId) return 'Self';
     const match = this.accountHolders.find(
       (h) => h.id === this.brokerAccountHolderId,
     );
-    return match ? match.name : 'Selected Holder';
+    return match ? match.name : 'Self';
   }
 
   get accountHolderOptions(): { label: string; value: string }[] {
-    return [
-      { label: 'My Own Account (Default)', value: '' },
-      ...this.accountHolders.map((h) => ({
-        label: h.own ? `${h.name} (Own)` : h.name,
-        value: h.id,
-      })),
-    ];
+    if (this.accountHolders.length === 0) {
+      return [{ label: 'Self', value: '' }];
+    }
+    return this.accountHolders.map((h) => ({
+      label: h.name,
+      value: h.id,
+    }));
   }
 
   get filteredPreviewRows(): Record<string, string>[] {
@@ -162,19 +186,25 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
 
   get canSubmitBrokerImport(): boolean {
     if (
+      !this.step1Confirmed ||
+      this.hasCompletedImportForCurrentFile ||
       this.isBrokerImporting ||
       this.isParsingPreview ||
       this.hasUploadBlockers
     ) {
       return false;
     }
-    if (!this.brokerFile) return false;
+    if (!this.brokerFile || !this.brokerName) return false;
     if (this.brokerName === 'FYERS' && !this.brokerExchangeName) return false;
     return true;
   }
 
   get canSaveImportStart(): boolean {
-    return !this.isSavingImportStart && Boolean(this.brokerImportStartDate);
+    return (
+      Boolean(this.brokerName) &&
+      !this.isSavingImportStart &&
+      Boolean(this.brokerImportStartDate)
+    );
   }
 
   get brokerResultTone(): AlertTone {
@@ -216,12 +246,19 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
       next: (holders) => {
         this.accountHolders = holders ?? [];
         this.accountHoldersError = null;
+        if (!this.brokerAccountHolderId) {
+          const ownHolder = this.accountHolders.find((h) => h.own);
+          this.brokerAccountHolderId = ownHolder
+            ? ownHolder.id
+            : (this.accountHolders[0]?.id ?? '');
+        }
         this.cdr.markForCheck();
       },
       error: () => {
         this.accountHolders = [];
+        this.brokerAccountHolderId = '';
         this.accountHoldersError =
-          'Could not load additional account holders. You can still import for your own account.';
+          'Could not load additional account holders. Importing will default to Self.';
         this.cdr.markForCheck();
       },
     });
@@ -233,6 +270,7 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
     this.brokerName = broker;
     this.brokerResult = null;
     this.importStartResult = null;
+    this.hasCompletedImportForCurrentFile = false;
     if (this.brokerFile) {
       const validationError = validateBrokerFile(this.brokerFile, broker);
       if (validationError) {
@@ -244,18 +282,41 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
     this.cdr.markForCheck();
   }
 
+  confirmStep1(): void {
+    if (!this.canConfirmStep1) return;
+    this.step1Confirmed = true;
+    this.showImportStartPanel = false;
+    this.cdr.markForCheck();
+  }
+
+  editStep1(openStartDate = false): void {
+    if (this.isBrokerImporting) return;
+    this.step1Confirmed = false;
+    if (openStartDate) {
+      this.showImportStartPanel = true;
+      this.brokerResult = null;
+    }
+    this.cdr.markForCheck();
+  }
+
+  importAnotherFile(): void {
+    this.clearBrokerFile();
+  }
+
   handleDragOver(e: DragEvent): void {
     e.preventDefault();
   }
 
   handleBrokerDrop(e: DragEvent): void {
     e.preventDefault();
+    if (!this.step1Confirmed || !this.brokerName) return;
     if (e.dataTransfer?.files.length) {
       this.onBrokerFilePicked(e.dataTransfer.files[0]);
     }
   }
 
   onBrokerFilePicked(input: Event | File): void {
+    if (!this.brokerName) return;
     const file =
       input instanceof File
         ? input
@@ -271,6 +332,7 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
 
     this.brokerFileError = null;
     this.brokerResult = null;
+    this.hasCompletedImportForCurrentFile = false;
     this.previewSearch = '';
     this.brokerFile = file;
     this.fileSelectedChange.emit(true);
@@ -309,6 +371,7 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
     this.brokerProgress = 0;
     this.isBrokerImporting = false;
     this.brokerResult = null;
+    this.hasCompletedImportForCurrentFile = false;
     this.fileSelectedChange.emit(false);
   }
 
@@ -325,7 +388,7 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
   }
 
   saveBrokerImportStart(): void {
-    if (!this.canSaveImportStart) return;
+    if (!this.canSaveImportStart || !this.brokerName) return;
     const email = this.authService.getUserEmail();
     if (!email) {
       this.notify(
@@ -370,7 +433,9 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
   }
 
   startBrokerImport(): void {
-    if (!this.canSubmitBrokerImport || !this.brokerFile) return;
+    if (!this.canSubmitBrokerImport || !this.brokerFile || !this.brokerName) {
+      return;
+    }
     const email = this.authService.getUserEmail();
     if (!email) {
       this.notify(
@@ -408,6 +473,7 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
             this.brokerResult = result;
             this.notify(result.message, result.tone, result.title);
             if (result.tone !== 'error') {
+              this.hasCompletedImportForCurrentFile = true;
               this.importComplete.emit();
               this.blockersRefreshRequested.emit();
             }
