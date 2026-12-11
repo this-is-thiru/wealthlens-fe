@@ -22,8 +22,12 @@
       <p class="text-xs text-text-muted mt-4">
         Supported format: XLSX (Max 20 MB)
       </p>
+      <label for="excel-template-file-input" class="sr-only">
+        Select Excel template file
+      </label>
       <input
         #fileInput
+        id="excel-template-file-input"
         type="file"
         accept=".xlsx"
         class="hidden"

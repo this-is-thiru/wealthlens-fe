@@ -337,8 +337,12 @@
           <p class="text-xs text-text-muted mt-3">
             Accepted: {{ spec.extension }} (Max 20 MB)
           </p>
+          <label for="broker-tradebook-file-input" class="sr-only">
+            Select {{ brokerName }} tradebook file
+          </label>
           <input
             #brokerFileInput
+            id="broker-tradebook-file-input"
             type="file"
             [accept]="spec.accept"
             class="hidden"
