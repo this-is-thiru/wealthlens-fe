@@ -1,0 +1,153 @@
+<div class="space-y-4 animate-fade-in">
+  <div
+    class="bg-surface-alt border border-border rounded-xl p-4 flex flex-col gap-4"
+  >
+    <div class="flex items-start gap-3">
+      <span
+        class="w-6 h-6 shrink-0 rounded-full bg-accent/15 text-accent text-xs font-bold flex items-center justify-center"
+      >
+        <lucide-icon name="zap" class="w-3.5 h-3.5"></lucide-icon>
+      </span>
+      <div>
+        <h4 class="text-sm font-semibold text-white">
+          Apply corporate actions for a quarter
+        </h4>
+        <p class="text-xs text-text-muted mt-0.5">
+          Adjusts holdings for every registered action with a record date in the
+          chosen quarter. Anything that can't be applied yet shows up on the
+          Pending Trades tab.
+        </p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div>
+        <label
+          for="perform-quarter"
+          class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+        >
+          Quarter
+        </label>
+        <ui-select
+          id="perform-quarter"
+          [options]="quarterOptions"
+          [(ngModel)]="performMonth"
+        />
+      </div>
+      <div>
+        <label
+          for="perform-year"
+          class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+        >
+          Year
+        </label>
+        <ui-select
+          id="perform-year"
+          [options]="yearOptions"
+          [(ngModel)]="performYear"
+        />
+      </div>
+      <div>
+        <label
+          for="perform-broker"
+          class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+        >
+          Broker
+        </label>
+        <ui-select
+          id="perform-broker"
+          [options]="brokerOptions"
+          [(ngModel)]="performBroker"
+        />
+      </div>
+    </div>
+
+    <div
+      class="mt-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+    >
+      <span class="text-xs text-text-muted">
+        {{ quarterLabel }} · {{ brokerLabel }}
+      </span>
+      <ui-button
+        variant="primary"
+        size="sm"
+        [loading]="isPerforming"
+        (click)="performActions()"
+      >
+        @if (!isPerforming) {
+          <lucide-icon name="zap" class="w-3.5 h-3.5"></lucide-icon>
+        }
+        {{ isPerforming ? 'Applying…' : 'Apply actions' }}
+      </ui-button>
+    </div>
+  </div>
+
+  @if (performError) {
+    <ui-alert
+      tone="danger"
+      title="Corporate actions were not applied"
+      [dismissible]="true"
+      (dismissed)="dismissError()"
+    >
+      {{ performError }}
+    </ui-alert>
+  }
+
+  @if (performResult) {
+    <ui-alert
+      [tone]="performResult.length ? 'success' : 'info'"
+      title="Perform result"
+      [dismissible]="true"
+      (dismissed)="dismissResult()"
+    >
+      @if (performResult.length === 0) {
+        <p>No actions were due for {{ quarterLabel }} · {{ brokerLabel }}.</p>
+      } @else {
+        <div class="space-y-2">
+          @for (action of performResult; track $index) {
+            <div class="rounded-lg border border-border bg-surface px-3 py-2">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="text-sm text-white">
+                  {{ action.stockCode }} · {{ action.type }} ·
+                  {{ action.brokerName }}
+                </span>
+                <ui-badge
+                  [tone]="
+                    action.outcome === 'PERFORMED'
+                      ? 'success'
+                      : action.outcome === 'SKIPPED'
+                        ? 'warning'
+                        : 'info'
+                  "
+                >
+                  {{ action.outcome }}
+                </ui-badge>
+              </div>
+              @if (action.reason) {
+                <p class="text-xs text-text-secondary mt-1">
+                  {{ rewriteReason(action.reason) }}
+                </p>
+              }
+              @if (action.holdings.length) {
+                <ul class="text-xs text-text-muted mt-1 space-y-0.5">
+                  @for (h of action.holdings; track $index) {
+                    <li>
+                      {{ h.stockCode }}/{{ h.brokerName }}
+                      @if (h.accountHolderId) {
+                        <span>/{{ h.accountHolderId }}</span>
+                      }
+                      → {{ h.status }}
+                      @if (h.reason) {
+                        <span>({{ h.reason }})</span>
+                      }
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+          }
+        </div>
+      }
+    </ui-alert>
+  }
+</div>

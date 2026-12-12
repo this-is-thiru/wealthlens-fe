@@ -305,26 +305,16 @@
                     >
                       Target account holder
                     </label>
-                    <select
+                    <ui-select
                       [id]="'merge-target-' + holder.id"
                       name="mergeTargetId"
+                      [options]="mergeTargetOptions(holder.id)"
                       [ngModel]="mergeTargetId()"
                       (ngModelChange)="
                         mergeTargetId.set($event); mergeError.set(null)
                       "
                       [disabled]="merging()"
-                      class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-accent"
-                    >
-                      <option value="" disabled>Select target holder</option>
-                      @for (
-                        target of getMergeTargets(holder.id);
-                        track target.id
-                      ) {
-                        <option [value]="target.id">
-                          {{ target.name }}{{ target.own ? ' (Primary)' : '' }}
-                        </option>
-                      }
-                    </select>
+                    />
                   </div>
 
                   <div class="flex items-center gap-2">

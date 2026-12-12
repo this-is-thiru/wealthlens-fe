@@ -12,6 +12,10 @@ import { extractErrorMessage } from '@core/utils/http-error.util';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
+import {
+  SelectComponent,
+  SelectOption,
+} from '@shared/ui/select/select.component';
 import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
 
 export function foldHolderName(name: string): string {
@@ -38,6 +42,7 @@ const DEMO_READ_ONLY_MSG =
     ExpansionPanelComponent,
     BadgeComponent,
     ButtonComponent,
+    SelectComponent,
   ],
   templateUrl: './account-holders-panel.component.html',
   host: {
@@ -232,6 +237,16 @@ export class AccountHoldersPanelComponent implements OnInit {
 
   getMergeTargets(sourceId: string): AccountHolderResponse[] {
     return this.holders().filter((h) => h.id !== sourceId);
+  }
+
+  mergeTargetOptions(sourceId: string): SelectOption<string>[] {
+    return [
+      { label: 'Select target holder', value: '', disabled: true },
+      ...this.getMergeTargets(sourceId).map((target) => ({
+        label: `${target.name}${target.own ? ' (Primary)' : ''}`,
+        value: target.id,
+      })),
+    ];
   }
 
   startMerge(holder: AccountHolderResponse): void {

@@ -1,0 +1,20 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+:host ::ng-deep .p-select {
+  width: 100%;
+}
+
+:host ::ng-deep .p-select.ui-select--error {
+  border-color: var(--color-danger) !important;
+}
+
+:host ::ng-deep .p-select.ui-select--error.p-focus {
+  box-shadow: 0 0 0 1px var(--color-danger) !important;
+}
+
+:host ::ng-deep .p-select.p-disabled {
+  opacity: 0.5;
+}

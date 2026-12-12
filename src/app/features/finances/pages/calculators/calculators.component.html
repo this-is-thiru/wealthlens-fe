@@ -61,17 +61,13 @@
               >
                 Solve For
               </label>
-              <select
+              <ui-select
                 id="calc-solve-for"
                 name="calculationType"
+                [options]="calculationTypeOptions"
                 [ngModel]="loanForm.calculationType"
                 (ngModelChange)="onCalculationTypeChange($event)"
-                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
-              >
-                @for (opt of calculationTypeOptions; track opt.value) {
-                  <option [value]="opt.value">{{ opt.label }}</option>
-                }
-              </select>
+              />
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -374,16 +370,12 @@
                 >
                   Step-Up Frequency
                 </label>
-                <select
+                <ui-select
                   id="sip-frequency"
                   name="stepUpFrequency"
+                  [options]="frequencyOptions"
                   [(ngModel)]="sipForm.stepUpFrequency"
-                  class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
-                >
-                  @for (opt of frequencyOptions; track opt.value) {
-                    <option [value]="opt.value">{{ opt.label }}</option>
-                  }
-                </select>
+                />
               </div>
 
               <div>

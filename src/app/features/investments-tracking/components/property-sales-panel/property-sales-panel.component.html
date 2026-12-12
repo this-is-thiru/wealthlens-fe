@@ -81,15 +81,11 @@
             >
               Acquisition Mode *
             </label>
-            <select
+            <ui-select
               id="ps-mode"
-              class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+              [options]="modeOptions"
               [(ngModel)]="acquisitionMode"
-            >
-              @for (m of modes; track m) {
-                <option [value]="m">{{ m }}</option>
-              }
-            </select>
+            />
           </div>
           <div>
             <label
@@ -98,16 +94,11 @@
             >
               Property Kind
             </label>
-            <select
+            <ui-select
               id="ps-kind"
-              class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+              [options]="kindOptions"
               [(ngModel)]="propertyKind"
-            >
-              <option value="">Unspecified</option>
-              @for (k of kinds; track k) {
-                <option [value]="k">{{ k }}</option>
-              }
-            </select>
+            />
           </div>
           <div>
             <label
@@ -116,16 +107,11 @@
             >
               Account Holder (Optional)
             </label>
-            <select
+            <ui-select
               id="ps-holder"
-              class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+              [options]="holderOptions"
               [(ngModel)]="accountHolderId"
-            >
-              <option value="">Own (Default)</option>
-              @for (h of holders(); track h.id) {
-                <option [value]="h.id">{{ h.name }}</option>
-              }
-            </select>
+            />
           </div>
         </div>
 

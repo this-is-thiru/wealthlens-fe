@@ -18,6 +18,10 @@ import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
+import {
+  SelectComponent,
+  SelectOption,
+} from '@shared/ui/select/select.component';
 import { moneyToNumber, TaxMoney } from '../../models/tax-filing.model';
 import {
   ChecklistDocumentState,
@@ -54,10 +58,25 @@ export type ComputationSubView =
     ButtonComponent,
     CardComponent,
     EmptyStateComponent,
+    SelectComponent,
   ],
   templateUrl: './itr-computation-panel.component.html',
 })
 export class ItrComputationPanelComponent implements OnChanges {
+  readonly computeRegimeOptions: SelectOption<string>[] = [
+    { label: 'Draft Default', value: '' },
+    { label: 'NEW', value: 'NEW' },
+    { label: 'OLD', value: 'OLD' },
+  ];
+  readonly itrFormRegimeOptions: SelectOption<string>[] = [
+    { label: 'NEW', value: 'NEW' },
+    { label: 'OLD', value: 'OLD' },
+  ];
+  readonly itrReturnKindOptions: SelectOption<string>[] = [
+    { label: 'ORIGINAL', value: 'ORIGINAL' },
+    { label: 'BELATED', value: 'BELATED' },
+    { label: 'REVISED', value: 'REVISED' },
+  ];
   private readonly workspaceService = inject(ItrWorkspaceService);
   private readonly authService = inject(AuthService);
   private readonly notifications = inject(NotificationService);

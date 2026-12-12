@@ -2,6 +2,7 @@ export * from './button/button.component';
 export * from './card/card.component';
 export * from './badge/badge.component';
 export * from './input/input.component';
+export * from './select/select.component';
 export * from './toggle/toggle.component';
 export * from './radio-card/radio-card.component';
 export * from './modal/modal.component';

@@ -34,6 +34,10 @@ import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import { SampleDataNoticeComponent } from '@shared/ui/sample-data-notice/sample-data-notice.component';
+import {
+  SelectComponent,
+  SelectOption,
+} from '@shared/ui/select/select.component';
 import { TabsComponent } from '@shared/ui/tabs/tabs.component';
 import {
   CapitalGainsView,
@@ -171,6 +175,7 @@ const DEMO_PORTFOLIO_TRANSACTIONS: TransactionsResponse[] = [
     CardComponent,
     EmptyStateComponent,
     SampleDataNoticeComponent,
+    SelectComponent,
     TabsComponent,
     TaxProfilesPanelComponent,
     HeldAssetsPanelComponent,
@@ -219,6 +224,15 @@ export class TaxFilingComponent implements OnInit {
     new Date().getFullYear() - 1,
     new Date().getFullYear() - 2,
   ];
+  readonly taxYearSelectOptions: SelectOption<number>[] =
+    this.taxYearOptions.map((year) => ({ label: String(year), value: year }));
+
+  get profileSelectOptions(): SelectOption<string>[] {
+    return this.profiles().map((p) => ({
+      label: `${p.name} (${p.kind})`,
+      value: p.id,
+    }));
+  }
   readonly serverCgLoading = signal<boolean>(false);
   readonly serverCgError = signal<string | null>(null);
   readonly serverCapitalGains = signal<CapitalGainsView | null>(null);

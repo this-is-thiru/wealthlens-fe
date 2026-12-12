@@ -124,16 +124,13 @@
             >
               Assessee Kind *
             </label>
-            <select
+            <ui-select
               id="tax-profile-kind"
               name="kind"
+              [options]="assesseeKindOptions"
               [ngModel]="kind()"
               (ngModelChange)="kind.set($event); formError.set(null)"
-              class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white focus:outline-none focus:border-accent"
-            >
-              <option value="INDIVIDUAL">Individual</option>
-              <option value="HUF">HUF</option>
-            </select>
+            />
           </div>
 
           <div>
@@ -160,19 +157,13 @@
             >
               Residential Status *
             </label>
-            <select
+            <ui-select
               id="tax-profile-residency"
               name="residentialStatus"
+              [options]="residentialStatusOptions"
               [ngModel]="residentialStatus()"
               (ngModelChange)="residentialStatus.set($event)"
-              class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white focus:outline-none focus:border-accent"
-            >
-              <option value="RESIDENT">Resident (ROR)</option>
-              <option value="RNOR">
-                Resident Not Ordinarily Resident (RNOR)
-              </option>
-              <option value="NON_RESIDENT">Non-Resident (NRI)</option>
-            </select>
+            />
           </div>
 
           <div>
@@ -182,17 +173,13 @@
             >
               Disability Status (optional)
             </label>
-            <select
+            <ui-select
               id="tax-profile-disability"
               name="disability"
+              [options]="disabilityOptions"
               [ngModel]="disability()"
               (ngModelChange)="disability.set($event)"
-              class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white focus:outline-none focus:border-accent"
-            >
-              <option value="">None</option>
-              <option value="DISABILITY">Certified Disability (80U)</option>
-              <option value="SEVERE_DISABILITY">Severe Disability (80U)</option>
-            </select>
+            />
           </div>
 
           <div>
@@ -223,20 +210,13 @@
                 </ui-button>
               </div>
             } @else {
-              <select
+              <ui-select
                 id="tax-profile-holder"
                 name="accountHolderId"
+                [options]="accountHolderOptions"
                 [ngModel]="accountHolderId()"
                 (ngModelChange)="accountHolderId.set($event)"
-                class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white focus:outline-none focus:border-accent"
-              >
-                <option value="">Not linked</option>
-                @for (holder of accountHolders(); track holder.id) {
-                  <option [value]="holder.id">
-                    {{ holder.name }}{{ holder.own ? ' (Primary)' : '' }}
-                  </option>
-                }
-              </select>
+              />
             }
           </div>
 

@@ -162,15 +162,11 @@
             >
               Alias Kind
             </label>
-            <select
+            <ui-select
               id="alias-kind"
+              [options]="aliasKindOptions"
               [(ngModel)]="aliasForm.kind"
-              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
-            >
-              @for (kind of aliasKinds; track kind) {
-                <option [value]="kind">{{ kind }}</option>
-              }
-            </select>
+            />
           </div>
 
           @if (aliasForm.kind !== 'ISIN') {
@@ -181,15 +177,11 @@
               >
                 Broker Name
               </label>
-              <select
+              <ui-select
                 id="alias-broker"
+                [options]="brokerOptions"
                 [(ngModel)]="aliasForm.brokerName"
-                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
-              >
-                @for (broker of brokers; track broker) {
-                  <option [value]="broker">{{ broker }}</option>
-                }
-              </select>
+              />
             </div>
           }
 

@@ -27,15 +27,11 @@
           >
             Broker *
           </label>
-          <select
+          <ui-select
             id="bi-start-broker"
-            class="w-full rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+            [options]="brokerOptions"
             [(ngModel)]="startBroker"
-          >
-            @for (b of brokers; track b) {
-              <option [value]="b">{{ b }}</option>
-            }
-          </select>
+          />
         </div>
 
         <div>
@@ -45,16 +41,11 @@
           >
             Account Holder (Optional)
           </label>
-          <select
+          <ui-select
             id="bi-start-holder"
-            class="w-full rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+            [options]="holderOptions"
             [(ngModel)]="startHolderId"
-          >
-            <option value="">Own (Default)</option>
-            @for (h of holders(); track h.id) {
-              <option [value]="h.id">{{ h.name }}</option>
-            }
-          </select>
+          />
         </div>
 
         <div>
@@ -124,15 +115,11 @@
           >
             Broker *
           </label>
-          <select
+          <ui-select
             id="bi-broker"
-            class="w-full rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+            [options]="brokerOptions"
             [(ngModel)]="importBroker"
-          >
-            @for (b of brokers; track b) {
-              <option [value]="b">{{ b }}</option>
-            }
-          </select>
+          />
         </div>
 
         <div>
@@ -142,16 +129,11 @@
           >
             Account Holder (Optional)
           </label>
-          <select
+          <ui-select
             id="bi-holder"
-            class="w-full rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+            [options]="holderOptions"
             [(ngModel)]="importHolderId"
-          >
-            <option value="">Own (Default)</option>
-            @for (h of holders(); track h.id) {
-              <option [value]="h.id">{{ h.name }}</option>
-            }
-          </select>
+          />
         </div>
 
         @if (importBroker === 'FYERS') {

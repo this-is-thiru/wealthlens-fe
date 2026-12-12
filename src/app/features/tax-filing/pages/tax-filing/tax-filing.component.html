@@ -141,20 +141,14 @@
                   >
                     Taxpayer Profile
                   </label>
-                  <select
+                  <ui-select
                     id="server-cg-profile"
+                    [options]="profileSelectOptions"
                     [ngModel]="selectedProfileId()"
                     (ngModelChange)="
                       selectedProfileId.set($event); loadServerCapitalGains()
                     "
-                    class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white focus:outline-none focus:border-accent"
-                  >
-                    @for (p of profiles(); track p.id) {
-                      <option [value]="p.id">
-                        {{ p.name }} ({{ p.kind }})
-                      </option>
-                    }
-                  </select>
+                  />
                 </div>
 
                 <div>
@@ -164,18 +158,14 @@
                   >
                     Tax Year
                   </label>
-                  <select
+                  <ui-select
                     id="server-cg-year"
+                    [options]="taxYearSelectOptions"
                     [ngModel]="selectedTaxYear()"
                     (ngModelChange)="
                       selectedTaxYear.set(+$event); loadServerCapitalGains()
                     "
-                    class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white font-mono focus:outline-none focus:border-accent"
-                  >
-                    @for (yr of taxYearOptions; track yr) {
-                      <option [value]="yr">{{ yr }}</option>
-                    }
-                  </select>
+                  />
                 </div>
 
                 <div class="flex justify-start sm:justify-end">

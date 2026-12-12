@@ -9,6 +9,10 @@ import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
 import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
+import {
+  SelectComponent,
+  SelectOption,
+} from '@shared/ui/select/select.component';
 import { TabItem, TabsComponent } from '@shared/ui/tabs/tabs.component';
 import {
   AccountErasureReceipt,
@@ -38,11 +42,16 @@ export type PrivacySubTab = 'grievances' | 'erasure' | 'breaches';
     BadgeComponent,
     TabsComponent,
     EmptyStateComponent,
+    SelectComponent,
   ],
   templateUrl: './admin-privacy-panel.component.html',
 })
 export class AdminPrivacyPanelComponent implements OnInit {
   private readonly privacyService = inject(AdminPrivacyService);
+  readonly breachScopeOptions: SelectOption<BreachScope>[] = [
+    { label: 'LISTED (Specific Emails)', value: 'LISTED' },
+    { label: 'EVERY_REGISTERED_USER', value: 'EVERY_REGISTERED_USER' },
+  ];
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
 
