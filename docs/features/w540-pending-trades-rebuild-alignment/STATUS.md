@@ -96,3 +96,11 @@ Deliver all newly audited backend capabilities and UX improvements in one coordi
 - **Files touched:** see the two commits above; docs-only in this checkpoint's own commit.
 - **Uncommitted changes:** no — working tree clean on `feature/w540-pending-trades-rebuild-alignment` as of this checkpoint.
 - **Next exact step:** Wait for Thiru's explicit separate approval before `git push` (no PR creation without a further explicit instruction either).
+
+### Checkpoint 8 — 2026-12-13
+- **Phase:** 6 — Commit & Push
+- **Last completed:** Phase 6 audit + local commits approved; Thiru granted push authorization. Pushed `feature/w540-pending-trades-rebuild-alignment` to `origin` (`git push -u origin feature/w540-pending-trades-rebuild-alignment`) — the repo's pre-push hook re-ran `npm run typecheck` and `npm run test:ci` fresh (482/482 passing again) before allowing the push through. Verified afterward: `git rev-parse HEAD` and `git rev-parse origin/feature/w540-pending-trades-rebuild-alignment` both resolve to `7587877` (exact match); both `722ca85` and `7587877` confirmed present on the remote branch; `origin/development` still `bf09b63` and `origin/release` still `ff288cc` (`origin/staging` unchanged alongside it) — no protected branch touched; working tree clean. No PR created, no merge. All 130 manual test cases remain `Not Run`.
+- **In progress:** none
+- **Files touched:** none (push is a git-only action); this checkpoint itself is an uncommitted doc update. `docs/BACKLOG.md` row `#26` already reads Phase `6 — Commit & Push` / `AWAITING APPROVAL` from the prior docs commit (`7587877`) — no further change needed there; it moves to `DONE` only once the full Phase 6 close-out (work items marked DONE, final checkpoint) is approved.
+- **Uncommitted changes:** yes — this `STATUS.md` checkpoint is not yet committed/pushed (only the push itself was explicitly authorized that round).
+- **Next exact step:** Await Thiru's next instruction — e.g. commit+push this verification checkpoint, open a PR, or begin a separate chore for `#27`/`#28`.
