@@ -20,6 +20,10 @@ import { extractErrorMessage } from '@core/utils/http-error.util';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
+import {
+  SelectComponent,
+  SelectOption,
+} from '@shared/ui/select/select.component';
 import { BrokerName } from '../../models/portfolio-workflows.model';
 import {
   PORTFOLIO_DEMO_MUTATION_ERROR,
@@ -38,6 +42,7 @@ const ALLOWED_TRADEBOOK_EXTS = ['.csv', '.xlsx', '.xls'];
     LucideIconsModule,
     ButtonComponent,
     CardComponent,
+    SelectComponent,
   ],
   templateUrl: './broker-import-panel.component.html',
 })
@@ -52,7 +57,17 @@ export class BrokerImportPanelComponent implements OnInit {
 
   readonly isDemo = this.authService.isDemo;
   readonly brokers: BrokerName[] = ['ZERODHA', 'UPSTOX', 'FYERS'];
+  readonly brokerOptions: SelectOption<BrokerName>[] = this.brokers.map(
+    (b) => ({ label: b, value: b }),
+  );
   readonly holders = signal<AccountHolderResponse[]>([]);
+
+  get holderOptions(): SelectOption<string>[] {
+    return [
+      { label: 'Own (Default)', value: '' },
+      ...this.holders().map((h) => ({ label: h.name, value: h.id })),
+    ];
+  }
 
   // Tradebook import state
   importBroker: BrokerName = 'ZERODHA';

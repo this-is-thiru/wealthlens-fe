@@ -48,10 +48,82 @@ export interface CorporateActionDto {
   exDate: string;
   recordDate: string;
   allotmentDate?: string;
+  /** `W-540c2` — read-only unless explicitly sent; omitted on create lets the backend derive canonical legs. */
+  legs?: CorporateActionLegDto[];
+  announcementDate?: string;
+  windowOpens?: string;
+  windowCloses?: string;
+  windowSettles?: string;
 }
 
 export interface CorporateActionPerformDto {
   month: string;
   year: number;
   brokerName?: BrokerName;
+}
+
+/** `W-540c2` — one leg of a corporate action; irrelevant fields for a given `kind` are simply absent. */
+export type CorporateActionLegKind =
+  | 'TO_INSTRUMENT'
+  | 'CASH_PER_UNIT'
+  | 'FACE_VALUE_TO'
+  | 'CALL'
+  | 'LAPSE';
+
+export interface CorporateActionLegDto {
+  kind: CorporateActionLegKind;
+  targetStockCode?: string;
+  targetStockName?: string;
+  targetIsin?: string;
+  /** `TO_INSTRUMENT` */
+  ratio?: string;
+  /** `TO_INSTRUMENT` demerger cost-split; sums to 100 across a demerger's instrument legs */
+  costSharePercent?: number;
+  /** `TO_INSTRUMENT` */
+  creditedOn?: string;
+  /** `CASH_PER_UNIT`, > 0 */
+  cashPerUnit?: number;
+  /** `FACE_VALUE_TO`, > 0 */
+  faceValueTo?: number;
+  /** `CALL`, required together with `callDueDate` */
+  callAmount?: number;
+  callDueDate?: string;
+  /** `LAPSE`, required */
+  lapseDate?: string;
+}
+
+/** `W-540d3b` — structured response of `PUT /api/v1/me/corporate-actions/perform`. */
+export type CorporateActionPerformOutcome =
+  | 'PERFORMED'
+  | 'ALREADY_PERFORMED'
+  | 'SKIPPED';
+
+export type HoldingRebuildStatus =
+  | 'REBUILT'
+  | 'UNCHANGED'
+  | 'REFUSED_NOT_REPLAYED'
+  | 'REFUSED_V1_FLOW';
+
+export interface HoldingOutcome {
+  stockCode: string;
+  brokerName: BrokerName | string;
+  accountHolderId?: string | null;
+  status: HoldingRebuildStatus;
+  reason?: string | null;
+}
+
+export interface PerformedAction {
+  corporateActionId: string;
+  type: CorporateActionType;
+  stockCode: string;
+  /** `yyyy-MM-dd` */
+  recordDate: string;
+  brokerName: BrokerName | string;
+  outcome: CorporateActionPerformOutcome;
+  reason?: string | null;
+  holdings: HoldingOutcome[];
+}
+
+export interface CorporateActionPerformResult {
+  actions: PerformedAction[];
 }

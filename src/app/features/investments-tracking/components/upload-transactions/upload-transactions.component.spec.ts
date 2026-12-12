@@ -1,30 +1,28 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
-import { TransactionService } from '@services/transaction.service';
 import { AccountHolderService } from '@services/account-holder.service';
 import { AuthService } from '@services/auth.service';
 import { NotificationService } from '@services/notification.service';
+import { PendingTradeService } from '../../services/pending-trade.service';
 import { UploadTransactionsComponent } from './upload-transactions.component';
 
 describe('UploadTransactionsComponent (Broker Tradebook shell)', () => {
   let component: UploadTransactionsComponent;
   let fixture: ComponentFixture<UploadTransactionsComponent>;
-  let mockTransactionService: {
-    getTemporaryTransactions: ReturnType<typeof vi.fn>;
-    getOpenHeldTradesCount: ReturnType<typeof vi.fn>;
+  let mockPendingTradeService: {
+    getOpenPendingCount: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
-    mockTransactionService = {
-      getTemporaryTransactions: vi.fn().mockReturnValue(of([])),
-      getOpenHeldTradesCount: vi.fn().mockReturnValue(of(0)),
+    mockPendingTradeService = {
+      getOpenPendingCount: vi.fn().mockReturnValue(of(0)),
     };
 
     await TestBed.configureTestingModule({
       imports: [UploadTransactionsComponent],
       providers: [
-        { provide: TransactionService, useValue: mockTransactionService },
+        { provide: PendingTradeService, useValue: mockPendingTradeService },
         {
           provide: AccountHolderService,
           useValue: { getAccountHolders: vi.fn().mockReturnValue(of([])) },
@@ -52,15 +50,11 @@ describe('UploadTransactionsComponent (Broker Tradebook shell)', () => {
     expect(el.querySelector('app-broker-import-panel')).toBeNull();
   });
 
-  it('flags hasUploadBlockers when pending temporary transactions or open held trades exist', () => {
-    mockTransactionService.getTemporaryTransactions.mockReturnValueOnce(
-      of([{ id: 't1' }, { id: 't2' }]),
-    );
-    mockTransactionService.getOpenHeldTradesCount.mockReturnValueOnce(of(3));
+  it('flags hasUploadBlockers when pending trades exist', () => {
+    mockPendingTradeService.getOpenPendingCount.mockReturnValueOnce(of(2));
 
     component.checkPreUploadBlockers();
-    expect(component.pendingTempCount).toBe(2);
-    expect(component.openHeldTradesCount).toBe(3);
+    expect(component.pendingTradeCount).toBe(2);
     expect(component.hasUploadBlockers).toBe(true);
   });
 
@@ -70,10 +64,7 @@ describe('UploadTransactionsComponent (Broker Tradebook shell)', () => {
 
     component.onBrokerImportComplete();
     expect(emitted).toHaveBeenCalledTimes(1);
-    expect(
-      mockTransactionService.getTemporaryTransactions,
-    ).toHaveBeenCalledTimes(2);
-    expect(mockTransactionService.getOpenHeldTradesCount).toHaveBeenCalledTimes(
+    expect(mockPendingTradeService.getOpenPendingCount).toHaveBeenCalledTimes(
       2,
     );
   });

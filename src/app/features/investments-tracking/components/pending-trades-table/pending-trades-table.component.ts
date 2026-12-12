@@ -1,0 +1,472 @@
+import {
+  Component,
+  Input,
+  Output,
+  EventEmitter,
+  OnInit,
+  OnDestroy,
+  ChangeDetectorRef,
+  inject,
+} from '@angular/core';
+import { CommonModule, DecimalPipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
+import { finalize } from 'rxjs/operators';
+import {
+  PendingReasonCode,
+  PendingTradeResolution,
+  PendingTradeResponse,
+  PendingTradeStatus,
+} from '@models/pending-trade.model';
+import { PendingTradeService } from '../../services/pending-trade.service';
+import { AuthService } from '@services/auth.service';
+import { describeHttpError } from '../../services/corporate-action.service';
+import { LucideIconsModule } from '@core/icons/lucide-icons.module';
+import { PrimeNgModule } from '@core/prime-ng.module';
+import { AlertComponent, AlertTone } from '@shared/ui/alert/alert.component';
+import { BadgeComponent } from '@shared/ui/badge/badge.component';
+import { ButtonComponent } from '@shared/ui/button/button.component';
+import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
+import { InputComponent } from '@shared/ui/input/input.component';
+import {
+  SelectComponent,
+  SelectOption,
+} from '@shared/ui/select/select.component';
+import { RadioCardComponent } from '@shared/ui/radio-card/radio-card.component';
+import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
+
+const REASON_LABELS: Record<PendingReasonCode, string> = {
+  RESEMBLES_RECORDED: 'Resembles an already-recorded trade',
+  WAITING_BEHIND: 'Waiting behind an earlier row for this stock',
+  AWAITING_CORPORATE_ACTION: 'Waiting on a corporate action to be applied',
+  REFUSED_ON_RELEASE: 'Could not be released automatically',
+};
+
+const STATUS_OPTIONS: SelectOption<PendingTradeStatus>[] = [
+  { label: 'Pending (needs a decision)', value: 'PENDING' },
+  { label: 'Recorded', value: 'RECORDED' },
+  { label: 'Not a trade', value: 'NOT_A_TRADE' },
+  { label: 'Same trade', value: 'SAME_TRADE' },
+];
+
+const RESOLUTION_CHOICES: { value: PendingTradeResolution; label: string }[] = [
+  { value: 'RECORD', label: 'Record' },
+  { value: 'RECORD_CORRECTED', label: 'Record corrected' },
+  { value: 'NOT_A_TRADE', label: 'Not a trade' },
+  { value: 'SAME_TRADE', label: 'Same trade' },
+];
+
+interface ResolutionDraft {
+  resolution: PendingTradeResolution;
+  quantity: string;
+  price: string;
+  corporateActionId: string;
+  note: string;
+}
+
+function emptyDraft(): ResolutionDraft {
+  return {
+    resolution: 'RECORD',
+    quantity: '',
+    price: '',
+    corporateActionId: '',
+    note: '',
+  };
+}
+
+@Component({
+  selector: 'app-pending-trades-table',
+  standalone: true,
+  imports: [
+    CommonModule,
+    DecimalPipe,
+    FormsModule,
+    LucideIconsModule,
+    PrimeNgModule,
+    AlertComponent,
+    BadgeComponent,
+    ButtonComponent,
+    EmptyStateComponent,
+    InputComponent,
+    SelectComponent,
+    RadioCardComponent,
+  ],
+  templateUrl: './pending-trades-table.component.html',
+})
+export class PendingTradesTableComponent implements OnInit, OnDestroy {
+  @Input() userEmail = '';
+  /** Emitted after a resolve/release call succeeds, so the parent refreshes blockers. */
+  @Output() tradeResolved = new EventEmitter<void>();
+  /** Total pending (status=PENDING) rows, emitted after each page load. */
+  @Output() countChange = new EventEmitter<number>();
+
+  private readonly pendingTradeService = inject(PendingTradeService);
+  private readonly authService = inject(AuthService);
+  private readonly confirmDialog = inject(ConfirmDialogService);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly subscriptions = new Subscription();
+
+  readonly pageSize = 20;
+  readonly statusOptions = STATUS_OPTIONS;
+  readonly resolutionChoices = RESOLUTION_CHOICES;
+
+  trades: PendingTradeResponse[] = [];
+  page = 0;
+  totalElements = 0;
+  totalPages = 0;
+  statusFilter: PendingTradeStatus = 'PENDING';
+
+  loading = false;
+  loadError: string | null = null;
+
+  expandedKey: string | null = null;
+  draft: ResolutionDraft = emptyDraft();
+  resolvingKey: string | null = null;
+  resolveOutcome: { tone: AlertTone; title: string; message: string } | null =
+    null;
+
+  releasing = false;
+  releaseResult: {
+    recorded: string[];
+    stillPending: string[];
+    failed: { id: string; reason: string }[];
+  } | null = null;
+  releaseError: string | null = null;
+
+  ngOnInit(): void {
+    this.loadPage(0);
+  }
+
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
+  }
+
+  refresh(): void {
+    this.loadPage(this.page);
+  }
+
+  onStatusFilterChange(status: PendingTradeStatus): void {
+    this.statusFilter = status;
+    this.closeExpanded();
+    this.loadPage(0);
+  }
+
+  loadPage(targetPage: number): void {
+    const email = this.currentEmail();
+    if (!email) return;
+
+    this.loading = true;
+    this.loadError = null;
+    this.cdr.markForCheck();
+
+    const sub = this.pendingTradeService
+      .list(email, this.statusFilter, targetPage, this.pageSize)
+      .pipe(
+        finalize(() => {
+          this.loading = false;
+          this.cdr.markForCheck();
+        }),
+      )
+      .subscribe({
+        next: (res) => {
+          const rows = res?.content ?? [];
+          const total = res?.page?.totalElements ?? rows.length;
+          const pages = res?.page?.totalPages ?? (total > 0 ? 1 : 0);
+
+          if (rows.length === 0 && targetPage > 0 && total > 0) {
+            this.loadPage(targetPage - 1);
+            return;
+          }
+
+          this.trades = rows;
+          this.page = res?.page?.number ?? targetPage;
+          this.totalElements = total;
+          this.totalPages = pages;
+          if (this.statusFilter === 'PENDING') {
+            this.countChange.emit(this.totalElements);
+          }
+        },
+        error: (err) => {
+          this.loadError = describeHttpError(
+            err,
+            'Pending trades could not be loaded. Please try again.',
+          );
+        },
+      });
+    this.subscriptions.add(sub);
+  }
+
+  reasonLabel(code: PendingReasonCode): string {
+    return REASON_LABELS[code] ?? code;
+  }
+
+  sourceLabel(source: string): string {
+    return source === 'BROKER_IMPORT' ? 'Broker Import' : 'Manual / Template';
+  }
+
+  /** Rows sharing the same non-null groupId, in current-page order. */
+  groupMembers(groupId: string | null | undefined): PendingTradeResponse[] {
+    if (!groupId) return [];
+    return this.trades.filter((t) => t.groupId === groupId);
+  }
+
+  isGroupAnchor(trade: PendingTradeResponse): boolean {
+    if (!trade.groupId) return true;
+    const members = this.groupMembers(trade.groupId);
+    return members.length > 0 && members[0].id === trade.id;
+  }
+
+  isMultiRowGroup(trade: PendingTradeResponse): boolean {
+    return this.groupMembers(trade.groupId).length > 1;
+  }
+
+  rowKey(trade: PendingTradeResponse): string {
+    return trade.id;
+  }
+
+  toggleExpand(trade: PendingTradeResponse): void {
+    const key = this.rowKey(trade);
+    if (this.expandedKey === key) {
+      this.closeExpanded();
+      return;
+    }
+    this.expandedKey = key;
+    this.draft = emptyDraft();
+    this.cdr.markForCheck();
+  }
+
+  closeExpanded(): void {
+    this.expandedKey = null;
+    this.draft = emptyDraft();
+  }
+
+  selectDraftResolution(resolution: PendingTradeResolution): void {
+    this.draft.resolution = resolution;
+  }
+
+  get correctedFieldsRequired(): boolean {
+    return this.draft.resolution === 'RECORD_CORRECTED';
+  }
+
+  get correctedFieldsSatisfied(): boolean {
+    if (!this.correctedFieldsRequired) return true;
+    return (
+      this.draft.quantity.trim() !== '' ||
+      this.draft.price.trim() !== '' ||
+      this.draft.corporateActionId.trim() !== ''
+    );
+  }
+
+  canSubmitRow(trade: PendingTradeResponse): boolean {
+    if (this.resolvingKey) return false;
+    if (!this.correctedFieldsSatisfied) return false;
+    if (
+      this.isMultiRowGroup(trade) &&
+      this.draft.resolution === 'RECORD_CORRECTED'
+    ) {
+      // Qty/price corrections are refused on a multi-row group; corporateActionId-only is allowed.
+      return (
+        this.draft.quantity.trim() === '' &&
+        this.draft.price.trim() === '' &&
+        this.draft.corporateActionId.trim() !== ''
+      );
+    }
+    return true;
+  }
+
+  private buildRequest() {
+    const resolution = this.draft.resolution;
+    const request: {
+      resolution: PendingTradeResolution;
+      quantity?: number;
+      price?: number;
+      corporateActionId?: string;
+      note?: string;
+    } = { resolution };
+    if (resolution === 'RECORD_CORRECTED') {
+      const qty = this.draft.quantity.trim();
+      const price = this.draft.price.trim();
+      const caId = this.draft.corporateActionId.trim();
+      if (qty) request.quantity = Number(qty);
+      if (price) request.price = Number(price);
+      if (caId) request.corporateActionId = caId;
+    }
+    const note = this.draft.note.trim();
+    if (note) request.note = note;
+    return request;
+  }
+
+  private needsConfirm(resolution: PendingTradeResolution): boolean {
+    return resolution === 'NOT_A_TRADE' || resolution === 'SAME_TRADE';
+  }
+
+  async submitRow(trade: PendingTradeResponse): Promise<void> {
+    if (!this.canSubmitRow(trade) || this.resolvingKey) return;
+    const email = this.currentEmail();
+    if (!email) return;
+
+    const resolution = this.draft.resolution;
+    if (this.needsConfirm(resolution)) {
+      const ok = await this.confirmDialog.confirm({
+        title:
+          resolution === 'SAME_TRADE'
+            ? 'Mark as same trade?'
+            : 'Mark as not a trade?',
+        message: `Resolve ${trade.stockCode} (${trade.transactionType} ${trade.quantity} @ ₹${trade.price} on ${trade.transactionDate}) as ${resolution}? This cannot be undone.`,
+        tone: 'danger',
+        confirmLabel: 'Confirm',
+      });
+      if (!ok) return;
+    }
+
+    const key = this.rowKey(trade);
+    this.resolvingKey = key;
+    this.resolveOutcome = null;
+    this.cdr.markForCheck();
+
+    const sub = this.pendingTradeService
+      .resolve(email, trade.id, this.buildRequest())
+      .pipe(
+        finalize(() => {
+          this.resolvingKey = null;
+          this.cdr.markForCheck();
+        }),
+      )
+      .subscribe({
+        next: (res) => {
+          this.resolveOutcome = {
+            tone: res.alreadyResolved ? 'info' : 'success',
+            title: res.alreadyResolved ? 'Already resolved' : 'Trade resolved',
+            message:
+              res.message ||
+              (res.releasedCount
+                ? `Resolved. ${res.releasedCount} waiting row(s) released.`
+                : 'Resolved.'),
+          };
+          this.closeExpanded();
+          this.tradeResolved.emit();
+          this.loadPage(this.page);
+        },
+        error: (err) => {
+          this.resolveOutcome = {
+            tone: 'danger',
+            title: 'Could not resolve trade',
+            message: describeHttpError(
+              err,
+              'The trade remains pending. Please try again.',
+            ),
+          };
+        },
+      });
+    this.subscriptions.add(sub);
+  }
+
+  async submitGroup(groupId: string): Promise<void> {
+    const email = this.currentEmail();
+    if (!email || this.resolvingKey) return;
+    const resolution = this.draft.resolution;
+
+    if (this.needsConfirm(resolution)) {
+      const ok = await this.confirmDialog.confirm({
+        title:
+          resolution === 'SAME_TRADE'
+            ? 'Mark group as same trade?'
+            : 'Mark group as not a trade?',
+        message: `Resolve every row in this group as ${resolution}? This cannot be undone.`,
+        tone: 'danger',
+        confirmLabel: 'Confirm',
+      });
+      if (!ok) return;
+    }
+
+    this.resolvingKey = groupId;
+    this.resolveOutcome = null;
+    this.cdr.markForCheck();
+
+    const sub = this.pendingTradeService
+      .resolveGroup(email, groupId, this.buildRequest())
+      .pipe(
+        finalize(() => {
+          this.resolvingKey = null;
+          this.cdr.markForCheck();
+        }),
+      )
+      .subscribe({
+        next: (res) => {
+          this.resolveOutcome = {
+            tone: res.alreadyResolved ? 'info' : 'success',
+            title: res.alreadyResolved ? 'Already resolved' : 'Group resolved',
+            message: res.message || 'Resolved.',
+          };
+          this.closeExpanded();
+          this.tradeResolved.emit();
+          this.loadPage(this.page);
+        },
+        error: (err) => {
+          this.resolveOutcome = {
+            tone: 'danger',
+            title: 'Could not resolve group',
+            message: describeHttpError(
+              err,
+              'The group remains pending. Please try again.',
+            ),
+          };
+        },
+      });
+    this.subscriptions.add(sub);
+  }
+
+  release(): void {
+    const email = this.currentEmail();
+    if (!email || this.releasing) return;
+
+    this.releasing = true;
+    this.releaseResult = null;
+    this.releaseError = null;
+    this.cdr.markForCheck();
+
+    const sub = this.pendingTradeService
+      .release(email)
+      .pipe(
+        finalize(() => {
+          this.releasing = false;
+          this.cdr.markForCheck();
+        }),
+      )
+      .subscribe({
+        next: (result) => {
+          this.releaseResult = {
+            recorded: result?.recorded ?? [],
+            stillPending: result?.stillPending ?? [],
+            failed: Object.entries(result?.failed ?? {}).map(
+              ([id, reason]) => ({ id, reason }),
+            ),
+          };
+          if (this.releaseResult.recorded.length) {
+            this.tradeResolved.emit();
+          }
+          this.loadPage(this.page);
+        },
+        error: (err) => {
+          this.releaseError = describeHttpError(
+            err,
+            'Pending trades could not be released. Please try again.',
+          );
+        },
+      });
+    this.subscriptions.add(sub);
+  }
+
+  dismissResolveOutcome(): void {
+    this.resolveOutcome = null;
+  }
+
+  dismissRelease(): void {
+    this.releaseResult = null;
+    this.releaseError = null;
+  }
+
+  private currentEmail(): string {
+    return this.userEmail || this.authService.getUserEmail() || '';
+  }
+}

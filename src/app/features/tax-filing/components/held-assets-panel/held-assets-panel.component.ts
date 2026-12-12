@@ -18,6 +18,10 @@ import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expa
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import {
+  SelectComponent,
+  SelectOption,
+} from '@shared/ui/select/select.component';
+import {
   HeldAssetsView,
   HeldAssetTerm,
   TaxpayerProfileResponse,
@@ -34,10 +38,23 @@ import { TaxFilingService } from '../../services/tax-filing.service';
     ExpansionPanelComponent,
     BadgeComponent,
     ButtonComponent,
+    SelectComponent,
   ],
   templateUrl: './held-assets-panel.component.html',
 })
 export class HeldAssetsPanelComponent {
+  readonly termOptions: SelectOption<'ALL' | HeldAssetTerm>[] = [
+    { label: 'All Terms', value: 'ALL' },
+    { label: 'Long Term', value: 'LONG_TERM' },
+    { label: 'Short Term', value: 'SHORT_TERM' },
+  ];
+
+  get profileOptions(): SelectOption<string>[] {
+    return this.profiles().map((p) => ({
+      label: `${p.name} (${p.kind})`,
+      value: p.id,
+    }));
+  }
   private readonly taxFilingService = inject(TaxFilingService);
   private readonly authService = inject(AuthService);
   private readonly notificationService = inject(NotificationService);

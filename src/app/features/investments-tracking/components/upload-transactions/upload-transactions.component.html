@@ -17,22 +17,13 @@
   class="animate-fade-in-up stagger-2"
 >
   <div class="space-y-6">
-    @if (pendingTempCount > 0) {
-      <ui-alert tone="warning" title="Redrive pending transactions first">
-        You have {{ pendingTempCount }} temporary transaction{{
-          pendingTempCount === 1 ? '' : 's'
-        }}. Broker imports are blocked until they are redriven from the
-        Temporary tab below.
-      </ui-alert>
-    }
-
-    @if (openHeldTradesCount > 0) {
-      <ui-alert tone="warning" title="Resolve held trades before importing">
-        You have {{ openHeldTradesCount }} open held trade{{
-          openHeldTradesCount === 1 ? '' : 's'
+    @if (pendingTradeCount > 0) {
+      <ui-alert tone="warning" title="Resolve pending trades first">
+        You have {{ pendingTradeCount }} pending trade{{
+          pendingTradeCount === 1 ? '' : 's'
         }}
-        waiting for your answer. Broker imports are blocked until they are
-        resolved.
+        waiting for a decision. Broker imports are blocked until they are
+        resolved from the Pending Trades tab below.
       </ui-alert>
     }
 

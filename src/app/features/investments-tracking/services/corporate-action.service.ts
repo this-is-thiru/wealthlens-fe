@@ -9,6 +9,7 @@ import { BaseurlService } from '@services/baseurl.service';
 import {
   CorporateActionDto,
   CorporateActionPerformDto,
+  CorporateActionPerformResult,
 } from '@models/corporate-action.model';
 import { PagedResponse } from '@core/models/paged-response.model';
 import { fetchAllPages } from '@core/utils/pagination.util';
@@ -73,11 +74,17 @@ export class CorporateActionService {
     return this.http.patch(url, { priority }, { responseType: 'text' });
   }
 
+  /**
+   * `PUT /api/v1/me/corporate-actions/perform` — returns a structured
+   * `CorporateActionPerformResult` (`W-540d3b`), never a plain-text echo of
+   * the request. The error path still degrades gracefully through
+   * `extractErrorMessage`'s existing RFC 9457 / legacy-text fallback chain.
+   */
   performBatchCorporateActions(
     email: string,
     payload: CorporateActionPerformDto,
     allBrokers = false,
-  ): Observable<CorporateActionPerformDto> {
+  ): Observable<CorporateActionPerformResult> {
     if (email === 'demo@wealthlens.com') {
       return throwError(
         () =>
@@ -92,14 +99,16 @@ export class CorporateActionService {
     }
     const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/corporate-actions/perform`;
     const params = new HttpParams().set('allBrokers', String(allBrokers));
-    return this.http.put<CorporateActionPerformDto>(url, payload, { params });
+    return this.http.put<CorporateActionPerformResult>(url, payload, {
+      params,
+    });
   }
 
   performCorporateAction(
     email: string,
     payload: CorporateActionPerformDto,
     allBrokers = false,
-  ): Observable<CorporateActionPerformDto> {
+  ): Observable<CorporateActionPerformResult> {
     return this.performBatchCorporateActions(email, payload, allBrokers);
   }
 

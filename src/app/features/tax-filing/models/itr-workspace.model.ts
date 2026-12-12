@@ -29,6 +29,17 @@ export interface DraftStaleness {
   [key: string]: unknown;
 }
 
+/** `W-540d4` — set when a holding this draft is taxed on was corrected (via Holding
+ * Rebuild) since the draft was last computed; cleared only by recomputing. Separate
+ * from the pre-existing, unrelated `DraftStaleness`/`staleness` field. */
+export interface DraftHoldingsChanged {
+  /** ISO datetime, UTC, when the first correction was seen. */
+  since: string;
+  accountHolderId: string;
+  /** Every holding-correction id seen since, oldest first. */
+  correctionIds: string[];
+}
+
 export interface DraftView {
   id: string;
   workspaceId: string;
@@ -38,6 +49,7 @@ export interface DraftView {
   regimeElection: string | null;
   inputs: Record<string, unknown>;
   staleness?: DraftStaleness | null;
+  holdingsChanged?: DraftHoldingsChanged | null;
 }
 
 export interface DraftWithEtag {

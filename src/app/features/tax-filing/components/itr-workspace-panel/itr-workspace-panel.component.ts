@@ -19,8 +19,13 @@ import { NotificationService } from '@services/notification.service';
 import { extractErrorMessage } from '@core/utils/http-error.util';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
+import { AlertComponent } from '@shared/ui/alert/alert.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
+import {
+  SelectComponent,
+  SelectOption,
+} from '@shared/ui/select/select.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import { SampleDataNoticeComponent } from '@shared/ui/sample-data-notice/sample-data-notice.component';
 import { TaxpayerProfileResponse } from '../../models/tax-filing.model';
@@ -62,8 +67,10 @@ export type WorkspaceSectionTab =
     FormsModule,
     LucideIconsModule,
     BadgeComponent,
+    AlertComponent,
     ButtonComponent,
     CardComponent,
+    SelectComponent,
     EmptyStateComponent,
     SampleDataNoticeComponent,
     ItrComputationPanelComponent,
@@ -104,11 +111,23 @@ export class ItrWorkspacePanelComponent implements OnChanges {
     { id: 'diagnostics', label: 'Diagnostics & Planning', icon: 'Sliders' },
   ];
 
-  readonly availableTaxYears = [
+  readonly availableTaxYears: SelectOption<number>[] = [
     { value: 2026, label: 'FY 2026–27 (2026)' },
     { value: 2025, label: 'FY 2025–26 (2025)' },
     { value: 2024, label: 'FY 2024–25 (2024)' },
   ];
+
+  readonly actedOnRegimeOptions: SelectOption<string>[] = [
+    { label: 'Regime: NEW', value: 'NEW' },
+    { label: 'Regime: OLD', value: 'OLD' },
+  ];
+
+  get profileOptions(): SelectOption<string>[] {
+    return this.profiles.map((p) => ({
+      label: p.maskedPan ? `${p.name} (${p.maskedPan})` : p.name,
+      value: p.id,
+    }));
+  }
 
   readonly selectedProfileId = signal<string>('');
   readonly selectedTaxYear = signal<number>(2025);
@@ -117,6 +136,8 @@ export class ItrWorkspacePanelComponent implements OnChanges {
   readonly drafts = signal<DraftView[]>([]);
   readonly selectedDraft = signal<DraftView | null>(null);
   readonly selectedDraftEtag = signal<string>('');
+  /** Draft id for which the holdingsChanged banner was dismissed this session only. */
+  readonly dismissedHoldingsChangedDraftId = signal<string | null>(null);
 
   readonly loadingWorkspace = signal<boolean>(false);
   readonly loadingDraft = signal<boolean>(false);
@@ -604,6 +625,19 @@ export class ItrWorkspacePanelComponent implements OnChanges {
 
   setActiveSection(section: WorkspaceSectionTab): void {
     this.activeSection.set(section);
+  }
+
+  /** True while the embedded computation panel's own compute call is in flight. */
+  get isRecalculatingForHoldingsChange(): boolean {
+    return this.computationPanel?.computing() ?? false;
+  }
+
+  dismissHoldingsChangedBanner(draftId: string): void {
+    this.dismissedHoldingsChangedDraftId.set(draftId);
+  }
+
+  recalculateForHoldingsChange(): void {
+    this.computationPanel?.runCompute();
   }
 
   onExternalDraftApplied(updated: DraftWithEtag): void {

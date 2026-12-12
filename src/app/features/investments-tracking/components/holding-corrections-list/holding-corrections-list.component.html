@@ -1,0 +1,147 @@
+<div class="space-y-4">
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="space-y-1">
+      <div class="flex items-center gap-2">
+        <lucide-icon name="history" class="h-4 w-4 text-accent"></lucide-icon>
+        <h3 class="text-sm font-semibold text-white uppercase tracking-wider">
+          Holding Corrections ({{ totalElements }})
+        </h3>
+      </div>
+      <p class="text-xs text-text-secondary">
+        Read-only history of lot-level corrections applied by a Holding Rebuild.
+        This list cannot be edited here.
+      </p>
+    </div>
+
+    <ui-button
+      variant="secondary"
+      size="sm"
+      [loading]="loading"
+      [disabled]="loading"
+      (click)="refresh()"
+    >
+      <lucide-icon name="rotate-cw" class="h-3.5 w-3.5"></lucide-icon>
+      Refresh
+    </ui-button>
+  </div>
+
+  <!-- Load error banner -->
+  @if (loadError) {
+    <ui-alert tone="danger" title="Could not load holding corrections">
+      <div
+        class="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      >
+        <span>{{ loadError }}</span>
+        <ui-button variant="secondary" size="sm" (click)="refresh()">
+          Retry
+        </ui-button>
+      </div>
+    </ui-alert>
+  }
+
+  <!-- Loading state -->
+  @if (loading && corrections.length === 0) {
+    <div
+      class="flex items-center justify-center gap-2.5 py-12 bg-surface-alt border border-divider rounded-xl text-sm text-text-secondary"
+    >
+      <div
+        class="animate-spin rounded-full h-4 w-4 border-2 border-t-transparent border-accent"
+      ></div>
+      <span>Loading holding corrections...</span>
+    </div>
+  } @else if (!loadError && corrections.length === 0) {
+    <div
+      class="bg-surface-alt border border-divider rounded-xl py-10 px-4 text-center"
+    >
+      <ui-empty-state
+        icon="check-circle-2"
+        title="No corrections yet"
+        description="Holding Rebuild hasn't applied any lot corrections for this account."
+      />
+    </div>
+  } @else if (corrections.length > 0) {
+    <div
+      class="border border-divider rounded-xl bg-background overflow-hidden divide-y divide-divider"
+    >
+      @for (correction of corrections; track trackById($index, correction)) {
+        <div class="px-4 py-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-sm font-semibold text-white">
+                  {{ correction.stockCode }}
+                </span>
+                <span class="text-xs text-text-secondary">
+                  · {{ correction.brokerName }}
+                </span>
+                @if (correction.accountHolderId) {
+                  <span class="text-xs text-text-secondary">
+                    · {{ correction.accountHolderId }}
+                  </span>
+                }
+              </div>
+              <div class="text-xs text-text-muted mt-0.5">
+                From {{ correction.fromDate }} · corrected
+                {{ correction.createdAt }}
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-xs text-text-secondary">
+                Qty {{ correction.quantityBefore | number: '1.0-4' }} →
+                {{ correction.quantityAfter | number: '1.0-4' }}
+                <span
+                  [class.text-success]="quantityDelta(correction) >= 0"
+                  [class.text-danger]="quantityDelta(correction) < 0"
+                >
+                  ({{ quantityDelta(correction) >= 0 ? '+' : ''
+                  }}{{ quantityDelta(correction) | number: '1.0-4' }})
+                </span>
+              </div>
+              <div class="text-xs text-text-muted">
+                Realised gain Δ
+                <span
+                  [class.text-success]="realisedGainDelta(correction) >= 0"
+                  [class.text-danger]="realisedGainDelta(correction) < 0"
+                >
+                  {{ realisedGainDelta(correction) >= 0 ? '+' : '' }}₹{{
+                    realisedGainDelta(correction) | number: '1.2-2'
+                  }}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- Server pagination footer -->
+    @if (totalPages > 1) {
+      <div
+        class="px-4 py-3 bg-surface border-t border-divider flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-text-secondary"
+      >
+        <span>
+          Page {{ page + 1 }} of {{ totalPages }} ({{ totalElements }})
+        </span>
+        <div class="flex items-center gap-2">
+          <ui-button
+            variant="secondary"
+            size="sm"
+            [disabled]="loading || page <= 0"
+            (click)="loadPage(page - 1)"
+          >
+            Previous
+          </ui-button>
+          <ui-button
+            variant="secondary"
+            size="sm"
+            [disabled]="loading || page + 1 >= totalPages"
+            (click)="loadPage(page + 1)"
+          >
+            Next
+          </ui-button>
+        </div>
+      </div>
+    }
+  }
+</div>

@@ -7,6 +7,7 @@ import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.s
 import { AdminInstrumentsService } from '../../services/admin-instruments.service';
 import { AdminOperationsService } from '../../services/admin-operations.service';
 import { AdminPrivacyService } from '../../services/admin-privacy.service';
+import { HoldingRebuildService } from '../../services/holding-rebuild.service';
 import { AdminConsoleComponent } from './admin-console.component';
 
 describe('AdminConsoleComponent', () => {
@@ -27,6 +28,10 @@ describe('AdminConsoleComponent', () => {
     getAdminUserChargeContractNote: ReturnType<typeof vi.fn>;
   };
   let confirmDialogMock: { confirm: ReturnType<typeof vi.fn> };
+  let holdingRebuildMock: {
+    getDifferences: ReturnType<typeof vi.fn>;
+    rebuild: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
     adminServiceMock = {
@@ -56,6 +61,15 @@ describe('AdminConsoleComponent', () => {
     confirmDialogMock = {
       confirm: vi.fn().mockResolvedValue(true),
     };
+    holdingRebuildMock = {
+      getDifferences: vi.fn().mockReturnValue(
+        of({
+          content: [],
+          page: { size: 50, number: 0, totalElements: 0, totalPages: 0 },
+        }),
+      ),
+      rebuild: vi.fn(),
+    };
 
     await TestBed.configureTestingModule({
       imports: [AdminConsoleComponent],
@@ -74,6 +88,7 @@ describe('AdminConsoleComponent', () => {
           },
         },
         { provide: BrokerChargesService, useValue: brokerChargesMock },
+        { provide: HoldingRebuildService, useValue: holdingRebuildMock },
         { provide: ConfirmDialogService, useValue: confirmDialogMock },
         { provide: ActivatedRoute, useValue: { snapshot: {} } },
       ],
@@ -180,13 +195,14 @@ describe('AdminConsoleComponent', () => {
     expect(component.reconciliationResult()?.totalDelta).toBe(5);
   });
 
-  it('exposes the 5 active admin tabs and switches cleanly to DPDP Privacy and Holdings & Instruments', () => {
+  it('exposes the 6 active admin tabs and switches cleanly to DPDP Privacy and Holdings & Instruments', () => {
     expect(component.tabs.map((t) => t.value)).toEqual([
       'tax-jobs',
       'gazette-watch',
       'charges-admin',
       'dpdp-privacy',
       'holdings-instruments',
+      'holding-rebuild',
     ]);
     component.onTabChange('dpdp-privacy');
     fixture.detectChanges();
@@ -205,5 +221,78 @@ describe('AdminConsoleComponent', () => {
         'app-admin-instruments-panel',
       ),
     ).toBeTruthy();
+  });
+
+  it('rejects an invalid Holding Rebuild email without calling the service', () => {
+    component.holdingRebuildEmail = 'not-an-email';
+    component.lookupHoldingRebuild();
+    expect(component.holdingRebuildLookupError()).toBe(
+      'Enter a valid user email address.',
+    );
+    expect(holdingRebuildMock.getDifferences).not.toHaveBeenCalled();
+  });
+
+  it('normalizes (trim + lowercase) the Holding Rebuild email before looking up', () => {
+    component.holdingRebuildEmail = '  Investor@Example.com  ';
+    component.lookupHoldingRebuild();
+    expect(component.holdingRebuildEmail).toBe('investor@example.com');
+    expect(holdingRebuildMock.getDifferences).toHaveBeenCalledWith(
+      'investor@example.com',
+      0,
+      50,
+    );
+  });
+
+  it('confirms before calling the mutating rebuild endpoint, and shows the result', async () => {
+    component.holdingRebuildEmail = 'investor@example.com';
+    component.lookupHoldingRebuild();
+
+    holdingRebuildMock.rebuild.mockReturnValue(
+      of({
+        status: 'REBUILT',
+        differences: [],
+        before: { lots: [], realisedGainByYear: {} },
+        after: {
+          lots: [
+            {
+              stockCode: 'INFY',
+              brokerName: 'ZERODHA',
+              quantity: 10,
+              price: 100,
+            },
+          ],
+          realisedGainByYear: {},
+        },
+      }),
+    );
+
+    await component.confirmRebuild({
+      stockCode: 'INFY',
+      brokerName: 'ZERODHA',
+      accountHolderId: '',
+      differences: [],
+    });
+
+    expect(confirmDialogMock.confirm).toHaveBeenCalled();
+    expect(holdingRebuildMock.rebuild).toHaveBeenCalledWith(
+      'investor@example.com',
+      { stockCode: 'INFY', brokerName: 'ZERODHA', accountHolderId: '' },
+    );
+    expect(component.rebuildResult()?.result.status).toBe('REBUILT');
+  });
+
+  it('does not call rebuild when the confirm dialog is cancelled', async () => {
+    component.holdingRebuildEmail = 'investor@example.com';
+    component.lookupHoldingRebuild();
+    confirmDialogMock.confirm.mockResolvedValueOnce(false);
+
+    await component.confirmRebuild({
+      stockCode: 'INFY',
+      brokerName: 'ZERODHA',
+      accountHolderId: '',
+      differences: [],
+    });
+
+    expect(holdingRebuildMock.rebuild).not.toHaveBeenCalled();
   });
 });

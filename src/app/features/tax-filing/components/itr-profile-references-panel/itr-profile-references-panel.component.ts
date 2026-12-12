@@ -18,6 +18,10 @@ import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
+import {
+  SelectComponent,
+  SelectOption,
+} from '@shared/ui/select/select.component';
 import { DisabilitySeverity } from '../../models/tax-filing.model';
 import {
   AccountKind,
@@ -54,6 +58,7 @@ const PAN_REGEX = /^[A-Z]{5}\d{4}[A-Z]$/;
     ButtonComponent,
     CardComponent,
     EmptyStateComponent,
+    SelectComponent,
   ],
   templateUrl: './itr-profile-references-panel.component.html',
 })
@@ -87,22 +92,47 @@ export class ItrProfileReferencesPanelComponent implements OnChanges {
     'SIBLING',
     'DEPENDANT_OTHER',
   ];
+  readonly relationshipOptions: SelectOption<FamilyRelationship>[] =
+    this.relationships.map((r) => ({ label: r, value: r }));
+  readonly optionalRelationshipOptions: SelectOption<
+    FamilyRelationship | ''
+  >[] = [
+    { label: 'None', value: '' },
+    ...this.relationships.map((r) => ({
+      label: r,
+      value: r as FamilyRelationship | '',
+    })),
+  ];
   readonly employerTypes: EmployerType[] = ['PRIVATE', 'GOVT', 'PSU'];
+  readonly employerTypeOptions: SelectOption<EmployerType>[] =
+    this.employerTypes.map((t) => ({ label: t, value: t }));
   readonly lenderKinds: LenderKind[] = [
     'BANK',
     'HOUSING_FINANCE_COMPANY',
     'EMPLOYER',
     'OTHER',
   ];
+  readonly lenderKindOptions: SelectOption<LenderKind>[] = this.lenderKinds.map(
+    (k) => ({ label: k, value: k }),
+  );
   readonly accountKinds: AccountKind[] = [
     'SAVINGS',
     'TIME_DEPOSIT',
     'CURRENT',
     'POST_OFFICE',
   ];
+  readonly accountKindOptions: SelectOption<AccountKind>[] =
+    this.accountKinds.map((k) => ({ label: k, value: k }));
   readonly disabilities: DisabilitySeverity[] = [
     'DISABILITY',
     'SEVERE_DISABILITY',
+  ];
+  readonly disabilityOptions: SelectOption<DisabilitySeverity | ''>[] = [
+    { label: 'None', value: '' },
+    ...this.disabilities.map((d) => ({
+      label: d,
+      value: d as DisabilitySeverity | '',
+    })),
   ];
 
   readonly loading = signal<boolean>(false);

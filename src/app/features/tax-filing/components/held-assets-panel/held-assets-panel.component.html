@@ -52,19 +52,13 @@
           >
             Taxpayer Profile
           </label>
-          <select
+          <ui-select
             id="held-assets-profile"
             name="profileId"
+            [options]="profileOptions"
             [ngModel]="selectedProfileId()"
             (ngModelChange)="selectedProfileId.set($event); loadHeldAssets()"
-            class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white focus:outline-none focus:border-accent"
-          >
-            @for (profile of profiles(); track profile.id) {
-              <option [value]="profile.id">
-                {{ profile.name }} ({{ profile.kind }})
-              </option>
-            }
-          </select>
+          />
         </div>
 
         <div>
@@ -91,17 +85,13 @@
           >
             Holding Term
           </label>
-          <select
+          <ui-select
             id="held-assets-term"
             name="term"
+            [options]="termOptions"
             [ngModel]="selectedTerm()"
             (ngModelChange)="selectedTerm.set($event); loadHeldAssets()"
-            class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white focus:outline-none focus:border-accent"
-          >
-            <option value="ALL">All Terms</option>
-            <option value="LONG_TERM">Long Term</option>
-            <option value="SHORT_TERM">Short Term</option>
-          </select>
+          />
         </div>
 
         <div class="flex items-center gap-2">

@@ -13,8 +13,8 @@ import { Subscription } from 'rxjs';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
 import { AlertComponent } from '@shared/ui/alert/alert.component';
 import { ToastType } from '@models/toast.model';
-import { TransactionService } from '@services/transaction.service';
 import { AuthService } from '@services/auth.service';
+import { PendingTradeService } from '../../services/pending-trade.service';
 import { BrokerTradebookUploadComponent } from '../broker-tradebook-upload/broker-tradebook-upload.component';
 
 @Component({
@@ -33,17 +33,16 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
   @Input() showToast?: (message: string, type: ToastType) => void;
   @Output() uploadComplete = new EventEmitter<void>();
 
-  private readonly transactionService = inject(TransactionService);
+  private readonly pendingTradeService = inject(PendingTradeService);
   private readonly authService = inject(AuthService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly subscriptions = new Subscription();
 
-  pendingTempCount = 0;
-  openHeldTradesCount = 0;
+  pendingTradeCount = 0;
   hasSelectedFile = false;
 
   get hasUploadBlockers(): boolean {
-    return this.pendingTempCount > 0 || this.openHeldTradesCount > 0;
+    return this.pendingTradeCount > 0;
   }
 
   ngOnInit(): void {
@@ -65,43 +64,18 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
   }
 
   checkPreUploadBlockers(): void {
-    this.checkPendingTemporary();
-    this.checkOpenHeldTrades();
-  }
-
-  private checkPendingTemporary(): void {
     const email = this.authService.getUserEmail();
     if (!email) return;
-    const sub = this.transactionService
-      .getTemporaryTransactions(email)
-      .subscribe({
-        next: (rows) => {
-          this.pendingTempCount = rows?.length ?? 0;
-          this.cdr.markForCheck();
-        },
-        error: () => {
-          this.pendingTempCount = 0;
-          this.cdr.markForCheck();
-        },
-      });
-    this.subscriptions.add(sub);
-  }
-
-  private checkOpenHeldTrades(): void {
-    const email = this.authService.getUserEmail();
-    if (!email) return;
-    const sub = this.transactionService
-      .getOpenHeldTradesCount(email)
-      .subscribe({
-        next: (count) => {
-          this.openHeldTradesCount = count ?? 0;
-          this.cdr.markForCheck();
-        },
-        error: () => {
-          this.openHeldTradesCount = 0;
-          this.cdr.markForCheck();
-        },
-      });
+    const sub = this.pendingTradeService.getOpenPendingCount(email).subscribe({
+      next: (count) => {
+        this.pendingTradeCount = count ?? 0;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.pendingTradeCount = 0;
+        this.cdr.markForCheck();
+      },
+    });
     this.subscriptions.add(sub);
   }
 }

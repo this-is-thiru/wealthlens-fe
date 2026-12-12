@@ -59,16 +59,12 @@
               >
                 Tax Job Name
               </label>
-              <select
+              <ui-select
                 id="admin-tax-job"
                 name="selectedJob"
+                [options]="knownTaxJobOptions"
                 [(ngModel)]="selectedJob"
-                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
-              >
-                @for (job of knownTaxJobs; track job) {
-                  <option [value]="job">{{ job }}</option>
-                }
-              </select>
+              />
             </div>
 
             @if (jobError()) {
@@ -895,6 +891,229 @@
     <!-- ==================== TAB 6: HOLDINGS & INSTRUMENTS ==================== -->
     @if (activeTab() === 'holdings-instruments') {
       <app-admin-instruments-panel></app-admin-instruments-panel>
+    }
+
+    <!-- ==================== TAB 7: HOLDING REBUILD (W-540) ==================== -->
+    @if (activeTab() === 'holding-rebuild') {
+      <div class="space-y-6">
+        <div>
+          <h2 class="text-lg font-semibold text-text-primary">
+            Holding Rebuild
+          </h2>
+          <p class="text-xs text-text-muted">
+            Dry-run every place a user's replayed trade history disagrees with
+            what's stored, then rebuild one holding key at a time.
+          </p>
+        </div>
+
+        <!-- Target user lookup (dry-run) -->
+        <ui-card variant="default" padding="lg">
+          <h3 class="text-base font-semibold text-text-primary mb-4">
+            Target User
+          </h3>
+          <div
+            class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-end mb-4"
+          >
+            <div>
+              <label
+                for="holding-rebuild-email"
+                class="block text-sm font-medium text-text-secondary mb-1.5"
+              >
+                Target User Email
+              </label>
+              <input
+                id="holding-rebuild-email"
+                name="holdingRebuildEmail"
+                type="email"
+                [(ngModel)]="holdingRebuildEmail"
+                (keydown.enter)="lookupHoldingRebuild()"
+                placeholder="investor@example.com"
+                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+              />
+            </div>
+            <ui-button
+              variant="primary"
+              size="sm"
+              type="button"
+              [loading]="holdingRebuildLookupLoading()"
+              [disabled]="holdingRebuildLookupLoading()"
+              (click)="lookupHoldingRebuild()"
+            >
+              Look Up
+            </ui-button>
+          </div>
+          <p class="text-2xs text-text-muted mb-3">
+            Normalized to lowercase before sending. This looks up
+            stored-vs-replayed differences only — nothing is changed until you
+            explicitly rebuild a key below.
+          </p>
+
+          @if (holdingRebuildLookupError()) {
+            <div
+              role="alert"
+              class="mb-4 flex items-start gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
+            >
+              <lucide-icon
+                name="AlertTriangle"
+                class="w-4 h-4 shrink-0 mt-0.5"
+              ></lucide-icon>
+              <span>{{ holdingRebuildLookupError() }}</span>
+            </div>
+          }
+
+          @if (rebuildError()) {
+            <div
+              role="alert"
+              class="mb-4 flex items-start gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
+            >
+              <lucide-icon
+                name="AlertTriangle"
+                class="w-4 h-4 shrink-0 mt-0.5"
+              ></lucide-icon>
+              <span>{{ rebuildError() }}</span>
+            </div>
+          }
+
+          @if (rebuildResult(); as rr) {
+            <div
+              role="status"
+              aria-live="polite"
+              class="mb-4 rounded-lg border border-success/40 bg-success/10 px-3.5 py-2.5 text-sm text-success"
+            >
+              {{ rr.result.status }}
+              — before: {{ rr.result.before.lots.length }} lot(s), after:
+              {{ rr.result.after.lots.length }} lot(s).
+              @if (rr.result.reason) {
+                <span>{{ rr.result.reason }}</span>
+              }
+            </div>
+          }
+
+          @if (
+            holdingRebuildLookedUpEmail() &&
+            !holdingRebuildLookupLoading() &&
+            holdingRebuildDifferences().length === 0
+          ) {
+            <ui-empty-state
+              icon="CheckCircle2"
+              title="No differences"
+              message="This user's holdings match their replayed history."
+              size="sm"
+            ></ui-empty-state>
+          } @else if (holdingRebuildKeys.length) {
+            <div
+              class="rounded-lg border border-divider divide-y divide-divider"
+            >
+              @for (
+                key of holdingRebuildKeys;
+                track rebuildKeyId(
+                  key.stockCode,
+                  key.brokerName,
+                  key.accountHolderId
+                )
+              ) {
+                <div class="p-3.5">
+                  <div
+                    class="flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <span class="text-sm font-semibold text-text-primary">
+                      {{ key.stockCode }} · {{ key.brokerName }}
+                      @if (key.accountHolderId) {
+                        <span class="text-text-muted">
+                          · {{ key.accountHolderId }}
+                        </span>
+                      }
+                    </span>
+                    <ui-button
+                      variant="danger"
+                      size="sm"
+                      type="button"
+                      [loading]="
+                        rebuildingKey() ===
+                        rebuildKeyId(
+                          key.stockCode,
+                          key.brokerName,
+                          key.accountHolderId
+                        )
+                      "
+                      [disabled]="!!rebuildingKey()"
+                      (click)="confirmRebuild(key)"
+                    >
+                      Rebuild
+                    </ui-button>
+                  </div>
+                  <div class="mt-2 space-y-1">
+                    @for (diff of key.differences; track diff.id + diff.field) {
+                      <div class="text-xs text-text-secondary">
+                        {{ diff.kind }} {{ diff.id }} — {{ diff.field }}:
+                        stored=
+                        <span class="font-mono text-text-primary">
+                          {{ diff.stored }}
+                        </span>
+                        replayed=
+                        <span class="font-mono text-text-primary">
+                          {{ diff.replayed }}
+                        </span>
+                        @if (diff.hasV1OrFlowlessTrade) {
+                          <ui-badge tone="warning">pre-V1 trade</ui-badge>
+                        }
+                      </div>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+
+            @if (holdingRebuildTotalPages() > 1) {
+              <div
+                class="mt-3 flex items-center justify-between text-xs text-text-secondary"
+              >
+                <span>
+                  Page {{ holdingRebuildPage() + 1 }} of
+                  {{ holdingRebuildTotalPages() }} ({{
+                    holdingRebuildTotalElements()
+                  }})
+                </span>
+                <div class="flex items-center gap-2">
+                  <ui-button
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    [disabled]="
+                      holdingRebuildLookupLoading() || holdingRebuildPage() <= 0
+                    "
+                    (click)="
+                      loadHoldingRebuildDifferences(
+                        holdingRebuildLookedUpEmail()!,
+                        holdingRebuildPage() - 1
+                      )
+                    "
+                  >
+                    Previous
+                  </ui-button>
+                  <ui-button
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    [disabled]="
+                      holdingRebuildLookupLoading() ||
+                      holdingRebuildPage() + 1 >= holdingRebuildTotalPages()
+                    "
+                    (click)="
+                      loadHoldingRebuildDifferences(
+                        holdingRebuildLookedUpEmail()!,
+                        holdingRebuildPage() + 1
+                      )
+                    "
+                  >
+                    Next
+                  </ui-button>
+                </div>
+              </div>
+            }
+          }
+        </ui-card>
+      </div>
     }
   </main>
 

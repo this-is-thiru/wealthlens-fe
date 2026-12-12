@@ -59,16 +59,12 @@
             >
               Regime Override (Optional)
             </label>
-            <select
+            <ui-select
               id="itr-compute-regime"
-              class="rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+              [options]="computeRegimeOptions"
               [ngModel]="computeRegime()"
               (ngModelChange)="computeRegime.set($event)"
-            >
-              <option value="">Draft Default</option>
-              <option value="NEW">NEW</option>
-              <option value="OLD">OLD</option>
-            </select>
+            />
           </div>
           <ui-button
             variant="primary"
@@ -246,15 +242,12 @@
             >
               Regime
             </label>
-            <select
+            <ui-select
               id="itr-form-regime"
-              class="rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+              [options]="itrFormRegimeOptions"
               [ngModel]="itrFormRegime()"
               (ngModelChange)="itrFormRegime.set($event)"
-            >
-              <option value="NEW">NEW</option>
-              <option value="OLD">OLD</option>
-            </select>
+            />
           </div>
           <div>
             <label
@@ -263,16 +256,12 @@
             >
               Return Kind
             </label>
-            <select
+            <ui-select
               id="itr-return-kind"
-              class="rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+              [options]="itrReturnKindOptions"
               [ngModel]="itrReturnKind()"
               (ngModelChange)="itrReturnKind.set($event)"
-            >
-              <option value="ORIGINAL">ORIGINAL</option>
-              <option value="BELATED">BELATED</option>
-              <option value="REVISED">REVISED</option>
-            </select>
+            />
           </div>
           <ui-button
             variant="primary"

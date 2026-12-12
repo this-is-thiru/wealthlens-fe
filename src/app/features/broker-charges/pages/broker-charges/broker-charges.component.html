@@ -315,16 +315,12 @@
                     >
                       Broker
                     </label>
-                    <select
+                    <ui-select
                       id="sim-broker"
-                      [(ngModel)]="simBroker"
-                      (change)="runSimulation()"
-                      class="w-full bg-surface border border-border rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-accent"
-                    >
-                      <option value="ZERODHA">Zerodha</option>
-                      <option value="UPSTOX">Upstox</option>
-                      <option value="FYERS">Fyers</option>
-                    </select>
+                      [options]="brokerOptions"
+                      [ngModel]="simBroker"
+                      (ngModelChange)="simBroker = $event; runSimulation()"
+                    />
                   </div>
                   <div>
                     <label
@@ -333,15 +329,12 @@
                     >
                       Asset Class
                     </label>
-                    <select
+                    <ui-select
                       id="sim-asset-type"
-                      [(ngModel)]="simAssetType"
-                      (change)="runSimulation()"
-                      class="w-full bg-surface border border-border rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-accent"
-                    >
-                      <option value="EQUITY">Equity Share</option>
-                      <option value="MUTUAL_FUND">Mutual Fund</option>
-                    </select>
+                      [options]="simAssetTypeOptions"
+                      [ngModel]="simAssetType"
+                      (ngModelChange)="simAssetType = $event; runSimulation()"
+                    />
                   </div>
                 </div>
 
@@ -354,18 +347,12 @@
                     >
                       Segment
                     </label>
-                    <select
+                    <ui-select
                       id="sim-segment"
-                      [(ngModel)]="simSegment"
-                      (change)="runSimulation()"
-                      class="w-full bg-surface border border-border rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-accent"
-                    >
-                      <option value="DELIVERY">Delivery (CNC)</option>
-                      <option value="INTRADAY">Intraday (MIS)</option>
-                      <option value="FUTURES">Futures</option>
-                      <option value="OPTIONS">Options</option>
-                      <option value="NA">N/A (MF / Other)</option>
-                    </select>
+                      [options]="segmentOptions"
+                      [ngModel]="simSegment"
+                      (ngModelChange)="simSegment = $event; runSimulation()"
+                    />
                   </div>
                   <div>
                     <label
@@ -374,15 +361,12 @@
                     >
                       Exchange
                     </label>
-                    <select
+                    <ui-select
                       id="sim-exchange"
-                      [(ngModel)]="simExchange"
-                      (change)="runSimulation()"
-                      class="w-full bg-surface border border-border rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-accent"
-                    >
-                      <option value="NSE">NSE</option>
-                      <option value="BSE">BSE</option>
-                    </select>
+                      [options]="exchangeOptions"
+                      [ngModel]="simExchange"
+                      (ngModelChange)="simExchange = $event; runSimulation()"
+                    />
                   </div>
                 </div>
 
@@ -1329,14 +1313,11 @@
                 >
                   Billing Frequency
                 </label>
-                <select
+                <ui-select
                   id="amc-frequency"
+                  [options]="amcFrequencyOptions"
                   [(ngModel)]="amcFrequency"
-                  class="w-full bg-surface border border-border rounded px-2.5 py-1.5 text-xs text-white"
-                >
-                  <option value="QUARTERLY">Quarterly AMC</option>
-                  <option value="ANNUALLY">Annual AMC</option>
-                </select>
+                />
               </div>
 
               <div>
@@ -1735,15 +1716,11 @@
             >
               Broker
             </label>
-            <select
+            <ui-select
               id="new-demat-broker"
+              [options]="brokerOptions"
               [(ngModel)]="newDematBroker"
-              class="w-full bg-surface border border-border rounded px-3 py-2 text-white"
-            >
-              <option value="ZERODHA">Zerodha</option>
-              <option value="UPSTOX">Upstox</option>
-              <option value="FYERS">Fyers</option>
-            </select>
+            />
           </div>
           <div>
             <label
@@ -1780,18 +1757,11 @@
                 first.
               </div>
             } @else {
-              <select
+              <ui-select
                 id="new-demat-holder"
+                [options]="newDematHolderOptions"
                 [(ngModel)]="newDematHolderId"
-                class="w-full bg-surface border border-border rounded px-3 py-2 text-white"
-              >
-                <option value="" disabled>Select account holder</option>
-                @for (holder of accountHolders(); track holder.id) {
-                  <option [value]="holder.id">
-                    {{ holder.name }}{{ holder.own ? ' (Primary)' : '' }}
-                  </option>
-                }
-              </select>
+              />
             }
           </div>
           <div class="grid grid-cols-2 gap-3">
@@ -1816,14 +1786,11 @@
               >
                 AMC Frequency
               </label>
-              <select
+              <ui-select
                 id="new-demat-frequency"
+                [options]="newDematFrequencyOptions"
                 [(ngModel)]="newDematFrequency"
-                class="w-full bg-surface border border-border rounded px-3 py-2 text-white"
-              >
-                <option value="QUARTERLY">Quarterly</option>
-                <option value="ANNUALLY">Annual</option>
-              </select>
+              />
             </div>
           </div>
         </div>

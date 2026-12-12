@@ -15,6 +15,10 @@ import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expa
 import { FooterComponent } from '@shared/components/footer/footer.component';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
+import {
+  SelectComponent,
+  SelectOption,
+} from '@shared/ui/select/select.component';
 import { AuthService } from '@core/services/auth.service';
 import {
   AccountHolderResponse,
@@ -57,6 +61,7 @@ const DEMO_MUTATION_BLOCK_MSG =
     FooterComponent,
     BadgeComponent,
     ButtonComponent,
+    SelectComponent,
   ],
   templateUrl: './broker-charges.component.html',
   styleUrls: ['./broker-charges.component.css'],
@@ -96,9 +101,29 @@ export class BrokerChargesComponent implements OnInit {
   // 1. PRE-TRADE SIMULATOR STATE
   // ==========================================
   simBroker = signal<string>('ZERODHA');
+  readonly brokerOptions: SelectOption<string>[] = [
+    { label: 'Zerodha', value: 'ZERODHA' },
+    { label: 'Upstox', value: 'UPSTOX' },
+    { label: 'Fyers', value: 'FYERS' },
+  ];
   simAssetType = signal<AssetType>('EQUITY');
+  readonly simAssetTypeOptions: SelectOption<AssetType>[] = [
+    { label: 'Equity Share', value: 'EQUITY' },
+    { label: 'Mutual Fund', value: 'MUTUAL_FUND' },
+  ];
   simSegment = signal<TradeSegment>('DELIVERY');
+  readonly segmentOptions: SelectOption<TradeSegment>[] = [
+    { label: 'Delivery (CNC)', value: 'DELIVERY' },
+    { label: 'Intraday (MIS)', value: 'INTRADAY' },
+    { label: 'Futures', value: 'FUTURES' },
+    { label: 'Options', value: 'OPTIONS' },
+    { label: 'N/A (MF / Other)', value: 'NA' },
+  ];
   simExchange = signal<ExchangeName>('NSE');
+  readonly exchangeOptions: SelectOption<ExchangeName>[] = [
+    { label: 'NSE', value: 'NSE' },
+    { label: 'BSE', value: 'BSE' },
+  ];
   simEvent = signal<ChargeEvent>('BUY');
   simStockCode = signal<string>('RELIANCE');
   simTransactionDate = signal<string>(new Date().toISOString().split('T')[0]);
@@ -191,7 +216,21 @@ export class BrokerChargesComponent implements OnInit {
   newDematHolderId = signal<string>('');
   newDematOpenedOn = signal<string>(new Date().toISOString().split('T')[0]);
   newDematFrequency = signal<AmcChargeFrequency>('QUARTERLY');
+  readonly newDematFrequencyOptions: SelectOption<AmcChargeFrequency>[] = [
+    { label: 'Quarterly', value: 'QUARTERLY' },
+    { label: 'Annual', value: 'ANNUALLY' },
+  ];
   newDematPlanCode = signal<string>('STANDARD');
+
+  get newDematHolderOptions(): SelectOption<string>[] {
+    return [
+      { label: 'Select account holder', value: '', disabled: true },
+      ...this.accountHolders().map((h) => ({
+        label: `${h.name}${h.own ? ' (Primary)' : ''}`,
+        value: h.id,
+      })),
+    ];
+  }
 
   // ==========================================
   // 4. RATE CARDS & CATALOGUE (ADMIN)
@@ -212,6 +251,10 @@ export class BrokerChargesComponent implements OnInit {
   // 5. AMC BILLING CONSOLE (ADMIN)
   // ==========================================
   amcFrequency = signal<AmcChargeFrequency>('QUARTERLY');
+  readonly amcFrequencyOptions: SelectOption<AmcChargeFrequency>[] = [
+    { label: 'Quarterly AMC', value: 'QUARTERLY' },
+    { label: 'Annual AMC', value: 'ANNUALLY' },
+  ];
   amcBilledThrough = signal<string>(new Date().toISOString().split('T')[0]);
   amcDueAccounts = signal<ChargeAccount[]>([]);
   amcBilledResult = signal<ChargeAccount[]>([]);

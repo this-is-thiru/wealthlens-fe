@@ -37,16 +37,12 @@
           >
             Document Type
           </label>
-          <select
+          <ui-select
             id="itr-doc-type"
-            class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary"
+            [options]="documentTypes"
             [ngModel]="selectedType()"
             (ngModelChange)="onTypeChange($event)"
-          >
-            @for (dt of documentTypes; track dt.value) {
-              <option [value]="dt.value">{{ dt.label }}</option>
-            }
-          </select>
+          />
         </div>
 
         <div>
@@ -263,16 +259,12 @@
                         <label [for]="'doc-dec-' + f.path" class="sr-only">
                           Decision for {{ f.path }}
                         </label>
-                        <select
+                        <ui-select
                           [id]="'doc-dec-' + f.path"
-                          class="rounded border border-border bg-background px-2 py-1 text-xs text-text-primary"
+                          [options]="fieldDecisionOptions"
                           [ngModel]="fieldDecisions()[f.path] || 'accept'"
                           (ngModelChange)="setFieldDecision(f.path, $event)"
-                        >
-                          <option value="accept">Accept</option>
-                          <option value="correct">Correct</option>
-                          <option value="reject">Reject</option>
-                        </select>
+                        />
                         @if (fieldDecisions()[f.path] === 'correct') {
                           <label [for]="'doc-corr-' + f.path" class="sr-only">
                             Corrected value for {{ f.path }}

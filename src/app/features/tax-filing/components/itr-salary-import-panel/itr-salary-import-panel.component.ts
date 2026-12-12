@@ -18,6 +18,10 @@ import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
+import {
+  SelectComponent,
+  SelectOption,
+} from '@shared/ui/select/select.component';
 import { moneyToNumber, TaxMoney } from '../../models/tax-filing.model';
 import {
   DraftConflict,
@@ -28,6 +32,7 @@ import {
   resolveDraftEtag,
 } from '../../models/itr-workspace.model';
 import {
+  PayLineComponent,
   SalaryImportDecisions,
   SalaryImportPreview,
 } from '../../models/itr-workspace-m2.model';
@@ -49,10 +54,21 @@ const ALLOWED_WORKBOOK_EXTS = ['.xlsx', '.xls', '.csv'];
     ButtonComponent,
     CardComponent,
     EmptyStateComponent,
+    SelectComponent,
   ],
   templateUrl: './itr-salary-import-panel.component.html',
 })
 export class ItrSalaryImportPanelComponent {
+  rowDecisionOptions(components: PayLineComponent[]): SelectOption<string>[] {
+    return [
+      { label: '-- Choose action --', value: '' },
+      { label: 'Leave Out (do not import)', value: '__LEAVE_OUT__' },
+      ...components.map((comp) => ({
+        label: `Map to ${comp.displayName || comp.name || comp.code} (${comp.code})`,
+        value: comp.code,
+      })),
+    ];
+  }
   private readonly m2Service = inject(ItrWorkspaceM2Service);
   private readonly authService = inject(AuthService);
   private readonly notifications = inject(NotificationService);

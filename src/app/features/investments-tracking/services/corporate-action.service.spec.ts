@@ -13,6 +13,7 @@ import { BaseurlService } from '@services/baseurl.service';
 import {
   CorporateActionDto,
   CorporateActionPerformDto,
+  CorporateActionPerformResult,
 } from '@models/corporate-action.model';
 
 describe('CorporateActionService (API v1)', () => {
@@ -93,9 +94,22 @@ describe('CorporateActionService (API v1)', () => {
     expect(text).toBe('Priority updated');
   });
 
-  it('PUTs /api/v1/me/corporate-actions/perform?allBrokers=true and parses JSON response', () => {
+  it('PUTs /api/v1/me/corporate-actions/perform?allBrokers=true and parses the structured result', () => {
     const payload: CorporateActionPerformDto = { month: 'JANUARY', year: 2026 };
-    let res: CorporateActionPerformDto | undefined;
+    const result: CorporateActionPerformResult = {
+      actions: [
+        {
+          corporateActionId: 'ca-1',
+          type: 'BONUS',
+          stockCode: 'RELIANCE',
+          recordDate: '2026-01-15',
+          brokerName: 'ZERODHA',
+          outcome: 'PERFORMED',
+          holdings: [],
+        },
+      ],
+    };
+    let res: CorporateActionPerformResult | undefined;
 
     service
       .performBatchCorporateActions('user@test.com', payload, true)
@@ -106,9 +120,9 @@ describe('CorporateActionService (API v1)', () => {
     );
     expect(req.request.method).toBe('PUT');
     expect(req.request.responseType).toBe('json');
-    req.flush(payload);
+    req.flush(result);
 
-    expect(res).toEqual(payload);
+    expect(res).toEqual(result);
   });
 
   it('DELETEs /api/v1/admin/corporate-actions/{id} returning void', () => {

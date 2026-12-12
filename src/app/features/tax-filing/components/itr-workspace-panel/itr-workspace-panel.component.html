@@ -33,21 +33,12 @@
             >
               Taxpayer Profile
             </label>
-            <select
+            <ui-select
               id="itr-workspace-profile"
-              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+              [options]="profileOptions"
               [ngModel]="selectedProfileId()"
               (ngModelChange)="onProfileChange($event)"
-            >
-              @for (p of profiles; track p.id) {
-                <option [value]="p.id">
-                  {{ p.name }}
-                  @if (p.maskedPan) {
-                    ({{ p.maskedPan }})
-                  }
-                </option>
-              }
-            </select>
+            />
           </div>
 
           <div>
@@ -57,16 +48,12 @@
             >
               Financial Year
             </label>
-            <select
+            <ui-select
               id="itr-workspace-fy"
-              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+              [options]="availableTaxYears"
               [ngModel]="selectedTaxYear()"
               (ngModelChange)="onTaxYearChange($event)"
-            >
-              @for (fy of availableTaxYears; track fy.value) {
-                <option [value]="fy.value">{{ fy.label }}</option>
-              }
-            </select>
+            />
           </div>
         </div>
 
@@ -474,15 +461,12 @@
                     <label for="itr-acted-on-regime" class="sr-only">
                       Regime for Acted On
                     </label>
-                    <select
+                    <ui-select
                       id="itr-acted-on-regime"
-                      class="rounded-lg border border-border bg-surface-alt px-2.5 py-1.5 text-xs text-text-primary"
+                      [options]="actedOnRegimeOptions"
                       [ngModel]="actedOnRegimeCode()"
                       (ngModelChange)="actedOnRegimeCode.set($event)"
-                    >
-                      <option value="NEW">Regime: NEW</option>
-                      <option value="OLD">Regime: OLD</option>
-                    </select>
+                    />
                   }
 
                   @for (nextStatus of allowedTransitions(); track nextStatus) {
@@ -498,6 +482,44 @@
                   }
                 </div>
               </div>
+
+              <!-- Holdings-changed staleness banner (W-540d4) -->
+              @if (
+                draft.holdingsChanged &&
+                dismissedHoldingsChangedDraftId() !== draft.id
+              ) {
+                <ui-alert
+                  tone="warning"
+                  title="Holdings changed since this draft was computed"
+                  [dismissible]="true"
+                  (dismissed)="dismissHoldingsChangedBanner(draft.id)"
+                >
+                  <div
+                    class="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <span>
+                      {{ draft.holdingsChanged.correctionIds.length }} holding
+                      correction{{
+                        draft.holdingsChanged.correctionIds.length === 1
+                          ? ''
+                          : 's'
+                      }}
+                      applied since {{ draft.holdingsChanged.since }}. Recompute
+                      to reflect the corrected holdings.
+                    </span>
+                    <ui-button
+                      variant="secondary"
+                      size="sm"
+                      type="button"
+                      [loading]="isRecalculatingForHoldingsChange"
+                      [disabled]="isRecalculatingForHoldingsChange || isDemo()"
+                      (click)="recalculateForHoldingsChange()"
+                    >
+                      Recalculate
+                    </ui-button>
+                  </div>
+                </ui-alert>
+              }
 
               <!-- 409 Conflict Recovery Banner (non-destructive) -->
               @if (conflictState(); as conflict) {

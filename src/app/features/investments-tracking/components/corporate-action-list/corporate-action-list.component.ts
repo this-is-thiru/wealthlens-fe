@@ -33,6 +33,7 @@ import {
   EXAMPLE_SHARES,
   describeEffect,
 } from './corporate-action-effect';
+import { CorporateActionLegDto } from '@models/corporate-action.model';
 
 export interface TimelineStep {
   label: string;
@@ -404,6 +405,31 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
     ]
       .filter((s) => !!s.date)
       .map((s) => ({ ...s, reached: s.date <= today }));
+  }
+
+  /** `W-540c2` — one plain-language sentence per leg, by `kind`. Gracefully returns `[]` when `legs` is absent. */
+  legSummaries(action: { legs?: CorporateActionLegDto[] } | null): string[] {
+    const legs = action?.legs ?? [];
+    return legs.map((leg) => this.describeLeg(leg));
+  }
+
+  private describeLeg(leg: CorporateActionLegDto): string {
+    switch (leg.kind) {
+      case 'TO_INSTRUMENT':
+        return `Converts to ${leg.targetStockCode ?? leg.targetStockName ?? 'a new instrument'}${
+          leg.ratio ? ` at ratio ${leg.ratio}` : ''
+        }${leg.costSharePercent != null ? ` (${leg.costSharePercent}% cost)` : ''}`;
+      case 'CASH_PER_UNIT':
+        return `₹${leg.cashPerUnit ?? '—'} cash per unit held`;
+      case 'FACE_VALUE_TO':
+        return `Face value reduced to ₹${leg.faceValueTo ?? '—'}`;
+      case 'CALL':
+        return `Call of ₹${leg.callAmount ?? '—'} due ${leg.callDueDate ?? '—'}`;
+      case 'LAPSE':
+        return `Lapses on ${leg.lapseDate ?? '—'}`;
+      default:
+        return leg.kind;
+    }
   }
 
   private todayIso(): string {

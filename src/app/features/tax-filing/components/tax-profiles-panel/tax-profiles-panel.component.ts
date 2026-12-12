@@ -21,6 +21,10 @@ import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expa
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import {
+  SelectComponent,
+  SelectOption,
+} from '@shared/ui/select/select.component';
+import {
   AssesseeKind,
   DisabilitySeverity,
   ResidentialStatus,
@@ -42,10 +46,38 @@ const DEMO_READ_ONLY_MSG =
     ExpansionPanelComponent,
     BadgeComponent,
     ButtonComponent,
+    SelectComponent,
   ],
   templateUrl: './tax-profiles-panel.component.html',
 })
 export class TaxProfilesPanelComponent implements OnInit {
+  readonly assesseeKindOptions: SelectOption<AssesseeKind>[] = [
+    { label: 'Individual', value: 'INDIVIDUAL' },
+    { label: 'HUF', value: 'HUF' },
+  ];
+  readonly residentialStatusOptions: SelectOption<ResidentialStatus>[] = [
+    { label: 'Resident (ROR)', value: 'RESIDENT' },
+    {
+      label: 'Resident Not Ordinarily Resident (RNOR)',
+      value: 'RNOR',
+    },
+    { label: 'Non-Resident (NRI)', value: 'NON_RESIDENT' },
+  ];
+  readonly disabilityOptions: SelectOption<DisabilitySeverity | ''>[] = [
+    { label: 'None', value: '' },
+    { label: 'Certified Disability (80U)', value: 'DISABILITY' },
+    { label: 'Severe Disability (80U)', value: 'SEVERE_DISABILITY' },
+  ];
+
+  get accountHolderOptions(): SelectOption<string>[] {
+    return [
+      { label: 'Not linked', value: '' },
+      ...this.accountHolders().map((h) => ({
+        label: `${h.name}${h.own ? ' (Primary)' : ''}`,
+        value: h.id,
+      })),
+    ];
+  }
   private readonly taxFilingService = inject(TaxFilingService);
   private readonly accountHolderService = inject(AccountHolderService);
   private readonly authService = inject(AuthService);
