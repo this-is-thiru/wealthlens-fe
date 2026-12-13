@@ -2,41 +2,44 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { of } from 'rxjs';
+import { vi } from 'vitest';
 
 import { TempCorporateTabsComponent } from './temp-corporate-tabs.component';
-import { TempTransactionsTableComponent } from '../temp-transactions-table/temp-transactions-table.component';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
-import { TransactionService } from '@services/transaction.service';
+import { PendingTradeService } from '../../services/pending-trade.service';
 import { AuthService } from '@services/auth.service';
 
 describe('TempCorporateTabsComponent', () => {
   let component: TempCorporateTabsComponent;
   let fixture: ComponentFixture<TempCorporateTabsComponent>;
-  let mockAuthService: { isSuperUserRole: ReturnType<typeof vi.fn> };
-  let mockTransactionService: {
-    getTemporaryTransactions: ReturnType<typeof vi.fn>;
-    getOpenHeldTradesCount: ReturnType<typeof vi.fn>;
+  let mockAuthService: {
+    isSuperUserRole: ReturnType<typeof vi.fn>;
+    getUserEmail: ReturnType<typeof vi.fn>;
+  };
+  let mockPendingTradeService: {
+    getOpenPendingCount: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
-    mockAuthService = { isSuperUserRole: vi.fn().mockReturnValue(false) };
-    mockTransactionService = {
-      getTemporaryTransactions: vi.fn().mockReturnValue(of([])),
-      getOpenHeldTradesCount: vi.fn().mockReturnValue(of(2)),
+    mockAuthService = {
+      isSuperUserRole: vi.fn().mockReturnValue(false),
+      getUserEmail: vi.fn().mockReturnValue('user@example.com'),
+    };
+    mockPendingTradeService = {
+      getOpenPendingCount: vi.fn().mockReturnValue(of(2)),
     };
 
     await TestBed.configureTestingModule({
       imports: [
         TempCorporateTabsComponent,
-        TempTransactionsTableComponent,
         CommonModule,
         LucideIconsModule,
         ExpansionPanelComponent,
       ],
       providers: [
         { provide: AuthService, useValue: mockAuthService },
-        { provide: TransactionService, useValue: mockTransactionService },
+        { provide: PendingTradeService, useValue: mockPendingTradeService },
       ],
       schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();
@@ -46,25 +49,23 @@ describe('TempCorporateTabsComponent', () => {
     component.userEmail = 'user@example.com';
   });
 
-  it('should create and default to temporary tab', () => {
+  it('should create and default to the Pending Trades tab', () => {
     expect(component).toBeTruthy();
-    expect(component.activeTab).toBe('temporary');
+    expect(component.activeTab).toBe('pending');
   });
 
-  it('should include Held Trades tab with live badge and hide Add Action for non-SUPER_USER (Q1, Q2)', () => {
+  it('should include Pending Trades/All Actions/Corrections and hide Add Action for non-SUPER_USER', () => {
     component.ngOnInit();
 
     expect(component.tabs.map((t) => t.value)).toEqual([
-      'temporary',
-      'held-trades',
+      'pending',
       'list-actions',
+      'corrections',
     ]);
-    expect(component.tabs.find((t) => t.value === 'held-trades')?.badge).toBe(
-      2,
-    );
+    expect(component.tabs.find((t) => t.value === 'pending')?.badge).toBe(2);
 
     component.onTabChange('add-action');
-    expect(component.activeTab).toBe('temporary');
+    expect(component.activeTab).toBe('pending');
   });
 
   it('should show Add Action tab for SUPER_USER and emit dataChanged on resolution', () => {
@@ -73,7 +74,15 @@ describe('TempCorporateTabsComponent', () => {
     expect(component.tabs.map((t) => t.value)).toContain('add-action');
 
     vi.spyOn(component.dataChanged, 'emit');
-    component.onHeldTradeResolved();
+    component.onTradeResolved();
     expect(component.dataChanged.emit).toHaveBeenCalled();
+  });
+
+  it('loads the open pending-trade count via PendingTradeService', () => {
+    component.ngOnInit();
+    expect(mockPendingTradeService.getOpenPendingCount).toHaveBeenCalledWith(
+      'user@example.com',
+    );
+    expect(component.pendingTradeCount).toBe(2);
   });
 });

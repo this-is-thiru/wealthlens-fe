@@ -10,6 +10,10 @@ import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
 import {
+  SelectComponent,
+  SelectOption,
+} from '@shared/ui/select/select.component';
+import {
   ConfirmationRequest,
   DocumentType,
   DocumentView,
@@ -34,10 +38,16 @@ type FieldDecision = 'accept' | 'correct' | 'reject';
     BadgeComponent,
     ButtonComponent,
     CardComponent,
+    SelectComponent,
   ],
   templateUrl: './itr-documents-panel.component.html',
 })
 export class ItrDocumentsPanelComponent {
+  readonly fieldDecisionOptions: SelectOption<FieldDecision>[] = [
+    { label: 'Accept', value: 'accept' },
+    { label: 'Correct', value: 'correct' },
+    { label: 'Reject', value: 'reject' },
+  ];
   private readonly m2Service = inject(ItrWorkspaceM2Service);
   private readonly authService = inject(AuthService);
   private readonly notifications = inject(NotificationService);

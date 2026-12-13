@@ -68,6 +68,8 @@ import {
   HelpCircle,
   Sliders,
   Table,
+  RefreshCw,
+  History,
 } from 'lucide-angular';
 
 export const LUCIDE_ICONS = {
@@ -140,4 +142,6 @@ export const LUCIDE_ICONS = {
   HelpCircle,
   Sliders,
   Table,
+  RefreshCw,
+  History,
 };

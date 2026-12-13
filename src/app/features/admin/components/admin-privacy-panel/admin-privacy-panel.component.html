@@ -412,16 +412,11 @@
             >
               Affected Scope
             </label>
-            <select
+            <ui-select
               id="breach-scope"
+              [options]="breachScopeOptions"
               [(ngModel)]="breachForm.scope"
-              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
-            >
-              <option value="LISTED">LISTED (Specific Emails)</option>
-              <option value="EVERY_REGISTERED_USER">
-                EVERY_REGISTERED_USER
-              </option>
-            </select>
+            />
           </div>
         </div>
 

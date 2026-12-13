@@ -49,6 +49,7 @@ describe('ItrWorkspacePanelComponent', () => {
     listRevisions: vi.fn(),
     getRevisionSnapshot: vi.fn(),
     listComputations: vi.fn(),
+    computeDraft: vi.fn(),
   };
 
   const notificationsMock = {
@@ -199,5 +200,59 @@ describe('ItrWorkspacePanelComponent', () => {
     });
     expect(component.selectedDraft()?.revision).toBe(5);
     expect(component.selectedDraftEtag()).toBe('"rev-5"');
+  });
+
+  describe('holdingsChanged staleness banner (W-540d4)', () => {
+    const changedDraft: DraftView = {
+      ...draftRev3,
+      holdingsChanged: {
+        since: '2026-01-02T00:00:00Z',
+        accountHolderId: 'holder-1',
+        correctionIds: ['corr-1', 'corr-2'],
+      },
+    };
+
+    it('is absent by default (no holdingsChanged on the draft)', () => {
+      expect(component.selectedDraft()?.holdingsChanged).toBeFalsy();
+    });
+
+    it('dismissing hides the banner for that draft only, for this session', () => {
+      component.onExternalDraftApplied({
+        draft: changedDraft,
+        etag: '"rev-3"',
+      });
+      expect(component.dismissedHoldingsChangedDraftId()).not.toBe(
+        changedDraft.id,
+      );
+
+      component.dismissHoldingsChangedBanner(changedDraft.id);
+      expect(component.dismissedHoldingsChangedDraftId()).toBe(changedDraft.id);
+    });
+
+    it("recalculateForHoldingsChange() delegates to the embedded computation panel's runCompute()", () => {
+      component.onExternalDraftApplied({
+        draft: changedDraft,
+        etag: '"rev-3"',
+      });
+      fixture.detectChanges();
+
+      workspaceServiceMock.computeDraft.mockReturnValue(
+        of({
+          tax: {},
+          draftId: changedDraft.id,
+          revision: 4,
+          capitalGainsIncluded: false,
+          notIncluded: [],
+        }),
+      );
+
+      expect(component.isRecalculatingForHoldingsChange).toBe(false);
+      component.recalculateForHoldingsChange();
+
+      expect(workspaceServiceMock.computeDraft).toHaveBeenCalledWith(
+        changedDraft.id,
+        {},
+      );
+    });
   });
 });

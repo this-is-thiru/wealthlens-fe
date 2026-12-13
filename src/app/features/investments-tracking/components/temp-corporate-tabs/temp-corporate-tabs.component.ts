@@ -12,25 +12,27 @@ import {
 import { Subscription } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { CommonModule } from '@angular/common';
-import { TempTransactionsTableComponent } from '../temp-transactions-table/temp-transactions-table.component';
-import { HeldTradesTableComponent } from '../held-trades-table/held-trades-table.component';
+import { PendingTradesTableComponent } from '../pending-trades-table/pending-trades-table.component';
+import { CorporateActionPerformFormComponent } from '../corporate-action-perform-form/corporate-action-perform-form.component';
+import { HoldingCorrectionsListComponent } from '../holding-corrections-list/holding-corrections-list.component';
 import { AddCorporateActionComponent } from '../add-corporate-action/add-corporate-action.component';
 import { CorporateActionListComponent } from '../corporate-action-list/corporate-action-list.component';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { TabItem, TabsComponent } from '@shared/ui/tabs/tabs.component';
-import { TransactionService } from '@services/transaction.service';
+import { PendingTradeService } from '../../services/pending-trade.service';
 import { AuthService } from '@services/auth.service';
 
-type Tab = 'temporary' | 'held-trades' | 'add-action' | 'list-actions';
+type Tab = 'pending' | 'list-actions' | 'add-action' | 'corrections';
 
 @Component({
   selector: 'app-temp-corporate-tabs',
   standalone: true,
   imports: [
     CommonModule,
-    TempTransactionsTableComponent,
-    HeldTradesTableComponent,
+    PendingTradesTableComponent,
+    CorporateActionPerformFormComponent,
+    HoldingCorrectionsListComponent,
     AddCorporateActionComponent,
     CorporateActionListComponent,
     ExpansionPanelComponent,
@@ -45,31 +47,29 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
 
   @ViewChild(TabsComponent) uiTabs?: TabsComponent;
 
-  @ViewChild(TempTransactionsTableComponent)
-  tempTable?: TempTransactionsTableComponent;
-
-  @ViewChild(HeldTradesTableComponent)
-  heldTradesTable?: HeldTradesTableComponent;
+  @ViewChild(PendingTradesTableComponent)
+  pendingTradesTable?: PendingTradesTableComponent;
 
   @ViewChild(CorporateActionListComponent)
   listActionsComponent?: CorporateActionListComponent;
 
-  activeTab: Tab = 'temporary';
+  @ViewChild(HoldingCorrectionsListComponent)
+  holdingCorrectionsList?: HoldingCorrectionsListComponent;
 
-  private readonly transactionService = inject(TransactionService);
+  activeTab: Tab = 'pending';
+
+  private readonly pendingTradeService = inject(PendingTradeService);
   private readonly authService = inject(AuthService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly subscriptions = new Subscription();
 
-  /** Temporary rows waiting for review; null until first known */
-  pendingCount: number | null = null;
-  /** Open held trades waiting for answer; null until first known */
-  heldCount: number | null = null;
+  /** Open (status=PENDING) pending trades; null until first known. */
+  pendingTradeCount: number | null = null;
   tabs: TabItem[] = [];
 
   ngOnInit(): void {
     this.tabs = this.buildTabs();
-    this.loadHeldCount();
+    this.loadPendingTradeCount();
   }
 
   ngOnDestroy(): void {
@@ -81,37 +81,22 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
   }
 
   get panelSubtitle(): string {
-    const parts: string[] = [];
-    if (this.pendingCount && this.pendingCount > 0) {
-      parts.push(
-        `${this.pendingCount} temporary transaction${this.pendingCount === 1 ? '' : 's'}`,
-      );
+    if (this.pendingTradeCount && this.pendingTradeCount > 0) {
+      return `${this.pendingTradeCount} pending trade${this.pendingTradeCount === 1 ? '' : 's'} need review before reaching your portfolio`;
     }
-    if (this.heldCount && this.heldCount > 0) {
-      parts.push(
-        `${this.heldCount} held trade${this.heldCount === 1 ? '' : 's'}`,
-      );
-    }
-    return parts.length
-      ? `${parts.join(' · ')} need review before reaching your portfolio`
-      : 'Review temporary transactions, resolve held trades, and apply corporate actions';
+    return 'Review pending trades, apply corporate actions, and check holding corrections';
   }
 
   private buildTabs(): TabItem[] {
     const items: TabItem[] = [
       {
-        label: 'Temporary',
-        value: 'temporary',
-        icon: 'database',
-        badge: this.pendingCount || undefined,
-      },
-      {
-        label: 'Held Trades',
-        value: 'held-trades',
+        label: 'Pending Trades',
+        value: 'pending',
         icon: 'alert-triangle',
-        badge: this.heldCount || undefined,
+        badge: this.pendingTradeCount || undefined,
       },
       { label: 'All Actions', value: 'list-actions', icon: 'file-text' },
+      { label: 'Corrections', value: 'corrections', icon: 'history' },
     ];
     if (this.isSuperUser) {
       items.push({ label: 'Add Action', value: 'add-action', icon: 'plus' });
@@ -119,37 +104,20 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
     return items;
   }
 
-  onPendingCount(count: number): void {
-    this.pendingCount = count;
+  onPendingTradeCount(count: number): void {
+    this.pendingTradeCount = count;
     this.tabs = this.buildTabs();
     this.cdr.markForCheck();
   }
 
-  onHeldCount(count: number): void {
-    this.heldCount = count;
-    this.tabs = this.buildTabs();
-    this.cdr.markForCheck();
-  }
-
-  loadPendingCount(): void {
-    if (!this.userEmail) return;
-    const sub = this.transactionService
-      .getTemporaryTransactions(this.userEmail)
+  loadPendingTradeCount(): void {
+    const email = this.userEmail || this.authService.getUserEmail();
+    if (!email) return;
+    const sub = this.pendingTradeService
+      .getOpenPendingCount(email)
       .pipe(finalize(() => this.cdr.markForCheck()))
       .subscribe({
-        next: (rows) => this.onPendingCount(rows.length),
-        error: () => this.cdr.markForCheck(),
-      });
-    this.subscriptions.add(sub);
-  }
-
-  loadHeldCount(): void {
-    if (!this.userEmail) return;
-    const sub = this.transactionService
-      .getOpenHeldTradesCount(this.userEmail)
-      .pipe(finalize(() => this.cdr.markForCheck()))
-      .subscribe({
-        next: (count) => this.onHeldCount(count),
+        next: (count) => this.onPendingTradeCount(count),
         error: () => this.cdr.markForCheck(),
       });
     this.subscriptions.add(sub);
@@ -163,21 +131,18 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
     }
     this.cdr.markForCheck();
     this.cdr.detectChanges();
-    if (tab !== 'temporary' && this.pendingCount === null) {
-      this.loadPendingCount();
-    }
-    if (tab !== 'held-trades' && this.heldCount === null) {
-      this.loadHeldCount();
+    if (tab !== 'pending' && this.pendingTradeCount === null) {
+      this.loadPendingTradeCount();
     }
   }
 
   onActionApplied(): void {
-    this.loadHeldCount();
+    this.loadPendingTradeCount();
     this.dataChanged.emit();
   }
 
-  onHeldTradeResolved(): void {
-    this.loadPendingCount();
+  onTradeResolved(): void {
+    this.loadPendingTradeCount();
     this.dataChanged.emit();
   }
 
@@ -186,16 +151,12 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
   }
 
   refresh(): void {
-    if (this.tempTable) {
-      this.tempTable.refresh();
+    if (this.pendingTradesTable) {
+      this.pendingTradesTable.refresh();
     } else {
-      this.loadPendingCount();
-    }
-    if (this.heldTradesTable) {
-      this.heldTradesTable.refresh();
-    } else {
-      this.loadHeldCount();
+      this.loadPendingTradeCount();
     }
     this.listActionsComponent?.refresh();
+    this.holdingCorrectionsList?.refresh();
   }
 }

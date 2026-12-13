@@ -21,6 +21,10 @@ import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expa
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
+import {
+  SelectComponent,
+  SelectOption,
+} from '@shared/ui/select/select.component';
 import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
 import {
   PropertyAcquisitionMode,
@@ -46,6 +50,7 @@ import {
     BadgeComponent,
     ButtonComponent,
     EmptyStateComponent,
+    SelectComponent,
   ],
   templateUrl: './property-sales-panel.component.html',
 })
@@ -65,12 +70,25 @@ export class PropertySalesPanelComponent implements OnInit {
     'WILL',
     'INHERITANCE',
   ];
+  readonly modeOptions: SelectOption<PropertyAcquisitionMode>[] =
+    this.modes.map((m) => ({ label: m, value: m }));
   readonly kinds: PropertyKind[] = [
     'RESIDENTIAL_HOUSE',
     'OTHER_LAND_OR_BUILDING',
   ];
+  readonly kindOptions: SelectOption<PropertyKind | ''>[] = [
+    { label: 'Unspecified', value: '' },
+    ...this.kinds.map((k) => ({ label: k, value: k as PropertyKind | '' })),
+  ];
 
   readonly holders = signal<AccountHolderResponse[]>([]);
+
+  get holderOptions(): SelectOption<string>[] {
+    return [
+      { label: 'Own (Default)', value: '' },
+      ...this.holders().map((h) => ({ label: h.name, value: h.id })),
+    ];
+  }
   readonly sales = signal<PropertySaleResponse[]>([]);
   readonly loading = signal<boolean>(false);
   readonly loadError = signal<string | null>(null);

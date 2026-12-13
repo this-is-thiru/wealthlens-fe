@@ -45,6 +45,10 @@ import {
   ParsedBrokerTradebookPreview,
   parseBrokerTradebookFile,
 } from '../upload-transactions/broker-tradebook-preview.util';
+import {
+  detectFyersResaveSignatures,
+  FyersResaveWarning,
+} from '../../utils/fyers-resave-guard.util';
 
 interface UploadResultState {
   tone: 'success' | 'warn' | 'error';
@@ -112,6 +116,8 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
   isParsingPreview = false;
   preview: ParsedBrokerTradebookPreview | null = null;
   previewSearch = '';
+  /** `W-540e` — non-blocking Excel-resave warnings for FYERS; upload stays enabled regardless. */
+  fyersResaveWarnings: FyersResaveWarning[] = [];
 
   // Step 3 — Import
   isBrokerImporting = false;
@@ -304,6 +310,11 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
         this.clearBrokerFile();
       } else {
         void this.parsePreview(this.brokerFile, broker);
+        this.fyersResaveWarnings =
+          broker === 'FYERS' ? this.fyersResaveWarnings : [];
+        if (broker === 'FYERS') {
+          void this.checkFyersResaveSignatures(this.brokerFile);
+        }
       }
     }
     this.cdr.markForCheck();
@@ -376,11 +387,27 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
     this.brokerResult = null;
     this.hasCompletedImportForCurrentFile = false;
     this.previewSearch = '';
+    this.fyersResaveWarnings = [];
     this.brokerFile = file;
     this.fileSelectedChange.emit(true);
     this.blockersRefreshRequested.emit();
     void this.parsePreview(file, this.brokerName);
+    if (this.brokerName === 'FYERS') {
+      void this.checkFyersResaveSignatures(file);
+    }
     this.cdr.markForCheck();
+  }
+
+  private async checkFyersResaveSignatures(file: File): Promise<void> {
+    try {
+      const text = await file.text();
+      if (this.brokerFile !== file || this.brokerName !== 'FYERS') return;
+      this.fyersResaveWarnings = detectFyersResaveSignatures(text);
+    } catch {
+      // Best-effort advisory only; parsePreview already surfaces real parse failures.
+    } finally {
+      this.cdr.markForCheck();
+    }
   }
 
   async parsePreview(file: File, broker: BrokerName): Promise<void> {
@@ -410,6 +437,7 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
     this.brokerFileError = null;
     this.preview = null;
     this.previewSearch = '';
+    this.fyersResaveWarnings = [];
     this.brokerProgress = 0;
     this.isBrokerImporting = false;
     this.brokerResult = null;
@@ -423,6 +451,10 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
 
   dismissBrokerResult(): void {
     this.brokerResult = null;
+  }
+
+  dismissFyersResaveWarnings(): void {
+    this.fyersResaveWarnings = [];
   }
 
   toggleImportStartPanel(): void {

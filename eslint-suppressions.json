@@ -75,11 +75,6 @@
       "count": 1
     }
   },
-  "src/app/features/investments-tracking/components/temp-transactions-table/temp-transactions-table.component.spec.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/app/features/portfolio-analytics/pages/portfolio-analytics/portfolio-analytics.component.ts": {
     "@typescript-eslint/consistent-generic-constructors": {
       "count": 1

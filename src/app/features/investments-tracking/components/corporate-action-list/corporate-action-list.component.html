@@ -656,6 +656,26 @@
         }
       </section>
 
+      <!-- Typed legs (W-540c2) -->
+      @if (legSummaries(a).length) {
+        <section
+          class="rounded-xl border border-border bg-surface p-4"
+          aria-labelledby="ca-legs-title"
+        >
+          <h4
+            id="ca-legs-title"
+            class="text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-2"
+          >
+            Legs
+          </h4>
+          <ul class="text-sm text-text-secondary space-y-1">
+            @for (summary of legSummaries(a); track $index) {
+              <li>{{ summary }}</li>
+            }
+          </ul>
+        </section>
+      }
+
       <!-- Symbol changes can be applied straight away -->
       @if (canExecuteDirectly(a)) {
         <div

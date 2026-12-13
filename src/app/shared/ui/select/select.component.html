@@ -1,0 +1,16 @@
+<p-select
+  [inputId]="id"
+  [options]="options"
+  optionLabel="label"
+  optionValue="value"
+  optionDisabled="disabled"
+  [placeholder]="placeholder"
+  [disabled]="disabled"
+  [ariaLabel]="ariaLabel ?? undefined"
+  [appendTo]="appendTo"
+  [ngModel]="value"
+  (ngModelChange)="handleChange($event)"
+  styleClass="ui-select"
+  [class.ui-select--error]="error"
+  panelStyleClass="ui-select-panel"
+/>

@@ -10,6 +10,10 @@ import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
 import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
+import {
+  SelectComponent,
+  SelectOption,
+} from '@shared/ui/select/select.component';
 import { TabItem, TabsComponent } from '@shared/ui/tabs/tabs.component';
 import {
   AdminHoldingAsset,
@@ -46,6 +50,7 @@ export type InstrumentsSubTab =
     BadgeComponent,
     TabsComponent,
     EmptyStateComponent,
+    SelectComponent,
   ],
   templateUrl: './admin-instruments-panel.component.html',
 })
@@ -63,7 +68,12 @@ export class AdminInstrumentsPanelComponent {
   ];
 
   readonly aliasKinds: readonly InstrumentAliasKind[] = INSTRUMENT_ALIAS_KINDS;
+  readonly aliasKindOptions: SelectOption<InstrumentAliasKind>[] =
+    INSTRUMENT_ALIAS_KINDS.map((kind) => ({ label: kind, value: kind }));
   readonly brokers: readonly BrokerName[] = ALLOWED_BROKERS;
+  readonly brokerOptions: SelectOption<BrokerName>[] = ALLOWED_BROKERS.map(
+    (broker) => ({ label: broker, value: broker }),
+  );
 
   activeSubTab = signal<InstrumentsSubTab>('holdings');
 

@@ -453,6 +453,26 @@
           </div>
         }
 
+        <!-- Fyers Excel-resave advisory (W-540e) — non-blocking, upload stays enabled -->
+        @if (fyersResaveWarnings.length > 0) {
+          <ui-alert
+            tone="warning"
+            title="This file may have been resaved by Excel"
+            [dismissible]="true"
+            (dismissed)="dismissFyersResaveWarnings()"
+          >
+            <ul class="list-disc pl-4 space-y-1">
+              @for (warning of fyersResaveWarnings; track warning.code) {
+                <li>{{ warning.message }}</li>
+              }
+            </ul>
+            <p class="mt-2 text-xs text-text-muted">
+              You can still import this file — if the backend rejects a row,
+              re-export the original CSV from Fyers without opening it in Excel.
+            </p>
+          </ui-alert>
+        }
+
         <!-- Live Tradebook Preview Table -->
         @if (preview && !isParsingPreview) {
           @if (preview.warning) {

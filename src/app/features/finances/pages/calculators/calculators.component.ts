@@ -9,6 +9,10 @@ import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
+import {
+  SelectComponent,
+  SelectOption,
+} from '@shared/ui/select/select.component';
 import { TabItem, TabsComponent } from '@shared/ui/tabs/tabs.component';
 import {
   CalculationType,
@@ -23,11 +27,6 @@ import { FinancesService } from '../../services/finances.service';
 
 export type CalculatorTab = 'loan-emi' | 'step-up-sip';
 
-interface SelectOption<T extends string> {
-  value: T;
-  label: string;
-}
-
 @Component({
   selector: 'app-calculators',
   standalone: true,
@@ -41,6 +40,7 @@ interface SelectOption<T extends string> {
     BadgeComponent,
     TabsComponent,
     EmptyStateComponent,
+    SelectComponent,
   ],
   templateUrl: './calculators.component.html',
 })

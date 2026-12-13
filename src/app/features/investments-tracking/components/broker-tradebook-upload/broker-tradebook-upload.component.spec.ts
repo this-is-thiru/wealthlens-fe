@@ -9,6 +9,14 @@ import { NotificationService } from '@services/notification.service';
 import { BrokerImportStartStateService } from '@services/broker-import-start-state.service';
 import { BrokerTradebookUploadComponent } from './broker-tradebook-upload.component';
 
+interface WithFyersCheck {
+  checkFyersResaveSignatures(file: File): Promise<void>;
+}
+
+function fyersCheck(component: BrokerTradebookUploadComponent): WithFyersCheck {
+  return component as unknown as WithFyersCheck;
+}
+
 describe('BrokerTradebookUploadComponent', () => {
   let component: BrokerTradebookUploadComponent;
   let fixture: ComponentFixture<BrokerTradebookUploadComponent>;
@@ -197,6 +205,81 @@ describe('BrokerTradebookUploadComponent', () => {
 
     component.onBrokerChange('FYERS');
     expect(component.brokerFile).toBeNull();
+  });
+
+  describe('Fyers Excel-resave advisory (W-540e)', () => {
+    const header =
+      'Symbol name,Symbol code,Date & time,Side,Product type,Qty,Traded price,Total value,Segment,Exchange order ID,OMS order ID';
+    const resavedCsv = [
+      header,
+      'Infosys,INFY,"02 Apr 2025, 12:38:01",SELL,CNC,5,"1,500.00","7,500.00",EQ,1100001,2200002',
+    ].join('\r\n');
+
+    beforeEach(() => {
+      component.onBrokerChange('FYERS');
+      component.confirmStep1();
+      vi.spyOn(component, 'parsePreview').mockResolvedValue(undefined);
+    });
+
+    it('flags resave signatures for a Fyers file picked through onBrokerFilePicked()', async () => {
+      const file = new File([resavedCsv], 'fyers.csv', { type: 'text/csv' });
+      component.onBrokerFilePicked(file);
+      await fyersCheck(component).checkFyersResaveSignatures(file);
+
+      const codes = component.fyersResaveWarnings.map((w) => w.code);
+      expect(codes).toContain('CRLF_LINE_ENDINGS');
+      expect(codes).toContain('MISSING_AMPM');
+      expect(codes).toContain('MISSING_DECIMALS');
+      expect(codes).toContain('EVALUATED_ORDER_ID');
+    });
+
+    it('never blocks submission — canSubmitBrokerImport is unaffected by resave warnings', async () => {
+      const file = new File([resavedCsv], 'fyers.csv', { type: 'text/csv' });
+      component.onBrokerFilePicked(file);
+      await fyersCheck(component).checkFyersResaveSignatures(file);
+
+      expect(component.fyersResaveWarnings.length).toBeGreaterThan(0);
+      expect(component.canSubmitBrokerImport).toBe(true);
+    });
+
+    it('dismissFyersResaveWarnings() clears the advisory', async () => {
+      const file = new File([resavedCsv], 'fyers.csv', { type: 'text/csv' });
+      component.onBrokerFilePicked(file);
+      await fyersCheck(component).checkFyersResaveSignatures(file);
+      expect(component.fyersResaveWarnings.length).toBeGreaterThan(0);
+
+      component.dismissFyersResaveWarnings();
+      expect(component.fyersResaveWarnings).toEqual([]);
+    });
+
+    it('clears the advisory when a new file is picked, and reports none for a clean file', async () => {
+      const resaved = new File([resavedCsv], 'fyers.csv', {
+        type: 'text/csv',
+      });
+      component.onBrokerFilePicked(resaved);
+      await fyersCheck(component).checkFyersResaveSignatures(resaved);
+      expect(component.fyersResaveWarnings.length).toBeGreaterThan(0);
+
+      const cleanCsv = [
+        header,
+        'Infosys,INFY,"02 Apr 2025, 12:38:01 PM",SELL,CNC,5.00,"1,500.00","7,500.00",EQ,="1100001",="2200002"',
+      ].join('\n');
+      const clean = new File([cleanCsv], 'fyers.csv', { type: 'text/csv' });
+      component.onBrokerFilePicked(clean);
+      expect(component.fyersResaveWarnings).toEqual([]);
+      await fyersCheck(component).checkFyersResaveSignatures(clean);
+      expect(component.fyersResaveWarnings).toEqual([]);
+    });
+
+    it('clears the advisory when switching away from FYERS', async () => {
+      const file = new File([resavedCsv], 'fyers.csv', { type: 'text/csv' });
+      component.onBrokerFilePicked(file);
+      await fyersCheck(component).checkFyersResaveSignatures(file);
+      expect(component.fyersResaveWarnings.length).toBeGreaterThan(0);
+
+      component.onBrokerChange('ZERODHA');
+      expect(component.fyersResaveWarnings).toEqual([]);
+    });
   });
 
   it('classifies preview side and numeric columns for visual table formatting', () => {

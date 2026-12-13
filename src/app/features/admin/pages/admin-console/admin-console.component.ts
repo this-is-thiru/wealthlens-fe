@@ -18,6 +18,10 @@ import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
 import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
+import {
+  SelectComponent,
+  SelectOption,
+} from '@shared/ui/select/select.component';
 import { TabItem, TabsComponent } from '@shared/ui/tabs/tabs.component';
 import { AdminInstrumentsPanelComponent } from '../../components/admin-instruments-panel/admin-instruments-panel.component';
 import { AdminPrivacyPanelComponent } from '../../components/admin-privacy-panel/admin-privacy-panel.component';
@@ -30,13 +34,26 @@ import {
   KnownTaxJobName,
 } from '../../models/admin-operations.model';
 import { AdminOperationsService } from '../../services/admin-operations.service';
+import {
+  HoldingDifference,
+  HoldingRebuildResult,
+} from '../../models/holding-rebuild.model';
+import { HoldingRebuildService } from '../../services/holding-rebuild.service';
 
 export type AdminTab =
   | 'tax-jobs'
   | 'gazette-watch'
   | 'charges-admin'
   | 'dpdp-privacy'
-  | 'holdings-instruments';
+  | 'holdings-instruments'
+  | 'holding-rebuild';
+
+export interface HoldingRebuildKey {
+  stockCode: string;
+  brokerName: string;
+  accountHolderId: string;
+  differences: HoldingDifference[];
+}
 
 @Component({
   selector: 'app-admin-console',
@@ -52,6 +69,7 @@ export type AdminTab =
     BadgeComponent,
     TabsComponent,
     EmptyStateComponent,
+    SelectComponent,
     AdminPrivacyPanelComponent,
     AdminInstrumentsPanelComponent,
   ],
@@ -60,6 +78,7 @@ export type AdminTab =
 export class AdminConsoleComponent implements OnInit {
   private readonly adminService = inject(AdminOperationsService);
   private readonly brokerChargesService = inject(BrokerChargesService);
+  private readonly holdingRebuildService = inject(HoldingRebuildService);
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -73,9 +92,12 @@ export class AdminConsoleComponent implements OnInit {
       value: 'holdings-instruments',
       icon: 'Layers',
     },
+    { label: 'Holding Rebuild', value: 'holding-rebuild', icon: 'RefreshCw' },
   ];
 
   readonly knownTaxJobs: readonly KnownTaxJobName[] = KNOWN_TAX_JOBS;
+  readonly knownTaxJobOptions: SelectOption<KnownTaxJobName>[] =
+    KNOWN_TAX_JOBS.map((job) => ({ label: job, value: job }));
 
   activeTab = signal<AdminTab>('tax-jobs');
 
@@ -136,7 +158,8 @@ export class AdminConsoleComponent implements OnInit {
       tab === 'gazette-watch' ||
       tab === 'charges-admin' ||
       tab === 'dpdp-privacy' ||
-      tab === 'holdings-instruments'
+      tab === 'holdings-instruments' ||
+      tab === 'holding-rebuild'
     ) {
       this.activeTab.set(tab);
       if (tab === 'gazette-watch' && !this.gazetteLoadedOnce) {
@@ -420,6 +443,148 @@ export class AdminConsoleComponent implements OnInit {
             extractErrorMessage(err, 'Failed to load user charge gaps.'),
           );
           this.chargesLookupLoading.set(false);
+        },
+      });
+  }
+
+  // ==================== Tab 6: Holding Rebuild (W-540) ====================
+
+  holdingRebuildEmail = '';
+  holdingRebuildLookupLoading = signal(false);
+  holdingRebuildLookupError = signal<string | null>(null);
+  holdingRebuildLookedUpEmail = signal<string | null>(null);
+
+  holdingRebuildDifferences = signal<HoldingDifference[]>([]);
+  holdingRebuildPage = signal(0);
+  holdingRebuildSize = 50;
+  holdingRebuildTotalPages = signal(0);
+  holdingRebuildTotalElements = signal(0);
+
+  rebuildingKey = signal<string | null>(null);
+  rebuildError = signal<string | null>(null);
+  rebuildResult = signal<{ key: string; result: HoldingRebuildResult } | null>(
+    null,
+  );
+
+  /** Distinct `(stockCode, brokerName, accountHolderId)` keys from the current differences page. */
+  get holdingRebuildKeys(): HoldingRebuildKey[] {
+    const byKey = new Map<string, HoldingRebuildKey>();
+    for (const diff of this.holdingRebuildDifferences()) {
+      const key = this.rebuildKeyId(
+        diff.stockCode,
+        diff.brokerName,
+        diff.accountHolderId ?? '',
+      );
+      const existing = byKey.get(key);
+      if (existing) {
+        existing.differences.push(diff);
+      } else {
+        byKey.set(key, {
+          stockCode: diff.stockCode,
+          brokerName: String(diff.brokerName),
+          accountHolderId: diff.accountHolderId ?? '',
+          differences: [diff],
+        });
+      }
+    }
+    return Array.from(byKey.values());
+  }
+
+  rebuildKeyId(
+    stockCode: string,
+    brokerName: string,
+    accountHolderId: string,
+  ): string {
+    return `${stockCode}::${brokerName}::${accountHolderId}`;
+  }
+
+  lookupHoldingRebuild(): void {
+    const email = this.holdingRebuildEmail.trim().toLowerCase();
+    if (!email || !email.includes('@')) {
+      this.holdingRebuildLookupError.set('Enter a valid user email address.');
+      return;
+    }
+    this.holdingRebuildEmail = email;
+    this.holdingRebuildLookupLoading.set(true);
+    this.holdingRebuildLookupError.set(null);
+    this.rebuildResult.set(null);
+    this.rebuildError.set(null);
+    this.loadHoldingRebuildDifferences(email, 0);
+  }
+
+  loadHoldingRebuildDifferences(email: string, page: number): void {
+    this.holdingRebuildLookupLoading.set(true);
+    this.holdingRebuildLookupError.set(null);
+
+    this.holdingRebuildService
+      .getDifferences(email, page, this.holdingRebuildSize)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => {
+          this.holdingRebuildDifferences.set(res.content ?? []);
+          this.holdingRebuildPage.set(res.page?.number ?? page);
+          this.holdingRebuildTotalPages.set(res.page?.totalPages ?? 0);
+          this.holdingRebuildTotalElements.set(res.page?.totalElements ?? 0);
+          this.holdingRebuildLookedUpEmail.set(email);
+          this.holdingRebuildLookupLoading.set(false);
+        },
+        error: (err: unknown) => {
+          this.holdingRebuildLookupError.set(
+            extractErrorMessage(
+              err,
+              'Could not load holding differences for this user.',
+            ),
+          );
+          this.holdingRebuildLookupLoading.set(false);
+        },
+      });
+  }
+
+  async confirmRebuild(key: HoldingRebuildKey): Promise<void> {
+    const email = this.holdingRebuildLookedUpEmail();
+    if (!email || this.rebuildingKey()) return;
+
+    const confirmed = await this.confirmDialog.confirm({
+      title: `Rebuild ${key.stockCode} / ${key.brokerName}?`,
+      message: `Rebuild ${key.stockCode} / ${key.brokerName}${
+        key.accountHolderId ? ' / ' + key.accountHolderId : ''
+      } for ${email}? This mutates stored holdings data. ${key.differences.length} difference(s) will be corrected.`,
+      tone: 'danger',
+      confirmLabel: 'Rebuild',
+      cancelLabel: 'Cancel',
+    });
+    if (!confirmed) return;
+
+    const keyId = this.rebuildKeyId(
+      key.stockCode,
+      key.brokerName,
+      key.accountHolderId,
+    );
+    this.rebuildingKey.set(keyId);
+    this.rebuildError.set(null);
+    this.rebuildResult.set(null);
+
+    this.holdingRebuildService
+      .rebuild(email, {
+        stockCode: key.stockCode,
+        brokerName: key.brokerName,
+        accountHolderId: key.accountHolderId,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (result) => {
+          this.rebuildResult.set({ key: keyId, result });
+          this.rebuildingKey.set(null);
+          this.loadHoldingRebuildDifferences(email, this.holdingRebuildPage());
+        },
+        error: (err: unknown) => {
+          this.rebuildError.set(
+            extractErrorMessage(
+              err,
+              `Could not rebuild ${key.stockCode} / ${key.brokerName}.`,
+            ),
+          );
+          this.rebuildingKey.set(null);
         },
       });
   }
