@@ -32,6 +32,7 @@ Every feature and chore, in priority order. Updated by the agent at each phase c
 | 26 | w540-pending-trades-rebuild-alignment | W-540 Unified Pending Trades, Holding Rebuild & Corrections, Corporate Action Legs/Perform Result, Fyers Excel Guard (+ shared `<ui-select>`) | Feature | 6 — Commit & Push | AWAITING APPROVAL | — | `docs/features/w540-pending-trades-rebuild-alignment/` |
 | 27 | broker-charges-signal-fix | Fix Broker Charges native-`[(ngModel)]`-on-writable-signal binding bug (found during `w540-pending-trades-rebuild-alignment` Phase 4; corrupts signal state on change) | Chore | 0 — Intake | NOT STARTED | — | — |
 | 28 | itr-workspace-click-handlers-fix | Fix ITR Workspace Panel `(clicked)` vs `(click)` dead button handlers (~15+ buttons, found during `w540-pending-trades-rebuild-alignment` Phase 4), including regression tests | Chore | 0 — Intake | NOT STARTED | — | — |
+| 29 | ui-panel-controls-and-upload-ux | Floating right-side Expand/Collapse All page panel rail + auto-hide Set Import Start Date & Upload Tradebook UX simplifications (Pure UI) | Feature | 6 — Commit & Push | DONE | — | `docs/features/ui-panel-controls-and-upload-ux/` |
 
 **Phase values:** 0 Intake · 1 Discovery · 2 Planning · 3 Design · 4 Development · 5 Test Checklist · 6 Commit & Push
 **Status values:** NOT STARTED · IN PROGRESS · AWAITING APPROVAL · BLOCKED · DONE

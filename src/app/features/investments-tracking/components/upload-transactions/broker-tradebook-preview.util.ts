@@ -1,13 +1,16 @@
 import * as XLSX from 'xlsx';
-import { BrokerName } from '@models/asset-request.model';
+import { ALLOWED_BROKERS, BrokerName } from '@models/asset-request.model';
 import { isDateColumn, parseDateCell } from './upload-validation.util';
 
 export interface ParsedBrokerTradebookPreview {
   headers: string[];
   rows: Record<string, string>[];
   totalRows: number;
+  buyCount: number;
+  sellCount: number;
   sheetName: string | null;
   detectedHeaderMatched: boolean;
+  suggestedBroker: BrokerName | null;
   warning: string | null;
 }
 
@@ -84,6 +87,24 @@ function isUpstoxFooterRow(row: unknown[]): boolean {
   return nonEmpty[0].toLowerCase().startsWith(UPSTOX_TRANSITION_PREFIX);
 }
 
+function detectOtherMatchingBroker(
+  matrix: unknown[][],
+  selectedBroker: BrokerName,
+): BrokerName | null {
+  for (const candidate of ALLOWED_BROKERS) {
+    if (candidate === selectedBroker) continue;
+    if (findHeaderRowIndex(matrix, candidate) >= 0) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+function isSideHeader(header: string): boolean {
+  const normalized = header.trim().toLowerCase();
+  return normalized === 'side' || normalized === 'trade type';
+}
+
 function parseMatrixForBroker(
   matrix: unknown[][],
   brokerName: BrokerName,
@@ -94,8 +115,11 @@ function parseMatrixForBroker(
       headers: [],
       rows: [],
       totalRows: 0,
+      buyCount: 0,
+      sellCount: 0,
       sheetName,
       detectedHeaderMatched: false,
+      suggestedBroker: null,
       warning: 'The selected file appears to be empty.',
     };
   }
@@ -111,8 +135,11 @@ function parseMatrixForBroker(
       headers: [],
       rows: [],
       totalRows: 0,
+      buyCount: 0,
+      sellCount: 0,
       sheetName,
       detectedHeaderMatched: false,
+      suggestedBroker: null,
       warning: 'The selected file appears to be empty.',
     };
   }
@@ -126,7 +153,11 @@ function parseMatrixForBroker(
     }
   });
 
+  const sideHeader = headerEntries.find((h) => isSideHeader(h.label))?.label;
   const rows: Record<string, string>[] = [];
+  let buyCount = 0;
+  let sellCount = 0;
+
   for (let r = headerIdx + 1; r < matrix.length; r++) {
     const rawRow = matrix[r] ?? [];
     if (brokerName === 'UPSTOX' && isUpstoxFooterRow(rawRow)) {
@@ -142,20 +173,35 @@ function parseMatrixForBroker(
     for (const { label, index } of headerEntries) {
       obj[label] = formatPreviewCell(rawRow[index], label);
     }
+    if (sideHeader) {
+      const sideVal = (obj[sideHeader] ?? '').trim().toLowerCase();
+      if (sideVal === 'buy') buyCount++;
+      else if (sideVal === 'sell') sellCount++;
+    }
     rows.push(obj);
   }
 
   const detectedHeaderMatched = matchedHeaderIdx >= 0;
-  const warning = detectedHeaderMatched
+  const suggestedBroker = detectedHeaderMatched
     ? null
-    : `Expected ${brokerName} tradebook headers were not detected. Double-check the selected broker before importing.`;
+    : detectOtherMatchingBroker(matrix, brokerName);
+
+  let warning: string | null = null;
+  if (!detectedHeaderMatched) {
+    warning = suggestedBroker
+      ? `Expected ${brokerName} tradebook headers were not detected — this file looks like a ${suggestedBroker} tradebook.`
+      : `Expected ${brokerName} tradebook headers were not detected. Double-check the selected broker before importing.`;
+  }
 
   return {
     headers: headerEntries.map((h) => h.label),
     rows,
     totalRows: rows.length,
+    buyCount,
+    sellCount,
     sheetName,
     detectedHeaderMatched,
+    suggestedBroker,
     warning,
   };
 }
@@ -171,8 +217,11 @@ export function parseBrokerTradebookWorkbook(
       headers: [],
       rows: [],
       totalRows: 0,
+      buyCount: 0,
+      sellCount: 0,
       sheetName: null,
       detectedHeaderMatched: false,
+      suggestedBroker: null,
       warning: 'No worksheet found in the selected workbook.',
     };
   }

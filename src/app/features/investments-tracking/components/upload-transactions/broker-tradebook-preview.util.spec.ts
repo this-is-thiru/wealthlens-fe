@@ -124,8 +124,35 @@ describe('broker-tradebook-preview.util', () => {
 
     const result = parseBrokerTradebookWorkbook(wb, 'ZERODHA');
     expect(result.detectedHeaderMatched).toBe(false);
+    expect(result.suggestedBroker).toBeNull();
     expect(result.warning).toContain('ZERODHA');
     expect(result.totalRows).toBe(1);
+    expect(result.buyCount).toBe(0);
+    expect(result.sellCount).toBe(0);
     expect(result.rows[0]['ColA']).toBe('val1');
+  });
+
+  it('suggests the matching broker on header mismatch and computes BUY/SELL counts', () => {
+    const wb = XLSX.utils.book_new();
+    const sheet = XLSX.utils.aoa_to_sheet([
+      ['Symbol', 'ISIN', 'Trade Date', 'Trade Type', 'Quantity', 'Price'],
+      ['INFY', 'INE009A01021', '2025-04-12', 'buy', 10, 1500],
+      ['TCS', 'INE467B01029', '2025-04-13', 'SELL', 5, 3800],
+      ['HDFCBANK', 'INE040A01034', '2025-04-14', 'BUY', 2, 1600],
+    ]);
+    XLSX.utils.book_append_sheet(wb, sheet, 'Tradebook');
+
+    // Wrong broker selected (UPSTOX) -> detects ZERODHA headers
+    const mismatched = parseBrokerTradebookWorkbook(wb, 'UPSTOX');
+    expect(mismatched.detectedHeaderMatched).toBe(false);
+    expect(mismatched.suggestedBroker).toBe('ZERODHA');
+    expect(mismatched.warning).toContain('ZERODHA');
+
+    // Correct broker -> counts 2 BUY and 1 SELL
+    const matched = parseBrokerTradebookWorkbook(wb, 'ZERODHA');
+    expect(matched.detectedHeaderMatched).toBe(true);
+    expect(matched.suggestedBroker).toBeNull();
+    expect(matched.buyCount).toBe(2);
+    expect(matched.sellCount).toBe(1);
   });
 });

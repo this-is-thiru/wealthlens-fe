@@ -383,4 +383,18 @@ describe('AuthService (API v1)', () => {
       notificationServiceSpy.clearSessionNotifications,
     ).toHaveBeenCalledTimes(4);
   });
+
+  it('clears cached broker import start-date state on sign-out', () => {
+    localStorage.setItem(
+      'wealthlens_broker_import_starts',
+      JSON.stringify({
+        owner: 'alice@example.com',
+        entries: { 'ZERODHA::SELF': '2025-04-01' },
+      }),
+    );
+
+    service.logOut(false);
+
+    expect(localStorage.getItem('wealthlens_broker_import_starts')).toBeNull();
+  });
 });
