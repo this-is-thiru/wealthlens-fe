@@ -148,13 +148,29 @@
       </div>
 
       @if (showImportStartPanel && brokerName) {
-        <div class="rounded-lg border border-border bg-surface p-4 space-y-3">
+        <div
+          class="rounded-lg border border-warning/40 bg-surface p-4 space-y-3"
+        >
           <div class="flex items-start justify-between gap-3">
-            <p class="text-xs text-text-secondary">
-              Set once per broker and account holder. Trades dated before this
-              start date are refused to avoid duplicating earlier manually
-              entered trades.
-            </p>
+            <div class="space-y-1">
+              @if (returnToUploadAfterStartSave && brokerFile) {
+                <p class="text-xs font-semibold text-warning">
+                  One-time setup required for {{ step1Summary }}
+                </p>
+              }
+              <p class="text-xs text-text-secondary">
+                Set once per broker and account holder. Trades dated before this
+                start date are refused to avoid duplicating earlier manually
+                entered trades.
+                @if (returnToUploadAfterStartSave && brokerFile) {
+                  After saving, you will return directly to importing
+                  <span class="text-white font-medium">
+                    {{ brokerFile.name }}
+                  </span>
+                  .
+                }
+              </p>
+            </div>
             <button
               type="button"
               (click)="toggleImportStartPanel()"

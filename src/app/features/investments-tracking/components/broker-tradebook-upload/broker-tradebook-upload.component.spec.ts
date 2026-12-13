@@ -238,26 +238,40 @@ describe('BrokerTradebookUploadComponent', () => {
     );
   });
 
-  it('flags missing start-date 400 error so user can jump straight to Set Import Start Date', () => {
+  it('automatically guides to Set Import Start Date on missing-import-start 400 and returns directly to Step 2 after saving', () => {
     transactionMock.importBrokerTradebook.mockReturnValueOnce(
       throwError(
         () =>
           new HttpErrorResponse({
             status: 400,
             error: JSON.stringify({
-              detail: 'Set an import start date for ZERODHA first.',
+              detail:
+                'No import start is set for FYERS and this account holder: set it at PUT /api/v1/me/portfolio/broker-import-starts first',
             }),
           }),
       ),
     );
-    component.onBrokerChange('ZERODHA');
+    component.onBrokerChange('FYERS');
     component.confirmStep1();
-    component.brokerFile = new File(['xlsx'], 'zerodha.xlsx');
+    const fyersFile = new File(['csv'], 'fyers.csv', { type: 'text/csv' });
+    component.brokerFile = fyersFile;
     component.startBrokerImport();
 
-    expect(component.brokerResult?.tone).toBe('error');
-    expect(component.isMissingStartDateError).toBe(true);
+    // Automatically guided straight into Step 1 Start Date form
+    expect(component.step1Confirmed).toBe(false);
+    expect(component.showImportStartPanel).toBe(true);
+    expect(component.returnToUploadAfterStartSave).toBe(true);
+    expect(component.brokerFile).toBe(fyersFile);
     expect(component.hasCompletedImportForCurrentFile).toBe(false);
+
+    // Saving start date automatically returns to Step 2 with file preserved
+    component.brokerImportStartDate = '2025-04-01';
+    component.saveBrokerImportStart();
+    expect(component.hasConfiguredStartDate).toBe(true);
+    expect(component.showImportStartPanel).toBe(false);
+    expect(component.returnToUploadAfterStartSave).toBe(false);
+    expect(component.step1Confirmed).toBe(true);
+    expect(component.brokerFile).toBe(fyersFile);
   });
 
   it('does not render Set Import Start Date in Step 1 until triggered from a missing-start-date error', () => {
