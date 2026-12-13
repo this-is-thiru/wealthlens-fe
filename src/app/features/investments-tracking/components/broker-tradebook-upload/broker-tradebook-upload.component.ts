@@ -222,6 +222,7 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
   get canSaveImportStart(): boolean {
     return (
       Boolean(this.brokerName) &&
+      !this.hasConfiguredStartDate &&
       !this.isSavingImportStart &&
       Boolean(this.brokerImportStartDate)
     );
@@ -418,11 +419,21 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
   }
 
   toggleImportStartPanel(): void {
+    if (this.hasConfiguredStartDate) {
+      this.showImportStartPanel = false;
+      return;
+    }
     this.showImportStartPanel = !this.showImportStartPanel;
   }
 
   saveBrokerImportStart(): void {
-    if (!this.canSaveImportStart || !this.brokerName) return;
+    if (
+      !this.canSaveImportStart ||
+      this.hasConfiguredStartDate ||
+      !this.brokerName
+    ) {
+      return;
+    }
     const email = this.authService.getUserEmail();
     if (!email) {
       this.notify(
@@ -452,11 +463,9 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
             this.brokerImportStartDate,
           );
           this.showImportStartPanel = false;
-          this.importStartResult = {
-            tone: 'success',
-            message: message || 'Broker import start date saved.',
-          };
-          this.notify(this.importStartResult.message, 'success');
+          this.brokerImportStartDate = '';
+          this.importStartResult = null;
+          this.notify(message || 'Broker import start date saved.', 'success');
           this.cdr.markForCheck();
         },
         error: (err) => {

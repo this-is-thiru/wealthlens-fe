@@ -158,6 +158,17 @@ describe('BrokerTradebookUploadComponent', () => {
     ]);
 
     component.onBrokerChange('ZERODHA');
+    component.brokerImportStartDate = '2025-04-01';
+    component.saveBrokerImportStart();
+    expect(transactionMock.setBrokerImportStart).toHaveBeenCalledWith(
+      'user@example.com',
+      {
+        brokerName: 'ZERODHA',
+        accountHolderId: null,
+        startsOn: '2025-04-01',
+      },
+    );
+
     component.confirmStep1();
     const file = new File(['xlsx'], 'zerodha.xlsx');
     vi.spyOn(component, 'parsePreview').mockResolvedValue(undefined);
@@ -170,17 +181,6 @@ describe('BrokerTradebookUploadComponent', () => {
         accountHolderId: null,
         file,
       }),
-    );
-
-    component.brokerImportStartDate = '2025-04-01';
-    component.saveBrokerImportStart();
-    expect(transactionMock.setBrokerImportStart).toHaveBeenCalledWith(
-      'user@example.com',
-      {
-        brokerName: 'ZERODHA',
-        accountHolderId: null,
-        startsOn: '2025-04-01',
-      },
     );
   });
 
@@ -264,12 +264,21 @@ describe('BrokerTradebookUploadComponent', () => {
     component.onBrokerChange('ZERODHA');
     expect(component.hasConfiguredStartDate).toBe(false);
 
-    // PUT 200 marks configured and closes panel
+    // PUT 200 marks configured, closes panel, clears green alert, and blocks any 2nd PUT call in UI
     component.showImportStartPanel = true;
     component.brokerImportStartDate = '2025-04-01';
     component.saveBrokerImportStart();
     expect(component.hasConfiguredStartDate).toBe(true);
     expect(component.showImportStartPanel).toBe(false);
+    expect(component.importStartResult).toBeNull();
+    expect(component.canSaveImportStart).toBe(false);
+
+    // Attempting to re-open or save a second time is blocked in UI without calling backend
+    component.toggleImportStartPanel();
+    expect(component.showImportStartPanel).toBe(false);
+    component.brokerImportStartDate = '2025-04-02';
+    component.saveBrokerImportStart();
+    expect(transactionMock.setBrokerImportStart).toHaveBeenCalledTimes(1);
 
     // Switching holder re-evaluates configured state and resets panel
     component.showImportStartPanel = true;
