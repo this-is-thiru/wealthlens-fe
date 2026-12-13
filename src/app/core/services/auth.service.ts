@@ -14,6 +14,7 @@ import { PrivacyNotice } from '../../features/auth/models/privacy-notice.model';
 import { StorageService } from './storage.service';
 import { BaseurlService } from './baseurl.service';
 import { NotificationService } from './notification.service';
+import { BrokerImportStartStateService } from './broker-import-start-state.service';
 import { StorageKey, UserRole, AuthModalRoute } from '@core/enums';
 
 /**
@@ -35,6 +36,7 @@ export class AuthService implements OnDestroy {
   private storageService = inject(StorageService);
   private BASE_URL = inject(BaseurlService);
   private notificationService = inject(NotificationService);
+  private brokerImportStartState = inject(BrokerImportStartStateService);
 
   private readonly refreshTokenTransport: RefreshTokenTransport =
     'session-storage';
@@ -367,6 +369,7 @@ export class AuthService implements OnDestroy {
     this.userRoles.set([]);
     this.isLoggedIn.set(false);
     this.notificationService.clearSessionNotifications();
+    this.brokerImportStartState.clearSession();
   }
 
   private applyAuthTokens(
