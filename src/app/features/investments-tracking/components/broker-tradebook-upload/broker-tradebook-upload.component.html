@@ -30,7 +30,7 @@
           </div>
         </div>
 
-        @if (brokerName) {
+        @if (brokerName && !hasConfiguredStartDate) {
           <button
             type="button"
             (click)="toggleImportStartPanel()"
@@ -119,30 +119,57 @@
           </div>
         }
 
-        <!-- Account Holder (defaults to Self) -->
-        <div class="space-y-1.5 w-full sm:w-72">
-          <label
-            for="broker-account-holder"
-            class="block text-xs font-semibold uppercase tracking-wider text-text-secondary"
-          >
-            Account Holder
-          </label>
-          <p-select
-            inputId="broker-account-holder"
-            name="brokerAccountHolderId"
-            [options]="accountHolderOptions"
-            [(ngModel)]="brokerAccountHolderId"
-            optionLabel="label"
-            optionValue="value"
-            styleClass="w-full text-sm"
-            appendTo="body"
-          ></p-select>
-          @if (accountHoldersError) {
-            <p role="status" class="text-xs text-error">
-              {{ accountHoldersError }}
-            </p>
-          }
-        </div>
+        <!-- Account Holder (dropdown when multiple holders exist, compact pill when only Self) -->
+        @if (hasMultipleAccountHolders) {
+          <div class="space-y-1.5 w-full sm:w-72">
+            <label
+              for="broker-account-holder"
+              class="block text-xs font-semibold uppercase tracking-wider text-text-secondary"
+            >
+              Account Holder
+            </label>
+            <p-select
+              inputId="broker-account-holder"
+              name="brokerAccountHolderId"
+              [options]="accountHolderOptions"
+              [ngModel]="brokerAccountHolderId"
+              (ngModelChange)="onAccountHolderChange($event)"
+              optionLabel="label"
+              optionValue="value"
+              styleClass="w-full text-sm"
+              appendTo="body"
+            ></p-select>
+            @if (accountHoldersError) {
+              <p role="status" class="text-xs text-error">
+                {{ accountHoldersError }}
+              </p>
+            }
+          </div>
+        } @else {
+          <div class="space-y-1.5">
+            <span
+              class="block text-xs font-semibold uppercase tracking-wider text-text-secondary"
+            >
+              Account
+            </span>
+            <div
+              class="h-[42px] inline-flex items-center gap-2 px-3.5 rounded-lg border border-border bg-surface text-sm text-text-primary"
+              aria-label="Account: Self"
+            >
+              <lucide-icon
+                name="user"
+                class="h-3.5 w-3.5 text-text-muted shrink-0"
+                aria-hidden="true"
+              ></lucide-icon>
+              <span>{{ selectedBrokerHolderLabel }}</span>
+            </div>
+            @if (accountHoldersError) {
+              <p role="status" class="text-xs text-error">
+                {{ accountHoldersError }}
+              </p>
+            }
+          </div>
+        }
       </div>
 
       @if (showImportStartPanel && brokerName) {
@@ -427,14 +454,26 @@
             <ui-alert tone="warning" title="Header check">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <span>{{ preview.warning }}</span>
-                <ui-button
-                  variant="secondary"
-                  size="sm"
-                  type="button"
-                  (click)="editStep1()"
-                >
-                  Change Broker
-                </ui-button>
+                <div class="flex flex-wrap items-center gap-2">
+                  @if (canSwitchToSuggestedBroker && preview.suggestedBroker) {
+                    <ui-button
+                      variant="primary"
+                      size="sm"
+                      type="button"
+                      (click)="switchToSuggestedBroker()"
+                    >
+                      Switch to {{ preview.suggestedBroker }}
+                    </ui-button>
+                  }
+                  <ui-button
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    (click)="editStep1()"
+                  >
+                    Change Broker
+                  </ui-button>
+                </div>
               </div>
             </ui-alert>
           }
@@ -458,15 +497,32 @@
                     />
                   </div>
                 }
-                <p class="text-xs text-text-muted ml-auto">
-                  Showing {{ visiblePreviewRows.length }} of
-                  {{ filteredPreviewRows.length }} row{{
-                    filteredPreviewRows.length === 1 ? '' : 's'
-                  }}
-                  @if (filteredPreviewRows.length > maxPreviewRows) {
-                    (capped at {{ maxPreviewRows }} in preview)
+                <div
+                  class="flex flex-wrap items-center gap-2 sm:ml-auto text-xs text-text-muted"
+                >
+                  @if (preview.buyCount + preview.sellCount > 0) {
+                    <div
+                      class="inline-flex items-center gap-1.5"
+                      aria-label="Trade side summary"
+                    >
+                      <ui-badge tone="success">
+                        {{ preview.buyCount }} BUY
+                      </ui-badge>
+                      <ui-badge tone="danger">
+                        {{ preview.sellCount }} SELL
+                      </ui-badge>
+                    </div>
                   }
-                </p>
+                  <p>
+                    Showing {{ visiblePreviewRows.length }} of
+                    {{ filteredPreviewRows.length }} row{{
+                      filteredPreviewRows.length === 1 ? '' : 's'
+                    }}
+                    @if (filteredPreviewRows.length > maxPreviewRows) {
+                      (capped at {{ maxPreviewRows }} in preview)
+                    }
+                  </p>
+                </div>
               </div>
 
               <div

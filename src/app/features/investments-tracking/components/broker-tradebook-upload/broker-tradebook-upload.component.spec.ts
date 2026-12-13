@@ -6,6 +6,7 @@ import { TransactionService } from '@services/transaction.service';
 import { AccountHolderService } from '@services/account-holder.service';
 import { AuthService } from '@services/auth.service';
 import { NotificationService } from '@services/notification.service';
+import { BrokerImportStartStateService } from '@services/broker-import-start-state.service';
 import { BrokerTradebookUploadComponent } from './broker-tradebook-upload.component';
 
 describe('BrokerTradebookUploadComponent', () => {
@@ -71,6 +72,7 @@ describe('BrokerTradebookUploadComponent', () => {
       ],
     }).compileComponents();
 
+    TestBed.inject(BrokerImportStartStateService).clearSession();
     fixture = TestBed.createComponent(BrokerTradebookUploadComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -256,5 +258,90 @@ describe('BrokerTradebookUploadComponent', () => {
     expect(component.brokerResult?.tone).toBe('error');
     expect(component.isMissingStartDateError).toBe(true);
     expect(component.hasCompletedImportForCurrentFile).toBe(false);
+  });
+
+  it('auto-hides Set Import Start Date after PUT 200, PUT 400 already-set, or POST 200, and clears stale flag on missing-start-date 400', () => {
+    component.onBrokerChange('ZERODHA');
+    expect(component.hasConfiguredStartDate).toBe(false);
+
+    // PUT 200 marks configured and closes panel
+    component.showImportStartPanel = true;
+    component.brokerImportStartDate = '2025-04-01';
+    component.saveBrokerImportStart();
+    expect(component.hasConfiguredStartDate).toBe(true);
+    expect(component.showImportStartPanel).toBe(false);
+
+    // Switching holder re-evaluates configured state and resets panel
+    component.showImportStartPanel = true;
+    component.onAccountHolderChange('holder-spouse');
+    expect(component.showImportStartPanel).toBe(false);
+    expect(component.hasConfiguredStartDate).toBe(false);
+
+    // PUT 400 "already set" also marks configured
+    transactionMock.setBrokerImportStart.mockReturnValueOnce(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: JSON.stringify({
+              detail: 'Import start date is already set for ZERODHA.',
+            }),
+          }),
+      ),
+    );
+    component.brokerImportStartDate = '2025-05-01';
+    component.saveBrokerImportStart();
+    expect(component.hasConfiguredStartDate).toBe(true);
+
+    // Missing start-date 400 on POST clears stale flag
+    transactionMock.importBrokerTradebook.mockReturnValueOnce(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: JSON.stringify({
+              detail: 'Set an import start date for ZERODHA first.',
+            }),
+          }),
+      ),
+    );
+    component.confirmStep1();
+    component.brokerFile = new File(['xlsx'], 'zerodha.xlsx');
+    component.startBrokerImport();
+    expect(component.hasConfiguredStartDate).toBe(false);
+  });
+
+  it('hides Account Holder dropdown when only Self exists and supports 1-click switchToSuggestedBroker()', () => {
+    expect(component.hasMultipleAccountHolders).toBe(true);
+
+    holderMock.getAccountHolders.mockReturnValueOnce(
+      of([{ id: 'holder-own', name: 'Self', own: true }]),
+    );
+    component.ngOnInit();
+    expect(component.hasMultipleAccountHolders).toBe(false);
+
+    component.onBrokerChange('UPSTOX');
+    component.confirmStep1();
+    const xlsxFile = new File(['xlsx'], 'tradebook.xlsx');
+    component.brokerFile = xlsxFile;
+    component.preview = {
+      headers: ['Symbol'],
+      rows: [],
+      totalRows: 0,
+      buyCount: 0,
+      sellCount: 0,
+      sheetName: 'Sheet1',
+      detectedHeaderMatched: false,
+      suggestedBroker: 'ZERODHA',
+      warning: 'Mismatch',
+    };
+    const parseSpy = vi
+      .spyOn(component, 'parsePreview')
+      .mockResolvedValue(undefined);
+
+    expect(component.canSwitchToSuggestedBroker).toBe(true);
+    component.switchToSuggestedBroker();
+    expect(component.brokerName).toBe('ZERODHA');
+    expect(parseSpy).toHaveBeenCalledWith(xlsxFile, 'ZERODHA');
   });
 });
