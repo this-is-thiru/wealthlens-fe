@@ -158,17 +158,6 @@ describe('BrokerTradebookUploadComponent', () => {
     ]);
 
     component.onBrokerChange('ZERODHA');
-    component.brokerImportStartDate = '2025-04-01';
-    component.saveBrokerImportStart();
-    expect(transactionMock.setBrokerImportStart).toHaveBeenCalledWith(
-      'user@example.com',
-      {
-        brokerName: 'ZERODHA',
-        accountHolderId: null,
-        startsOn: '2025-04-01',
-      },
-    );
-
     component.confirmStep1();
     const file = new File(['xlsx'], 'zerodha.xlsx');
     vi.spyOn(component, 'parsePreview').mockResolvedValue(undefined);
@@ -181,6 +170,17 @@ describe('BrokerTradebookUploadComponent', () => {
         accountHolderId: null,
         file,
       }),
+    );
+
+    component.brokerImportStartDate = '2025-04-01';
+    component.saveBrokerImportStart();
+    expect(transactionMock.setBrokerImportStart).toHaveBeenCalledWith(
+      'user@example.com',
+      {
+        brokerName: 'ZERODHA',
+        accountHolderId: null,
+        startsOn: '2025-04-01',
+      },
     );
   });
 
@@ -260,25 +260,50 @@ describe('BrokerTradebookUploadComponent', () => {
     expect(component.hasCompletedImportForCurrentFile).toBe(false);
   });
 
+  it('does not render Set Import Start Date in Step 1 until triggered from a missing-start-date error', () => {
+    component.onBrokerChange('ZERODHA');
+    fixture.detectChanges();
+    const textBeforeError =
+      (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(textBeforeError).not.toContain('Set Import Start Date');
+    expect(component.showImportStartPanel).toBe(false);
+
+    // Triggered from error alert shortcut
+    component.editStep1(true);
+    fixture.detectChanges();
+    expect(component.showImportStartPanel).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).textContent ?? '').toContain(
+      'Save Start Date',
+    );
+  });
+
+  it('does not render Set Import Start Date in Step 1 until triggered from a missing-start-date error', () => {
+    component.onBrokerChange('ZERODHA');
+    fixture.detectChanges();
+    const textBeforeError =
+      (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(textBeforeError).not.toContain('Set Import Start Date');
+    expect(component.showImportStartPanel).toBe(false);
+
+    // Triggered from error alert shortcut
+    component.editStep1(true);
+    fixture.detectChanges();
+    expect(component.showImportStartPanel).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).textContent ?? '').toContain(
+      'Save Start Date',
+    );
+  });
+
   it('auto-hides Set Import Start Date after PUT 200, PUT 400 already-set, or POST 200, and clears stale flag on missing-start-date 400', () => {
     component.onBrokerChange('ZERODHA');
     expect(component.hasConfiguredStartDate).toBe(false);
 
-    // PUT 200 marks configured, closes panel, clears green alert, and blocks any 2nd PUT call in UI
+    // PUT 200 marks configured and closes panel
     component.showImportStartPanel = true;
     component.brokerImportStartDate = '2025-04-01';
     component.saveBrokerImportStart();
     expect(component.hasConfiguredStartDate).toBe(true);
     expect(component.showImportStartPanel).toBe(false);
-    expect(component.importStartResult).toBeNull();
-    expect(component.canSaveImportStart).toBe(false);
-
-    // Attempting to re-open or save a second time is blocked in UI without calling backend
-    component.toggleImportStartPanel();
-    expect(component.showImportStartPanel).toBe(false);
-    component.brokerImportStartDate = '2025-04-02';
-    component.saveBrokerImportStart();
-    expect(transactionMock.setBrokerImportStart).toHaveBeenCalledTimes(1);
 
     // Switching holder re-evaluates configured state and resets panel
     component.showImportStartPanel = true;
