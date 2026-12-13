@@ -29,6 +29,7 @@ Every feature and chore, in priority order. Updated by the agent at each phase c
 | 23 | account-type-holds-portfolio-removal | Breaking Backend Alignment (`W-505a`/`W-505b`): Remove `accountType` & `holdsPortfolio`, wire P&L `accountHolderId` | Feature | 6 — Commit & Push | DONE | — | `docs/features/account-type-holds-portfolio-removal/` |
 | 24 | admin-isin-alignment | Admin Dead-Letter, Stock Code Fold & ISIN Alignment (`W-488`, `W-521`–`W-523`, `W-532`: 4 `@AdminApi` endpoints + ISIN fields/enum) | Feature | 6 — Commit & Push | DONE | — | `docs/features/admin-isin-alignment/` |
 | 25 | broker-tradebook-upload-simplify | Simplify Upload Transactions: Broker Tradebook only + File Preview, archive Excel Template to standalone component | Feature | 6 — Commit & Push | DONE | — | `docs/features/broker-tradebook-upload-simplify/` |
+| 29 | ui-panel-controls-and-upload-ux | Floating right-side Expand/Collapse All page panel rail + auto-hide Set Import Start Date & Upload Tradebook UX simplifications (Pure UI) | Feature | 6 — Commit & Push | DONE | — | `docs/features/ui-panel-controls-and-upload-ux/` |
 
 **Phase values:** 0 Intake · 1 Discovery · 2 Planning · 3 Design · 4 Development · 5 Test Checklist · 6 Commit & Push
 **Status values:** NOT STARTED · IN PROGRESS · AWAITING APPROVAL · BLOCKED · DONE
