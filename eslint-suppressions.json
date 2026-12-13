@@ -124,14 +124,6 @@
       "count": 1
     }
   },
-  "src/app/shared/components/expansion-panel/expansion-panel.component.ts": {
-    "@typescript-eslint/no-inferrable-types": {
-      "count": 3
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
   "src/app/shared/components/header/header.component.html": {
     "@angular-eslint/template/click-events-have-key-events": {
       "count": 2

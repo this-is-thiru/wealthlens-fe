@@ -1,0 +1,36 @@
+@if (panelRegistry.hasMultiplePanels()) {
+  <aside
+    aria-label="Page quick actions"
+    class="fixed right-0 top-1/2 -translate-y-1/2 z-30 flex flex-col gap-1 bg-surface-alt/95 border border-r-0 border-border rounded-l-xl p-1.5 shadow-lg backdrop-blur-sm"
+  >
+    <button
+      type="button"
+      (click)="toggleAllPanels()"
+      [attr.aria-label]="
+        panelRegistry.allExpanded()
+          ? 'Collapse all sections'
+          : 'Expand all sections'
+      "
+      [attr.title]="
+        panelRegistry.allExpanded()
+          ? 'Collapse all sections'
+          : 'Expand all sections'
+      "
+      [attr.aria-pressed]="panelRegistry.allExpanded()"
+      class="group flex flex-col items-center justify-center gap-1 px-2 py-2 rounded-lg text-text-secondary hover:text-accent hover:bg-surface-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+    >
+      <lucide-icon
+        [name]="
+          panelRegistry.allExpanded() ? 'chevrons-down-up' : 'chevrons-up-down'
+        "
+        class="h-4 w-4 shrink-0"
+        aria-hidden="true"
+      ></lucide-icon>
+      <span
+        class="hidden sm:block text-[10px] font-semibold leading-tight tracking-wide uppercase"
+      >
+        {{ panelRegistry.allExpanded() ? 'Collapse' : 'Expand' }}
+      </span>
+    </button>
+  </aside>
+}
