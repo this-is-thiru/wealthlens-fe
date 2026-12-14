@@ -34,6 +34,7 @@ Every feature and chore, in priority order. Updated by the agent at each phase c
 | 28 | itr-workspace-click-handlers-fix | Fix ITR Workspace Panel `(clicked)` vs `(click)` dead button handlers (~15+ buttons, found during `w540-pending-trades-rebuild-alignment` Phase 4), including regression tests | Chore | 0 — Intake | NOT STARTED | — | — |
 | 29 | ui-panel-controls-and-upload-ux | Floating right-side Expand/Collapse All page panel rail + auto-hide Set Import Start Date & Upload Tradebook UX simplifications (Pure UI) | Feature | 6 — Commit & Push | DONE | — | `docs/features/ui-panel-controls-and-upload-ux/` |
 | 30 | w540-master-alignment | W-540 Master Backend Alignment (`W-540m` retire legacy endpoints, `W-540f` buyback tender, `W-561` optional buyback ex-date, `W-540o` reconciliation causes, `W-540k` trade amendments) | Feature | 6 — Commit & Push | DONE | — | `docs/features/w540-master-alignment/` |
+| 31 | admin-portal-separation | Standalone Admin Portal (`/admin/*` shell + routes, move entire Admin Console & Corporate Actions Admin out of `/investments-tracking`, new-tab Admin link, Admin Trade Amendments) | Feature | 6 — Commit & Push | DONE | — | `docs/features/admin-portal-separation/` |
 
 **Phase values:** 0 Intake · 1 Discovery · 2 Planning · 3 Design · 4 Development · 5 Test Checklist · 6 Commit & Push
 **Status values:** NOT STARTED · IN PROGRESS · AWAITING APPROVAL · BLOCKED · DONE
