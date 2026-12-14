@@ -54,13 +54,14 @@ describe('TempCorporateTabsComponent', () => {
     expect(component.activeTab).toBe('pending');
   });
 
-  it('should include Pending Trades/All Actions/Corrections and hide Add Action for non-SUPER_USER', () => {
+  it('should include Pending Trades/All Actions/Corrections/Amendments and hide Add Action for non-SUPER_USER', () => {
     component.ngOnInit();
 
     expect(component.tabs.map((t) => t.value)).toEqual([
       'pending',
       'list-actions',
       'corrections',
+      'amendments',
     ]);
     expect(component.tabs.find((t) => t.value === 'pending')?.badge).toBe(2);
 

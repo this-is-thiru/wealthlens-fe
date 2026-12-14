@@ -47,5 +47,12 @@
     @if (activeTab === 'corrections') {
       <app-holding-corrections-list></app-holding-corrections-list>
     }
+
+    @if (activeTab === 'amendments') {
+      <app-trade-amendments-panel
+        [userEmail]="userEmail"
+        (amendmentApplied)="onTradeResolved()"
+      ></app-trade-amendments-panel>
+    }
   </div>
 </app-expansion-panel>

@@ -14,6 +14,7 @@ import * as XLSX from 'xlsx';
 
 import { AuthService } from '@core/services/auth.service';
 import { TransactionService } from '@services/transaction.service';
+import { PendingTradeService } from '../../../investments-tracking/services/pending-trade.service';
 import { LivePriceService } from '@services/live-price.service';
 import { NotificationService } from '@services/notification.service';
 import { extractErrorMessage } from '@core/utils/http-error.util';
@@ -187,6 +188,7 @@ const DEMO_PORTFOLIO_TRANSACTIONS: TransactionsResponse[] = [
 export class TaxFilingComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly transactionService = inject(TransactionService);
+  private readonly pendingTradeService = inject(PendingTradeService);
   private readonly livePriceService = inject(LivePriceService);
   private readonly analytics = inject(PortfolioAnalyticsService);
   private readonly taxFilingService = inject(TaxFilingService);
@@ -454,12 +456,27 @@ export class TaxFilingComponent implements OnInit {
   }
 
   private loadTemporary(): void {
-    this.transactionService
-      .getTemporaryTransactions(this.userEmail)
+    this.pendingTradeService
+      .list(this.userEmail, 'PENDING', 0, 200)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (data) => {
-          this.temporaryTransactions = data;
+        next: (page) => {
+          this.temporaryTransactions = (page.content ?? []).map((p) => ({
+            id: p.id,
+            transactionId: p.id,
+            email: this.userEmail,
+            stockCode: p.stockCode,
+            stockName: p.stockName ?? p.stockCode,
+            exchangeName: 'NSE',
+            brokerName: p.brokerName,
+            assetType: p.assetType ?? 'EQUITY',
+            price: p.price,
+            quantity: p.quantity,
+            totalValue: p.price * p.quantity,
+            transactionType: p.transactionType,
+            transactionDate: p.transactionDate,
+            status: 'TEMPORARY',
+          }));
           this.tempLoaded = true;
           this.onDataReady();
         },

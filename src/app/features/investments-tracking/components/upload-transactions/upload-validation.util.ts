@@ -43,7 +43,7 @@ export const BROKER_FORMAT_SPECS: Record<BrokerName, BrokerFormatSpec> = {
     accept: '.csv',
     formatLabel: 'CSV',
     description: 'Raw Fyers UTF-8 tradebook export (.csv, Max 20 MB).',
-    note: 'Fyers CSV exports omit exchange — select NSE or BSE above.',
+    note: 'Fyers CSV exports omit exchange — select NSE or BSE above (supports Delivery and "-" product types).',
   },
 };
 

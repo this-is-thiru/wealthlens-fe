@@ -15,6 +15,7 @@ import { CommonModule } from '@angular/common';
 import { PendingTradesTableComponent } from '../pending-trades-table/pending-trades-table.component';
 import { CorporateActionPerformFormComponent } from '../corporate-action-perform-form/corporate-action-perform-form.component';
 import { HoldingCorrectionsListComponent } from '../holding-corrections-list/holding-corrections-list.component';
+import { TradeAmendmentsPanelComponent } from '../trade-amendments-panel/trade-amendments-panel.component';
 import { AddCorporateActionComponent } from '../add-corporate-action/add-corporate-action.component';
 import { CorporateActionListComponent } from '../corporate-action-list/corporate-action-list.component';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
@@ -23,7 +24,12 @@ import { TabItem, TabsComponent } from '@shared/ui/tabs/tabs.component';
 import { PendingTradeService } from '../../services/pending-trade.service';
 import { AuthService } from '@services/auth.service';
 
-type Tab = 'pending' | 'list-actions' | 'add-action' | 'corrections';
+type Tab =
+  | 'pending'
+  | 'list-actions'
+  | 'add-action'
+  | 'corrections'
+  | 'amendments';
 
 @Component({
   selector: 'app-temp-corporate-tabs',
@@ -33,6 +39,7 @@ type Tab = 'pending' | 'list-actions' | 'add-action' | 'corrections';
     PendingTradesTableComponent,
     CorporateActionPerformFormComponent,
     HoldingCorrectionsListComponent,
+    TradeAmendmentsPanelComponent,
     AddCorporateActionComponent,
     CorporateActionListComponent,
     ExpansionPanelComponent,
@@ -97,6 +104,7 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
       },
       { label: 'All Actions', value: 'list-actions', icon: 'file-text' },
       { label: 'Corrections', value: 'corrections', icon: 'history' },
+      { label: 'Amendments', value: 'amendments', icon: 'edit' },
     ];
     if (this.isSuperUser) {
       items.push({ label: 'Add Action', value: 'add-action', icon: 'plus' });

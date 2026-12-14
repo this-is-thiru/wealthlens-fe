@@ -87,8 +87,16 @@ export interface BrokerHolding {
   averagePrice: number | null;
 }
 
+export type ReconciliationCause =
+  | 'PENDING_ROW'
+  | 'V1_OR_FLOWLESS_TRADE'
+  | 'ACTION_NOT_APPLIED'
+  | 'TRANSFER_NOT_RECORDED'
+  | 'UNEXPLAINED';
+
 export interface ReconciliationAppSide {
   openQuantity: number;
+  replayedQuantity?: number | null;
   averagePrice: number | null;
   lastTrade: string | null;
 }
@@ -101,6 +109,8 @@ export interface ReconciliationLine {
   status: ReconciliationStatus;
   /** Present when the broker statement ISIN differs from the registry ISIN in force on statementDate (W-523). */
   isinNotice?: string | null;
+  /** Likely causes computed from stored facts on `master` (W-540o). */
+  likelyCauses?: ReconciliationCause[];
 }
 
 export interface HoldingsReconciliation {

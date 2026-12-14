@@ -15,13 +15,16 @@ export type PendingReasonCode =
   | 'RESEMBLES_RECORDED'
   | 'WAITING_BEHIND'
   | 'AWAITING_CORPORATE_ACTION'
-  | 'REFUSED_ON_RELEASE';
+  | 'REFUSED_ON_RELEASE'
+  | 'INSIDE_TENDER_WINDOW'
+  | 'OFFSETTING_PAIR';
 
 export type PendingTradeResolution =
   | 'RECORD'
   | 'RECORD_CORRECTED'
   | 'NOT_A_TRADE'
-  | 'SAME_TRADE';
+  | 'SAME_TRADE'
+  | 'TENDER';
 
 /** Matches backend `PendingTradeResponse.java` — one row of `GET /api/v1/me/portfolio/pending-trades`. */
 export interface PendingTradeResponse {
@@ -63,6 +66,8 @@ export interface PendingTradeResolutionRequest {
   price?: number;
   corporateActionId?: string;
   note?: string;
+  /** Accepted quantity for a `TENDER` resolution (`W-540f`); null/omitted for other resolutions. */
+  acceptedQuantity?: number;
 }
 
 /** `id` is null on the group-resolve response; `groupId` is null on the single-row response. */
