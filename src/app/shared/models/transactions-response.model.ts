@@ -26,6 +26,8 @@ export interface TransactionsResponse {
   brokerCharges?: number;
   miscCharges?: number;
   transactionDate: string;
+  intradayProfit?: number | null;
+  voidedAt?: string | null;
   status?: TransactionStatus;
   segment?: string;
   charges?: unknown | null;

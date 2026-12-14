@@ -64,4 +64,30 @@ describe('HoldingRebuildService (API v1)', () => {
       after: { lots: [], realisedGainByYear: {} },
     });
   });
+
+  it('POSTs an admin trade amendment for the path-encoded target email and transactionId', () => {
+    service
+      .amendUserTrade('user@example.com', 'tx-9', {
+        kind: 'VOID',
+        reason: 'Duplicate entry',
+      })
+      .subscribe();
+    const req = httpMock.expectOne(
+      `${BASE}/api/v1/admin/portfolio/users/user%40example.com/transactions/tx-9/amendments`,
+    );
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({
+      kind: 'VOID',
+      reason: 'Duplicate entry',
+    });
+    req.flush({
+      id: 'am-9',
+      transactionId: 'tx-9',
+      kind: 'VOID',
+      before: '{}',
+      after: '{}',
+      reason: 'Duplicate entry',
+      at: '2026-12-14T10:00:00Z',
+    });
+  });
 });

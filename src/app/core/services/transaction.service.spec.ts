@@ -538,4 +538,54 @@ describe('TransactionService (API v1 contracts)', () => {
     expect(result?.holdings).toHaveLength(1);
     expect(result?.heldTradesCount).toBe(1);
   });
+
+  it('POSTs and GETs trade amendments (W-540k) and enforces demo mode guard', async () => {
+    let created: unknown;
+    service
+      .amendTrade(USER_EMAIL, 'tx-1', {
+        kind: 'AMEND',
+        reason: 'Fix fill price',
+        price: 1525,
+      })
+      .subscribe((r) => (created = r));
+
+    const postReq = http.expectOne(
+      `${BASE}/api/v1/me/portfolio/transactions/tx-1/amendments`,
+    );
+    expect(postReq.request.method).toBe('POST');
+    expect(postReq.request.body).toEqual({
+      kind: 'AMEND',
+      reason: 'Fix fill price',
+      price: 1525,
+    });
+    postReq.flush({
+      id: 'am-1',
+      transactionId: 'tx-1',
+      kind: 'AMEND',
+      before: '{"price":1500}',
+      after: '{"price":1525}',
+      reason: 'Fix fill price',
+      at: '2026-12-14T10:00:00Z',
+    });
+    expect(created).toBeTruthy();
+
+    let pageRes: { content: unknown[] } | undefined;
+    service
+      .getTradeAmendments(USER_EMAIL, 0, 20)
+      .subscribe((r) => (pageRes = r));
+    const getReq = http.expectOne(
+      `${BASE}/api/v1/me/portfolio/transactions/amendments?page=0&size=20`,
+    );
+    expect(getReq.request.method).toBe('GET');
+    getReq.flush({
+      content: [created],
+      page: { number: 0, size: 20, totalElements: 1, totalPages: 1 },
+    });
+    expect(pageRes?.content).toHaveLength(1);
+
+    const demoPage = await firstValueFrom(
+      service.getTradeAmendments(DEMO_EMAIL),
+    );
+    expect(demoPage.content).toEqual([]);
+  });
 });

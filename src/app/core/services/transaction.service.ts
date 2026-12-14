@@ -11,6 +11,10 @@ import {
 import { BaseurlService } from './baseurl.service';
 import { TransactionsResponse } from '../../shared/models/transactions-response.model';
 import {
+  TradeAmendmentRequest,
+  TradeAmendmentResponse,
+} from '../../shared/models/trade-amendment.model';
+import {
   ALLOWED_BROKERS,
   ALLOWED_FYERS_EXCHANGES,
   ALLOWED_UPLOAD_QUARTERS,
@@ -829,5 +833,46 @@ export class TransactionService {
     }
     const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/portfolio`;
     return this.http.delete(url, { responseType: 'text' });
+  }
+
+  /** Void or amend a recorded trade (`POST /api/v1/me/portfolio/transactions/{id}/amendments`, `W-540k`). */
+  amendTrade(
+    email: string,
+    transactionId: string,
+    request: TradeAmendmentRequest,
+  ): Observable<TradeAmendmentResponse> {
+    if (email === 'demo@wealthlens.com') {
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 403,
+            error: {
+              message:
+                'Amending or voiding trades is disabled in read-only guest session.',
+            },
+          }),
+      );
+    }
+    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/portfolio/transactions/${encodeURIComponent(transactionId)}/amendments`;
+    return this.http.post<TradeAmendmentResponse>(url, request);
+  }
+
+  /** Fetch paginated trade amendment history (`GET /api/v1/me/portfolio/transactions/amendments`, `W-540k`). */
+  getTradeAmendments(
+    email: string,
+    page = 0,
+    size = 20,
+  ): Observable<PagedResponse<TradeAmendmentResponse>> {
+    if (email === 'demo@wealthlens.com') {
+      return of({
+        content: [],
+        page: { number: page, size, totalElements: 0, totalPages: 0 },
+      });
+    }
+    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/portfolio/transactions/amendments`;
+    const params = new HttpParams().set('page', page).set('size', size);
+    return this.http.get<PagedResponse<TradeAmendmentResponse>>(url, {
+      params,
+    });
   }
 }
