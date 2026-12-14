@@ -40,6 +40,9 @@ const REASON_LABELS: Record<PendingReasonCode, string> = {
   WAITING_BEHIND: 'Waiting behind an earlier row for this stock',
   AWAITING_CORPORATE_ACTION: 'Waiting on a corporate action to be applied',
   REFUSED_ON_RELEASE: 'Could not be released automatically',
+  INSIDE_TENDER_WINDOW:
+    'Inside a buyback tender window — enter accepted quantity',
+  OFFSETTING_PAIR: 'Offsetting pair with an opposite same-day pending row',
 };
 
 const STATUS_OPTIONS: SelectOption<PendingTradeStatus>[] = [
@@ -61,15 +64,20 @@ interface ResolutionDraft {
   quantity: string;
   price: string;
   corporateActionId: string;
+  acceptedQuantity: string;
   note: string;
 }
 
-function emptyDraft(): ResolutionDraft {
+function emptyDraft(
+  resolution: PendingTradeResolution = 'RECORD',
+  acceptedQuantity = '',
+): ResolutionDraft {
   return {
-    resolution: 'RECORD',
+    resolution,
     quantity: '',
     price: '',
     corporateActionId: '',
+    acceptedQuantity,
     note: '',
   };
 }
@@ -231,8 +239,23 @@ export class PendingTradesTableComponent implements OnInit, OnDestroy {
       return;
     }
     this.expandedKey = key;
-    this.draft = emptyDraft();
+    this.draft =
+      trade.reasonCode === 'INSIDE_TENDER_WINDOW'
+        ? emptyDraft('TENDER', String(trade.quantity))
+        : emptyDraft();
     this.cdr.markForCheck();
+  }
+
+  choicesForRow(
+    trade: PendingTradeResponse,
+  ): { value: PendingTradeResolution; label: string }[] {
+    if (trade.reasonCode === 'INSIDE_TENDER_WINDOW') {
+      return [
+        { value: 'TENDER', label: 'Tender (Buyback)' },
+        ...this.resolutionChoices,
+      ];
+    }
+    return this.resolutionChoices;
   }
 
   closeExpanded(): void {
@@ -248,6 +271,10 @@ export class PendingTradesTableComponent implements OnInit, OnDestroy {
     return this.draft.resolution === 'RECORD_CORRECTED';
   }
 
+  get tenderFieldsRequired(): boolean {
+    return this.draft.resolution === 'TENDER';
+  }
+
   get correctedFieldsSatisfied(): boolean {
     if (!this.correctedFieldsRequired) return true;
     return (
@@ -259,6 +286,14 @@ export class PendingTradesTableComponent implements OnInit, OnDestroy {
 
   canSubmitRow(trade: PendingTradeResponse): boolean {
     if (this.resolvingKey) return false;
+    if (this.tenderFieldsRequired) {
+      const raw = this.draft.acceptedQuantity.trim();
+      if (!raw) return false;
+      const accepted = Number(raw);
+      return (
+        Number.isFinite(accepted) && accepted >= 0 && accepted <= trade.quantity
+      );
+    }
     if (!this.correctedFieldsSatisfied) return false;
     if (
       this.isMultiRowGroup(trade) &&
@@ -281,6 +316,7 @@ export class PendingTradesTableComponent implements OnInit, OnDestroy {
       quantity?: number;
       price?: number;
       corporateActionId?: string;
+      acceptedQuantity?: number;
       note?: string;
     } = { resolution };
     if (resolution === 'RECORD_CORRECTED') {
@@ -290,6 +326,9 @@ export class PendingTradesTableComponent implements OnInit, OnDestroy {
       if (qty) request.quantity = Number(qty);
       if (price) request.price = Number(price);
       if (caId) request.corporateActionId = caId;
+    } else if (resolution === 'TENDER') {
+      const accepted = this.draft.acceptedQuantity.trim();
+      if (accepted) request.acceptedQuantity = Number(accepted);
     }
     const note = this.draft.note.trim();
     if (note) request.note = note;

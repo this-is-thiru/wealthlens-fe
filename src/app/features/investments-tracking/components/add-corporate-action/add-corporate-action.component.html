@@ -297,7 +297,9 @@
             class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
           >
             Ex-date
-            <span class="text-danger">*</span>
+            @if (type !== 'BUYBACK') {
+              <span class="text-danger">*</span>
+            }
           </label>
           <input
             id="reg-ex-date"

@@ -298,13 +298,19 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
       this.showValidationError('Enter the stock name.');
       return;
     }
-    if (!this.exDate) {
+    if (!this.exDate && this.type !== 'BUYBACK') {
       this.showValidationError('Pick the ex-date.');
       return;
     }
 
     const recDate = this.recordDate || this.exDate;
-    if (recDate < this.exDate) {
+    if (!recDate) {
+      this.showValidationError(
+        'Pick a record date or ex-date for the buyback.',
+      );
+      return;
+    }
+    if (this.exDate && recDate < this.exDate) {
       this.showValidationError('The record date can’t be before the ex-date.');
       return;
     }
@@ -361,7 +367,7 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
       assetType: this.assetType,
       description: this.description.trim(),
       priority: targetPriority,
-      exDate: this.exDate,
+      ...(this.exDate ? { exDate: this.exDate } : {}),
       recordDate: recDate,
       ...(this.allotmentDate ? { allotmentDate: this.allotmentDate } : {}),
     };

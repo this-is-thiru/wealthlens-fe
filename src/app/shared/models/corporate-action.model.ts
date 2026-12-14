@@ -45,7 +45,7 @@ export interface CorporateActionDto {
   ratio?: string;
   priority?: number;
   demergerDetail?: DemergerDetail;
-  exDate: string;
+  exDate?: string;
   recordDate: string;
   allotmentDate?: string;
   /** `W-540c2` — read-only unless explicitly sent; omitted on create lets the backend derive canonical legs. */

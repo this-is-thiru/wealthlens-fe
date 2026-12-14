@@ -217,7 +217,7 @@
               class="mt-3 p-3 rounded-lg bg-surface-alt border border-border space-y-3"
             >
               <div class="flex flex-wrap gap-2">
-                @for (choice of resolutionChoices; track choice.value) {
+                @for (choice of choicesForRow(trade); track choice.value) {
                   <ui-radio-card
                     [selected]="draft.resolution === choice.value"
                     (click)="selectDraftResolution(choice.value)"
@@ -227,6 +227,27 @@
                   </ui-radio-card>
                 }
               </div>
+
+              @if (tenderFieldsRequired) {
+                <div class="max-w-xs space-y-1">
+                  <label
+                    [for]="'pt-tender-' + trade.id"
+                    class="block text-xs text-text-secondary"
+                  >
+                    Accepted tender quantity (0 to {{ trade.quantity }})
+                  </label>
+                  <ui-input
+                    [id]="'pt-tender-' + trade.id"
+                    type="number"
+                    [(ngModel)]="draft.acceptedQuantity"
+                    placeholder="e.g. 5"
+                  />
+                  <p class="text-xs text-text-muted">
+                    Enter 0 if your tender was rejected; accepted shares are
+                    recorded at the buyback price.
+                  </p>
+                </div>
+              }
 
               @if (correctedFieldsRequired) {
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">

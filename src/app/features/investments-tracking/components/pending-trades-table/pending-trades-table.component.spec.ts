@@ -176,4 +176,44 @@ describe('PendingTradesTableComponent', () => {
       20,
     );
   });
+
+  it('defaults INSIDE_TENDER_WINDOW rows to TENDER and sends acceptedQuantity', async () => {
+    const tenderRow = trade({
+      id: 't-buyback',
+      reasonCode: 'INSIDE_TENDER_WINDOW',
+      quantity: 10,
+    });
+    serviceMock.list.mockReturnValue(
+      of({
+        content: [tenderRow],
+        page: { number: 0, size: 20, totalElements: 1, totalPages: 1 },
+      }),
+    );
+    serviceMock.resolve.mockReturnValue(
+      of({
+        id: 't-buyback',
+        groupId: null,
+        status: 'RECORDED',
+        resolution: 'TENDER',
+        alreadyResolved: false,
+        releasedCount: 1,
+        message: 'Tender recorded',
+      }),
+    );
+
+    fixture.detectChanges();
+    component.toggleExpand(tenderRow);
+    expect(component.draft.resolution).toBe('TENDER');
+    expect(component.choicesForRow(tenderRow)[0].value).toBe('TENDER');
+
+    component.draft.acceptedQuantity = '4';
+    expect(component.canSubmitRow(tenderRow)).toBe(true);
+    await component.submitRow(tenderRow);
+
+    expect(serviceMock.resolve).toHaveBeenCalledWith(
+      'user@example.com',
+      't-buyback',
+      { resolution: 'TENDER', acceptedQuantity: 4 },
+    );
+  });
 });
