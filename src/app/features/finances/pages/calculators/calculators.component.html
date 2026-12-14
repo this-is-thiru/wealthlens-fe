@@ -10,7 +10,7 @@
           <span>Financial Calculators</span>
         </div>
         <h1 class="text-2xl sm:text-3xl font-bold text-text-primary">
-          Loan, EMI &amp; Step-Up SIP Calculators
+          Loan, EMI, Step-Up SIP &amp; Chit Fund Calculators
         </h1>
         <p class="text-sm text-text-secondary max-w-2xl">
           Stateless server-computed projections powered by WealthLens public
@@ -297,7 +297,7 @@
           </div>
         </ui-card>
       </div>
-    } @else {
+    } @else if (activeTab() === 'step-up-sip') {
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <!-- Step-Up SIP Inputs -->
         <ui-card variant="default" padding="lg" class="lg:col-span-6">
@@ -506,6 +506,11 @@
         </ui-card>
       </div>
     }
+
+    <!-- Kept mounted (hidden) so the form and result survive tab switches -->
+    <div [hidden]="activeTab() !== 'chit-fund'">
+      <app-chit-fund-calculator></app-chit-fund-calculator>
+    </div>
   </main>
 
   <app-footer></app-footer>

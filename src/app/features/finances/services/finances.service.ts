@@ -3,6 +3,8 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { BaseurlService } from '@core/services/baseurl.service';
 import {
+  ChitMonthlyRequest,
+  ChitMonthlyResponse,
   FinanceRequest,
   FinanceResponse,
   InterestRateResponse,
@@ -36,6 +38,15 @@ export class FinancesService {
   ): Observable<InterestRateResponse> {
     return this.http.post<InterestRateResponse>(
       `${this.baseUrl}/interest-rate`,
+      request,
+    );
+  }
+
+  calculateMonthlyChit(
+    request: ChitMonthlyRequest,
+  ): Observable<ChitMonthlyResponse> {
+    return this.http.post<ChitMonthlyResponse>(
+      `${this.baseUrl}/chits/monthly`,
       request,
     );
   }
