@@ -7,9 +7,11 @@ import { extractErrorMessage } from '@core/utils/http-error.util';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
+import { SelectComponent } from '@shared/ui/select/select.component';
 import {
   HoldingsReconciliation,
   ReconciliationBroker,
+  ReconciliationCause,
   ReconciliationLine,
   ReconciliationStatus,
 } from '../../models/portfolio-analytics-api.models';
@@ -31,6 +33,7 @@ const ALLOWED_EXTENSIONS = ['.xlsx', '.xls', '.csv'];
     BadgeComponent,
     ButtonComponent,
     EmptyStateComponent,
+    SelectComponent,
   ],
   template: `
     <div class="space-y-6 animate-fade-in">
@@ -89,15 +92,12 @@ const ALLOWED_EXTENSIONS = ['.xlsx', '.xls', '.csv'];
                 Broker
                 <span class="text-danger">*</span>
               </label>
-              <select
+              <ui-select
                 id="recon-broker"
+                [options]="brokerOptions"
                 [(ngModel)]="brokerName"
-                class="w-full px-3 py-2 text-sm rounded-lg bg-surface-hover border border-border text-white focus:ring-1 focus:ring-accent focus:outline-none"
-              >
-                @for (b of brokerOptions; track b.value) {
-                  <option [value]="b.value">{{ b.label }}</option>
-                }
-              </select>
+                ariaLabel="Broker"
+              />
             </div>
 
             <!-- Account Holder -->
@@ -359,6 +359,15 @@ const ALLOWED_EXTENSIONS = ['.xlsx', '.xls', '.csv'];
                           <ui-badge [tone]="badgeTone(line.status)">
                             {{ statusLabel(line.status) }}
                           </ui-badge>
+                          @if (line.likelyCauses?.length) {
+                            <div class="mt-1 flex flex-wrap gap-1">
+                              @for (cause of line.likelyCauses; track cause) {
+                                <ui-badge [tone]="causeTone(cause)">
+                                  {{ causeLabel(cause) }}
+                                </ui-badge>
+                              }
+                            </div>
+                          }
                         </td>
                         <td
                           class="px-3 py-2.5 text-right text-text-secondary tabular-nums"
@@ -372,11 +381,24 @@ const ALLOWED_EXTENSIONS = ['.xlsx', '.xls', '.csv'];
                         <td
                           class="px-3 py-2.5 text-right text-text-secondary tabular-nums"
                         >
-                          {{
-                            line.app
-                              ? (line.app.openQuantity | number: '1.0-4')
-                              : '—'
-                          }}
+                          <div>
+                            {{
+                              line.app
+                                ? (line.app.openQuantity | number: '1.0-4')
+                                : '—'
+                            }}
+                          </div>
+                          @if (
+                            line.app &&
+                            line.app.replayedQuantity !== null &&
+                            line.app.replayedQuantity !== undefined &&
+                            line.app.replayedQuantity !== line.app.openQuantity
+                          ) {
+                            <div class="text-2xs text-warning">
+                              Replayed:
+                              {{ line.app.replayedQuantity | number: '1.0-4' }}
+                            </div>
+                          }
                         </td>
                         <td
                           class="px-3 py-2.5 text-right font-semibold tabular-nums"
@@ -609,6 +631,35 @@ export class HoldingsReconciliationPanelComponent {
         return 'Only in App';
       case 'UNREGISTERED':
         return 'Unregistered ISIN';
+    }
+  }
+
+  causeTone(cause: ReconciliationCause): 'warning' | 'info' | 'neutral' {
+    switch (cause) {
+      case 'PENDING_ROW':
+      case 'ACTION_NOT_APPLIED':
+        return 'warning';
+      case 'V1_OR_FLOWLESS_TRADE':
+      case 'TRANSFER_NOT_RECORDED':
+        return 'info';
+      case 'UNEXPLAINED':
+      default:
+        return 'neutral';
+    }
+  }
+
+  causeLabel(cause: ReconciliationCause): string {
+    switch (cause) {
+      case 'PENDING_ROW':
+        return 'Pending row';
+      case 'V1_OR_FLOWLESS_TRADE':
+        return 'V1 / flowless trade';
+      case 'ACTION_NOT_APPLIED':
+        return 'Action not applied';
+      case 'TRANSFER_NOT_RECORDED':
+        return 'Transfer not recorded';
+      case 'UNEXPLAINED':
+        return 'Unexplained';
     }
   }
 
