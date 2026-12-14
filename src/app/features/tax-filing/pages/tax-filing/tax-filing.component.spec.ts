@@ -10,6 +10,7 @@ import { AccountHolderService } from '@core/services/account-holder.service';
 import { LivePriceService } from '@services/live-price.service';
 import { NotificationService } from '@services/notification.service';
 import { TransactionService } from '@services/transaction.service';
+import { PendingTradeService } from '../../../investments-tracking/services/pending-trade.service';
 import { TaxFilingService } from '../../services/tax-filing.service';
 import { TaxFilingComponent } from './tax-filing.component';
 
@@ -21,8 +22,10 @@ describe('TaxFilingComponent (aligned)', () => {
   const userEmailSignal = signal<string | null>('investor@wealthlens.com');
 
   let txServiceMock: {
-    getTemporaryTransactions: ReturnType<typeof vi.fn>;
     getCurrentTransactions: ReturnType<typeof vi.fn>;
+  };
+  let pendingTradeMock: {
+    list: ReturnType<typeof vi.fn>;
   };
   let livePriceMock: {
     fetchPrices: ReturnType<typeof vi.fn>;
@@ -46,7 +49,6 @@ describe('TaxFilingComponent (aligned)', () => {
     userEmailSignal.set('investor@wealthlens.com');
 
     txServiceMock = {
-      getTemporaryTransactions: vi.fn().mockReturnValue(of([])),
       getCurrentTransactions: vi.fn().mockReturnValue(
         of([
           {
@@ -80,6 +82,15 @@ describe('TaxFilingComponent (aligned)', () => {
             transactionDate: '2024-10-01',
           },
         ]),
+      ),
+    };
+
+    pendingTradeMock = {
+      list: vi.fn().mockReturnValue(
+        of({
+          content: [],
+          page: { number: 0, size: 200, totalElements: 0, totalPages: 0 },
+        }),
       ),
     };
 
@@ -131,6 +142,7 @@ describe('TaxFilingComponent (aligned)', () => {
           },
         },
         { provide: TransactionService, useValue: txServiceMock },
+        { provide: PendingTradeService, useValue: pendingTradeMock },
         { provide: LivePriceService, useValue: livePriceMock },
         { provide: TaxFilingService, useValue: taxServiceMock },
         {
@@ -205,7 +217,7 @@ describe('TaxFilingComponent (aligned)', () => {
     createComponent();
 
     expect(txServiceMock.getCurrentTransactions).not.toHaveBeenCalled();
-    expect(txServiceMock.getTemporaryTransactions).not.toHaveBeenCalled();
+    expect(pendingTradeMock.list).not.toHaveBeenCalled();
     expect(component.portfolioTransactions.length).toBeGreaterThan(0);
     expect(component.livePricesRequiredForTlh).toBe(false);
   });
