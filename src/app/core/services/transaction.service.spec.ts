@@ -373,71 +373,6 @@ describe('TransactionService (API v1 contracts)', () => {
     expect(demoErr?.status).toBe(403);
   });
 
-  it('GETs open held-trades count from /api/v1/me/portfolio/held-trades?page=0&size=1 (0 in demo mode)', async () => {
-    const demoCount = await firstValueFrom(
-      service.getOpenHeldTradesCount(DEMO_EMAIL),
-    );
-    expect(demoCount).toBe(0);
-
-    let count = -1;
-    service.getOpenHeldTradesCount(USER_EMAIL).subscribe((c) => (count = c));
-    const req = http.expectOne(
-      `${BASE}/api/v1/me/portfolio/held-trades?page=0&size=1`,
-    );
-    expect(req.request.method).toBe('GET');
-    req.flush({
-      content: [{ id: 'ht-1', status: 'HELD' }],
-      page: { number: 0, size: 1, totalElements: 3, totalPages: 3 },
-    });
-    expect(count).toBe(3);
-  });
-
-  it('GETs paginated held trades and POSTs answer to /api/v1/me/portfolio/held-trades/{id}/answers (WI-2.1)', async () => {
-    const demoPage = await firstValueFrom(
-      service.getHeldTradesPage(DEMO_EMAIL, 0, 20),
-    );
-    expect(demoPage.content).toEqual([]);
-
-    let pageRes:
-      | { content: unknown[]; page: { totalElements: number } }
-      | undefined;
-    service
-      .getHeldTradesPage(USER_EMAIL, 1, 20)
-      .subscribe((r) => (pageRes = r));
-    const listReq = http.expectOne(
-      `${BASE}/api/v1/me/portfolio/held-trades?page=1&size=20`,
-    );
-    expect(listReq.request.method).toBe('GET');
-    listReq.flush({
-      content: [{ id: 'ht-9', status: 'HELD' }],
-      page: { number: 1, size: 20, totalElements: 21, totalPages: 2 },
-    });
-    expect(pageRes?.page.totalElements).toBe(21);
-
-    let answerMsg = '';
-    service
-      .answerHeldTrade(USER_EMAIL, 'ht-9', 'DIFFERENT_TRADE')
-      .subscribe((m) => (answerMsg = m));
-    const ansReq = http.expectOne(
-      `${BASE}/api/v1/me/portfolio/held-trades/ht-9/answers`,
-    );
-    expect(ansReq.request.method).toBe('POST');
-    expect(ansReq.request.responseType).toBe('text');
-    expect(ansReq.request.body).toEqual({ answer: 'DIFFERENT_TRADE' });
-    ansReq.flush('INFY recorded; 0 waiting rows recorded');
-    expect(answerMsg).toContain('recorded');
-
-    let demoErr: HttpErrorResponse | undefined;
-    try {
-      await firstValueFrom(
-        service.answerHeldTrade(DEMO_EMAIL, 'ht-9', 'SAME_TRADE'),
-      );
-    } catch (e) {
-      demoErr = e as HttpErrorResponse;
-    }
-    expect(demoErr?.status).toBe(403);
-  });
-
   it('GETs holdings with X-Held-Trades header via getAllHoldingsWithMeta (WI-2.2, P3)', () => {
     let meta: { holdings: unknown[]; heldTradesCount: number } | undefined;
     service.getAllHoldingsWithMeta(USER_EMAIL).subscribe((r) => (meta = r));
@@ -602,5 +537,55 @@ describe('TransactionService (API v1 contracts)', () => {
 
     expect(result?.holdings).toHaveLength(1);
     expect(result?.heldTradesCount).toBe(1);
+  });
+
+  it('POSTs and GETs trade amendments (W-540k) and enforces demo mode guard', async () => {
+    let created: unknown;
+    service
+      .amendTrade(USER_EMAIL, 'tx-1', {
+        kind: 'AMEND',
+        reason: 'Fix fill price',
+        price: 1525,
+      })
+      .subscribe((r) => (created = r));
+
+    const postReq = http.expectOne(
+      `${BASE}/api/v1/me/portfolio/transactions/tx-1/amendments`,
+    );
+    expect(postReq.request.method).toBe('POST');
+    expect(postReq.request.body).toEqual({
+      kind: 'AMEND',
+      reason: 'Fix fill price',
+      price: 1525,
+    });
+    postReq.flush({
+      id: 'am-1',
+      transactionId: 'tx-1',
+      kind: 'AMEND',
+      before: '{"price":1500}',
+      after: '{"price":1525}',
+      reason: 'Fix fill price',
+      at: '2026-12-14T10:00:00Z',
+    });
+    expect(created).toBeTruthy();
+
+    let pageRes: { content: unknown[] } | undefined;
+    service
+      .getTradeAmendments(USER_EMAIL, 0, 20)
+      .subscribe((r) => (pageRes = r));
+    const getReq = http.expectOne(
+      `${BASE}/api/v1/me/portfolio/transactions/amendments?page=0&size=20`,
+    );
+    expect(getReq.request.method).toBe('GET');
+    getReq.flush({
+      content: [created],
+      page: { number: 0, size: 20, totalElements: 1, totalPages: 1 },
+    });
+    expect(pageRes?.content).toHaveLength(1);
+
+    const demoPage = await firstValueFrom(
+      service.getTradeAmendments(DEMO_EMAIL),
+    );
+    expect(demoPage.content).toEqual([]);
   });
 });

@@ -10,7 +10,10 @@ import {
 } from '@angular/common/http';
 import { BaseurlService } from './baseurl.service';
 import { TransactionsResponse } from '../../shared/models/transactions-response.model';
-import { RedriveResult } from '../../shared/models/redrive-result.model';
+import {
+  TradeAmendmentRequest,
+  TradeAmendmentResponse,
+} from '../../shared/models/trade-amendment.model';
 import {
   ALLOWED_BROKERS,
   ALLOWED_FYERS_EXCHANGES,
@@ -19,9 +22,6 @@ import {
   AssetRequest,
   BrokerImportRequest,
   BrokerImportStartRequest,
-  HeldTradeAnswer,
-  HeldTradeResponse,
-  HeldTradeSummary,
   HoldingsWithMeta,
   UploadQuarter,
 } from '../../shared/models/asset-request.model';
@@ -336,69 +336,6 @@ export class TransactionService {
       },
       { responseType: 'text' },
     );
-  }
-
-  /**
-   * Paginated list of open held trades (`GET /api/v1/me/portfolio/held-trades?page=<p>&size=<s>`).
-   * Returns empty page in demo mode.
-   */
-  getHeldTradesPage(
-    email: string,
-    page = 0,
-    size = 20,
-  ): Observable<PagedResponse<HeldTradeResponse>> {
-    if (email === 'demo@wealthlens.com') {
-      return of({
-        content: [],
-        page: { number: page, size, totalElements: 0, totalPages: 0 },
-      });
-    }
-    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/portfolio/held-trades`;
-    const params = new HttpParams().set('page', page).set('size', size);
-    return this.http.get<PagedResponse<HeldTradeResponse>>(url, { params });
-  }
-
-  /**
-   * Answers an open `HELD` trade (`POST /api/v1/me/portfolio/held-trades/{id}/answers`).
-   * `SAME_TRADE` drops the duplicate while retaining its key; `DIFFERENT_TRADE` records it
-   * and auto-releases `WAITING` rows behind it. Returns `text/plain` summary.
-   */
-  answerHeldTrade(
-    email: string,
-    id: string,
-    answer: HeldTradeAnswer,
-  ): Observable<string> {
-    if (email === 'demo@wealthlens.com') {
-      return throwError(
-        () =>
-          new HttpErrorResponse({
-            status: 403,
-            error: {
-              message:
-                'Resolving held trades is disabled in read-only guest session.',
-            },
-          }),
-      );
-    }
-    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/portfolio/held-trades/${encodeURIComponent(id)}/answers`;
-    return this.http.post(url, { answer }, { responseType: 'text' });
-  }
-
-  /**
-   * Lightweight pre-upload check for open held trades (`GET /api/v1/me/portfolio/held-trades?page=0&size=1`).
-   * Backend returns only OPEN held trades (`HELD` / `WAITING`), so `page.totalElements` is the exact blocker count.
-   */
-  getOpenHeldTradesCount(email: string): Observable<number> {
-    if (email === 'demo@wealthlens.com') {
-      return of(0);
-    }
-    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/portfolio/held-trades`;
-    const params = new HttpParams().set('page', 0).set('size', 1);
-    return this.http
-      .get<PagedResponse<HeldTradeSummary>>(url, { params })
-      .pipe(
-        map((res) => res?.page?.totalElements ?? res?.content?.length ?? 0),
-      );
   }
 
   /**
@@ -770,30 +707,6 @@ export class TransactionService {
     );
   }
 
-  /** Fetch temporary transactions */
-  getTemporaryTransactions(email: string): Observable<TransactionsResponse[]> {
-    if (email === 'demo@wealthlens.com') {
-      return of(this.mockTempData());
-    }
-    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/portfolio/temporary-transactions`;
-    return this.http.get<TransactionsResponse[]>(url);
-  }
-
-  /** Redrive temporary transactions */
-  redriveTemporaryTransactions(email: string): Observable<RedriveResult> {
-    if (email === 'demo@wealthlens.com') {
-      return of({
-        succeeded: ['demo-tx-1'],
-        failed: {},
-        stillFiltered: [],
-        filteredOut: [],
-        message: 'Demo mode: 1 temporary transaction redriven successfully.',
-      });
-    }
-    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/portfolio/temporary-transactions/redrive`;
-    return this.http.post<RedriveResult>(url, {});
-  }
-
   /** Fetch holdings */
   getAllHoldings(email: string): Observable<Record<string, unknown>[]> {
     if (email === 'demo@wealthlens.com') {
@@ -920,5 +833,46 @@ export class TransactionService {
     }
     const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/portfolio`;
     return this.http.delete(url, { responseType: 'text' });
+  }
+
+  /** Void or amend a recorded trade (`POST /api/v1/me/portfolio/transactions/{id}/amendments`, `W-540k`). */
+  amendTrade(
+    email: string,
+    transactionId: string,
+    request: TradeAmendmentRequest,
+  ): Observable<TradeAmendmentResponse> {
+    if (email === 'demo@wealthlens.com') {
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 403,
+            error: {
+              message:
+                'Amending or voiding trades is disabled in read-only guest session.',
+            },
+          }),
+      );
+    }
+    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/portfolio/transactions/${encodeURIComponent(transactionId)}/amendments`;
+    return this.http.post<TradeAmendmentResponse>(url, request);
+  }
+
+  /** Fetch paginated trade amendment history (`GET /api/v1/me/portfolio/transactions/amendments`, `W-540k`). */
+  getTradeAmendments(
+    email: string,
+    page = 0,
+    size = 20,
+  ): Observable<PagedResponse<TradeAmendmentResponse>> {
+    if (email === 'demo@wealthlens.com') {
+      return of({
+        content: [],
+        page: { number: page, size, totalElements: 0, totalPages: 0 },
+      });
+    }
+    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/portfolio/transactions/amendments`;
+    const params = new HttpParams().set('page', page).set('size', size);
+    return this.http.get<PagedResponse<TradeAmendmentResponse>>(url, {
+      params,
+    });
   }
 }
