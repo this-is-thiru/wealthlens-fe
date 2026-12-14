@@ -1,4 +1,15 @@
-import { Routes } from '@angular/router';
+import { Route, Routes } from '@angular/router';
+
+const loadAdminConsole = () =>
+  import('./pages/admin-console/admin-console.component').then(
+    (m) => m.AdminConsoleComponent,
+  );
+
+const consoleRoute = (path: string, section: string): Route => ({
+  path,
+  loadComponent: loadAdminConsole,
+  data: { section, portalMode: true },
+});
 
 export const ADMIN_ROUTES: Routes = [
   {
@@ -9,14 +20,7 @@ export const ADMIN_ROUTES: Routes = [
       ),
     children: [
       { path: '', redirectTo: 'tax-jobs', pathMatch: 'full' },
-      {
-        path: 'tax-jobs',
-        loadComponent: () =>
-          import('./pages/admin-console/admin-console.component').then(
-            (m) => m.AdminConsoleComponent,
-          ),
-        data: { section: 'tax-jobs', portalMode: true },
-      },
+      consoleRoute('tax-jobs', 'tax-jobs'),
       {
         path: 'corporate-actions',
         loadComponent: () =>
@@ -31,30 +35,9 @@ export const ADMIN_ROUTES: Routes = [
             (m) => m.AdminInstrumentsPanelComponent,
           ),
       },
-      {
-        path: 'holding-rebuild',
-        loadComponent: () =>
-          import('./pages/admin-console/admin-console.component').then(
-            (m) => m.AdminConsoleComponent,
-          ),
-        data: { section: 'holding-rebuild', portalMode: true },
-      },
-      {
-        path: 'charges',
-        loadComponent: () =>
-          import('./pages/admin-console/admin-console.component').then(
-            (m) => m.AdminConsoleComponent,
-          ),
-        data: { section: 'charges-admin', portalMode: true },
-      },
-      {
-        path: 'gazette-watch',
-        loadComponent: () =>
-          import('./pages/admin-console/admin-console.component').then(
-            (m) => m.AdminConsoleComponent,
-          ),
-        data: { section: 'gazette-watch', portalMode: true },
-      },
+      consoleRoute('holding-rebuild', 'holding-rebuild'),
+      consoleRoute('charges', 'charges-admin'),
+      consoleRoute('gazette-watch', 'gazette-watch'),
       {
         path: 'dpdp-privacy',
         loadComponent: () =>

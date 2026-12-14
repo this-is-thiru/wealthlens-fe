@@ -13,6 +13,36 @@ export interface AdminNavItem {
   description: string;
 }
 
+const ADMIN_NAV_ENTRIES: readonly (readonly [
+  string,
+  string,
+  string,
+  string,
+])[] = [
+  ['tax-jobs', 'Tax Jobs', 'PlayCircle', 'Run jobs & failures queue'],
+  [
+    'corporate-actions',
+    'Corporate Actions',
+    'Database',
+    'Register, prioritize & apply',
+  ],
+  [
+    'holdings-instruments',
+    'Holdings & Instruments',
+    'Layers',
+    'Aliases, ISINs, fold & facts',
+  ],
+  [
+    'holding-rebuild',
+    'Holding Rebuild',
+    'RefreshCw',
+    'Rebuild & amend user trades',
+  ],
+  ['charges', 'Charges Admin', 'CreditCard', 'Schedules, drift & overrides'],
+  ['gazette-watch', 'Gazette Watch', 'Globe', 'Cursors & regulatory leads'],
+  ['dpdp-privacy', 'DPDP Privacy', 'Lock', 'Grievances, erasure & breach'],
+];
+
 @Component({
   selector: 'app-admin-portal-shell',
   standalone: true,
@@ -31,50 +61,14 @@ export class AdminPortalShellComponent {
   readonly mobileNavOpen = signal(false);
   readonly userEmail = computed(() => this.authService.userEmail() ?? '');
 
-  readonly navItems: readonly AdminNavItem[] = [
-    {
-      label: 'Tax Jobs',
-      route: 'tax-jobs',
-      icon: 'PlayCircle',
-      description: 'Run jobs & failures queue',
-    },
-    {
-      label: 'Corporate Actions',
-      route: 'corporate-actions',
-      icon: 'Database',
-      description: 'Register, prioritize & apply',
-    },
-    {
-      label: 'Holdings & Instruments',
-      route: 'holdings-instruments',
-      icon: 'Layers',
-      description: 'Aliases, ISINs, fold & facts',
-    },
-    {
-      label: 'Holding Rebuild',
-      route: 'holding-rebuild',
-      icon: 'RefreshCw',
-      description: 'Rebuild & amend user trades',
-    },
-    {
-      label: 'Charges Admin',
-      route: 'charges',
-      icon: 'CreditCard',
-      description: 'Schedules, drift & overrides',
-    },
-    {
-      label: 'Gazette Watch',
-      route: 'gazette-watch',
-      icon: 'Globe',
-      description: 'Cursors & regulatory leads',
-    },
-    {
-      label: 'DPDP Privacy',
-      route: 'dpdp-privacy',
-      icon: 'Lock',
-      description: 'Grievances, erasure & breach',
-    },
-  ];
+  readonly navItems: readonly AdminNavItem[] = ADMIN_NAV_ENTRIES.map(
+    ([route, label, icon, description]) => ({
+      route,
+      label,
+      icon,
+      description,
+    }),
+  );
 
   toggleMobileNav(): void {
     this.mobileNavOpen.update((open) => !open);

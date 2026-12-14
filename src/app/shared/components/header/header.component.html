@@ -27,26 +27,10 @@
         <!-- Desktop Nav -->
         <nav class="flex items-center gap-1">
           @for (item of visibleNavItems(); track item.route) {
-            @if (item.id === 'admin') {
-              <a
-                href="/admin"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="inline-flex items-center gap-1 px-3 py-2 rounded-lg text-[12px] font-medium transition-all text-accent hover:text-white hover:bg-surface hover:-translate-y-0.5 active:scale-95"
-              >
-                <span>{{ item.label }}</span>
-                <lucide-icon name="ArrowRight" class="w-3 h-3"></lucide-icon>
-              </a>
-            } @else {
-              <a
-                [routerLink]="['/', item.route]"
-                routerLinkActive="bg-gradient-to-r from-accent/20 to-accent-hover/20 text-white"
-                [routerLinkActiveOptions]="{ exact: true }"
-                class="px-3 py-2 rounded-lg text-[12px] font-medium transition-all text-text-secondary hover:text-white hover:bg-surface hover:-translate-y-0.5 active:scale-95"
-              >
-                {{ item.label }}
-              </a>
-            }
+            <ng-container
+              [ngTemplateOutlet]="navItemLink"
+              [ngTemplateOutletContext]="{ $implicit: item, mobile: false }"
+            ></ng-container>
           }
         </nav>
       </div>
@@ -139,41 +123,13 @@
                 </p>
 
                 @for (item of visibleNavItems(); track item.route) {
-                  @if (item.id === 'admin') {
-                    <a
-                      href="/admin"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      (click)="closeAllMenus()"
-                      class="flex items-center justify-between gap-2.5 w-full px-3 py-2.5 rounded-lg text-sm font-medium transition-all text-accent hover:text-white hover:bg-surface-input"
-                    >
-                      <span class="flex items-center gap-2.5">
-                        <lucide-icon
-                          [name]="getNavItemIcon(item.id)"
-                          class="h-4 w-4 text-accent"
-                        ></lucide-icon>
-                        <span>{{ item.label }} Portal</span>
-                      </span>
-                      <lucide-icon
-                        name="ArrowRight"
-                        class="h-3.5 w-3.5"
-                      ></lucide-icon>
-                    </a>
-                  } @else {
-                    <a
-                      [routerLink]="['/', item.route]"
-                      routerLinkActive="bg-gradient-to-r from-accent/20 to-accent-hover/20 text-white font-semibold"
-                      [routerLinkActiveOptions]="{ exact: true }"
-                      (click)="closeAllMenus()"
-                      class="flex items-center gap-2.5 w-full px-3 py-2.5 rounded-lg text-sm font-medium transition-all text-text-secondary hover:text-white hover:bg-surface-input"
-                    >
-                      <lucide-icon
-                        [name]="getNavItemIcon(item.id)"
-                        class="h-4 w-4 text-accent"
-                      ></lucide-icon>
-                      <span>{{ item.label }}</span>
-                    </a>
-                  }
+                  <ng-container
+                    [ngTemplateOutlet]="navItemLink"
+                    [ngTemplateOutletContext]="{
+                      $implicit: item,
+                      mobile: true,
+                    }"
+                  ></ng-container>
                 }
               </div>
 
@@ -494,6 +450,61 @@
       View all notifications
     </button>
   </div>
+</ng-template>
+
+<!-- Shared Nav Item Template (Desktop & Mobile) -->
+<ng-template #navItemLink let-item let-mobile="mobile">
+  @if (item.id === 'admin') {
+    <a
+      href="/admin"
+      target="_blank"
+      rel="noopener noreferrer"
+      (click)="mobile ? closeAllMenus() : null"
+      [ngClass]="
+        mobile
+          ? 'flex items-center justify-between gap-2.5 w-full px-3 py-2.5 rounded-lg text-sm font-medium transition-all text-accent hover:text-white hover:bg-surface-input'
+          : 'inline-flex items-center gap-1 px-3 py-2 rounded-lg text-[12px] font-medium transition-all text-accent hover:text-white hover:bg-surface hover:-translate-y-0.5 active:scale-95'
+      "
+    >
+      <span class="flex items-center gap-2.5">
+        @if (mobile) {
+          <lucide-icon
+            [name]="getNavItemIcon(item.id)"
+            class="h-4 w-4 text-accent"
+          ></lucide-icon>
+        }
+        <span>{{ mobile ? item.label + ' Portal' : item.label }}</span>
+      </span>
+      <lucide-icon
+        name="ArrowRight"
+        [class]="mobile ? 'h-3.5 w-3.5' : 'w-3 h-3'"
+      ></lucide-icon>
+    </a>
+  } @else {
+    <a
+      [routerLink]="['/', item.route]"
+      [routerLinkActive]="
+        mobile
+          ? 'bg-gradient-to-r from-accent/20 to-accent-hover/20 text-white font-semibold'
+          : 'bg-gradient-to-r from-accent/20 to-accent-hover/20 text-white'
+      "
+      [routerLinkActiveOptions]="{ exact: true }"
+      (click)="mobile ? closeAllMenus() : null"
+      [ngClass]="
+        mobile
+          ? 'flex items-center gap-2.5 w-full px-3 py-2.5 rounded-lg text-sm font-medium transition-all text-text-secondary hover:text-white hover:bg-surface-input'
+          : 'px-3 py-2 rounded-lg text-[12px] font-medium transition-all text-text-secondary hover:text-white hover:bg-surface hover:-translate-y-0.5 active:scale-95'
+      "
+    >
+      @if (mobile) {
+        <lucide-icon
+          [name]="getNavItemIcon(item.id)"
+          class="h-4 w-4 text-accent"
+        ></lucide-icon>
+      }
+      <span>{{ item.label }}</span>
+    </a>
+  }
 </ng-template>
 
 <!-- Main content -->
