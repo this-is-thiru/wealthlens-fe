@@ -1,0 +1,33 @@
+<div class="space-y-6">
+  <div class="flex flex-col gap-1">
+    <h1 class="text-xl sm:text-2xl font-bold text-text-primary">
+      Corporate Actions Administration
+    </h1>
+    <p class="text-sm text-text-secondary">
+      Register global corporate actions, manage execution priorities, apply
+      single actions, or remove incorrect entries.
+    </p>
+  </div>
+
+  <ui-tabs
+    variant="underline"
+    ariaLabel="Corporate actions administration"
+    [items]="tabs"
+    [value]="activeTab()"
+    (valueChange)="onTabChange($event)"
+  ></ui-tabs>
+
+  @if (activeTab() === 'list') {
+    <app-corporate-action-list
+      [adminMode]="true"
+      (addAction)="onTabChange('add')"
+    ></app-corporate-action-list>
+  }
+
+  @if (activeTab() === 'add') {
+    <app-add-corporate-action
+      (actionAdded)="onActionAdded()"
+      (viewActions)="onTabChange('list')"
+    ></app-add-corporate-action>
+  }
+</div>

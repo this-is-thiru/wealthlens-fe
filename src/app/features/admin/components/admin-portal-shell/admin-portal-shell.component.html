@@ -1,0 +1,148 @@
+<div class="min-h-screen bg-background text-text-primary flex flex-col">
+  <!-- Admin Portal Top Bar -->
+  <header
+    class="sticky top-0 z-30 border-b border-divider bg-surface/95 backdrop-blur"
+  >
+    <div
+      class="w-full px-4 sm:px-6 h-16 flex items-center justify-between gap-4"
+    >
+      <div class="flex items-center gap-3 min-w-0">
+        <button
+          type="button"
+          class="lg:hidden p-2 rounded-lg text-text-secondary hover:text-white hover:bg-surface-hover transition-colors"
+          (click)="toggleMobileNav()"
+          [attr.aria-expanded]="mobileNavOpen()"
+          aria-controls="admin-portal-sidebar"
+          aria-label="Toggle admin navigation"
+        >
+          <lucide-icon
+            [name]="mobileNavOpen() ? 'X' : 'Menu'"
+            class="w-5 h-5"
+          ></lucide-icon>
+        </button>
+
+        <a
+          routerLink="/admin/tax-jobs"
+          class="flex items-center gap-2.5 min-w-0"
+        >
+          <div
+            class="bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg shrink-0"
+          >
+            <lucide-icon name="Shield" class="w-4 h-4 text-white"></lucide-icon>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="text-base font-semibold text-white truncate">
+                WealthLens Admin Portal
+              </span>
+              <ui-badge tone="accent" class="hidden sm:inline-flex">
+                SUPER_USER
+              </ui-badge>
+            </div>
+          </div>
+        </a>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        @if (userEmail()) {
+          <span
+            class="hidden md:inline-block text-xs text-text-muted font-mono truncate max-w-[220px]"
+          >
+            {{ userEmail() }}
+          </span>
+        }
+
+        <a
+          routerLink="/portfolio-analytics"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-text-secondary hover:text-white border border-border hover:bg-surface-hover transition-colors"
+        >
+          <lucide-icon name="ArrowLeft" class="w-3.5 h-3.5"></lucide-icon>
+          <span class="hidden sm:inline">WealthLens App</span>
+        </a>
+
+        <ui-button
+          variant="ghost"
+          size="sm"
+          type="button"
+          (click)="signOut()"
+          ariaLabel="Sign out"
+        >
+          <lucide-icon name="LogOut" class="w-4 h-4"></lucide-icon>
+          <span class="hidden sm:inline">Sign Out</span>
+        </ui-button>
+      </div>
+    </div>
+  </header>
+
+  <div class="flex-1 flex min-h-0 relative">
+    <!-- Mobile backdrop -->
+    @if (mobileNavOpen()) {
+      <button
+        type="button"
+        aria-label="Close admin navigation"
+        class="fixed inset-0 top-16 bg-black/60 backdrop-blur-xs z-20 lg:hidden border-0 p-0 cursor-default"
+        (click)="closeMobileNav()"
+      ></button>
+    }
+
+    <!-- Admin Sidebar Navigation -->
+    <aside
+      id="admin-portal-sidebar"
+      class="w-64 shrink-0 border-r border-divider bg-surface flex flex-col z-20 lg:static lg:translate-x-0 fixed top-16 bottom-0 left-0 transition-transform duration-200"
+      [ngClass]="
+        mobileNavOpen() ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+      "
+    >
+      <div class="p-4 flex-1 overflow-y-auto">
+        <p
+          class="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-text-muted"
+        >
+          Operations
+        </p>
+
+        <nav aria-label="Admin portal navigation" class="space-y-1">
+          @for (item of navItems; track item.route) {
+            <a
+              [routerLink]="['/admin', item.route]"
+              routerLinkActive="bg-accent/15 text-white border-accent/30"
+              [routerLinkActiveOptions]="{ exact: false }"
+              (click)="closeMobileNav()"
+              class="flex items-start gap-3 px-3 py-2.5 rounded-xl border border-transparent text-text-secondary hover:text-white hover:bg-surface-hover transition-colors"
+            >
+              <lucide-icon
+                [name]="item.icon"
+                class="w-4 h-4 mt-0.5 shrink-0"
+              ></lucide-icon>
+              <div class="min-w-0">
+                <div class="text-sm font-medium leading-tight">
+                  {{ item.label }}
+                </div>
+                <div class="text-[11px] text-text-muted truncate mt-0.5">
+                  {{ item.description }}
+                </div>
+              </div>
+            </a>
+          }
+        </nav>
+      </div>
+
+      <div class="p-4 border-t border-divider">
+        <a
+          routerLink="/investments-tracking"
+          (click)="closeMobileNav()"
+          class="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-text-secondary hover:text-white hover:bg-surface-hover transition-colors"
+        >
+          <lucide-icon name="ArrowLeft" class="w-3.5 h-3.5"></lucide-icon>
+          <span>Back to Investments</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Admin Portal Content -->
+    <main class="flex-1 min-w-0 overflow-x-hidden">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <router-outlet></router-outlet>
+      </div>
+    </main>
+  </div>
+</div>

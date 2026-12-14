@@ -31,6 +31,7 @@ describe('AdminConsoleComponent', () => {
   let holdingRebuildMock: {
     getDifferences: ReturnType<typeof vi.fn>;
     rebuild: ReturnType<typeof vi.fn>;
+    amendUserTrade: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
@@ -69,6 +70,7 @@ describe('AdminConsoleComponent', () => {
         }),
       ),
       rebuild: vi.fn(),
+      amendUserTrade: vi.fn(),
     };
 
     await TestBed.configureTestingModule({
@@ -294,5 +296,59 @@ describe('AdminConsoleComponent', () => {
     });
 
     expect(holdingRebuildMock.rebuild).not.toHaveBeenCalled();
+  });
+
+  it('validates and submits an admin VOID trade amendment after danger confirmation', async () => {
+    component.adminAmendEmail = 'investor@example.com';
+    component.adminAmendTxId = 'tx-99';
+    component.adminAmendKind = 'VOID';
+    component.adminAmendReason = 'Duplicate import';
+    holdingRebuildMock.amendUserTrade.mockReturnValue(
+      of({
+        id: 'am-1',
+        transactionId: 'tx-99',
+        kind: 'VOID',
+        before: '{}',
+        after: '{}',
+        reason: 'Duplicate import',
+        at: '2026-12-14T10:00:00Z',
+      }),
+    );
+
+    await component.submitAdminTradeAmendment();
+
+    expect(confirmDialogMock.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ tone: 'danger' }),
+    );
+    expect(holdingRebuildMock.amendUserTrade).toHaveBeenCalledWith(
+      'investor@example.com',
+      'tx-99',
+      { kind: 'VOID', reason: 'Duplicate import' },
+    );
+    expect(component.adminAmendReceipt()?.id).toBe('am-1');
+  });
+
+  it('blocks AMEND submission if no updated field is provided', async () => {
+    component.adminAmendEmail = 'investor@example.com';
+    component.adminAmendTxId = 'tx-99';
+    component.adminAmendKind = 'AMEND';
+    component.adminAmendReason = 'Fix price';
+
+    await component.submitAdminTradeAmendment();
+
+    expect(component.adminAmendError()).toContain('Provide at least one');
+    expect(holdingRebuildMock.amendUserTrade).not.toHaveBeenCalled();
+  });
+
+  it('does not call amendUserTrade when confirmation dialog is cancelled', async () => {
+    component.adminAmendEmail = 'investor@example.com';
+    component.adminAmendTxId = 'tx-99';
+    component.adminAmendKind = 'VOID';
+    component.adminAmendReason = 'Duplicate';
+    confirmDialogMock.confirm.mockResolvedValueOnce(false);
+
+    await component.submitAdminTradeAmendment();
+
+    expect(holdingRebuildMock.amendUserTrade).not.toHaveBeenCalled();
   });
 });

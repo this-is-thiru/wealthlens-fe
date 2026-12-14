@@ -54,7 +54,7 @@ describe('TempCorporateTabsComponent', () => {
     expect(component.activeTab).toBe('pending');
   });
 
-  it('should include Pending Trades/All Actions/Corrections/Amendments and hide Add Action for non-SUPER_USER', () => {
+  it('should include only user-facing tabs for non-SUPER_USER', () => {
     component.ngOnInit();
 
     expect(component.tabs.map((t) => t.value)).toEqual([
@@ -64,15 +64,17 @@ describe('TempCorporateTabsComponent', () => {
       'amendments',
     ]);
     expect(component.tabs.find((t) => t.value === 'pending')?.badge).toBe(2);
-
-    component.onTabChange('add-action');
-    expect(component.activeTab).toBe('pending');
   });
 
-  it('should show Add Action tab for SUPER_USER and emit dataChanged on resolution', () => {
+  it('should keep Add Action moved to Admin Portal even for SUPER_USER and emit dataChanged on resolution', () => {
     mockAuthService.isSuperUserRole.mockReturnValue(true);
     component.ngOnInit();
-    expect(component.tabs.map((t) => t.value)).toContain('add-action');
+    expect(component.tabs.map((t) => t.value)).toEqual([
+      'pending',
+      'list-actions',
+      'corrections',
+      'amendments',
+    ]);
 
     vi.spyOn(component.dataChanged, 'emit');
     component.onTradeResolved();

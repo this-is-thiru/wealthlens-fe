@@ -16,7 +16,6 @@ import { PendingTradesTableComponent } from '../pending-trades-table/pending-tra
 import { CorporateActionPerformFormComponent } from '../corporate-action-perform-form/corporate-action-perform-form.component';
 import { HoldingCorrectionsListComponent } from '../holding-corrections-list/holding-corrections-list.component';
 import { TradeAmendmentsPanelComponent } from '../trade-amendments-panel/trade-amendments-panel.component';
-import { AddCorporateActionComponent } from '../add-corporate-action/add-corporate-action.component';
 import { CorporateActionListComponent } from '../corporate-action-list/corporate-action-list.component';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
@@ -24,12 +23,7 @@ import { TabItem, TabsComponent } from '@shared/ui/tabs/tabs.component';
 import { PendingTradeService } from '../../services/pending-trade.service';
 import { AuthService } from '@services/auth.service';
 
-type Tab =
-  | 'pending'
-  | 'list-actions'
-  | 'add-action'
-  | 'corrections'
-  | 'amendments';
+type Tab = 'pending' | 'list-actions' | 'corrections' | 'amendments';
 
 @Component({
   selector: 'app-temp-corporate-tabs',
@@ -40,7 +34,6 @@ type Tab =
     CorporateActionPerformFormComponent,
     HoldingCorrectionsListComponent,
     TradeAmendmentsPanelComponent,
-    AddCorporateActionComponent,
     CorporateActionListComponent,
     ExpansionPanelComponent,
     LucideIconsModule,
@@ -83,10 +76,6 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
     this.subscriptions.unsubscribe();
   }
 
-  get isSuperUser(): boolean {
-    return this.authService.isSuperUserRole();
-  }
-
   get panelSubtitle(): string {
     if (this.pendingTradeCount && this.pendingTradeCount > 0) {
       return `${this.pendingTradeCount} pending trade${this.pendingTradeCount === 1 ? '' : 's'} need review before reaching your portfolio`;
@@ -95,21 +84,17 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
   }
 
   private buildTabs(): TabItem[] {
-    const items: TabItem[] = [
+    return [
       {
         label: 'Pending Trades',
         value: 'pending',
         icon: 'alert-triangle',
         badge: this.pendingTradeCount || undefined,
       },
-      { label: 'All Actions', value: 'list-actions', icon: 'file-text' },
+      { label: 'Corporate Actions', value: 'list-actions', icon: 'file-text' },
       { label: 'Corrections', value: 'corrections', icon: 'history' },
       { label: 'Amendments', value: 'amendments', icon: 'edit' },
     ];
-    if (this.isSuperUser) {
-      items.push({ label: 'Add Action', value: 'add-action', icon: 'plus' });
-    }
-    return items;
   }
 
   onPendingTradeCount(count: number): void {
@@ -132,7 +117,6 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
   }
 
   onTabChange(tab: Tab): void {
-    if (tab === 'add-action' && !this.isSuperUser) return;
     this.activeTab = tab;
     if (this.uiTabs) {
       this.uiTabs.value = tab;
