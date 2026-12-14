@@ -43,7 +43,7 @@
         }
       </div>
 
-      @if (authService.isSuperUserRole()) {
+      @if (canManageActions) {
         <div
           class="mt-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2"
         >
@@ -97,11 +97,12 @@
 
       <div class="mt-auto flex items-center gap-2 text-xs text-text-muted">
         <lucide-icon name="info" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-        @if (authService.isSuperUserRole()) {
+        @if (canManageActions) {
           <span>You can edit priorities and delete actions.</span>
         } @else {
           <span>
-            Editing priorities and deleting actions require a super user.
+            Editing priorities and deleting actions are managed in the Admin
+            Portal.
           </span>
         }
       </div>
@@ -380,7 +381,7 @@
                   >
                     {{ action.priority ?? 0 }}
                   </span>
-                  @if (authService.isSuperUserRole()) {
+                  @if (canManageActions) {
                     <button
                       type="button"
                       (click)="startEditPriority(action)"
@@ -417,7 +418,7 @@
                 >
                   <lucide-icon name="eye" class="w-3.5 h-3.5"></lucide-icon>
                 </ui-button>
-                @if (authService.isSuperUserRole()) {
+                @if (canManageActions) {
                   <ui-button
                     variant="icon"
                     size="sm"
@@ -465,7 +466,7 @@
                   title="No corporate actions yet"
                   message="Register bonuses, splits, demergers and symbol changes so your holdings stay accurate."
                 >
-                  @if (authService.isSuperUserRole()) {
+                  @if (canManageActions) {
                     <div class="mt-3">
                       <ui-button
                         variant="primary"
@@ -811,7 +812,7 @@
     modalFooter
     class="px-5 py-3.5 border-t border-border flex items-center justify-end gap-2"
   >
-    @if (selectedAction && authService.isSuperUserRole()) {
+    @if (selectedAction && canManageActions) {
       <ui-button
         variant="danger"
         size="sm"

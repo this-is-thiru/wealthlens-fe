@@ -74,12 +74,6 @@ export const routes: Routes = [
             (m) => m.FINANCES_ROUTES,
           ),
       },
-      {
-        path: 'admin',
-        loadChildren: () =>
-          import('./features/admin/admin.routes').then((m) => m.ADMIN_ROUTES),
-        canActivate: [authGuard, blockDemoGuard, superUserGuard],
-      },
       // 👇 Secondary outlet for modals
       {
         path: 'sign-in',
@@ -131,6 +125,13 @@ export const routes: Routes = [
         canActivate: [authGuard],
       },
     ],
+  },
+
+  {
+    path: 'admin',
+    loadChildren: () =>
+      import('./features/admin/admin.routes').then((m) => m.ADMIN_ROUTES),
+    canActivate: [authGuard, blockDemoGuard, superUserGuard],
   },
 
   { path: '**', redirectTo: '/home' },

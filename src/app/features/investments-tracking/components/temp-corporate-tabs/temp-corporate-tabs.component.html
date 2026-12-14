@@ -25,7 +25,7 @@
     @if (activeTab === 'list-actions') {
       <div class="space-y-6">
         <app-corporate-action-list
-          (addAction)="onTabChange('add-action')"
+          [adminMode]="false"
           (actionExecuted)="onActionApplied()"
         ></app-corporate-action-list>
 
@@ -35,13 +35,6 @@
           (viewPendingTrades)="onTabChange('pending')"
         ></app-corporate-action-perform-form>
       </div>
-    }
-
-    @if (activeTab === 'add-action' && isSuperUser) {
-      <app-add-corporate-action
-        (actionAdded)="onActionAdded()"
-        (viewActions)="onTabChange('list-actions')"
-      ></app-add-corporate-action>
     }
 
     @if (activeTab === 'corrections') {

@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { RouterModule } from '@angular/router';
+import { ActivatedRoute, RouterModule } from '@angular/router';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { extractErrorMessage } from '@core/utils/http-error.util';
 import {
@@ -39,6 +39,11 @@ import {
   HoldingRebuildResult,
 } from '../../models/holding-rebuild.model';
 import { HoldingRebuildService } from '../../services/holding-rebuild.service';
+import {
+  AmendmentKind,
+  TradeAmendmentRequest,
+  TradeAmendmentResponse,
+} from '@models/trade-amendment.model';
 
 export type AdminTab =
   | 'tax-jobs'
@@ -81,6 +86,9 @@ export class AdminConsoleComponent implements OnInit {
   private readonly holdingRebuildService = inject(HoldingRebuildService);
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute, { optional: true });
+
+  readonly portalMode = signal(false);
 
   readonly tabs: TabItem[] = [
     { label: 'Tax Jobs', value: 'tax-jobs', icon: 'PlayCircle' },
@@ -117,6 +125,18 @@ export class AdminConsoleComponent implements OnInit {
   dismissingFailureId = signal<string | null>(null);
 
   ngOnInit(): void {
+    const data = this.route?.snapshot?.data ?? {};
+    if (data['portalMode']) {
+      this.portalMode.set(true);
+    }
+    const section = data['section'] as string | undefined;
+    if (section) {
+      this.onTabChange(section);
+      if (section === 'tax-jobs') {
+        this.loadJobFailures(0);
+      }
+      return;
+    }
     this.loadJobFailures(0);
   }
 
@@ -585,6 +605,108 @@ export class AdminConsoleComponent implements OnInit {
             ),
           );
           this.rebuildingKey.set(null);
+        },
+      });
+  }
+
+  // --- Admin Trade Amendments (W-540k, inside Holding Rebuild section) ---
+  readonly amendmentKindOptions: SelectOption<AmendmentKind>[] = [
+    { label: 'VOID — Cancel recorded trade', value: 'VOID' },
+    { label: 'AMEND — Correct quantity / price / date', value: 'AMEND' },
+  ];
+  adminAmendEmail = '';
+  adminAmendTxId = '';
+  adminAmendKind: AmendmentKind = 'VOID';
+  adminAmendReason = '';
+  adminAmendQuantity: number | null = null;
+  adminAmendPrice: number | null = null;
+  adminAmendDate = '';
+  adminAmendSubmitting = signal(false);
+  adminAmendError = signal<string | null>(null);
+  adminAmendReceipt = signal<TradeAmendmentResponse | null>(null);
+
+  async submitAdminTradeAmendment(): Promise<void> {
+    const email = (
+      this.adminAmendEmail ||
+      this.holdingRebuildLookedUpEmail() ||
+      ''
+    ).trim();
+    const txId = this.adminAmendTxId.trim();
+    const reason = this.adminAmendReason.trim();
+
+    if (!email || !email.includes('@')) {
+      this.adminAmendError.set('Enter a valid target user email address.');
+      return;
+    }
+    if (!txId) {
+      this.adminAmendError.set('Enter the transaction ID to amend or void.');
+      return;
+    }
+    if (!reason) {
+      this.adminAmendError.set('Enter a reason for the amendment.');
+      return;
+    }
+
+    const req: TradeAmendmentRequest = {
+      kind: this.adminAmendKind,
+      reason,
+    };
+    if (this.adminAmendKind === 'AMEND') {
+      if (this.adminAmendQuantity != null) {
+        req.quantity = Number(this.adminAmendQuantity);
+      }
+      if (this.adminAmendPrice != null) {
+        req.price = Number(this.adminAmendPrice);
+      }
+      const date = this.adminAmendDate.trim();
+      if (date) {
+        req.transactionDate = date;
+      }
+      if (
+        req.quantity === undefined &&
+        req.price === undefined &&
+        req.transactionDate === undefined
+      ) {
+        this.adminAmendError.set(
+          'Provide at least one updated field (quantity, price, or transaction date) for AMEND.',
+        );
+        return;
+      }
+    }
+
+    const confirmed = await this.confirmDialog.confirm({
+      title:
+        this.adminAmendKind === 'VOID'
+          ? 'Void user trade?'
+          : 'Amend user trade?',
+      message: `This will ${this.adminAmendKind === 'VOID' ? 'permanently void' : 'amend'} transaction ${txId} for ${email} and trigger recalculation.`,
+      tone: 'danger',
+      confirmLabel:
+        this.adminAmendKind === 'VOID' ? 'Void Trade' : 'Amend Trade',
+    });
+    if (!confirmed) return;
+
+    this.adminAmendSubmitting.set(true);
+    this.adminAmendError.set(null);
+    this.adminAmendReceipt.set(null);
+
+    this.holdingRebuildService
+      .amendUserTrade(email, txId, req)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => {
+          this.adminAmendReceipt.set(res);
+          this.adminAmendSubmitting.set(false);
+          this.adminAmendReason = '';
+          this.adminAmendQuantity = null;
+          this.adminAmendPrice = null;
+          this.adminAmendDate = '';
+        },
+        error: (err: unknown) => {
+          this.adminAmendError.set(
+            extractErrorMessage(err, 'Could not submit admin trade amendment.'),
+          );
+          this.adminAmendSubmitting.set(false);
         },
       });
   }

@@ -143,7 +143,8 @@ describe('CorporateActionListComponent', () => {
     expect(component.isDetailLoading).toBe(false);
   });
 
-  it('should delete by id once confirmed', async () => {
+  it('should delete by id once confirmed in adminMode', async () => {
+    component.adminMode = true;
     mockAuthService.isSuperUserRole.mockReturnValue(true);
     mockConfirmDialog.confirm.mockResolvedValue(true);
 
@@ -155,7 +156,20 @@ describe('CorporateActionListComponent', () => {
     expect(component.deletingId).toBeNull();
   });
 
+  it('should not allow admin mutations when adminMode is false even for SUPER_USER', async () => {
+    component.adminMode = false;
+    mockAuthService.isSuperUserRole.mockReturnValue(true);
+    expect(component.canManageActions).toBe(false);
+
+    await component.deleteAction(component.actions[0]);
+    expect(mockConfirmDialog.confirm).not.toHaveBeenCalled();
+    expect(
+      mockCorporateActionService.deleteCorporateAction,
+    ).not.toHaveBeenCalled();
+  });
+
   it('should not delete when the dialog is cancelled', async () => {
+    component.adminMode = true;
     mockAuthService.isSuperUserRole.mockReturnValue(true);
     mockConfirmDialog.confirm.mockResolvedValue(false);
 
@@ -201,7 +215,8 @@ describe('CorporateActionListComponent', () => {
     expect(component.editingPriorityId).toBeNull();
   });
 
-  it('should emit actionExecuted after applying a symbol change', async () => {
+  it('should emit actionExecuted after applying a symbol change in adminMode', async () => {
+    component.adminMode = true;
     mockConfirmDialog.confirm.mockResolvedValue(true);
     vi.spyOn(component.actionExecuted, 'emit');
 
@@ -281,6 +296,10 @@ describe('CorporateActionListComponent', () => {
       component.canExecuteDirectly({ type: 'NAME_OR_SYMBOL_CHANGE' }),
     ).toBe(false);
     mockAuthService.isSuperUserRole.mockReturnValue(true);
+    expect(
+      component.canExecuteDirectly({ type: 'NAME_OR_SYMBOL_CHANGE' }),
+    ).toBe(false);
+    component.adminMode = true;
     expect(
       component.canExecuteDirectly({ type: 'NAME_OR_SYMBOL_CHANGE' }),
     ).toBe(true);

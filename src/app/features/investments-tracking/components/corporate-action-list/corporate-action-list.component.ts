@@ -1,5 +1,6 @@
 import {
   Component,
+  Input,
   OnInit,
   OnDestroy,
   Output,
@@ -60,6 +61,8 @@ export interface TimelineStep {
   templateUrl: './corporate-action-list.component.html',
 })
 export class CorporateActionListComponent implements OnInit, OnDestroy {
+  /** Enables admin-only controls (Add, Edit priority, Apply now, Delete). Default false for user catalog views. */
+  @Input() adminMode = false;
   @Output() addAction = new EventEmitter<void>();
   /** A registered action was applied to holdings from the detail modal */
   @Output() actionExecuted = new EventEmitter<void>();
@@ -178,11 +181,12 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
     }
   }
 
+  get canManageActions(): boolean {
+    return this.adminMode && this.authService.isSuperUserRole();
+  }
+
   canExecuteDirectly(action: any): boolean {
-    return (
-      this.authService.isSuperUserRole() &&
-      action?.type === 'NAME_OR_SYMBOL_CHANGE'
-    );
+    return this.canManageActions && action?.type === 'NAME_OR_SYMBOL_CHANGE';
   }
 
   getBadgeTone(type: string): BadgeTone {
@@ -438,12 +442,7 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
   }
 
   async executeSingleAction(action: any): Promise<void> {
-    if (
-      !this.authService.isSuperUserRole() ||
-      !action ||
-      this.isExecutingAction
-    )
-      return;
+    if (!this.canManageActions || !action || this.isExecutingAction) return;
     const stockDisplayName = action.stockName || action.stockCode;
     const ok = await this.confirmDialog.confirm({
       title: 'Apply corporate action?',
@@ -490,7 +489,7 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
   }
 
   async deleteAction(action: any): Promise<void> {
-    if (!this.authService.isSuperUserRole()) {
+    if (!this.canManageActions) {
       this.notificationService.addNotification(
         'Permission denied',
         'Only super users can delete corporate actions.',

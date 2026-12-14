@@ -9,7 +9,9 @@
         <button
           [routerLink]="isAuthenticated() ? null : ['/home']"
           class="flex items-center gap-2 transition-transform"
-          [ngClass]="isAuthenticated() ? 'cursor-default' : 'hover:scale-[1.02]'"
+          [ngClass]="
+            isAuthenticated() ? 'cursor-default' : 'hover:scale-[1.02]'
+          "
         >
           <div
             class="bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg transition-transform duration-300 hover:rotate-[5deg]"
@@ -19,22 +21,32 @@
               class="h-5 w-5 text-white"
             ></lucide-icon>
           </div>
-          <span class="text-xl font-semibold text-white">
-            WealthLens
-          </span>
+          <span class="text-xl font-semibold text-white">WealthLens</span>
         </button>
 
         <!-- Desktop Nav -->
         <nav class="flex items-center gap-1">
           @for (item of visibleNavItems(); track item.route) {
-            <a
-              [routerLink]="['/', item.route]"
-              routerLinkActive="bg-gradient-to-r from-accent/20 to-accent-hover/20 text-white"
-              [routerLinkActiveOptions]="{ exact: true }"
-              class="px-3 py-2 rounded-lg text-[12px] font-medium transition-all text-text-secondary hover:text-white hover:bg-surface hover:-translate-y-0.5 active:scale-95"
-            >
-              {{ item.label }}
-            </a>
+            @if (item.id === 'admin') {
+              <a
+                href="/admin"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-1 px-3 py-2 rounded-lg text-[12px] font-medium transition-all text-accent hover:text-white hover:bg-surface hover:-translate-y-0.5 active:scale-95"
+              >
+                <span>{{ item.label }}</span>
+                <lucide-icon name="ArrowRight" class="w-3 h-3"></lucide-icon>
+              </a>
+            } @else {
+              <a
+                [routerLink]="['/', item.route]"
+                routerLinkActive="bg-gradient-to-r from-accent/20 to-accent-hover/20 text-white"
+                [routerLinkActiveOptions]="{ exact: true }"
+                class="px-3 py-2 rounded-lg text-[12px] font-medium transition-all text-text-secondary hover:text-white hover:bg-surface hover:-translate-y-0.5 active:scale-95"
+              >
+                {{ item.label }}
+              </a>
+            }
           }
         </nav>
       </div>
@@ -76,11 +88,16 @@
 
           <!-- Notification Dropdown -->
           @if (isNotificationDropdownOpen) {
-            <div class="fixed inset-0 bg-black/60 backdrop-blur-xs z-40 md:hidden" (click)="closeAllMenus()"></div>
+            <div
+              class="fixed inset-0 bg-black/60 backdrop-blur-xs z-40 md:hidden"
+              (click)="closeAllMenus()"
+            ></div>
             <div
               class="fixed top-16 right-3 left-3 sm:left-auto sm:right-0 sm:w-80 max-w-[calc(100vw-1.5rem)] bg-surface border border-border rounded-xl shadow-2xl overflow-hidden z-50 mobile-notification-dropdown animate-fade-in"
             >
-              <ng-container [ngTemplateOutlet]="notificationPanel"></ng-container>
+              <ng-container
+                [ngTemplateOutlet]="notificationPanel"
+              ></ng-container>
             </div>
           }
         </div>
@@ -93,17 +110,25 @@
             (click)="toggleMobileMenu()"
             ariaLabel="Navigation Menu"
           >
-            <lucide-icon [name]="isMobileMenuOpen ? 'X' : 'Menu'" class="h-5 w-5"></lucide-icon>
+            <lucide-icon
+              [name]="isMobileMenuOpen ? 'X' : 'Menu'"
+              class="h-5 w-5"
+            ></lucide-icon>
           </ui-button>
 
           <!-- Mobile Menu -->
           @if (isMobileMenuOpen) {
-            <div class="fixed inset-0 bg-black/60 backdrop-blur-xs z-40 md:hidden" (click)="closeAllMenus()"></div>
+            <div
+              class="fixed inset-0 bg-black/60 backdrop-blur-xs z-40 md:hidden"
+              (click)="closeAllMenus()"
+            ></div>
             <div
               class="fixed top-16 right-3 left-3 sm:left-auto sm:right-0 sm:w-72 max-w-[calc(100vw-1.5rem)] bg-surface border border-border rounded-2xl shadow-2xl overflow-hidden z-50 mobile-menu-dropdown animate-fade-in"
             >
               @if (isAuthenticated()) {
-                <ng-container [ngTemplateOutlet]="accountSummary"></ng-container>
+                <ng-container
+                  [ngTemplateOutlet]="accountSummary"
+                ></ng-container>
                 <div class="h-px bg-border mx-2"></div>
               }
               <div class="p-2">
@@ -114,16 +139,41 @@
                 </p>
 
                 @for (item of visibleNavItems(); track item.route) {
-                  <a
-                    [routerLink]="['/', item.route]"
-                    routerLinkActive="bg-gradient-to-r from-accent/20 to-accent-hover/20 text-white font-semibold"
-                    [routerLinkActiveOptions]="{ exact: true }"
-                    (click)="closeAllMenus()"
-                    class="flex items-center gap-2.5 w-full px-3 py-2.5 rounded-lg text-sm font-medium transition-all text-text-secondary hover:text-white hover:bg-surface-input"
-                  >
-                    <lucide-icon [name]="getNavItemIcon(item.id)" class="h-4 w-4 text-accent"></lucide-icon>
-                    <span>{{ item.label }}</span>
-                  </a>
+                  @if (item.id === 'admin') {
+                    <a
+                      href="/admin"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      (click)="closeAllMenus()"
+                      class="flex items-center justify-between gap-2.5 w-full px-3 py-2.5 rounded-lg text-sm font-medium transition-all text-accent hover:text-white hover:bg-surface-input"
+                    >
+                      <span class="flex items-center gap-2.5">
+                        <lucide-icon
+                          [name]="getNavItemIcon(item.id)"
+                          class="h-4 w-4 text-accent"
+                        ></lucide-icon>
+                        <span>{{ item.label }} Portal</span>
+                      </span>
+                      <lucide-icon
+                        name="ArrowRight"
+                        class="h-3.5 w-3.5"
+                      ></lucide-icon>
+                    </a>
+                  } @else {
+                    <a
+                      [routerLink]="['/', item.route]"
+                      routerLinkActive="bg-gradient-to-r from-accent/20 to-accent-hover/20 text-white font-semibold"
+                      [routerLinkActiveOptions]="{ exact: true }"
+                      (click)="closeAllMenus()"
+                      class="flex items-center gap-2.5 w-full px-3 py-2.5 rounded-lg text-sm font-medium transition-all text-text-secondary hover:text-white hover:bg-surface-input"
+                    >
+                      <lucide-icon
+                        [name]="getNavItemIcon(item.id)"
+                        class="h-4 w-4 text-accent"
+                      ></lucide-icon>
+                      <span>{{ item.label }}</span>
+                    </a>
+                  }
                 }
               </div>
 
@@ -137,7 +187,10 @@
                     (click)="onNavigate('settings'); closeAllMenus()"
                     class="w-full px-3 py-2.5 rounded-lg text-sm font-medium transition-all text-text-secondary hover:text-white hover:bg-surface-input flex items-center gap-2.5"
                   >
-                    <lucide-icon name="settings-icon" class="h-4 w-4 text-accent"></lucide-icon>
+                    <lucide-icon
+                      name="settings-icon"
+                      class="h-4 w-4 text-accent"
+                    ></lucide-icon>
                     Settings
                   </button>
                   <button
@@ -145,7 +198,10 @@
                     (click)="openChangePassword(); closeAllMenus()"
                     class="w-full px-3 py-2.5 rounded-lg text-sm font-medium transition-all text-text-secondary hover:text-white hover:bg-surface-input flex items-center gap-2.5"
                   >
-                    <lucide-icon name="lock" class="h-4 w-4 text-accent"></lucide-icon>
+                    <lucide-icon
+                      name="lock"
+                      class="h-4 w-4 text-accent"
+                    ></lucide-icon>
                     Change Password
                   </button>
                 </div>
@@ -155,7 +211,11 @@
 
               <div class="p-3 space-y-2">
                 @if (!isAuthenticated()) {
-                  <ui-button variant="ghost" [fullWidth]="true" (click)="openSignIn(); closeAllMenus()">
+                  <ui-button
+                    variant="ghost"
+                    [fullWidth]="true"
+                    (click)="openSignIn(); closeAllMenus()"
+                  >
                     Sign in
                   </ui-button>
                   <ui-button
@@ -167,7 +227,11 @@
                     Sign up
                   </ui-button>
                 } @else {
-                  <ui-button variant="danger" [fullWidth]="true" (click)="signOut()">
+                  <ui-button
+                    variant="danger"
+                    [fullWidth]="true"
+                    (click)="signOut()"
+                  >
                     <lucide-icon name="log-out" class="h-4 w-4"></lucide-icon>
                     Sign out
                   </ui-button>
@@ -202,7 +266,9 @@
             <div
               class="absolute top-12 right-0 w-80 bg-surface border border-border rounded-xl shadow-2xl overflow-hidden z-50 desktop-notification-dropdown"
             >
-              <ng-container [ngTemplateOutlet]="notificationPanel"></ng-container>
+              <ng-container
+                [ngTemplateOutlet]="notificationPanel"
+              ></ng-container>
             </div>
           }
         </div>
@@ -230,7 +296,9 @@
               class="absolute top-12 right-0 w-64 bg-surface border border-border rounded-xl shadow-2xl overflow-hidden z-50 profile-dropdown"
             >
               @if (isAuthenticated()) {
-                <ng-container [ngTemplateOutlet]="accountSummary"></ng-container>
+                <ng-container
+                  [ngTemplateOutlet]="accountSummary"
+                ></ng-container>
                 <div class="h-px bg-border mx-2"></div>
               }
 
@@ -241,14 +309,20 @@
                     (click)="onNavigate('settings'); closeAllMenus()"
                     class="w-full px-4 py-2.5 text-sm text-text-secondary hover:text-white hover:bg-surface-input rounded-lg transition-all flex items-center gap-2"
                   >
-                    <lucide-icon name="settings-icon" class="h-4 w-4 text-accent"></lucide-icon>
+                    <lucide-icon
+                      name="settings-icon"
+                      class="h-4 w-4 text-accent"
+                    ></lucide-icon>
                     Settings
                   </button>
                   <button
                     (click)="openChangePassword(); closeAllMenus()"
                     class="w-full px-4 py-2.5 text-sm text-text-secondary hover:text-white hover:bg-surface-input rounded-lg transition-all flex items-center gap-2"
                   >
-                    <lucide-icon name="lock" class="h-4 w-4 text-accent"></lucide-icon>
+                    <lucide-icon
+                      name="lock"
+                      class="h-4 w-4 text-accent"
+                    ></lucide-icon>
                     Change Password
                   </button>
                 </div>
@@ -259,7 +333,11 @@
 
               <div class="p-3 space-y-2">
                 @if (!isAuthenticated()) {
-                  <ui-button variant="ghost" [fullWidth]="true" (click)="openSignIn(); closeAllMenus()">
+                  <ui-button
+                    variant="ghost"
+                    [fullWidth]="true"
+                    (click)="openSignIn(); closeAllMenus()"
+                  >
                     Sign in
                   </ui-button>
                   <ui-button
@@ -271,7 +349,11 @@
                     Sign up
                   </ui-button>
                 } @else {
-                  <ui-button variant="danger" [fullWidth]="true" (click)="signOut()">
+                  <ui-button
+                    variant="danger"
+                    [fullWidth]="true"
+                    (click)="signOut()"
+                  >
                     <lucide-icon name="log-out" class="h-4 w-4"></lucide-icon>
                     Sign out
                   </ui-button>
@@ -287,14 +369,29 @@
   <!-- Demo mode banner -->
   @if (isDemo()) {
     <div class="border-t border-warning/20 bg-warning/10">
-      <div class="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div
+        class="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+      >
         <p class="flex items-center gap-2 text-xs sm:text-sm text-warning">
-          <lucide-icon name="AlertTriangle" class="h-4 w-4 shrink-0"></lucide-icon>
-          <span><span class="font-semibold">Demo mode</span><span class="hidden sm:inline"> — you're viewing sample data. Sign up to track your own portfolio.</span><span class="sm:hidden"> — viewing sample data.</span></span>
+          <lucide-icon
+            name="AlertTriangle"
+            class="h-4 w-4 shrink-0"
+          ></lucide-icon>
+          <span>
+            <span class="font-semibold">Demo mode</span>
+            <span class="hidden sm:inline">
+              — you're viewing sample data. Sign up to track your own portfolio.
+            </span>
+            <span class="sm:hidden">— viewing sample data.</span>
+          </span>
         </p>
         <div class="flex items-center gap-2 shrink-0">
-          <ui-button variant="primary" size="sm" (click)="signUpFromDemo()">Sign up</ui-button>
-          <ui-button variant="ghost" size="sm" (click)="signOut()">Exit demo</ui-button>
+          <ui-button variant="primary" size="sm" (click)="signUpFromDemo()">
+            Sign up
+          </ui-button>
+          <ui-button variant="ghost" size="sm" (click)="signOut()">
+            Exit demo
+          </ui-button>
         </div>
       </div>
     </div>
@@ -304,78 +401,99 @@
 <!-- Who is signed in, shown at the top of the profile menus -->
 <ng-template #accountSummary>
   <div class="px-4 py-3 flex items-center gap-3">
-    <div class="w-9 h-9 rounded-full bg-accent/10 flex items-center justify-center shrink-0">
-      <lucide-icon [name]="isSuperUser() ? 'Crown' : 'User'" class="h-4 w-4 text-accent"></lucide-icon>
+    <div
+      class="w-9 h-9 rounded-full bg-accent/10 flex items-center justify-center shrink-0"
+    >
+      <lucide-icon
+        [name]="isSuperUser() ? 'Crown' : 'User'"
+        class="h-4 w-4 text-accent"
+      ></lucide-icon>
     </div>
     <div class="min-w-0 flex-1">
       <div class="flex items-center gap-2 flex-wrap mb-0.5">
-        <p class="text-xs text-text-muted">{{ isDemo() ? 'Demo account' : 'Signed in as' }}</p>
+        <p class="text-xs text-text-muted">
+          {{ isDemo() ? 'Demo account' : 'Signed in as' }}
+        </p>
         @if (userRole() && !isDemo()) {
-          <ui-badge [tone]="getRoleTone(userRole()!)" styleVariant="soft">{{ formatRoleName(userRole()!) }}</ui-badge>
+          <ui-badge [tone]="getRoleTone(userRole()!)" styleVariant="soft">
+            {{ formatRoleName(userRole()!) }}
+          </ui-badge>
         }
       </div>
-      <p class="text-sm text-white font-medium truncate" [appTooltip]="userEmail() || ''">{{ userEmail() }}</p>
+      <p
+        class="text-sm text-white font-medium truncate"
+        [appTooltip]="userEmail() || ''"
+      >
+        {{ userEmail() }}
+      </p>
     </div>
   </div>
 </ng-template>
 
 <!-- Notification list, shared by the mobile and desktop dropdowns -->
 <ng-template #notificationPanel>
-        <div
-          class="p-4 border-b border-border flex items-center justify-between"
-        >
-          <h3 class="font-semibold text-white">Notifications</h3>
-          @if (((unreadCount$ | async) || 0) > 0) {
-            <button (click)="markAllAsRead($event)" class="text-xs text-accent hover:text-accent-hover">
-              Mark all as read
-            </button>
-          }
-        </div>
+  <div class="p-4 border-b border-border flex items-center justify-between">
+    <h3 class="font-semibold text-white">Notifications</h3>
+    @if (((unreadCount$ | async) || 0) > 0) {
+      <button
+        (click)="markAllAsRead($event)"
+        class="text-xs text-accent hover:text-accent-hover"
+      >
+        Mark all as read
+      </button>
+    }
+  </div>
 
-        <div class="max-h-96 overflow-y-auto">
-          @if ((notifications$ | async)?.length === 0) {
-            <div class="text-center py-8 text-text-secondary text-sm">
-              No new notifications
-            </div>
-          }
-          @for (notification of (notifications$ | async); track notification.id) {
-            <button
-              (click)="onNotificationClick(notification)"
-              class="w-full p-4 text-left hover:bg-surface-input border-b border-border transition-colors"
-              [ngClass]="{ 'bg-accent/5': !notification.read }"
-            >
-              <div class="flex items-start gap-3">
-                <div
-                  class="w-2 h-2 rounded-full mt-2 shrink-0"
-                  [ngClass]="{
-                    'bg-accent': !notification.read,
-                    'bg-transparent': notification.read,
-                  }"
-                ></div>
-                <div class="flex-1 min-w-0">
-                  <p class="text-sm font-medium text-white">
-                    {{ notification.title }}
-                  </p>
-                  <p class="text-xs text-text-secondary line-clamp-2">
-                    {{ notification.message }}
-                  </p>
-                  <p class="text-2xs text-text-muted mt-1">
-                    {{ formatTimestamp(notification.timestamp) }}
-                  </p>
-                </div>
-                @if (notification.link) {
-                  <lucide-icon name="ArrowRight" class="h-4 w-4 text-text-muted mt-1 shrink-0"></lucide-icon>
-                }
-              </div>
-            </button>
+  <div class="max-h-96 overflow-y-auto">
+    @if ((notifications$ | async)?.length === 0) {
+      <div class="text-center py-8 text-text-secondary text-sm">
+        No new notifications
+      </div>
+    }
+    @for (notification of notifications$ | async; track notification.id) {
+      <button
+        (click)="onNotificationClick(notification)"
+        class="w-full p-4 text-left hover:bg-surface-input border-b border-border transition-colors"
+        [ngClass]="{ 'bg-accent/5': !notification.read }"
+      >
+        <div class="flex items-start gap-3">
+          <div
+            class="w-2 h-2 rounded-full mt-2 shrink-0"
+            [ngClass]="{
+              'bg-accent': !notification.read,
+              'bg-transparent': notification.read,
+            }"
+          ></div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium text-white">
+              {{ notification.title }}
+            </p>
+            <p class="text-xs text-text-secondary line-clamp-2">
+              {{ notification.message }}
+            </p>
+            <p class="text-2xs text-text-muted mt-1">
+              {{ formatTimestamp(notification.timestamp) }}
+            </p>
+          </div>
+          @if (notification.link) {
+            <lucide-icon
+              name="ArrowRight"
+              class="h-4 w-4 text-text-muted mt-1 shrink-0"
+            ></lucide-icon>
           }
         </div>
+      </button>
+    }
+  </div>
 
-        <div class="p-3 border-t border-border text-center">
-          <button (click)="viewAllNotifications()" class="text-sm text-accent hover:text-accent-hover">
-            View all notifications
-          </button>
-        </div>
+  <div class="p-3 border-t border-border text-center">
+    <button
+      (click)="viewAllNotifications()"
+      class="text-sm text-accent hover:text-accent-hover"
+    >
+      View all notifications
+    </button>
+  </div>
 </ng-template>
 
 <!-- Main content -->
