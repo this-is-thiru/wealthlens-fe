@@ -24,8 +24,9 @@ import {
   percentToFraction,
 } from '../../models/finances.model';
 import { FinancesService } from '../../services/finances.service';
+import { ChitFundCalculatorComponent } from '../../components/chit-fund-calculator/chit-fund-calculator.component';
 
-export type CalculatorTab = 'loan-emi' | 'step-up-sip';
+export type CalculatorTab = 'loan-emi' | 'step-up-sip' | 'chit-fund';
 
 @Component({
   selector: 'app-calculators',
@@ -41,6 +42,7 @@ export type CalculatorTab = 'loan-emi' | 'step-up-sip';
     TabsComponent,
     EmptyStateComponent,
     SelectComponent,
+    ChitFundCalculatorComponent,
   ],
   templateUrl: './calculators.component.html',
 })
@@ -55,6 +57,7 @@ export class CalculatorsComponent {
       value: 'step-up-sip',
       icon: 'TrendingUp',
     },
+    { label: 'Chit Fund Calculator', value: 'chit-fund', icon: 'Landmark' },
   ];
 
   readonly calculationTypeOptions: SelectOption<CalculationType>[] = [
@@ -100,7 +103,7 @@ export class CalculatorsComponent {
   sipResult = signal<InterestRateResponse | null>(null);
 
   onTabChange(tab: string): void {
-    if (tab === 'loan-emi' || tab === 'step-up-sip') {
+    if (tab === 'loan-emi' || tab === 'step-up-sip' || tab === 'chit-fund') {
       this.activeTab.set(tab);
     }
   }

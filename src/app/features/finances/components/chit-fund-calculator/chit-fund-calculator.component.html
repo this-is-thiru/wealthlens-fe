@@ -1,0 +1,913 @@
+<div class="space-y-6">
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- Chit inputs -->
+    <ui-card variant="default" padding="lg" class="lg:col-span-5">
+      <div class="flex items-center justify-between gap-3 mb-5">
+        <div>
+          <h2 class="text-lg font-semibold text-text-primary">Chit details</h2>
+          <p class="text-xs text-text-muted mt-0.5">
+            One full ticket of a monthly chit. Amounts are in rupees, with at
+            most two decimals.
+          </p>
+        </div>
+        <ui-badge tone="info">Public API</ui-badge>
+      </div>
+
+      @if (error(); as message) {
+        <div class="mb-4" role="alert">
+          <ui-alert
+            tone="danger"
+            [dismissible]="true"
+            (dismissed)="dismissError()"
+          >
+            {{ message }}
+          </ui-alert>
+        </div>
+      }
+
+      <form class="space-y-4" (ngSubmit)="submit()" novalidate>
+        <div>
+          <label
+            for="chit-gross"
+            class="block text-sm font-medium text-text-secondary mb-1.5"
+          >
+            Gross chit amount (&#8377;)
+          </label>
+          <input
+            id="chit-gross"
+            name="grossAmount"
+            type="number"
+            min="0.01"
+            step="0.01"
+            [(ngModel)]="form.grossAmount"
+            class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+          />
+        </div>
+
+        <fieldset>
+          <legend class="block text-sm font-medium text-text-secondary mb-1.5">
+            Chit length
+          </legend>
+          <div class="flex flex-wrap gap-4 mb-2 text-sm text-text-secondary">
+            <label class="inline-flex items-center gap-2">
+              <input
+                type="radio"
+                name="lengthMode"
+                value="count"
+                [(ngModel)]="form.lengthMode"
+              />
+              Instalments
+            </label>
+            <label class="inline-flex items-center gap-2">
+              <input
+                type="radio"
+                name="lengthMode"
+                value="duration"
+                [(ngModel)]="form.lengthMode"
+              />
+              Years + months
+            </label>
+          </div>
+          @if (form.lengthMode === 'count') {
+            <label for="chit-count" class="sr-only">
+              Number of instalments
+            </label>
+            <input
+              id="chit-count"
+              name="instalmentCount"
+              type="number"
+              min="1"
+              max="1200"
+              step="1"
+              [(ngModel)]="form.instalmentCount"
+              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+            />
+          } @else {
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  for="chit-years"
+                  class="block text-xs text-text-muted mb-1"
+                >
+                  Years
+                </label>
+                <input
+                  id="chit-years"
+                  name="durationYears"
+                  type="number"
+                  min="0"
+                  step="1"
+                  [(ngModel)]="form.durationYears"
+                  class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+                />
+              </div>
+              <div>
+                <label
+                  for="chit-months"
+                  class="block text-xs text-text-muted mb-1"
+                >
+                  Months
+                </label>
+                <input
+                  id="chit-months"
+                  name="durationMonths"
+                  type="number"
+                  min="0"
+                  step="1"
+                  [(ngModel)]="form.durationMonths"
+                  class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+                />
+              </div>
+            </div>
+          }
+        </fieldset>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label
+              for="chit-first-date"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              First instalment date
+            </label>
+            <input
+              id="chit-first-date"
+              name="firstInstalmentDate"
+              type="date"
+              [(ngModel)]="form.firstInstalmentDate"
+              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+            />
+          </div>
+          <div>
+            <label
+              for="chit-monthly"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              Default monthly amount (&#8377;)
+            </label>
+            <input
+              id="chit-monthly"
+              name="defaultMonthlyAmount"
+              type="number"
+              min="0.01"
+              step="0.01"
+              [(ngModel)]="form.defaultMonthlyAmount"
+              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+            />
+          </div>
+        </div>
+
+        <!-- Payout -->
+        <div class="border-t border-divider pt-4 space-y-3">
+          <h3 class="text-sm font-semibold text-text-primary">Payout</h3>
+          <div>
+            <label
+              for="chit-payout"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              Payout amount received (&#8377;)
+            </label>
+            <input
+              id="chit-payout"
+              name="payoutAmount"
+              type="number"
+              min="0.01"
+              step="0.01"
+              [(ngModel)]="form.payoutAmount"
+              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+            />
+          </div>
+          <fieldset>
+            <legend
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              Received in
+            </legend>
+            <div class="flex flex-wrap gap-4 mb-2 text-sm text-text-secondary">
+              <label class="inline-flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="payoutMode"
+                  value="month"
+                  [(ngModel)]="form.payoutMode"
+                />
+                Month number
+              </label>
+              <label class="inline-flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="payoutMode"
+                  value="date"
+                  [(ngModel)]="form.payoutMode"
+                />
+                Specific date
+              </label>
+            </div>
+            @if (form.payoutMode === 'month') {
+              <label for="chit-payout-month" class="sr-only">
+                Payout month
+              </label>
+              <input
+                id="chit-payout-month"
+                name="payoutMonth"
+                type="number"
+                min="1"
+                step="1"
+                [(ngModel)]="form.payoutMonth"
+                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+              />
+            } @else {
+              <label for="chit-payout-date" class="sr-only">Payout date</label>
+              <input
+                id="chit-payout-date"
+                name="payoutDate"
+                type="date"
+                [(ngModel)]="form.payoutDate"
+                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+              />
+            }
+          </fieldset>
+        </div>
+
+        <!-- Difference -->
+        <div class="border-t border-divider pt-4">
+          <button
+            type="button"
+            class="w-full flex items-center justify-between gap-2 text-sm font-semibold text-text-primary"
+            [attr.aria-expanded]="differenceOpen()"
+            aria-controls="chit-difference"
+            (click)="toggle('difference')"
+          >
+            <span>Explain the difference (optional)</span>
+            <lucide-icon
+              [name]="differenceOpen() ? 'ChevronDown' : 'ChevronRight'"
+              class="w-4 h-4"
+            ></lucide-icon>
+          </button>
+          @if (differenceOpen()) {
+            <div id="chit-difference" class="mt-3 space-y-4">
+              <p class="text-xs text-text-muted">
+                Payout + discount + deferred cash + offsets must not exceed the
+                gross amount. Anything left unexplained makes the result
+                conditional.
+              </p>
+              <div>
+                <label
+                  for="chit-discount"
+                  class="block text-sm font-medium text-text-secondary mb-1.5"
+                >
+                  Auction discount (&#8377;)
+                </label>
+                <input
+                  id="chit-discount"
+                  name="auctionDiscount"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  [(ngModel)]="form.auctionDiscount"
+                  class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+                />
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    for="chit-deferred-amount"
+                    class="block text-sm font-medium text-text-secondary mb-1.5"
+                  >
+                    Deferred cash (&#8377;)
+                  </label>
+                  <input
+                    id="chit-deferred-amount"
+                    name="deferredAmount"
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    [(ngModel)]="form.deferredAmount"
+                    class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+                  />
+                </div>
+                <div>
+                  <label
+                    for="chit-deferred-date"
+                    class="block text-sm font-medium text-text-secondary mb-1.5"
+                  >
+                    Deferred cash date
+                  </label>
+                  <input
+                    id="chit-deferred-date"
+                    name="deferredDate"
+                    type="date"
+                    [(ngModel)]="form.deferredDate"
+                    class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="text-sm font-medium text-text-secondary">
+                    Subscription offsets
+                  </span>
+                  <ui-button
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    (click)="addOffset()"
+                  >
+                    Add offset
+                  </ui-button>
+                </div>
+                @for (row of form.offsets; track $index) {
+                  <div
+                    class="grid grid-cols-[1fr_1fr_auto] gap-2 mb-2 items-end"
+                  >
+                    <div>
+                      <label
+                        [attr.for]="'chit-offset-month-' + $index"
+                        class="block text-xs text-text-muted mb-1"
+                      >
+                        Month #
+                      </label>
+                      <input
+                        [id]="'chit-offset-month-' + $index"
+                        [name]="'offsetMonth' + $index"
+                        type="number"
+                        min="1"
+                        step="1"
+                        [(ngModel)]="row.number"
+                        class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        [attr.for]="'chit-offset-amount-' + $index"
+                        class="block text-xs text-text-muted mb-1"
+                      >
+                        Amount (&#8377;)
+                      </label>
+                      <input
+                        [id]="'chit-offset-amount-' + $index"
+                        [name]="'offsetAmount' + $index"
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        [(ngModel)]="row.amount"
+                        class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+                      />
+                    </div>
+                    <ui-button
+                      variant="secondary"
+                      size="sm"
+                      type="button"
+                      [ariaLabel]="'Remove offset ' + ($index + 1)"
+                      (click)="removeOffset($index)"
+                    >
+                      <lucide-icon name="Trash2" class="w-4 h-4"></lucide-icon>
+                    </ui-button>
+                  </div>
+                }
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    for="chit-credit-month"
+                    class="block text-sm font-medium text-text-secondary mb-1.5"
+                  >
+                    Subscriber credit: month #
+                  </label>
+                  <input
+                    id="chit-credit-month"
+                    name="creditMonth"
+                    type="number"
+                    min="1"
+                    step="1"
+                    [(ngModel)]="form.creditMonth"
+                    class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+                  />
+                </div>
+                <div>
+                  <label
+                    for="chit-credit-amount"
+                    class="block text-sm font-medium text-text-secondary mb-1.5"
+                  >
+                    Credit amount (&#8377;)
+                  </label>
+                  <input
+                    id="chit-credit-amount"
+                    name="creditAmount"
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    [(ngModel)]="form.creditAmount"
+                    class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+                  />
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+
+        <!-- Overrides -->
+        <div class="border-t border-divider pt-4">
+          <button
+            type="button"
+            class="w-full flex items-center justify-between gap-2 text-sm font-semibold text-text-primary"
+            [attr.aria-expanded]="overridesOpen()"
+            aria-controls="chit-overrides"
+            (click)="toggle('overrides')"
+          >
+            <span>Monthly overrides (optional)</span>
+            <lucide-icon
+              [name]="overridesOpen() ? 'ChevronDown' : 'ChevronRight'"
+              class="w-4 h-4"
+            ></lucide-icon>
+          </button>
+          @if (overridesOpen()) {
+            <div id="chit-overrides" class="mt-3">
+              <div class="flex items-center justify-between mb-2">
+                <p class="text-xs text-text-muted">
+                  Replace the default amount for specific instalments. Zero is
+                  allowed; one override per instalment.
+                </p>
+                <ui-button
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  (click)="addOverride()"
+                >
+                  Add override
+                </ui-button>
+              </div>
+              @for (row of form.overrides; track $index) {
+                <div class="grid grid-cols-[1fr_1fr_auto] gap-2 mb-2 items-end">
+                  <div>
+                    <label
+                      [attr.for]="'chit-override-number-' + $index"
+                      class="block text-xs text-text-muted mb-1"
+                    >
+                      Instalment #
+                    </label>
+                    <input
+                      [id]="'chit-override-number-' + $index"
+                      [name]="'overrideNumber' + $index"
+                      type="number"
+                      min="1"
+                      step="1"
+                      [(ngModel)]="row.number"
+                      class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      [attr.for]="'chit-override-amount-' + $index"
+                      class="block text-xs text-text-muted mb-1"
+                    >
+                      Amount (&#8377;)
+                    </label>
+                    <input
+                      [id]="'chit-override-amount-' + $index"
+                      [name]="'overrideAmount' + $index"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      [(ngModel)]="row.amount"
+                      class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+                    />
+                  </div>
+                  <ui-button
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    [ariaLabel]="'Remove override ' + ($index + 1)"
+                    (click)="removeOverride($index)"
+                  >
+                    <lucide-icon name="Trash2" class="w-4 h-4"></lucide-icon>
+                  </ui-button>
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <!-- Benchmark -->
+        <div class="border-t border-divider pt-4">
+          <button
+            type="button"
+            class="w-full flex items-center justify-between gap-2 text-sm font-semibold text-text-primary"
+            [attr.aria-expanded]="benchmarkOpen()"
+            aria-controls="chit-benchmark"
+            (click)="toggle('benchmark')"
+          >
+            <span>Benchmark, valuation &amp; MIRR (optional)</span>
+            <lucide-icon
+              [name]="benchmarkOpen() ? 'ChevronDown' : 'ChevronRight'"
+              class="w-4 h-4"
+            ></lucide-icon>
+          </button>
+          @if (benchmarkOpen()) {
+            <div id="chit-benchmark" class="mt-3 space-y-3">
+              <p class="text-xs text-text-muted">
+                Leave benchmark empty to skip XNPV. Enter both funding and
+                reinvestment rates to compute dated MIRR.
+              </p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    for="chit-benchmark-rate"
+                    class="block text-sm font-medium text-text-secondary mb-1.5"
+                  >
+                    Benchmark rate (% p.a.)
+                  </label>
+                  <input
+                    id="chit-benchmark-rate"
+                    name="benchmarkPercent"
+                    type="number"
+                    step="0.1"
+                    [(ngModel)]="form.benchmarkPercent"
+                    class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+                  />
+                </div>
+                <div>
+                  <label
+                    for="chit-valuation-date"
+                    class="block text-sm font-medium text-text-secondary mb-1.5"
+                  >
+                    Valuation date
+                  </label>
+                  <input
+                    id="chit-valuation-date"
+                    name="valuationDate"
+                    type="date"
+                    [(ngModel)]="form.valuationDate"
+                    class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+                  />
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div>
+                  <label
+                    for="chit-mirr-funding"
+                    class="block text-sm font-medium text-text-secondary mb-1.5"
+                  >
+                    MIRR funding rate (% p.a.)
+                  </label>
+                  <input
+                    id="chit-mirr-funding"
+                    name="mirrFundingPercent"
+                    type="number"
+                    step="0.1"
+                    [(ngModel)]="form.mirrFundingPercent"
+                    class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+                  />
+                </div>
+                <div>
+                  <label
+                    for="chit-mirr-reinvestment"
+                    class="block text-sm font-medium text-text-secondary mb-1.5"
+                  >
+                    MIRR reinvestment rate (% p.a.)
+                  </label>
+                  <input
+                    id="chit-mirr-reinvestment"
+                    name="mirrReinvestmentPercent"
+                    type="number"
+                    step="0.1"
+                    [(ngModel)]="form.mirrReinvestmentPercent"
+                    class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+                  />
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
+          <ui-button
+            variant="secondary"
+            size="md"
+            type="button"
+            (click)="reset()"
+          >
+            Reset
+          </ui-button>
+          <ui-button
+            variant="primary"
+            size="md"
+            type="submit"
+            [loading]="loading()"
+            [disabled]="loading()"
+          >
+            Calculate
+          </ui-button>
+        </div>
+      </form>
+    </ui-card>
+
+    <!-- Result summary -->
+    <ui-card variant="default" padding="lg" class="lg:col-span-7">
+      <div class="flex items-center justify-between gap-3 mb-5">
+        <h2 class="text-lg font-semibold text-text-primary">Projection</h2>
+        @if (result(); as res) {
+          @if (res.conditional) {
+            <ui-badge tone="warning">Conditional projection</ui-badge>
+          } @else {
+            <ui-badge tone="success">Computed</ui-badge>
+          }
+        }
+      </div>
+
+      <div
+        role="status"
+        aria-live="polite"
+        [class.opacity-60]="loading() && result()"
+      >
+        @if (result(); as res) {
+          @if (res.warnings.length) {
+            <div class="mb-4 space-y-2">
+              @for (warning of res.warnings; track $index) {
+                <ui-alert tone="warning">{{ warning }}</ui-alert>
+              }
+            </div>
+          }
+
+          <div class="grid grid-cols-2 gap-3 mb-6">
+            <div class="rounded-lg border border-border bg-surface-alt p-3">
+              <p class="text-xs text-text-muted">Total cash paid</p>
+              <p class="text-base font-semibold text-text-primary">
+                &#8377;{{ res.totals.totalCashPaid | number: '1.2-2' }}
+              </p>
+            </div>
+            <div class="rounded-lg border border-border bg-surface-alt p-3">
+              <p class="text-xs text-text-muted">Total cash received</p>
+              <p class="text-base font-semibold text-text-primary">
+                &#8377;{{ res.totals.totalCashReceived | number: '1.2-2' }}
+              </p>
+            </div>
+            <div class="rounded-lg border border-border bg-surface-alt p-3">
+              <p class="text-xs text-text-muted">Net gain / (cost)</p>
+              <p
+                class="text-base font-semibold"
+                [class.text-success]="res.totals.nominalNet >= 0"
+                [class.text-danger]="res.totals.nominalNet < 0"
+              >
+                &#8377;{{ res.totals.nominalNet | number: '1.2-2' }}
+              </p>
+            </div>
+            <div class="rounded-lg border border-border bg-surface-alt p-3">
+              <p class="text-xs text-text-muted">Still payable after payout</p>
+              <p class="text-base font-semibold text-text-primary">
+                &#8377;{{ res.totals.remainingAfterPayout | number: '1.2-2' }}
+              </p>
+            </div>
+          </div>
+
+          <dl class="divide-y divide-divider mb-6">
+            <div class="py-3 flex items-center justify-between gap-4">
+              <dt class="text-sm text-text-secondary">Payout date</dt>
+              <dd class="text-base font-semibold text-text-primary">
+                {{ res.payoutDate | date: 'dd MMM yyyy' }}
+              </dd>
+            </div>
+          </dl>
+
+          <h3 class="text-sm font-semibold text-text-primary mb-1">
+            Prize gap
+          </h3>
+          <dl class="divide-y divide-divider mb-6">
+            <div class="py-2 flex items-center justify-between gap-4">
+              <dt class="text-sm text-text-secondary">Gross chit amount</dt>
+              <dd class="text-sm text-text-primary">
+                &#8377;{{ res.prizeGap.grossBasis | number: '1.2-2' }}
+              </dd>
+            </div>
+            <div class="py-2 flex items-center justify-between gap-4">
+              <dt class="text-sm text-text-secondary">Payout received</dt>
+              <dd class="text-sm text-text-primary">
+                &#8377;{{ res.prizeGap.primaryReceipt | number: '1.2-2' }}
+              </dd>
+            </div>
+            <div class="py-2 flex items-center justify-between gap-4">
+              <dt class="text-sm text-text-secondary">Auction discount</dt>
+              <dd class="text-sm text-text-primary">
+                &#8377;{{ res.prizeGap.auctionDiscount | number: '1.2-2' }}
+              </dd>
+            </div>
+            <div class="py-2 flex items-center justify-between gap-4">
+              <dt class="text-sm text-text-secondary">Deferred cash</dt>
+              <dd class="text-sm text-text-primary">
+                &#8377;{{ res.prizeGap.deferred | number: '1.2-2' }}
+              </dd>
+            </div>
+            <div class="py-2 flex items-center justify-between gap-4">
+              <dt class="text-sm text-text-secondary">Subscription offsets</dt>
+              <dd class="text-sm text-text-primary">
+                &#8377;{{ res.prizeGap.offset | number: '1.2-2' }}
+              </dd>
+            </div>
+            <div class="py-2 flex items-center justify-between gap-4">
+              <dt class="text-sm text-text-secondary flex items-center gap-2">
+                <span>Unexplained</span>
+                @if (res.prizeGap.unexplained !== 0) {
+                  <ui-badge tone="warning">Needs explanation</ui-badge>
+                }
+              </dt>
+              <dd class="text-sm font-semibold text-text-primary">
+                &#8377;{{ res.prizeGap.unexplained | number: '1.2-2' }}
+              </dd>
+            </div>
+          </dl>
+
+          <h3 class="text-sm font-semibold text-text-primary mb-1">
+            Present value &amp; rate
+          </h3>
+          <dl class="divide-y divide-divider mb-6">
+            <div class="py-2 flex items-center justify-between gap-4">
+              <dt class="text-sm text-text-secondary">
+                XNPV (as of {{ res.valuationDate | date: 'dd MMM yyyy' }})
+              </dt>
+              <dd class="text-sm text-text-primary text-right">
+                @if (
+                  res.xnpvStatus === 'AVAILABLE' && (res.xnpv ?? null) !== null
+                ) {
+                  <span class="font-semibold">
+                    &#8377;{{ res.xnpv | number: '1.2-2' }}
+                  </span>
+                } @else {
+                  <span class="text-text-muted">
+                    {{ xnpvHint(res.xnpvStatus) }}
+                  </span>
+                }
+              </dd>
+            </div>
+            <div class="py-2 flex items-center justify-between gap-4">
+              <dt class="text-sm text-text-secondary flex items-center gap-2">
+                <span>{{ xirrLabel(res.xirr.status) }}</span>
+                @if (
+                  xirrInterpretationLabel(res.xirr.interpretation);
+                  as interp
+                ) {
+                  <ui-badge
+                    [tone]="
+                      res.xirr.interpretation === 'FINANCING_COST'
+                        ? 'warning'
+                        : 'success'
+                    "
+                  >
+                    {{ interp }}
+                  </ui-badge>
+                }
+              </dt>
+              <dd class="text-sm text-text-primary text-right">
+                @if (
+                  res.xirr.status === 'UNIQUE_RATE' &&
+                  (res.xirr.annualRate ?? null) !== null
+                ) {
+                  <span class="font-semibold">
+                    {{ (res.xirr.annualRate ?? 0) * 100 | number: '1.2-2' }}%
+                  </span>
+                  <span class="block text-xs text-text-muted">
+                    @if (res.xirr.interpretation === 'FINANCING_COST') {
+                      Effective annual borrowing cost (XIRR)
+                    } @else if (
+                      res.xirr.interpretation === 'INVESTMENT_RETURN'
+                    ) {
+                      Effective annual investment return (XIRR)
+                    } @else {
+                      Effective annual rate, not a loan APR
+                    }
+                  </span>
+                } @else if (res.xirr.reason) {
+                  <span class="text-text-muted">{{ res.xirr.reason }}</span>
+                }
+              </dd>
+            </div>
+            @if (res.mirr; as mirr) {
+              <div class="py-2 flex items-center justify-between gap-4">
+                <dt class="text-sm text-text-secondary">
+                  Dated MIRR
+                  <span class="block text-xs text-text-muted">
+                    Funding {{ mirr.fundingRate * 100 | number: '1.0-2' }}%
+                    &middot; Reinvestment
+                    {{ mirr.reinvestmentRate * 100 | number: '1.0-2' }}%
+                  </span>
+                </dt>
+                <dd class="text-sm text-text-primary text-right">
+                  @if (
+                    mirr.status === 'AVAILABLE' &&
+                    (mirr.annualRate ?? null) !== null
+                  ) {
+                    <span class="font-semibold">
+                      {{ (mirr.annualRate ?? 0) * 100 | number: '1.2-2' }}%
+                    </span>
+                    @if (mirr.startDate && mirr.endDate) {
+                      <span class="block text-xs text-text-muted">
+                        {{ mirr.startDate | date: 'dd MMM yyyy' }} &ndash;
+                        {{ mirr.endDate | date: 'dd MMM yyyy' }}
+                      </span>
+                    }
+                  } @else {
+                    <span class="text-text-muted">
+                      {{ mirrHint(mirr.status) }}
+                    </span>
+                  }
+                </dd>
+              </div>
+            }
+          </dl>
+
+          <h3 class="text-sm font-semibold text-text-primary mb-1">Receipts</h3>
+          <dl class="divide-y divide-divider">
+            @for (receipt of res.receipts; track $index) {
+              <div class="py-2 flex items-center justify-between gap-4">
+                <dt class="text-sm text-text-secondary">
+                  {{ receipt.date | date: 'dd MMM yyyy' }}
+                </dt>
+                <dd class="text-sm text-text-primary">
+                  &#8377;{{ receipt.amount | number: '1.2-2' }}
+                </dd>
+              </div>
+            }
+          </dl>
+        } @else {
+          <ui-empty-state
+            icon="Calculator"
+            title="Ready to calculate"
+            message="Enter your chit details and click Calculate to see the schedule, totals and rate."
+            size="sm"
+          ></ui-empty-state>
+        }
+      </div>
+    </ui-card>
+  </div>
+
+  <!-- Schedule -->
+  @if (result(); as res) {
+    <ui-card variant="default" padding="lg">
+      <h2 class="text-lg font-semibold text-text-primary mb-4">
+        Instalment schedule
+      </h2>
+      <div class="overflow-auto max-h-[28rem] rounded-lg border border-border">
+        <table class="min-w-full text-sm">
+          <thead class="sticky top-0 bg-surface-alt text-text-secondary">
+            <tr>
+              <th scope="col" class="px-3 py-2 text-left font-medium">#</th>
+              <th scope="col" class="px-3 py-2 text-left font-medium">
+                Due date
+              </th>
+              <th scope="col" class="px-3 py-2 text-right font-medium">
+                Planned (&#8377;)
+              </th>
+              <th scope="col" class="px-3 py-2 text-right font-medium">
+                Credit (&#8377;)
+              </th>
+              <th scope="col" class="px-3 py-2 text-right font-medium">
+                Offset (&#8377;)
+              </th>
+              <th scope="col" class="px-3 py-2 text-right font-medium">
+                Cash paid (&#8377;)
+              </th>
+              <th scope="col" class="px-3 py-2 text-right font-medium">
+                Payout (&#8377;)
+              </th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-divider">
+            @for (row of res.schedule; track row.instalmentNumber) {
+              <tr [class.bg-surface-hover]="row.payout > 0">
+                <td class="px-3 py-2 text-text-primary">
+                  {{ row.instalmentNumber }}
+                </td>
+                <td class="px-3 py-2 text-text-primary">
+                  {{ row.dueDate | date: 'dd MMM yyyy' }}
+                </td>
+                <td class="px-3 py-2 text-right text-text-primary">
+                  {{ row.plannedAmount | number: '1.2-2' }}
+                </td>
+                <td class="px-3 py-2 text-right text-text-secondary">
+                  {{ row.credit | number: '1.2-2' }}
+                </td>
+                <td class="px-3 py-2 text-right text-text-secondary">
+                  {{ row.offset | number: '1.2-2' }}
+                </td>
+                <td class="px-3 py-2 text-right text-text-primary">
+                  {{ row.cashOutflow | number: '1.2-2' }}
+                </td>
+                <td class="px-3 py-2 text-right text-text-primary">
+                  @if (row.payout > 0) {
+                    <span class="font-semibold text-success">
+                      {{ row.payout | number: '1.2-2' }}
+                    </span>
+                  } @else {
+                    <span class="text-text-muted">&mdash;</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </ui-card>
+  }
+</div>
