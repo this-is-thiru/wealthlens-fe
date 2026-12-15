@@ -35,6 +35,7 @@ Every feature and chore, in priority order. Updated by the agent at each phase c
 | 29 | ui-panel-controls-and-upload-ux | Floating right-side Expand/Collapse All page panel rail + auto-hide Set Import Start Date & Upload Tradebook UX simplifications (Pure UI) | Feature | 6 — Commit & Push | DONE | — | `docs/features/ui-panel-controls-and-upload-ux/` |
 | 30 | w540-master-alignment | W-540 Master Backend Alignment (`W-540m` retire legacy endpoints, `W-540f` buyback tender, `W-561` optional buyback ex-date, `W-540o` reconciliation causes, `W-540k` trade amendments) | Feature | 6 — Commit & Push | DONE | — | `docs/features/w540-master-alignment/` |
 | 31 | admin-portal-separation | Standalone Admin Portal (`/admin/*` shell + routes, move entire Admin Console & Corporate Actions Admin out of `/investments-tracking`, new-tab Admin link, Admin Trade Amendments) | Feature | 6 — Commit & Push | DONE | — | `docs/features/admin-portal-separation/` |
+| 32 | upload-progress-and-api-sanitization | Align upload progress bar/spinner with API response time & hide raw `/api/v1/...` endpoints across entire UI | Feature | 6 — Commit & Push | DONE | — | `docs/features/upload-progress-and-api-sanitization/` |
 | 31 | chit-fund-calculator | Monthly Chit Fund Calculator (`POST /chits/monthly`: schedule, totals, prize reconciliation, XNPV, rate status) | Feature | 6 — Commit & Push | DONE | — | `docs/features/chit-fund-calculator/` |
 
 **Phase values:** 0 Intake · 1 Discovery · 2 Planning · 3 Design · 4 Development · 5 Test Checklist · 6 Commit & Push
