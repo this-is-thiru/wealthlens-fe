@@ -1,7 +1,7 @@
 @if (panelRegistry.hasMultiplePanels()) {
   <aside
     aria-label="Page quick actions"
-    class="fixed right-0 top-1/2 -translate-y-1/2 z-30 flex flex-col gap-1 bg-surface-alt/95 border border-r-0 border-border rounded-l-xl p-1.5 shadow-lg backdrop-blur-sm"
+    class="fixed bottom-5 right-5 z-30 flex items-center gap-1.5 bg-surface-alt/95 border border-border rounded-full px-2 py-1.5 shadow-xl backdrop-blur-sm"
   >
     <button
       type="button"
@@ -17,7 +17,7 @@
           : 'Expand all sections'
       "
       [attr.aria-pressed]="panelRegistry.allExpanded()"
-      class="group flex flex-col items-center justify-center gap-1 px-2 py-2 rounded-lg text-text-secondary hover:text-accent hover:bg-surface-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      class="group inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-full text-text-secondary hover:text-accent hover:bg-surface-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
     >
       <lucide-icon
         [name]="
@@ -27,9 +27,9 @@
         aria-hidden="true"
       ></lucide-icon>
       <span
-        class="hidden sm:block text-[10px] font-semibold leading-tight tracking-wide uppercase"
+        class="hidden sm:inline text-xs font-semibold leading-none tracking-wide"
       >
-        {{ panelRegistry.allExpanded() ? 'Collapse' : 'Expand' }}
+        {{ panelRegistry.allExpanded() ? 'Collapse All' : 'Expand All' }}
       </span>
     </button>
   </aside>
