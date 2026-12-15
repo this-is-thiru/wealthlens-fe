@@ -19,33 +19,72 @@
         [userEmail]="userEmail"
         (tradeResolved)="onTradeResolved()"
         (countChange)="onPendingTradeCount($event)"
+        (applyCorporateActions)="onTabChange('list-actions')"
+        (goToTradeFixes)="onTabChange('amendments')"
       ></app-pending-trades-table>
     }
 
     @if (activeTab === 'list-actions') {
       <div class="space-y-6">
-        <app-corporate-action-list
-          [adminMode]="false"
-          (actionExecuted)="onActionApplied()"
-        ></app-corporate-action-list>
-
         <app-corporate-action-perform-form
           [userEmail]="userEmail"
           (actionApplied)="onActionApplied()"
           (viewPendingTrades)="onTabChange('pending')"
         ></app-corporate-action-perform-form>
+
+        <app-corporate-action-list
+          [adminMode]="false"
+          (actionExecuted)="onActionApplied()"
+        ></app-corporate-action-list>
       </div>
     }
 
-    @if (activeTab === 'corrections') {
-      <app-holding-corrections-list></app-holding-corrections-list>
-    }
-
     @if (activeTab === 'amendments') {
-      <app-trade-amendments-panel
-        [userEmail]="userEmail"
-        (amendmentApplied)="onTradeResolved()"
-      ></app-trade-amendments-panel>
+      <div class="space-y-5">
+        <div
+          class="inline-flex items-center gap-1 p-1 rounded-xl bg-surface-alt border border-border"
+          role="tablist"
+          aria-label="Trade fixes and history view"
+        >
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="fixesSubView === 'amendments'"
+            (click)="fixesSubView = 'amendments'"
+            class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
+            [ngClass]="
+              fixesSubView === 'amendments'
+                ? 'bg-accent/20 text-white border border-accent/30'
+                : 'text-text-secondary hover:text-white'
+            "
+          >
+            Void / Amend &amp; Audit Log
+          </button>
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="fixesSubView === 'corrections'"
+            (click)="fixesSubView = 'corrections'"
+            class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
+            [ngClass]="
+              fixesSubView === 'corrections'
+                ? 'bg-accent/20 text-white border border-accent/30'
+                : 'text-text-secondary hover:text-white'
+            "
+          >
+            Holding Rebuild History
+          </button>
+        </div>
+
+        @if (fixesSubView === 'amendments') {
+          <app-trade-amendments-panel
+            [userEmail]="userEmail"
+            (amendmentApplied)="onTradeResolved()"
+          ></app-trade-amendments-panel>
+        } @else {
+          <app-holding-corrections-list></app-holding-corrections-list>
+        }
+      </div>
     }
   </div>
 </app-expansion-panel>

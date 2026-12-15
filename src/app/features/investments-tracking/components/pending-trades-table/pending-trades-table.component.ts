@@ -33,6 +33,7 @@ import {
   SelectOption,
 } from '@shared/ui/select/select.component';
 import { RadioCardComponent } from '@shared/ui/radio-card/radio-card.component';
+import { TooltipDirective } from '@shared/directives/tooltip/tooltip.directive';
 import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
 
 const REASON_LABELS: Record<PendingReasonCode, string> = {
@@ -98,6 +99,7 @@ function emptyDraft(
     InputComponent,
     SelectComponent,
     RadioCardComponent,
+    TooltipDirective,
   ],
   templateUrl: './pending-trades-table.component.html',
 })
@@ -107,6 +109,10 @@ export class PendingTradesTableComponent implements OnInit, OnDestroy {
   @Output() tradeResolved = new EventEmitter<void>();
   /** Total pending (status=PENDING) rows, emitted after each page load. */
   @Output() countChange = new EventEmitter<number>();
+  /** Navigates to the Corporate Actions tab when a row is awaiting a corporate action. */
+  @Output() applyCorporateActions = new EventEmitter<void>();
+  /** Navigates to the Trade Fixes & History tab from the empty state. */
+  @Output() goToTradeFixes = new EventEmitter<void>();
 
   private readonly pendingTradeService = inject(PendingTradeService);
   private readonly authService = inject(AuthService);

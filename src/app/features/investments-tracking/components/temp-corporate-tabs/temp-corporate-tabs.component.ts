@@ -23,7 +23,7 @@ import { TabItem, TabsComponent } from '@shared/ui/tabs/tabs.component';
 import { PendingTradeService } from '../../services/pending-trade.service';
 import { AuthService } from '@services/auth.service';
 
-type Tab = 'pending' | 'list-actions' | 'corrections' | 'amendments';
+type Tab = 'pending' | 'list-actions' | 'amendments';
 
 @Component({
   selector: 'app-temp-corporate-tabs',
@@ -56,7 +56,11 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
   @ViewChild(HoldingCorrectionsListComponent)
   holdingCorrectionsList?: HoldingCorrectionsListComponent;
 
+  @ViewChild(TradeAmendmentsPanelComponent)
+  tradeAmendmentsPanel?: TradeAmendmentsPanelComponent;
+
   activeTab: Tab = 'pending';
+  fixesSubView: 'amendments' | 'corrections' = 'amendments';
 
   private readonly pendingTradeService = inject(PendingTradeService);
   private readonly authService = inject(AuthService);
@@ -92,14 +96,18 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
         badge: this.pendingTradeCount || undefined,
       },
       { label: 'Corporate Actions', value: 'list-actions', icon: 'file-text' },
-      { label: 'Corrections', value: 'corrections', icon: 'history' },
-      { label: 'Amendments', value: 'amendments', icon: 'edit' },
+      { label: 'Trade Fixes & History', value: 'amendments', icon: 'edit' },
     ];
   }
 
   onPendingTradeCount(count: number): void {
+    const hadZero = this.pendingTradeCount === 0;
     this.pendingTradeCount = count;
     this.tabs = this.buildTabs();
+    if (hadZero && count > 0 && this.activeTab !== 'pending') {
+      this.onTabChange('pending');
+      return;
+    }
     this.cdr.markForCheck();
   }
 
@@ -150,5 +158,6 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
     }
     this.listActionsComponent?.refresh();
     this.holdingCorrectionsList?.refresh();
+    this.tradeAmendmentsPanel?.refresh();
   }
 }
