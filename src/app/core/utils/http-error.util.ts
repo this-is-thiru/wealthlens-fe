@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ProblemDetail } from '../models/problem-detail.model';
+import { sanitizeApiEndpoints } from './api-text-sanitizer.util';
 
 function tryParseJson(raw: string): unknown {
   try {
@@ -54,10 +55,10 @@ export function parseProblemDetail(err: unknown): ProblemDetail | null {
 export function extractErrorMessage(err: unknown, fallback: string): string {
   const problem = parseProblemDetail(err);
   if (problem?.detail && problem.detail.trim()) {
-    return problem.detail.trim();
+    return sanitizeApiEndpoints(problem.detail.trim());
   }
   if (problem?.title && problem.title.trim()) {
-    return problem.title.trim();
+    return sanitizeApiEndpoints(problem.title.trim());
   }
 
   const errObj = asRecord(err);
@@ -71,9 +72,9 @@ export function extractErrorMessage(err: unknown, fallback: string): string {
         (typeof parsedRec['message'] === 'string' &&
           parsedRec['message'].trim()) ||
         (typeof parsedRec['error'] === 'string' && parsedRec['error'].trim());
-      if (legacy) return legacy;
+      if (legacy) return sanitizeApiEndpoints(legacy);
     } else if (rawBody.trim()) {
-      return rawBody.trim();
+      return sanitizeApiEndpoints(rawBody.trim());
     }
   } else {
     const bodyRec = asRecord(rawBody);
@@ -82,7 +83,7 @@ export function extractErrorMessage(err: unknown, fallback: string): string {
       const legacy =
         (typeof inner['message'] === 'string' && inner['message'].trim()) ||
         (typeof inner['error'] === 'string' && inner['error'].trim());
-      if (legacy) return legacy;
+      if (legacy) return sanitizeApiEndpoints(legacy);
     }
   }
 
@@ -96,10 +97,10 @@ export function extractErrorMessage(err: unknown, fallback: string): string {
     typeof errObj['message'] === 'string' &&
     errObj['message'].trim()
   ) {
-    return errObj['message'].trim();
+    return sanitizeApiEndpoints(errObj['message'].trim());
   }
 
-  return fallback;
+  return sanitizeApiEndpoints(fallback);
 }
 
 /**

@@ -3,6 +3,7 @@ import { BehaviorSubject } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { Router } from '@angular/router';
 import { StorageService } from './storage.service';
+import { sanitizeApiEndpoints } from '../utils/api-text-sanitizer.util';
 
 export interface Notification {
   id: string;
@@ -116,8 +117,8 @@ export class NotificationService {
 
     const newNotification: Notification = {
       id: this.generateId(),
-      title,
-      message,
+      title: sanitizeApiEndpoints(title),
+      message: sanitizeApiEndpoints(message),
       type,
       timestamp: new Date(),
       read: false,

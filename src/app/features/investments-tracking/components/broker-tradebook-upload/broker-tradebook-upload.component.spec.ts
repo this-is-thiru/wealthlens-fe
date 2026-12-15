@@ -1,6 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import {
+  HttpErrorResponse,
+  HttpEvent,
+  HttpEventType,
+  HttpResponse,
+} from '@angular/common/http';
+import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { TransactionService } from '@services/transaction.service';
 import { AccountHolderService } from '@services/account-holder.service';
@@ -474,5 +479,45 @@ describe('BrokerTradebookUploadComponent', () => {
     component.switchToSuggestedBroker();
     expect(component.brokerName).toBe('ZERODHA');
     expect(parseSpy).toHaveBeenCalledWith(xlsxFile, 'ZERODHA');
+  });
+
+  it('transitions from uploading (capped at 99%) to processing when bytes finish and stops spinner only on Response', () => {
+    const events$ = new Subject<HttpEvent<string>>();
+    transactionMock.importBrokerTradebook.mockReturnValueOnce(events$);
+    component.onBrokerChange('FYERS');
+    component.confirmStep1();
+    component.brokerFile = new File(['csv'], 'fyers.csv');
+
+    component.startBrokerImport();
+    expect(component.isBrokerImporting).toBe(true);
+    expect(component.brokerUploadPhase).toBe('uploading');
+
+    events$.next({
+      type: HttpEventType.UploadProgress,
+      loaded: 50,
+      total: 100,
+    });
+    expect(component.brokerUploadPhase).toBe('uploading');
+    expect(component.brokerProgress).toBe(50);
+
+    // Bytes uploaded (100/100), still waiting for backend response -> processing phase, never 100%
+    events$.next({
+      type: HttpEventType.UploadProgress,
+      loaded: 100,
+      total: 100,
+    });
+    expect(component.isBrokerImporting).toBe(true);
+    expect(component.brokerUploadPhase).toBe('processing');
+    expect(component.brokerProgress).toBe(0);
+
+    events$.next(
+      new HttpResponse({
+        status: 200,
+        body: 'From fyers.csv: 5 recorded, 0 already recorded',
+      }),
+    );
+    expect(component.isBrokerImporting).toBe(false);
+    expect(component.brokerUploadPhase).toBe('idle');
+    expect(component.brokerProgress).toBe(0);
   });
 });

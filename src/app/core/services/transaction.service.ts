@@ -31,6 +31,7 @@ import {
   extractErrorMessage,
   formatRateLimitMessage,
 } from '../utils/http-error.util';
+import { sanitizeApiEndpoints } from '../utils/api-text-sanitizer.util';
 
 export interface TemplateDownloadResult {
   blob: Blob;
@@ -349,7 +350,8 @@ export class TransactionService {
     message: string;
     details: string[];
   } {
-    const text = typeof body === 'string' ? body.trim() : '';
+    const text =
+      typeof body === 'string' ? sanitizeApiEndpoints(body.trim()) : '';
     const listItems = (s: string): string[] => {
       const inner = s.match(/\[(.*)\]\s*$/s)?.[1] ?? '';
       return inner

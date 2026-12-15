@@ -213,11 +213,12 @@ export class ExcelTemplateUploadComponent implements OnDestroy {
       .subscribe({
         next: (event: HttpEvent<string>) => {
           if (event.type === HttpEventType.UploadProgress && event.total) {
-            this.uploadProgress = Math.round(
-              (100 * event.loaded) / event.total,
-            );
+            this.uploadProgress =
+              event.loaded >= event.total
+                ? 0
+                : Math.min(99, Math.round((100 * event.loaded) / event.total));
           } else if (event.type === HttpEventType.Response) {
-            this.uploadProgress = 100;
+            this.uploadProgress = 0;
             this.isUploading = false;
             const result = this.transactionService.interpretUploadResponse(
               event.body,
@@ -228,16 +229,12 @@ export class ExcelTemplateUploadComponent implements OnDestroy {
               this.uploadComplete.emit();
               this.blockersRefreshRequested.emit();
             }
-            this.progressResetTimer = setTimeout(() => {
-              this.uploadProgress = 0;
-              this.progressResetTimer = null;
-              this.cdr.markForCheck();
-            }, 1500);
           }
           this.cdr.markForCheck();
         },
         error: (err) => {
           this.isUploading = false;
+          this.uploadProgress = 0;
           const classified = this.transactionService.classifyUploadError(err);
           this.uploadResult = {
             tone: 'error',
