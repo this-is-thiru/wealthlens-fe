@@ -12,6 +12,7 @@ describe('TradeAmendmentsPanelComponent', () => {
   let txMock: {
     getTradeAmendments: ReturnType<typeof vi.fn>;
     amendTrade: ReturnType<typeof vi.fn>;
+    getUserTransactions: ReturnType<typeof vi.fn>;
   };
   let confirmMock: { confirm: ReturnType<typeof vi.fn> };
 
@@ -33,6 +34,40 @@ describe('TradeAmendmentsPanelComponent', () => {
           reason: 'Duplicate trade',
           at: '2026-12-14T10:00:00Z',
         }),
+      ),
+      getUserTransactions: vi.fn().mockReturnValue(
+        of([
+          {
+            id: 'tx-1',
+            email: 'user@example.com',
+            stockCode: 'SUZLON',
+            stockName: 'Suzlon Energy',
+            assetType: 'EQUITY',
+            exchangeName: 'NSE',
+            brokerName: 'FYERS',
+            transactionType: 'BUY',
+            quantity: 10,
+            price: 52.45,
+            totalValue: 524.5,
+            transactionDate: '2025-02-12',
+            voidedAt: null,
+          },
+          {
+            id: 'tx-voided',
+            email: 'user@example.com',
+            stockCode: 'OLD',
+            stockName: 'Voided Trade',
+            assetType: 'EQUITY',
+            exchangeName: 'NSE',
+            brokerName: 'FYERS',
+            transactionType: 'BUY',
+            quantity: 1,
+            price: 10,
+            totalValue: 10,
+            transactionDate: '2024-01-01',
+            voidedAt: '2025-01-01T00:00:00Z',
+          },
+        ]),
       ),
     };
     confirmMock = { confirm: vi.fn().mockResolvedValue(true) };
@@ -76,5 +111,20 @@ describe('TradeAmendmentsPanelComponent', () => {
     });
     expect(emitted).toHaveBeenCalledTimes(1);
     expect(component.outcome?.tone).toBe('success');
+  });
+
+  it('loads non-voided recorded trades into the searchable picker and auto-fills transactionId', () => {
+    expect(component.recordedTrades.map((t) => t.id)).toEqual(['tx-1']);
+
+    component.tradeSearch = 'suzlon';
+    expect(component.filteredRecordedTrades.length).toBe(1);
+
+    component.selectRecordedTrade(component.filteredRecordedTrades[0]);
+    expect(component.transactionId).toBe('tx-1');
+    expect(component.selectedTrade?.stockCode).toBe('SUZLON');
+
+    component.clearSelectedTrade();
+    expect(component.transactionId).toBe('');
+    expect(component.selectedTrade).toBeNull();
   });
 });

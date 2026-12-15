@@ -45,7 +45,8 @@
         variant="primary"
         size="sm"
         [loading]="releasing"
-        [disabled]="releasing || !!resolvingKey"
+        [disabled]="totalElements === 0 || releasing || !!resolvingKey"
+        appTooltip="Re-check waiting trades and move ready rows into your portfolio"
         (click)="release()"
       >
         Release
@@ -137,13 +138,31 @@
     </div>
   } @else if (!loadError && trades.length === 0) {
     <div
-      class="bg-surface-alt border border-divider rounded-xl py-10 px-4 text-center"
+      class="bg-surface-alt border border-divider rounded-xl py-8 px-4 text-center space-y-4"
     >
       <ui-empty-state
         icon="check-circle-2"
-        title="Nothing to review"
-        description="All trades in this status are clear."
+        title="All caught up"
+        description="No pending trades need your review right now."
       />
+      <div class="flex flex-wrap items-center justify-center gap-2">
+        <ui-button
+          variant="secondary"
+          size="sm"
+          type="button"
+          (click)="applyCorporateActions.emit()"
+        >
+          Apply Corporate Actions
+        </ui-button>
+        <ui-button
+          variant="ghost"
+          size="sm"
+          type="button"
+          (click)="goToTradeFixes.emit()"
+        >
+          Fix a Recorded Trade
+        </ui-button>
+      </div>
     </div>
   } @else if (trades.length > 0) {
     <div
@@ -196,6 +215,16 @@
 
             @if (trade.status === 'PENDING') {
               <div class="flex items-center gap-2 shrink-0">
+                @if (trade.reasonCode === 'AWAITING_CORPORATE_ACTION') {
+                  <ui-button
+                    variant="ghost"
+                    size="sm"
+                    type="button"
+                    (click)="applyCorporateActions.emit()"
+                  >
+                    Apply Corporate Actions →
+                  </ui-button>
+                }
                 <ui-button
                   variant="secondary"
                   size="sm"

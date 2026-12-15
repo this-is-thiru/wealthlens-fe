@@ -20,6 +20,7 @@ import {
   TradeAmendmentRequest,
   TradeAmendmentResponse,
 } from '@models/trade-amendment.model';
+import { TransactionsResponse } from '@models/transactions-response.model';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { AlertComponent, AlertTone } from '@shared/ui/alert/alert.component';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
@@ -75,6 +76,14 @@ export class TradeAmendmentsPanelComponent implements OnInit, OnDestroy {
   price = '';
   transactionDate = '';
 
+  // Searchable Recorded Trade Picker state
+  recordedTrades: TransactionsResponse[] = [];
+  tradesLoading = false;
+  tradesLoadError: string | null = null;
+  tradeSearch = '';
+  selectedTrade: TransactionsResponse | null = null;
+  manualUuidMode = false;
+
   submitting = false;
   outcome: { tone: AlertTone; title: string; message: string } | null = null;
 
@@ -111,10 +120,81 @@ export class TradeAmendmentsPanelComponent implements OnInit, OnDestroy {
     return true;
   }
 
+  get filteredRecordedTrades(): TransactionsResponse[] {
+    const q = this.tradeSearch.trim().toLowerCase();
+    const list = q
+      ? this.recordedTrades.filter((t) =>
+          `${t.stockCode} ${t.stockName ?? ''} ${t.brokerName ?? ''} ${t.transactionDate ?? ''} ${t.transactionType ?? ''}`
+            .toLowerCase()
+            .includes(q),
+        )
+      : this.recordedTrades;
+    return list.slice(0, 50);
+  }
+
+  selectRecordedTrade(trade: TransactionsResponse): void {
+    this.selectedTrade = trade;
+    this.transactionId = String(trade.transactionId || trade.id || '');
+    this.manualUuidMode = false;
+    this.tradeSearch = '';
+    this.cdr.markForCheck();
+  }
+
+  clearSelectedTrade(): void {
+    this.selectedTrade = null;
+    this.transactionId = '';
+    this.cdr.markForCheck();
+  }
+
+  toggleManualUuidMode(): void {
+    this.manualUuidMode = !this.manualUuidMode;
+    if (this.manualUuidMode) {
+      this.selectedTrade = null;
+    }
+    this.cdr.markForCheck();
+  }
+
+  loadRecordedTrades(): void {
+    const email = this.userEmail || this.authService.getUserEmail() || '';
+    if (
+      !email ||
+      this.isDemo ||
+      typeof this.transactionService.getUserTransactions !== 'function'
+    ) {
+      return;
+    }
+
+    this.tradesLoading = true;
+    this.tradesLoadError = null;
+    const sub = this.transactionService
+      .getUserTransactions(email)
+      .pipe(
+        finalize(() => {
+          this.tradesLoading = false;
+          this.cdr.markForCheck();
+        }),
+      )
+      .subscribe({
+        next: (rows) => {
+          this.recordedTrades = (rows ?? [])
+            .filter((t) => !t.voidedAt)
+            .sort((a, b) =>
+              (b.transactionDate || '').localeCompare(a.transactionDate || ''),
+            );
+        },
+        error: () => {
+          this.tradesLoadError =
+            'Could not load recorded trades list. You can enter a Transaction ID manually.';
+        },
+      });
+    this.subscriptions.add(sub);
+  }
+
   refresh(targetPage = this.page): void {
     const email = this.userEmail || this.authService.getUserEmail() || '';
     if (!email) return;
 
+    this.loadRecordedTrades();
     this.loading = true;
     this.loadError = null;
     const sub = this.transactionService
@@ -191,6 +271,7 @@ export class TradeAmendmentsPanelComponent implements OnInit, OnDestroy {
               res.kind === 'VOID' ? 'Trade voided' : 'Trade amendment recorded',
             message: `Amendment ${res.id} recorded for transaction ${res.transactionId}.`,
           };
+          this.selectedTrade = null;
           this.transactionId = '';
           this.reason = '';
           this.quantity = '';

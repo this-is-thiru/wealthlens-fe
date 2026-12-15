@@ -1,11 +1,13 @@
 <div class="space-y-4 animate-fade-in">
   <p class="text-sm text-text-secondary">
     Registered corporate actions adjust quantities and cost bases when broker
-    statements are uploaded and when the quarter's actions are applied from the
-    Temporary tab.
+    statements are uploaded and when a quarter's actions are applied.
   </p>
 
-  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+  <div
+    class="grid grid-cols-1 gap-4"
+    [ngClass]="canManageActions ? 'lg:grid-cols-2' : ''"
+  >
     <!-- Registry overview -->
     <div
       class="bg-surface-alt border border-border rounded-xl p-4 flex flex-col gap-4"
@@ -58,55 +60,50 @@
       }
     </div>
 
-    <!-- Execution rules -->
-    <div
-      class="bg-surface-alt border border-border rounded-xl p-4 flex flex-col gap-4"
-    >
-      <div class="flex items-start gap-3">
-        <span
-          class="w-6 h-6 shrink-0 rounded-full bg-accent/15 text-accent flex items-center justify-center"
-        >
-          <lucide-icon name="trending-up" class="w-3.5 h-3.5"></lucide-icon>
-        </span>
-        <div>
-          <h4 class="text-sm font-semibold text-white">Execution order</h4>
-          <p class="text-xs text-text-muted mt-0.5">
-            Matters when several actions hit the same stock on the same record
-            date.
-          </p>
+    <!-- Execution rules (shown in Admin Portal management mode) -->
+    @if (canManageActions) {
+      <div
+        class="bg-surface-alt border border-border rounded-xl p-4 flex flex-col gap-4"
+      >
+        <div class="flex items-start gap-3">
+          <span
+            class="w-6 h-6 shrink-0 rounded-full bg-accent/15 text-accent flex items-center justify-center"
+          >
+            <lucide-icon name="trending-up" class="w-3.5 h-3.5"></lucide-icon>
+          </span>
+          <div>
+            <h4 class="text-sm font-semibold text-white">Execution order</h4>
+            <p class="text-xs text-text-muted mt-0.5">
+              Matters when several actions hit the same stock on the same record
+              date.
+            </p>
+          </div>
+        </div>
+
+        <ul class="text-xs text-text-secondary space-y-2">
+          <li class="flex items-start gap-2">
+            <span class="font-mono text-accent font-semibold shrink-0">
+              Priority 0
+            </span>
+            <span>runs first; higher numbers follow in order.</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="font-mono text-text-muted font-semibold shrink-0">
+              Unique
+            </span>
+            <span>
+              priorities are required for actions on the same stock and record
+              date.
+            </span>
+          </li>
+        </ul>
+
+        <div class="mt-auto flex items-center gap-2 text-xs text-text-muted">
+          <lucide-icon name="info" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
+          <span>You can edit priorities and delete actions.</span>
         </div>
       </div>
-
-      <ul class="text-xs text-text-secondary space-y-2">
-        <li class="flex items-start gap-2">
-          <span class="font-mono text-accent font-semibold shrink-0">
-            Priority 0
-          </span>
-          <span>runs first; higher numbers follow in order.</span>
-        </li>
-        <li class="flex items-start gap-2">
-          <span class="font-mono text-text-muted font-semibold shrink-0">
-            Unique
-          </span>
-          <span>
-            priorities are required for actions on the same stock and record
-            date.
-          </span>
-        </li>
-      </ul>
-
-      <div class="mt-auto flex items-center gap-2 text-xs text-text-muted">
-        <lucide-icon name="info" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-        @if (canManageActions) {
-          <span>You can edit priorities and delete actions.</span>
-        } @else {
-          <span>
-            Editing priorities and deleting actions are managed in the Admin
-            Portal.
-          </span>
-        }
-      </div>
-    </div>
+    }
   </div>
 
   <!-- Registered actions -->

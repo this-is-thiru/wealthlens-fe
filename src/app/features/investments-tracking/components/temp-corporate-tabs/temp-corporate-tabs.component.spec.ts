@@ -54,13 +54,12 @@ describe('TempCorporateTabsComponent', () => {
     expect(component.activeTab).toBe('pending');
   });
 
-  it('should include only user-facing tabs for non-SUPER_USER', () => {
+  it('should include 3 user-facing task tabs for non-SUPER_USER', () => {
     component.ngOnInit();
 
     expect(component.tabs.map((t) => t.value)).toEqual([
       'pending',
       'list-actions',
-      'corrections',
       'amendments',
     ]);
     expect(component.tabs.find((t) => t.value === 'pending')?.badge).toBe(2);
@@ -72,7 +71,6 @@ describe('TempCorporateTabsComponent', () => {
     expect(component.tabs.map((t) => t.value)).toEqual([
       'pending',
       'list-actions',
-      'corrections',
       'amendments',
     ]);
 
