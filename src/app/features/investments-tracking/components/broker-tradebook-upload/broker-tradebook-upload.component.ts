@@ -121,11 +121,10 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
 
   // Step 3 — Import
   isBrokerImporting = false;
+  brokerUploadPhase: 'idle' | 'uploading' | 'processing' = 'idle';
   brokerProgress = 0;
   brokerResult: UploadResultState | null = null;
   hasCompletedImportForCurrentFile = false;
-
-  private progressResetTimer: ReturnType<typeof setTimeout> | null = null;
 
   ngOnInit(): void {
     this.loadAccountHolders();
@@ -133,7 +132,6 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.subscriptions.unsubscribe();
-    this.clearProgressTimer();
   }
 
   get currentBrokerSpec(): BrokerFormatSpec | null {
@@ -432,7 +430,7 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
   }
 
   clearBrokerFile(): void {
-    this.clearProgressTimer();
+    this.brokerUploadPhase = 'idle';
     this.brokerFile = null;
     this.brokerFileError = null;
     this.preview = null;
@@ -546,9 +544,9 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
     }
 
     this.isBrokerImporting = true;
+    this.brokerUploadPhase = 'uploading';
     this.brokerProgress = 0;
     this.brokerResult = null;
-    this.clearProgressTimer();
 
     const sub = this.transactionService
       .importBrokerTradebook(email, {
@@ -561,11 +559,19 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
       .subscribe({
         next: (event: HttpEvent<string>) => {
           if (event.type === HttpEventType.UploadProgress && event.total) {
-            this.brokerProgress = Math.round(
-              (100 * event.loaded) / event.total,
-            );
+            if (event.loaded >= event.total) {
+              this.brokerUploadPhase = 'processing';
+              this.brokerProgress = 0;
+            } else {
+              this.brokerUploadPhase = 'uploading';
+              this.brokerProgress = Math.min(
+                99,
+                Math.round((100 * event.loaded) / event.total),
+              );
+            }
           } else if (event.type === HttpEventType.Response) {
-            this.brokerProgress = 100;
+            this.brokerProgress = 0;
+            this.brokerUploadPhase = 'idle';
             this.isBrokerImporting = false;
             const result = this.transactionService.interpretUploadResponse(
               event.body,
@@ -582,16 +588,13 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
               this.importComplete.emit();
               this.blockersRefreshRequested.emit();
             }
-            this.progressResetTimer = setTimeout(() => {
-              this.brokerProgress = 0;
-              this.progressResetTimer = null;
-              this.cdr.markForCheck();
-            }, 1500);
           }
           this.cdr.markForCheck();
         },
         error: (err) => {
           this.isBrokerImporting = false;
+          this.brokerUploadPhase = 'idle';
+          this.brokerProgress = 0;
           const classified = this.transactionService.classifyUploadError(err);
           if (this.isMissingImportStartMessage(classified.message)) {
             this.startStateService.clearEntry(
@@ -644,12 +647,5 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
       message,
       type === 'warn' ? 'warning' : type,
     );
-  }
-
-  private clearProgressTimer(): void {
-    if (this.progressResetTimer !== null) {
-      clearTimeout(this.progressResetTimer);
-      this.progressResetTimer = null;
-    }
   }
 }

@@ -653,6 +653,9 @@
 
       @if (isBrokerImporting) {
         <div
+          role="status"
+          aria-live="polite"
+          [attr.aria-busy]="isBrokerImporting"
           class="space-y-3 bg-surface border border-border rounded-xl p-5 shadow-inner"
         >
           <div class="flex items-center justify-between gap-3">
@@ -661,18 +664,34 @@
                 class="animate-spin rounded-full h-4 w-4 border-2 border-t-transparent border-accent"
               ></div>
               <p class="text-sm text-text-primary">
-                Importing {{ brokerName }} tradebook…
+                @if (brokerUploadPhase === 'processing') {
+                  Processing {{ brokerName }} tradebook on server…
+                } @else {
+                  Uploading {{ brokerName }} tradebook…
+                }
               </p>
             </div>
-            <p class="text-sm text-accent font-bold">{{ brokerProgress }}%</p>
+            <p class="text-sm text-accent font-bold">
+              @if (brokerUploadPhase === 'processing') {
+                Processing
+              } @else {
+                {{ brokerProgress }}%
+              }
+            </p>
           </div>
           <div
             class="bg-surface-hover relative h-2 w-full overflow-hidden rounded-full border border-border-hover"
           >
-            <div
-              class="bg-gradient-to-r from-accent to-accent-hover h-full transition-all duration-200"
-              [style.width.%]="brokerProgress"
-            ></div>
+            @if (brokerUploadPhase === 'processing') {
+              <div
+                class="bg-gradient-to-r from-accent/40 via-accent to-accent/40 h-full w-full animate-pulse"
+              ></div>
+            } @else {
+              <div
+                class="bg-gradient-to-r from-accent to-accent-hover h-full transition-all duration-200"
+                [style.width.%]="brokerProgress"
+              ></div>
+            }
           </div>
         </div>
       }
