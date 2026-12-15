@@ -37,6 +37,7 @@ Every feature and chore, in priority order. Updated by the agent at each phase c
 | 31 | admin-portal-separation | Standalone Admin Portal (`/admin/*` shell + routes, move entire Admin Console & Corporate Actions Admin out of `/investments-tracking`, new-tab Admin link, Admin Trade Amendments) | Feature | 6 — Commit & Push | DONE | — | `docs/features/admin-portal-separation/` |
 | 32 | upload-progress-and-api-sanitization | Align upload progress bar/spinner with API response time & hide raw `/api/v1/...` endpoints across entire UI | Feature | 6 — Commit & Push | DONE | — | `docs/features/upload-progress-and-api-sanitization/` |
 | 33 | transactions-corporate-actions-ux | Simplify Transactions & Corporate Actions flow (3 task-oriented tabs, Apply Actions first, self-guided Pending Trades, searchable Trade Picker in Amendments, full cross-tab refresh) | Feature | 6 — Commit & Push | DONE | — | `docs/features/transactions-corporate-actions-ux/` |
+| 34 | ui-scale-and-quick-actions-overlap | Set 13px root font scale, move floating Expand/Collapse pill to bottom-right to prevent button overlap, and fix Settings panel spacing | Chore | 6 — Commit & Push | DONE | — | `docs/features/ui-scale-and-quick-actions-overlap/` |
 | 31 | chit-fund-calculator | Monthly Chit Fund Calculator (`POST /chits/monthly`: schedule, totals, prize reconciliation, XNPV, rate status) | Feature | 6 — Commit & Push | DONE | — | `docs/features/chit-fund-calculator/` |
 
 **Phase values:** 0 Intake · 1 Discovery · 2 Planning · 3 Design · 4 Development · 5 Test Checklist · 6 Commit & Push
