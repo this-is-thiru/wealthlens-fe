@@ -7,6 +7,7 @@ import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { extractErrorMessage } from '@core/utils/http-error.util';
 import {
   ChargeBreakdownResponse,
+  ChargeInstrumentDrift,
   ChargeReconciliationResponse,
   ChargeScheduleDrift,
   UserCharge,
@@ -164,6 +165,12 @@ export class AdminConsoleComponent implements OnInit {
   appliedDriftResult = signal<ChargeScheduleDrift | null>(null);
   private driftLoadedOnce = false;
 
+  instrumentDriftList = signal<ChargeInstrumentDrift[]>([]);
+  instrumentDriftLoading = signal(false);
+  instrumentDriftError = signal<string | null>(null);
+  applyingInstrumentKey = signal<string | null>(null);
+  appliedInstrumentDriftResult = signal<ChargeInstrumentDrift | null>(null);
+
   chargesUserEmail = '';
   chargesTxId = '';
   chargesLookupLoading = signal(false);
@@ -187,6 +194,7 @@ export class AdminConsoleComponent implements OnInit {
       }
       if (tab === 'charges-admin' && !this.driftLoadedOnce) {
         this.loadScheduleDrift();
+        this.loadInstrumentProfileDrift();
       }
     }
   }
@@ -405,6 +413,73 @@ export class AdminConsoleComponent implements OnInit {
             ),
           );
           this.applyingScheduleCode.set(null);
+        },
+      });
+  }
+
+  loadInstrumentProfileDrift(): void {
+    this.instrumentDriftLoading.set(true);
+    this.instrumentDriftError.set(null);
+
+    this.brokerChargesService
+      .getInstrumentProfileDrift()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (rows) => {
+          this.instrumentDriftList.set(Array.isArray(rows) ? rows : []);
+          this.instrumentDriftLoading.set(false);
+        },
+        error: (err: unknown) => {
+          this.instrumentDriftError.set(
+            extractErrorMessage(
+              err,
+              'Failed to load instrument profile drift.',
+            ),
+          );
+          this.instrumentDriftLoading.set(false);
+        },
+      });
+  }
+
+  instrumentDriftKey(row: ChargeInstrumentDrift): string {
+    return `${row.stockCode}::${row.startDate}`;
+  }
+
+  async applyShippedInstrumentProfile(
+    row: ChargeInstrumentDrift,
+  ): Promise<void> {
+    const confirmed = await this.confirmDialog.confirm({
+      title: `Apply Shipped Instrument Profile "${row.stockCode}" (${row.startDate})?`,
+      message: `Overwrite the stored instrument charge profile for "${row.stockCode}" effective ${row.startDate} with the shipped repository definition (${row.fileName}).`,
+      tone: 'danger',
+      confirmLabel: 'Apply Shipped',
+      cancelLabel: 'Cancel',
+    });
+    if (!confirmed) {
+      return;
+    }
+
+    const key = this.instrumentDriftKey(row);
+    this.applyingInstrumentKey.set(key);
+    this.instrumentDriftError.set(null);
+
+    this.brokerChargesService
+      .applyShippedInstrumentProfile(row.stockCode, row.startDate)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (result) => {
+          this.appliedInstrumentDriftResult.set(result);
+          this.applyingInstrumentKey.set(null);
+          this.loadInstrumentProfileDrift();
+        },
+        error: (err: unknown) => {
+          this.instrumentDriftError.set(
+            extractErrorMessage(
+              err,
+              `Failed to apply shipped instrument profile "${row.stockCode}".`,
+            ),
+          );
+          this.applyingInstrumentKey.set(null);
         },
       });
   }
