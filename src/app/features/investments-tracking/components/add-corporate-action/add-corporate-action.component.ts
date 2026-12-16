@@ -75,6 +75,12 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
   dividendAmount: number | null = null;
   actionPrice = '';
 
+  // Buyback tender window fields (W-564)
+  announcementDate = '';
+  windowOpens = '';
+  windowCloses = '';
+  windowSettles = '';
+
   // Name or Symbol Change / ISIN fields
   toStockCode = '';
   toStockName = '';
@@ -97,6 +103,13 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
     { label: 'Rights Issue', value: 'RIGHTS_ISSUANCE' },
     { label: 'Name / Symbol Change', value: 'NAME_OR_SYMBOL_CHANGE' },
     { label: 'ISIN Change', value: 'ISIN_CHANGE' },
+    { label: 'Consolidation With Cash', value: 'CONSOLIDATION_WITH_CASH' },
+    { label: 'Scheme Merger', value: 'SCHEME_MERGER' },
+    { label: 'Segregated Portfolio', value: 'SEGREGATED_PORTFOLIO' },
+    { label: 'Rights Entitlement', value: 'RIGHTS_ENTITLEMENT' },
+    { label: 'Rights Entitlement Lapse', value: 'RIGHTS_ENTITLEMENT_LAPSE' },
+    { label: 'Partly Paid Call', value: 'PARTLY_PAID_CALL' },
+    { label: 'Bond Face Value Reduction', value: 'BOND_FACE_VALUE_REDUCTION' },
   ];
 
   assetTypes: { label: string; value: AssetType }[] = [
@@ -173,7 +186,17 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
       case 'NAME_OR_SYMBOL_CHANGE':
         return 'warning';
       case 'ISIN_CHANGE':
+      case 'RIGHTS_ENTITLEMENT':
+      case 'PARTLY_PAID_CALL':
         return 'info';
+      case 'SCHEME_MERGER':
+      case 'SEGREGATED_PORTFOLIO':
+        return 'purple';
+      case 'CONSOLIDATION_WITH_CASH':
+      case 'BOND_FACE_VALUE_REDUCTION':
+        return 'warning';
+      case 'RIGHTS_ENTITLEMENT_LAPSE':
+        return 'danger';
       default:
         return 'neutral';
     }
@@ -392,10 +415,35 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
       payload.ratio = this.ratio.replace(/\s/g, '');
     }
 
-    if (
-      (this.type === 'BUYBACK' || this.type === 'RIGHTS_ISSUANCE') &&
-      this.actionPrice.trim()
-    ) {
+    if (this.type === 'BUYBACK') {
+      if (!this.actionPrice.trim() || !(Number(this.actionPrice.trim()) > 0)) {
+        this.showValidationError(
+          'Enter the buyback offer price as a positive number.',
+        );
+        return;
+      }
+      if (!this.windowOpens || !this.windowCloses) {
+        this.showValidationError(
+          'Pick both the buyback tender window open and close dates.',
+        );
+        return;
+      }
+      if (this.windowCloses < this.windowOpens) {
+        this.showValidationError(
+          'The tender window close date cannot be before the open date.',
+        );
+        return;
+      }
+      payload.actionPrice = this.actionPrice.trim();
+      payload.windowOpens = this.windowOpens;
+      payload.windowCloses = this.windowCloses;
+      if (this.announcementDate) {
+        payload.announcementDate = this.announcementDate;
+      }
+      if (this.windowSettles) {
+        payload.windowSettles = this.windowSettles;
+      }
+    } else if (this.type === 'RIGHTS_ISSUANCE' && this.actionPrice.trim()) {
       const price = Number(this.actionPrice.trim());
       if (!(price > 0)) {
         this.showValidationError('The offer price must be a positive number.');
@@ -557,6 +605,10 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
     this.ratio = '';
     this.dividendAmount = null;
     this.actionPrice = '';
+    this.announcementDate = '';
+    this.windowOpens = '';
+    this.windowCloses = '';
+    this.windowSettles = '';
     this.toStockCode = '';
     this.toStockName = '';
     this.toIsin = '';

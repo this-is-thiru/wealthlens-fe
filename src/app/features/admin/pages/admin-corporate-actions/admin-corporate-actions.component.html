@@ -30,4 +30,10 @@
       (viewActions)="onTabChange('list')"
     ></app-add-corporate-action>
   }
+
+  @if (activeTab() === 'staged') {
+    <app-staged-corporate-actions-panel
+      (actionPromoted)="onActionAdded()"
+    ></app-staged-corporate-actions-panel>
+  }
 </div>

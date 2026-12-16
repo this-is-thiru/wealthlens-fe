@@ -3,9 +3,10 @@ import { Component, ViewChild, signal } from '@angular/core';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { AddCorporateActionComponent } from '@features/investments-tracking/components/add-corporate-action/add-corporate-action.component';
 import { CorporateActionListComponent } from '@features/investments-tracking/components/corporate-action-list/corporate-action-list.component';
+import { StagedCorporateActionsPanelComponent } from '../../components/staged-corporate-actions-panel/staged-corporate-actions-panel.component';
 import { TabItem, TabsComponent } from '@shared/ui/tabs/tabs.component';
 
-export type AdminCorporateActionsTab = 'list' | 'add';
+export type AdminCorporateActionsTab = 'list' | 'add' | 'staged';
 
 @Component({
   selector: 'app-admin-corporate-actions',
@@ -16,6 +17,7 @@ export type AdminCorporateActionsTab = 'list' | 'add';
     TabsComponent,
     CorporateActionListComponent,
     AddCorporateActionComponent,
+    StagedCorporateActionsPanelComponent,
   ],
   templateUrl: './admin-corporate-actions.component.html',
 })
@@ -26,12 +28,13 @@ export class AdminCorporateActionsComponent {
   readonly tabs: TabItem[] = [
     { label: 'Registered Actions', value: 'list', icon: 'Database' },
     { label: 'Add Corporate Action', value: 'add', icon: 'plus' },
+    { label: 'Staged Review Queue', value: 'staged', icon: 'inbox' },
   ];
 
   readonly activeTab = signal<AdminCorporateActionsTab>('list');
 
   onTabChange(tab: string): void {
-    if (tab === 'list' || tab === 'add') {
+    if (tab === 'list' || tab === 'add' || tab === 'staged') {
       this.activeTab.set(tab);
     }
   }

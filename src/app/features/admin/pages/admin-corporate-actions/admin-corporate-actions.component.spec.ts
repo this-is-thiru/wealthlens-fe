@@ -25,10 +25,12 @@ describe('AdminCorporateActionsComponent', () => {
     fixture.detectChanges();
   });
 
-  it('defaults to the Registered Actions tab and switches to Add Corporate Action', () => {
+  it('defaults to the Registered Actions tab and switches to Add Corporate Action and Staged Review Queue', () => {
     expect(component.activeTab()).toBe('list');
     component.onTabChange('add');
     expect(component.activeTab()).toBe('add');
+    component.onTabChange('staged');
+    expect(component.activeTab()).toBe('staged');
   });
 
   it('ignores unknown tab values', () => {

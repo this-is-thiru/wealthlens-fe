@@ -1,0 +1,616 @@
+<div class="space-y-6 animate-fade-in">
+  <!-- Import NSE/BSE CSV card -->
+  <div
+    class="bg-surface-alt border border-border rounded-xl p-4 sm:p-5 space-y-4"
+  >
+    <div>
+      <h2 class="text-sm font-semibold text-white">
+        Import Exchange Corporate Actions CSV
+      </h2>
+      <p class="text-xs text-text-secondary mt-0.5">
+        Upload an NSE or BSE corporate actions export into the staging queue for
+        human review before promoting to the global registry.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-end">
+      <div>
+        <label
+          for="stg-exchange"
+          class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+        >
+          Exchange
+        </label>
+        <ui-select
+          inputId="stg-exchange"
+          name="selectedExchange"
+          [options]="exchangeOptions"
+          [(ngModel)]="selectedExchange"
+        ></ui-select>
+      </div>
+
+      <div>
+        <label
+          for="stg-csv-file"
+          class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+        >
+          CSV File
+          <span class="text-danger">*</span>
+        </label>
+        <input
+          id="stg-csv-file"
+          name="stagedCsvFile"
+          type="file"
+          accept=".csv,text/csv"
+          (change)="onFileSelected($event)"
+          class="w-full text-xs text-text-secondary file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-border file:text-xs file:font-medium file:bg-surface file:text-white hover:file:bg-surface-alt"
+        />
+      </div>
+
+      <div class="flex items-center justify-between gap-3">
+        <label
+          for="stg-held-only"
+          class="inline-flex items-center gap-2 text-xs text-text-secondary cursor-pointer"
+        >
+          <input
+            id="stg-held-only"
+            name="heldOnly"
+            type="checkbox"
+            [(ngModel)]="heldOnly"
+            class="rounded border-border bg-surface text-accent focus:ring-accent"
+          />
+          <span>Held symbols only</span>
+        </label>
+
+        <ui-button
+          variant="primary"
+          size="sm"
+          [loading]="importing"
+          [disabled]="!selectedFile"
+          (click)="importCsv()"
+        >
+          <lucide-icon name="upload" class="w-3.5 h-3.5"></lucide-icon>
+          Import CSV
+        </ui-button>
+      </div>
+    </div>
+
+    @if (importResult) {
+      <div
+        class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-border"
+      >
+        <div class="rounded-lg bg-surface border border-border p-3">
+          <div class="text-2xs uppercase tracking-wider text-text-muted">
+            Staged
+          </div>
+          <div class="text-lg font-bold font-mono text-success mt-0.5">
+            {{ importResult.staged }}
+          </div>
+        </div>
+        <div class="rounded-lg bg-surface border border-border p-3">
+          <div class="text-2xs uppercase tracking-wider text-text-muted">
+            Skipped Duplicate
+          </div>
+          <div class="text-lg font-bold font-mono text-text-primary mt-0.5">
+            {{ importResult.skippedDuplicate }}
+          </div>
+        </div>
+        <div class="rounded-lg bg-surface border border-border p-3">
+          <div class="text-2xs uppercase tracking-wider text-text-muted">
+            Skipped Not Held
+          </div>
+          <div class="text-lg font-bold font-mono text-text-primary mt-0.5">
+            {{ importResult.skippedNotHeld }}
+          </div>
+        </div>
+        <div class="rounded-lg bg-surface border border-border p-3">
+          <div class="text-2xs uppercase tracking-wider text-text-muted">
+            Skipped Non-Structural
+          </div>
+          <div class="text-lg font-bold font-mono text-text-primary mt-0.5">
+            {{ importResult.skippedNonStructural }}
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+
+  @if (feedback) {
+    <ui-alert
+      [tone]="feedback.tone"
+      [title]="feedback.title"
+      [dismissible]="true"
+      (dismissed)="feedback = null"
+    >
+      {{ feedback.message }}
+    </ui-alert>
+  }
+
+  <!-- Active Promote / Reject Review Drawer -->
+  @if (activeRow && reviewMode === 'promote') {
+    <form
+      class="bg-surface-alt border border-accent/40 rounded-xl p-4 sm:p-5 space-y-4"
+      (ngSubmit)="submitPromote()"
+      novalidate
+    >
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-semibold text-white">
+            Review &amp; Promote: {{ activeRow.stockCode }}
+          </h3>
+          <p class="text-xs text-text-secondary mt-0.5">
+            Raw exchange purpose:
+            <span class="text-white">{{ activeRow.rawPurpose || '—' }}</span>
+          </p>
+        </div>
+        <ui-button variant="ghost" size="sm" (click)="closeReview()">
+          Close
+        </ui-button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div>
+          <label
+            for="prom-stock-code"
+            class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+          >
+            Stock Code
+            <span class="text-danger">*</span>
+          </label>
+          <input
+            id="prom-stock-code"
+            name="promoteStockCode"
+            type="text"
+            [(ngModel)]="promoteStockCode"
+            class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white font-mono uppercase focus:ring-1 focus:ring-accent focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label
+            for="prom-stock-name"
+            class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+          >
+            Stock Name
+          </label>
+          <input
+            id="prom-stock-name"
+            name="promoteStockName"
+            type="text"
+            [(ngModel)]="promoteStockName"
+            class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white focus:ring-1 focus:ring-accent focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label
+            for="prom-type"
+            class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+          >
+            Action Type
+          </label>
+          <ui-select
+            inputId="prom-type"
+            name="promoteType"
+            [options]="actionTypeOptions"
+            [(ngModel)]="promoteType"
+          ></ui-select>
+        </div>
+
+        <div>
+          <label
+            for="prom-asset-type"
+            class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+          >
+            Asset Type
+          </label>
+          <ui-select
+            inputId="prom-asset-type"
+            name="promoteAssetType"
+            [options]="assetTypeOptions"
+            [(ngModel)]="promoteAssetType"
+          ></ui-select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div>
+          <label
+            for="prom-ex-date"
+            class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+          >
+            Ex-Date
+          </label>
+          <input
+            id="prom-ex-date"
+            name="promoteExDate"
+            type="date"
+            [(ngModel)]="promoteExDate"
+            class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white font-mono focus:ring-1 focus:ring-accent focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label
+            for="prom-record-date"
+            class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+          >
+            Record Date
+            <span class="text-danger">*</span>
+          </label>
+          <input
+            id="prom-record-date"
+            name="promoteRecordDate"
+            type="date"
+            [(ngModel)]="promoteRecordDate"
+            class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white font-mono focus:ring-1 focus:ring-accent focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label
+            for="prom-allotment-date"
+            class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+          >
+            Allotment Date
+          </label>
+          <input
+            id="prom-allotment-date"
+            name="promoteAllotmentDate"
+            type="date"
+            [(ngModel)]="promoteAllotmentDate"
+            class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white font-mono focus:ring-1 focus:ring-accent focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label
+            for="prom-priority"
+            class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+          >
+            Priority
+          </label>
+          <input
+            id="prom-priority"
+            name="promotePriority"
+            type="number"
+            min="0"
+            max="999"
+            [(ngModel)]="promotePriority"
+            class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white font-mono focus:ring-1 focus:ring-accent focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div>
+          <label
+            for="prom-ratio"
+            class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+          >
+            Ratio
+          </label>
+          <input
+            id="prom-ratio"
+            name="promoteRatio"
+            type="text"
+            [(ngModel)]="promoteRatio"
+            placeholder="e.g. 1:1"
+            class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white font-mono focus:ring-1 focus:ring-accent focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label
+            for="prom-price"
+            class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+          >
+            Offer / Action Price (₹)
+          </label>
+          <input
+            id="prom-price"
+            name="promoteActionPrice"
+            type="text"
+            inputmode="decimal"
+            [(ngModel)]="promoteActionPrice"
+            placeholder="e.g. 450.00"
+            class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white font-mono focus:ring-1 focus:ring-accent focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label
+            for="prom-desc"
+            class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+          >
+            Notes / Description
+          </label>
+          <input
+            id="prom-desc"
+            name="promoteDescription"
+            type="text"
+            [(ngModel)]="promoteDescription"
+            class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white focus:ring-1 focus:ring-accent focus:outline-none"
+          />
+        </div>
+      </div>
+
+      @if (promoteType === 'BUYBACK') {
+        <div
+          class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-border"
+        >
+          <div>
+            <label
+              for="prom-win-opens"
+              class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+            >
+              Tender Window Opens
+            </label>
+            <input
+              id="prom-win-opens"
+              name="promoteWindowOpens"
+              type="date"
+              [(ngModel)]="promoteWindowOpens"
+              class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white font-mono focus:ring-1 focus:ring-accent focus:outline-none"
+            />
+          </div>
+          <div>
+            <label
+              for="prom-win-closes"
+              class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+            >
+              Tender Window Closes
+            </label>
+            <input
+              id="prom-win-closes"
+              name="promoteWindowCloses"
+              type="date"
+              [(ngModel)]="promoteWindowCloses"
+              class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white font-mono focus:ring-1 focus:ring-accent focus:outline-none"
+            />
+          </div>
+          <div>
+            <label
+              for="prom-win-settles"
+              class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+            >
+              Settlement Date
+            </label>
+            <input
+              id="prom-win-settles"
+              name="promoteWindowSettles"
+              type="date"
+              [(ngModel)]="promoteWindowSettles"
+              class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white font-mono focus:ring-1 focus:ring-accent focus:outline-none"
+            />
+          </div>
+        </div>
+      }
+
+      <div class="flex justify-end gap-2 pt-2 border-t border-border">
+        <ui-button variant="secondary" size="sm" (click)="closeReview()">
+          Cancel
+        </ui-button>
+        <ui-button
+          type="submit"
+          variant="primary"
+          size="sm"
+          [loading]="processingId === activeRow.id"
+        >
+          <lucide-icon name="check" class="w-3.5 h-3.5"></lucide-icon>
+          Promote to Registry
+        </ui-button>
+      </div>
+    </form>
+  }
+
+  @if (activeRow && reviewMode === 'reject') {
+    <div
+      class="bg-surface-alt border border-danger/40 rounded-xl p-4 sm:p-5 space-y-4"
+    >
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-semibold text-white">
+            Reject Staged Filing: {{ activeRow.stockCode }}
+          </h3>
+          <p class="text-xs text-text-secondary mt-0.5">
+            {{ activeRow.rawPurpose || 'No raw purpose text' }}
+          </p>
+        </div>
+        <ui-button variant="ghost" size="sm" (click)="closeReview()">
+          Close
+        </ui-button>
+      </div>
+
+      <div>
+        <label
+          for="rej-note"
+          class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+        >
+          Review Note
+          <span class="text-danger">*</span>
+        </label>
+        <input
+          id="rej-note"
+          name="rejectNote"
+          type="text"
+          [(ngModel)]="rejectNote"
+          placeholder="e.g. Non-structural / already registered manually"
+          class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white placeholder-text-muted focus:ring-1 focus:ring-accent focus:outline-none"
+        />
+      </div>
+
+      <div class="flex justify-end gap-2">
+        <ui-button variant="secondary" size="sm" (click)="closeReview()">
+          Cancel
+        </ui-button>
+        <ui-button
+          variant="danger"
+          size="sm"
+          [loading]="processingId === activeRow.id"
+          (click)="submitReject()"
+        >
+          <lucide-icon name="x" class="w-3.5 h-3.5"></lucide-icon>
+          Reject
+        </ui-button>
+      </div>
+    </div>
+  }
+
+  <!-- Queue Header & Filters -->
+  <div class="space-y-3">
+    <div
+      class="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+    >
+      <div class="flex items-center gap-2">
+        <h3 class="text-sm font-semibold text-white">Staged Queue</h3>
+        <ui-badge tone="neutral">{{ totalElements }}</ui-badge>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="w-44">
+          <label for="stg-status-filter" class="sr-only">Filter status</label>
+          <ui-select
+            inputId="stg-status-filter"
+            name="statusFilter"
+            [options]="statusFilterOptions"
+            [(ngModel)]="statusFilter"
+            (ngModelChange)="onFilterChange()"
+          ></ui-select>
+        </div>
+        <ui-button
+          variant="secondary"
+          size="sm"
+          [loading]="loading"
+          (click)="loadQueue()"
+        >
+          <lucide-icon name="refresh-cw" class="w-3.5 h-3.5"></lucide-icon>
+          Refresh
+        </ui-button>
+      </div>
+    </div>
+
+    @if (!loading && rows.length === 0) {
+      <ui-empty-state
+        icon="inbox"
+        title="No staged corporate actions"
+        description="Import an NSE or BSE CSV above to stage corporate action filings for review."
+      ></ui-empty-state>
+    } @else {
+      <div
+        class="overflow-x-auto rounded-xl border border-border bg-surface-alt"
+      >
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr
+              class="border-b border-border text-2xs uppercase tracking-wider text-text-muted bg-surface/60"
+            >
+              <th class="py-2.5 px-3">Exchange</th>
+              <th class="py-2.5 px-3">Stock</th>
+              <th class="py-2.5 px-3">Ex / Record Date</th>
+              <th class="py-2.5 px-3">Proposed Type</th>
+              <th class="py-2.5 px-3">Raw Purpose</th>
+              <th class="py-2.5 px-3">Status</th>
+              <th class="py-2.5 px-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border">
+            @for (row of rows; track row.id) {
+              <tr class="hover:bg-surface/40">
+                <td class="py-2.5 px-3 font-mono text-text-secondary">
+                  {{ row.sourceExchange }}
+                </td>
+                <td class="py-2.5 px-3">
+                  <div class="font-mono font-semibold text-white">
+                    {{ row.stockCode }}
+                  </div>
+                  @if (row.companyName) {
+                    <div class="text-2xs text-text-muted">
+                      {{ row.companyName }}
+                    </div>
+                  }
+                </td>
+                <td
+                  class="py-2.5 px-3 font-mono text-text-secondary whitespace-nowrap"
+                >
+                  <div>Ex: {{ row.exDate || '—' }}</div>
+                  <div class="text-2xs text-text-muted">
+                    Rec: {{ row.recordDate || '—' }}
+                  </div>
+                </td>
+                <td class="py-2.5 px-3">
+                  @if (row.proposedType) {
+                    <ui-badge tone="info">{{ row.proposedType }}</ui-badge>
+                  } @else {
+                    <span class="text-text-muted">Unclassified</span>
+                  }
+                </td>
+                <td class="py-2.5 px-3 text-text-secondary max-w-xs truncate">
+                  {{ row.rawPurpose || '—' }}
+                </td>
+                <td class="py-2.5 px-3">
+                  <ui-badge [tone]="statusTone(row.status)">
+                    {{ row.status }}
+                  </ui-badge>
+                  @if (row.reviewNote) {
+                    <div class="text-2xs text-text-muted mt-0.5">
+                      {{ row.reviewNote }}
+                    </div>
+                  }
+                </td>
+                <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                  @if (row.status === 'PENDING_REVIEW') {
+                    <div class="inline-flex items-center gap-1.5">
+                      <ui-button
+                        variant="primary"
+                        size="sm"
+                        (click)="openPromote(row)"
+                      >
+                        Review &amp; Promote
+                      </ui-button>
+                      <ui-button
+                        variant="ghost"
+                        size="sm"
+                        (click)="openReject(row)"
+                      >
+                        Reject
+                      </ui-button>
+                    </div>
+                  } @else {
+                    <span class="text-2xs text-text-muted">—</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (totalPages > 1) {
+        <div
+          class="flex items-center justify-between text-xs text-text-secondary"
+        >
+          <span>Page {{ page + 1 }} of {{ totalPages }}</span>
+          <div class="flex items-center gap-2">
+            <ui-button
+              variant="secondary"
+              size="sm"
+              [disabled]="page <= 0 || loading"
+              (click)="goToPage(page - 1)"
+            >
+              Previous
+            </ui-button>
+            <ui-button
+              variant="secondary"
+              size="sm"
+              [disabled]="page + 1 >= totalPages || loading"
+              (click)="goToPage(page + 1)"
+            >
+              Next
+            </ui-button>
+          </div>
+        </div>
+      }
+    }
+  </div>
+</div>

@@ -10,7 +10,14 @@ export type CorporateActionType =
   | 'RIGHTS_ISSUANCE'
   | 'DEMERGER'
   | 'NAME_OR_SYMBOL_CHANGE'
-  | 'ISIN_CHANGE';
+  | 'ISIN_CHANGE'
+  | 'CONSOLIDATION_WITH_CASH'
+  | 'SCHEME_MERGER'
+  | 'SEGREGATED_PORTFOLIO'
+  | 'RIGHTS_ENTITLEMENT'
+  | 'RIGHTS_ENTITLEMENT_LAPSE'
+  | 'PARTLY_PAID_CALL'
+  | 'BOND_FACE_VALUE_REDUCTION';
 
 export interface DemergerStock {
   stockCode: string;
