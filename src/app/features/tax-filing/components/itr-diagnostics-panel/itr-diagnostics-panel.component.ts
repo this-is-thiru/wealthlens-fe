@@ -118,7 +118,7 @@ export class ItrDiagnosticsPanelComponent implements OnChanges {
   readonly optimiseError = signal<string | null>(null);
 
   // Tool 2: Forecast, Employer Estimate, TDS Projection
-  employmentIndex = 0;
+  employmentId = '';
   employerAsOf = '';
   readonly loadingForecast = signal<boolean>(false);
   readonly forecast = signal<DraftForecast | null>(null);
@@ -356,10 +356,10 @@ export class ItrDiagnosticsPanelComponent implements OnChanges {
 
   loadEmployerEstimate(): void {
     if (!this.draft) return;
-    const emp = Number(this.employmentIndex);
-    if (!Number.isInteger(emp) || emp < 0) {
+    const empId = this.employmentId.trim();
+    if (!empId) {
       this.employerEstimateError.set(
-        'Employment index must be a non-negative integer (0, 1, …).',
+        'Enter the draft employment ID (from the draft entry).',
       );
       return;
     }
@@ -368,7 +368,7 @@ export class ItrDiagnosticsPanelComponent implements OnChanges {
     this.diagnostics
       .getEmployerEstimate(
         this.draft.id,
-        emp,
+        empId,
         this.employerAsOf.trim() || undefined,
       )
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -388,17 +388,17 @@ export class ItrDiagnosticsPanelComponent implements OnChanges {
 
   loadTdsProjection(): void {
     if (!this.draft) return;
-    const emp = Number(this.employmentIndex);
-    if (!Number.isInteger(emp) || emp < 0) {
+    const empId = this.employmentId.trim();
+    if (!empId) {
       this.tdsProjectionError.set(
-        'Employment index must be a non-negative integer (0, 1, …).',
+        'Enter the draft employment ID (from the draft entry).',
       );
       return;
     }
     this.loadingTdsProjection.set(true);
     this.tdsProjectionError.set(null);
     this.diagnostics
-      .getTdsProjection(this.draft.id, emp)
+      .getTdsProjection(this.draft.id, empId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {

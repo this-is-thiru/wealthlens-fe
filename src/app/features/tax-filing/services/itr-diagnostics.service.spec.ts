@@ -88,27 +88,29 @@ describe('ItrDiagnosticsService', () => {
       .expectOne(`${base}/drafts/d-1/forecast`)
       .flush({ liability: { amountInRupees: 0 } });
 
-    service.getEmployerEstimate('d-1', 0, '2026-03-31').subscribe();
+    service.getEmployerEstimate('d-1', 'emp-1', '2026-03-31').subscribe();
     httpMock
       .expectOne(
-        `${base}/drafts/d-1/employer-estimate?employment=0&asOf=2026-03-31`,
+        `${base}/drafts/d-1/employer-estimate?employmentId=emp-1&asOf=2026-03-31`,
       )
       .flush({
-        employment: 0,
+        employmentId: 'emp-1',
         asOf: '2026-03-31',
         regime: 'NEW',
         salaryAsKnown: { amountInRupees: 0 },
         taxForYear: { amountInRupees: 0 },
       });
 
-    service.getTdsProjection('d-1', 1).subscribe();
-    httpMock.expectOne(`${base}/drafts/d-1/tds-projection?employment=1`).flush({
-      employment: 1,
-      regime: 'NEW',
-      runs: [],
-      deducted: { amountInRupees: 0 },
-      projected: { amountInRupees: 0 },
-    });
+    service.getTdsProjection('d-1', 'emp-2').subscribe();
+    httpMock
+      .expectOne(`${base}/drafts/d-1/tds-projection?employmentId=emp-2`)
+      .flush({
+        employmentId: 'emp-2',
+        regime: 'NEW',
+        runs: [],
+        deducted: { amountInRupees: 0 },
+        projected: { amountInRupees: 0 },
+      });
 
     service.getReconciliation('d-1').subscribe();
     httpMock.expectOne(`${base}/drafts/d-1/reconciliation`).flush({
