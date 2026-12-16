@@ -1,0 +1,412 @@
+<div class="space-y-5">
+  <div
+    class="bg-surface-alt border border-border rounded-xl p-4 sm:p-5 space-y-4"
+  >
+    <div class="space-y-1">
+      <h3 class="text-sm font-semibold text-white uppercase tracking-wider">
+        Record Security Movement (IPO, ESOP, Gift &amp; Family Transfer)
+      </h3>
+      <p class="text-xs text-text-secondary">
+        Record non-trade share movements with depository reason codes, ESOP
+        allotment dates, or prior-owner gift/family transfer facts.
+      </p>
+    </div>
+
+    @if (outcome; as res) {
+      <ui-alert
+        [tone]="res.tone"
+        [title]="res.title"
+        [dismissible]="true"
+        (dismissed)="outcome = null"
+      >
+        {{ res.message }}
+      </ui-alert>
+    }
+
+    @if (isDemo) {
+      <ui-alert tone="info" title="Demo mode">
+        Recording security movements is disabled in read-only guest sessions.
+      </ui-alert>
+    } @else {
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div>
+          <label
+            for="sm-reason"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            Reason *
+          </label>
+          <ui-select
+            id="sm-reason"
+            [options]="reasonOptions"
+            [(ngModel)]="reasonCode"
+            ariaLabel="Movement reason"
+          />
+        </div>
+
+        <div>
+          <label
+            for="sm-direction"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            Direction *
+          </label>
+          <ui-select
+            id="sm-direction"
+            [options]="directionOptions"
+            [(ngModel)]="direction"
+            ariaLabel="Movement direction"
+          />
+        </div>
+
+        <div>
+          <label
+            for="sm-broker"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            Broker
+          </label>
+          <ui-select
+            id="sm-broker"
+            [options]="brokerOptions"
+            [(ngModel)]="brokerName"
+            ariaLabel="Broker"
+          />
+        </div>
+
+        <div>
+          <label
+            for="sm-holder"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            Account Holder
+          </label>
+          <ui-select
+            id="sm-holder"
+            [options]="holderOptions"
+            [(ngModel)]="accountHolderId"
+            ariaLabel="Account holder"
+          />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div>
+          <label
+            for="sm-stock-code"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            Stock Code *
+          </label>
+          <input
+            id="sm-stock-code"
+            type="text"
+            [(ngModel)]="stockCode"
+            placeholder="e.g. INFY"
+            class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none uppercase"
+          />
+        </div>
+
+        <div>
+          <label
+            for="sm-asset-type"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            Asset Type
+          </label>
+          <ui-select
+            id="sm-asset-type"
+            [options]="assetTypeOptions"
+            [(ngModel)]="assetType"
+            ariaLabel="Asset type"
+          />
+        </div>
+
+        <div>
+          <label
+            for="sm-quantity"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            Quantity *
+          </label>
+          <input
+            id="sm-quantity"
+            type="number"
+            step="any"
+            min="0"
+            [(ngModel)]="quantity"
+            placeholder="e.g. 50"
+            class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label
+            for="sm-date"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            Movement / Credit Date *
+          </label>
+          <input
+            id="sm-date"
+            type="date"
+            [(ngModel)]="movementDate"
+            class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary focus:border-accent focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label
+            for="sm-unit-cost"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            Unit Cost (₹, optional)
+          </label>
+          <input
+            id="sm-unit-cost"
+            type="number"
+            step="any"
+            min="0"
+            [(ngModel)]="unitCost"
+            placeholder="e.g. 1450.00"
+            class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label
+            for="sm-total-cost"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            Total Cost (₹, optional)
+          </label>
+          <input
+            id="sm-total-cost"
+            type="number"
+            step="any"
+            min="0"
+            [(ngModel)]="totalCost"
+            placeholder="Optional total cost"
+            class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label
+            for="sm-charges"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            Charges (₹, optional)
+          </label>
+          <input
+            id="sm-charges"
+            type="number"
+            step="any"
+            min="0"
+            [(ngModel)]="charges"
+            placeholder="0.00"
+            class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+          />
+        </div>
+      </div>
+
+      @if (showAllotmentDate) {
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label
+              for="sm-allotment-date"
+              class="block text-xs font-medium text-text-secondary mb-1"
+            >
+              {{
+                reasonCode === 'ESOP_CREDIT'
+                  ? 'ESOP Allotment Date'
+                  : 'Allotment / Transfer Date'
+              }}
+            </label>
+            <input
+              id="sm-allotment-date"
+              type="date"
+              [(ngModel)]="allotmentOrTransferDate"
+              class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary focus:border-accent focus:outline-none"
+            />
+          </div>
+
+          @if (isGiftOrFamily) {
+            <div>
+              <label
+                for="sm-prev-acq-date"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Previous Owner Acquisition Date
+              </label>
+              <input
+                id="sm-prev-acq-date"
+                type="date"
+                [(ngModel)]="previousOwnerAcquisitionDate"
+                class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary focus:border-accent focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                for="sm-counterparty"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Counterparty Account Holder
+              </label>
+              <ui-select
+                id="sm-counterparty"
+                [options]="counterpartyOptions"
+                [(ngModel)]="counterpartyHolderId"
+                ariaLabel="Counterparty account holder"
+              />
+            </div>
+          }
+        </div>
+      }
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label
+            for="sm-isin"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            ISIN (optional)
+          </label>
+          <input
+            id="sm-isin"
+            type="text"
+            [(ngModel)]="isin"
+            placeholder="e.g. INE009A01021"
+            class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none uppercase font-mono"
+          />
+        </div>
+
+        <div>
+          <label
+            for="sm-notes"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            Notes (optional)
+          </label>
+          <input
+            id="sm-notes"
+            type="text"
+            [(ngModel)]="notes"
+            placeholder="Reference / depository slip note"
+            class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <div class="flex justify-end">
+        <ui-button
+          variant="primary"
+          size="sm"
+          type="button"
+          [loading]="submitting"
+          [disabled]="!canSubmit"
+          (click)="submit()"
+        >
+          Record Movement
+        </ui-button>
+      </div>
+    }
+  </div>
+
+  <!-- Recorded movements list -->
+  <div class="space-y-3">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h4 class="text-xs font-semibold uppercase tracking-wider text-white">
+        Recorded Movements ({{ movements.length }})
+      </h4>
+      <div class="flex flex-wrap items-center gap-2">
+        <label for="sm-filter-stock" class="sr-only">Filter by stock</label>
+        <input
+          id="sm-filter-stock"
+          type="text"
+          [(ngModel)]="filterStock"
+          placeholder="Stock code…"
+          class="w-32 rounded-lg border border-border bg-surface-input px-2.5 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none uppercase"
+        />
+        <div class="w-44">
+          <ui-select
+            id="sm-filter-reason"
+            [options]="filterReasonOptions"
+            [(ngModel)]="filterReason"
+            ariaLabel="Filter by reason"
+          />
+        </div>
+        <ui-button
+          variant="secondary"
+          size="sm"
+          type="button"
+          [loading]="loading"
+          (click)="refresh()"
+        >
+          Refresh
+        </ui-button>
+      </div>
+    </div>
+
+    @if (loadError) {
+      <ui-alert tone="danger" title="Could not load movements">
+        {{ loadError }}
+      </ui-alert>
+    } @else if (!loading && movements.length === 0) {
+      <div
+        class="bg-surface-alt border border-divider rounded-xl py-8 px-4 text-center"
+      >
+        <ui-empty-state
+          icon="file-text"
+          title="No security movements yet"
+          description="Record IPO allotments, ESOP exercises, gifts, or family transfers above."
+        />
+      </div>
+    } @else if (movements.length > 0) {
+      <div
+        class="border border-divider rounded-xl bg-background overflow-hidden divide-y divide-divider"
+      >
+        @for (m of movements; track m.id) {
+          <div
+            class="px-4 py-3 flex flex-wrap items-center justify-between gap-2"
+          >
+            <div class="space-y-0.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-sm font-semibold text-white">
+                  {{ m.stockCode }}
+                </span>
+                <ui-badge
+                  [tone]="m.direction === 'CREDIT' ? 'success' : 'warning'"
+                >
+                  {{ m.direction }}
+                </ui-badge>
+                <ui-badge tone="accent">{{ m.reasonCode }}</ui-badge>
+                @if (m.voided) {
+                  <ui-badge tone="danger">VOIDED</ui-badge>
+                }
+              </div>
+              <p class="text-xs text-text-muted">
+                {{ m.movementDate }} · Qty {{ m.quantity | number: '1.0-4' }}
+                @if (m.unitCost !== null) {
+                  · ₹{{ m.unitCost | number: '1.2-2' }}
+                }
+                @if (m.brokerName) {
+                  · {{ m.brokerName }}
+                }
+                @if (m.previousOwnerAcquisitionDate) {
+                  · Prior owner acq: {{ m.previousOwnerAcquisitionDate }}
+                }
+              </p>
+            </div>
+            @if (m.notes) {
+              <span class="text-xs text-text-secondary">{{ m.notes }}</span>
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+</div>
