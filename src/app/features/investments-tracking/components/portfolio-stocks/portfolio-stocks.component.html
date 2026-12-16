@@ -1,6 +1,6 @@
 <app-expansion-panel
   [title]="'Portfolio Stocks'"
-  [subtitle]="'Holdings with expandable transaction history'"
+  [subtitle]="'Active holdings grouped by stock, broker, and holder'"
   [titleIcon]="'Briefcase'"
   [iconBgClass]="'bg-gradient-to-br from-purple-accent to-purple-accent/80 p-2 rounded-lg text-white'"
   [isExpanded]="true"
@@ -12,7 +12,7 @@
         You have {{ heldTradesHeaderCount }} open held trade{{
           heldTradesHeaderCount === 1 ? '' : 's'
         }}
-        waiting for your answer. Resolve them in the Held Trades tab above so
+        waiting for your answer. Resolve them in the Pending Trades tab above so
         your holdings reflect every trade.
       </ui-alert>
     }
@@ -30,8 +30,58 @@
       </ui-alert>
     }
 
+    <!-- Summary Totals Strip & Export -->
+    @if (!loading && filteredHoldings.length > 0) {
+      <div
+        class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-[1fr_1fr_1fr_auto] gap-3 items-center rounded-xl border border-divider bg-surface-alt p-3.5"
+      >
+        <div>
+          <span class="text-2xs uppercase tracking-wider text-text-muted block">
+            Holdings
+          </span>
+          <span class="text-sm font-bold text-text-primary tabular-nums">
+            {{ filteredHoldings.length }}
+            {{ filteredHoldings.length === 1 ? 'position' : 'positions' }}
+          </span>
+        </div>
+        <div>
+          <span class="text-2xs uppercase tracking-wider text-text-muted block">
+            Total Invested
+          </span>
+          <span class="text-sm font-bold text-success tabular-nums">
+            ₹{{ totalInvestedSummary | number: '1.2-2' }}
+          </span>
+        </div>
+        <div>
+          <span class="text-2xs uppercase tracking-wider text-text-muted block">
+            Total Charges
+          </span>
+          <span class="text-sm font-bold text-text-primary tabular-nums">
+            ₹{{ totalChargesSummary | number: '1.2-2' }}
+          </span>
+        </div>
+        <div class="flex justify-start lg:justify-end">
+          <ui-button
+            variant="secondary"
+            size="sm"
+            type="button"
+            [disabled]="exporting || isDemoUser"
+            [loading]="exporting"
+            (click)="exportHoldings()"
+          >
+            <lucide-icon
+              name="Download"
+              class="w-3.5 h-3.5 mr-1"
+              aria-hidden="true"
+            ></lucide-icon>
+            Export (.xlsx)
+          </ui-button>
+        </div>
+      </div>
+    }
+
     <div class="flex flex-col lg:flex-row lg:items-center gap-2.5">
-      <!-- Search Input -->
+      <!-- Search Input (debounced; matches name, code, broker, holder, asset type) -->
       <div class="relative w-full lg:flex-1 lg:min-w-[200px]">
         <label for="portfolio-stocks-search" class="sr-only">
           Search portfolio stocks
@@ -48,8 +98,8 @@
           id="portfolio-stocks-search"
           type="text"
           [(ngModel)]="searchQuery"
-          (ngModelChange)="applyFilters()"
-          placeholder="Search stock, code, asset type..."
+          (ngModelChange)="onSearchInput()"
+          placeholder="Search stock, code, broker, holder, asset type..."
           class="w-full pl-9 pr-8 py-2 text-sm rounded-lg bg-surface-hover border border-border text-white placeholder-text-disabled focus:ring-1 focus:ring-purple-accent focus:outline-none"
         />
         @if (searchQuery) {
@@ -64,11 +114,10 @@
         }
       </div>
 
-      <!-- Filters & Actions: clean stacked on mobile, single row on tablet & desktop -->
+      <!-- Filters & Actions -->
       <div
         class="flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap items-stretch sm:items-center gap-2 w-full lg:w-auto"
       >
-        <!-- 3 Filter Dropdowns -->
         <div
           class="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto"
         >
@@ -93,35 +142,28 @@
             appendTo="body"
             [showClear]="true"
           ></p-select>
-
-          <!-- Transaction Type Dropdown -->
-          <p-select
-            [options]="availableTypes"
-            [(ngModel)]="filterType"
-            (ngModelChange)="applyFilters()"
-            placeholder="Type"
-            styleClass="text-sm w-full col-span-2 sm:col-span-1 sm:w-32 lg:w-36"
-            appendTo="body"
-            [showClear]="true"
-          ></p-select>
         </div>
 
         <!-- Optional Date Range Filter (POST /api/v1/me/portfolio/stocks/search) -->
         <div class="flex items-center gap-2 w-full sm:w-auto">
-          <label for="portfolio-filter-start" class="sr-only">From date</label>
-          <input
-            id="portfolio-filter-start"
-            type="date"
-            [(ngModel)]="filterStartDate"
-            class="px-2.5 py-1.5 text-xs rounded-lg bg-surface-hover border border-border text-white focus:ring-1 focus:ring-purple-accent focus:outline-none"
-          />
-          <label for="portfolio-filter-end" class="sr-only">To date</label>
-          <input
-            id="portfolio-filter-end"
-            type="date"
-            [(ngModel)]="filterEndDate"
-            class="px-2.5 py-1.5 text-xs rounded-lg bg-surface-hover border border-border text-white focus:ring-1 focus:ring-purple-accent focus:outline-none"
-          />
+          <div class="w-36">
+            <ui-date-picker
+              id="portfolio-filter-start"
+              [(ngModel)]="filterStartDate"
+              placeholder="From date"
+              ariaLabel="From date"
+              size="sm"
+            />
+          </div>
+          <div class="w-36">
+            <ui-date-picker
+              id="portfolio-filter-end"
+              [(ngModel)]="filterEndDate"
+              placeholder="To date"
+              ariaLabel="To date"
+              size="sm"
+            />
+          </div>
           <ui-button
             variant="primary"
             size="sm"
@@ -144,7 +186,6 @@
               !searchQuery &&
               !filterAssetType &&
               !filterBroker &&
-              !filterType &&
               !filterStartDate &&
               !filterEndDate
             "
@@ -213,7 +254,7 @@
           [rows]="10"
           [rowsPerPageOptions]="[5, 10, 20]"
           paginatorDropdownAppendTo="body"
-          dataKey="stockCode"
+          dataKey="rowKey"
           [expandedRowKeys]="expandedRows"
           (onRowExpand)="onRowExpand($event)"
           [tableStyle]="{ 'min-width': '72rem' }"
@@ -233,28 +274,30 @@
                   <p-sortIcon field="stockName"></p-sortIcon>
                 </div>
               </th>
-              <th scope="col" pSortableColumn="totalBought" class="text-right">
-                <div
-                  class="flex items-center justify-end gap-1 whitespace-nowrap"
-                >
-                  Bought
-                  <p-sortIcon field="totalBought"></p-sortIcon>
+              <th scope="col" pSortableColumn="brokerName">
+                <div class="flex items-center gap-1 whitespace-nowrap">
+                  Broker
+                  <p-sortIcon field="brokerName"></p-sortIcon>
                 </div>
               </th>
-              <th scope="col" pSortableColumn="totalSold" class="text-right">
-                <div
-                  class="flex items-center justify-end gap-1 whitespace-nowrap"
-                >
-                  Sold
-                  <p-sortIcon field="totalSold"></p-sortIcon>
+              <th scope="col" pSortableColumn="accountHolder">
+                <div class="flex items-center gap-1 whitespace-nowrap">
+                  Holder
+                  <p-sortIcon field="accountHolder"></p-sortIcon>
                 </div>
               </th>
-              <th scope="col" pSortableColumn="netHeld" class="text-right">
+              <th scope="col" pSortableColumn="assetType">
+                <div class="flex items-center gap-1 whitespace-nowrap">
+                  Asset Type
+                  <p-sortIcon field="assetType"></p-sortIcon>
+                </div>
+              </th>
+              <th scope="col" pSortableColumn="quantity" class="text-right">
                 <div
                   class="flex items-center justify-end gap-1 whitespace-nowrap"
                 >
-                  Net Held
-                  <p-sortIcon field="netHeld"></p-sortIcon>
+                  Quantity
+                  <p-sortIcon field="quantity"></p-sortIcon>
                 </div>
               </th>
               <th
@@ -267,22 +310,6 @@
                 >
                   Invested
                   <p-sortIcon field="totalInvested"></p-sortIcon>
-                </div>
-              </th>
-              <th scope="col" pSortableColumn="netInvested" class="text-right">
-                <div
-                  class="flex items-center justify-end gap-1 whitespace-nowrap"
-                >
-                  Net ₹
-                  <p-sortIcon field="netInvested"></p-sortIcon>
-                </div>
-              </th>
-              <th scope="col" pSortableColumn="txnCount" class="text-right">
-                <div
-                  class="flex items-center justify-end gap-1 whitespace-nowrap"
-                >
-                  Txns
-                  <p-sortIcon field="txnCount"></p-sortIcon>
                 </div>
               </th>
               <th scope="col" pSortableColumn="avgPrice" class="text-right">
@@ -336,30 +363,26 @@
                 >
                   {{ h.stockName }}
                 </div>
+                <div class="text-2xs text-text-muted">{{ h.stockCode }}</div>
               </td>
-              <td class="px-4 py-3 text-right text-gray-300 tabular-nums">
-                {{ h.totalBought | number: '1.0-4' }}
+              <td class="px-4 py-3 text-text-secondary text-xs">
+                {{ h.brokerName || '—' }}
               </td>
-              <td class="px-4 py-3 text-right text-gray-300 tabular-nums">
-                {{ h.totalSold | number: '1.0-4' }}
+              <td class="px-4 py-3 text-text-secondary text-xs">
+                {{ h.accountHolder }}
+              </td>
+              <td class="px-4 py-3">
+                <ui-badge tone="neutral">
+                  {{ formatAssetType(h.assetType) }}
+                </ui-badge>
               </td>
               <td
-                class="px-4 py-3 text-right font-semibold tabular-nums"
-                [ngClass]="h.netHeld >= 0 ? 'text-success' : 'text-danger'"
+                class="px-4 py-3 text-right font-semibold text-success tabular-nums"
               >
-                {{ h.netHeld | number: '1.0-4' }}
+                {{ h.quantity | number: '1.0-4' }}
               </td>
-              <td class="px-4 py-3 text-right text-gray-300 tabular-nums">
+              <td class="px-4 py-3 text-right text-gray-200 tabular-nums">
                 ₹{{ h.totalInvested | number: '1.2-2' }}
-              </td>
-              <td
-                class="px-4 py-3 text-right font-semibold tabular-nums"
-                [ngClass]="h.netInvested >= 0 ? 'text-success' : 'text-danger'"
-              >
-                ₹{{ h.netInvested | number: '1.2-2' }}
-              </td>
-              <td class="px-4 py-3 text-right text-gray-300 tabular-nums">
-                {{ h.txnCount }}
               </td>
               <td class="px-4 py-3 text-right text-gray-300 tabular-nums">
                 ₹{{ h.avgPrice | number: '1.2-2' }}
@@ -367,11 +390,11 @@
               <td class="px-4 py-3 text-right text-gray-300 tabular-nums">
                 ₹{{ h.totalCharges | number: '1.2-2' }}
               </td>
-              <td class="px-4 py-3" style="min-width: 160px">
+              <td class="px-4 py-3" style="min-width: 150px">
                 <div
                   class="flex items-center gap-2"
                   [appTooltip]="
-                    (h.sharePercent | number: '1.0-1') + '% of total portfolio'
+                    (h.sharePercent | number: '1.0-1') + '% of shown portfolio'
                   "
                 >
                   <div
@@ -391,25 +414,71 @@
           </ng-template>
           <ng-template pTemplate="expandedrow" let-h>
             <tr>
-              <td colspan="11" class="p-4 bg-background">
+              <td colspan="10" class="p-4 bg-background">
                 <div
                   class="border-l-4 border-l-purple-accent border-y border-r border-divider rounded-xl bg-surface-alt p-5 shadow-[0_4px_20px_rgba(0,0,0,0.4)]"
                 >
-                  <!-- Card Header -->
-                  <div class="flex items-center gap-2 mb-4">
-                    <lucide-icon
-                      name="file-text"
-                      class="w-4 h-4 text-purple-accent"
-                    ></lucide-icon>
-                    <h4 class="text-sm font-semibold text-white">
-                      Transactions for {{ h.stockName }}
-                    </h4>
+                  <!-- Card Header + Scoped BUY/SELL Filter -->
+                  <div
+                    class="flex flex-wrap items-center justify-between gap-2 mb-4"
+                  >
+                    <div class="flex items-center gap-2">
+                      <lucide-icon
+                        name="file-text"
+                        class="w-4 h-4 text-purple-accent"
+                      ></lucide-icon>
+                      <h4 class="text-sm font-semibold text-white">
+                        Transactions for {{ h.stockName }}
+                        @if (h.brokerName) {
+                          <span class="text-xs font-normal text-text-muted">
+                            ({{ h.brokerName }})
+                          </span>
+                        }
+                      </h4>
+                    </div>
+                    <div class="flex items-center gap-1">
+                      <ui-button
+                        [variant]="
+                          (expandedTxnTypeFilter[h.rowKey] || '') === ''
+                            ? 'primary'
+                            : 'ghost'
+                        "
+                        size="sm"
+                        type="button"
+                        (click)="setExpandedTxnTypeFilter(h.rowKey, '')"
+                      >
+                        All
+                      </ui-button>
+                      <ui-button
+                        [variant]="
+                          expandedTxnTypeFilter[h.rowKey] === 'BUY'
+                            ? 'primary'
+                            : 'ghost'
+                        "
+                        size="sm"
+                        type="button"
+                        (click)="setExpandedTxnTypeFilter(h.rowKey, 'BUY')"
+                      >
+                        BUY
+                      </ui-button>
+                      <ui-button
+                        [variant]="
+                          expandedTxnTypeFilter[h.rowKey] === 'SELL'
+                            ? 'primary'
+                            : 'ghost'
+                        "
+                        size="sm"
+                        type="button"
+                        (click)="setExpandedTxnTypeFilter(h.rowKey, 'SELL')"
+                      >
+                        SELL
+                      </ui-button>
+                    </div>
                   </div>
 
                   <!-- Loading Skeleton State -->
-                  @if (loadingStockTransactions[h.stockCode]) {
+                  @if (loadingStockTransactions[h.rowKey]) {
                     <div class="space-y-4 animate-pulse">
-                      <!-- Stats Skeleton -->
                       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         @for (s of [1, 2, 3]; track s) {
                           <div
@@ -428,97 +497,10 @@
                           </div>
                         }
                       </div>
-                      <!-- Table Skeleton -->
-                      <div
-                        class="border border-divider rounded-lg overflow-hidden bg-surface-alt"
-                      >
-                        <div
-                          class="h-10 bg-surface-hover border-b border-divider flex items-center px-4 justify-between"
-                        >
-                          <p-skeleton
-                            width="10%"
-                            height="0.7rem"
-                            styleClass="bg-divider"
-                          ></p-skeleton>
-                          <p-skeleton
-                            width="10%"
-                            height="0.7rem"
-                            styleClass="bg-divider"
-                          ></p-skeleton>
-                          <p-skeleton
-                            width="10%"
-                            height="0.7rem"
-                            styleClass="bg-divider"
-                          ></p-skeleton>
-                          <p-skeleton
-                            width="12%"
-                            height="0.7rem"
-                            styleClass="bg-divider"
-                          ></p-skeleton>
-                          <p-skeleton
-                            width="12%"
-                            height="0.7rem"
-                            styleClass="bg-divider"
-                          ></p-skeleton>
-                          <p-skeleton
-                            width="10%"
-                            height="0.7rem"
-                            styleClass="bg-divider"
-                          ></p-skeleton>
-                          <p-skeleton
-                            width="10%"
-                            height="0.7rem"
-                            styleClass="bg-divider"
-                          ></p-skeleton>
-                        </div>
-                        <div class="divide-y divide-divider/60">
-                          @for (r of [1, 2, 3]; track r) {
-                            <div
-                              class="h-11 flex items-center px-4 justify-between"
-                            >
-                              <p-skeleton
-                                width="10%"
-                                height="1.1rem"
-                                styleClass="bg-divider rounded-full"
-                              ></p-skeleton>
-                              <p-skeleton
-                                width="8%"
-                                height="0.7rem"
-                                styleClass="bg-divider"
-                              ></p-skeleton>
-                              <p-skeleton
-                                width="10%"
-                                height="0.7rem"
-                                styleClass="bg-divider"
-                              ></p-skeleton>
-                              <p-skeleton
-                                width="12%"
-                                height="0.7rem"
-                                styleClass="bg-divider"
-                              ></p-skeleton>
-                              <p-skeleton
-                                width="12%"
-                                height="0.7rem"
-                                styleClass="bg-divider"
-                              ></p-skeleton>
-                              <p-skeleton
-                                width="10%"
-                                height="0.7rem"
-                                styleClass="bg-divider"
-                              ></p-skeleton>
-                              <p-skeleton
-                                width="8%"
-                                height="0.7rem"
-                                styleClass="bg-divider"
-                              ></p-skeleton>
-                            </div>
-                          }
-                        </div>
-                      </div>
                     </div>
-                  } @else if (stockTransactions[h.stockCode]?.length) {
+                  } @else if (stockTransactions[h.rowKey]?.length) {
                     <!-- Stats Summary Cards -->
-                    @let summary = getTransactionSummary(h.stockCode);
+                    @let summary = getTransactionSummary(h.rowKey);
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
                       <!-- BUY Stats Card -->
                       <div
@@ -616,7 +598,7 @@
                     </div>
 
                     <!-- Inner Table -->
-                    @let filteredTxns = getFilteredTransactions(h.stockCode);
+                    @let filteredTxns = getFilteredTransactions(h.rowKey);
                     @if (filteredTxns.length) {
                       <div
                         class="overflow-x-auto rounded-lg border border-divider bg-background/50"
@@ -762,7 +744,7 @@
                         class="text-center py-8 text-gray-400 text-xs bg-surface-alt/20 border border-divider rounded-lg"
                       >
                         No transactions found matching filter "{{
-                          filterType || 'ALL'
+                          expandedTxnTypeFilter[h.rowKey] || 'ALL'
                         }}".
                       </div>
                     }
@@ -777,7 +759,7 @@
           </ng-template>
           <ng-template pTemplate="emptymessage">
             <tr>
-              <td colspan="11" class="py-12 px-4 text-center">
+              <td colspan="10" class="py-12 px-4 text-center">
                 <ui-empty-state
                   icon="briefcase"
                   title="No holdings yet"

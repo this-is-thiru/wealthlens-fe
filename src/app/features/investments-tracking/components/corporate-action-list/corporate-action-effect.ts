@@ -182,26 +182,50 @@ export function describeEffect(action: any): ActionEffect | null {
       };
     }
     case 'BUYBACK': {
-      if (!ratio) return null;
-      const [accepted, held] = ratio;
-      const tendered = Math.min(n, round((n * accepted) / held));
-      return {
-        before,
-        after: [
-          { label: code, shares: round(n - tendered), costPerShare: cost },
-          {
-            label: 'Cash',
-            shares: tendered,
-            costPerShare: price > 0 ? price : undefined,
-            caption:
-              price > 0
-                ? `≈ ₹${round(tendered * price).toLocaleString('en-IN')} if accepted`
-                : 'if accepted',
-            tone: 'success',
-          },
-        ],
-        summary: `Up to ${accepted} of every ${held} shares tendered are bought back${price > 0 ? ' at ₹' + price : ''}.`,
-      };
+      if (ratio) {
+        const [accepted, held] = ratio;
+        const tendered = Math.min(n, round((n * accepted) / held));
+        return {
+          before,
+          after: [
+            { label: code, shares: round(n - tendered), costPerShare: cost },
+            {
+              label: 'Cash',
+              shares: tendered,
+              costPerShare: price > 0 ? price : undefined,
+              caption:
+                price > 0
+                  ? `≈ ₹${round(tendered * price).toLocaleString('en-IN')} if accepted`
+                  : 'if accepted',
+              tone: 'success',
+            },
+          ],
+          summary: `Up to ${accepted} of every ${held} shares tendered are bought back${price > 0 ? ' at ₹' + price.toLocaleString('en-IN') : ''}.`,
+        };
+      }
+      if (price > 0) {
+        const formattedPrice = price.toLocaleString('en-IN');
+        return {
+          before,
+          after: [
+            {
+              label: code,
+              shares: n,
+              costPerShare: cost,
+              caption: 'less shares accepted',
+            },
+            {
+              label: 'Tender Offer',
+              shares: n,
+              costPerShare: price,
+              caption: `₹${formattedPrice} / accepted share`,
+              tone: 'success',
+            },
+          ],
+          summary: `Shares you tender and the company accepts are bought back at ₹${formattedPrice} per share. Any unaccepted shares remain in your holding at their original cost.`,
+        };
+      }
+      return null;
     }
     default:
       return null;

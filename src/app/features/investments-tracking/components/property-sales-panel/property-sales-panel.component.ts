@@ -20,6 +20,7 @@ import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
+import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import {
   SelectComponent,
@@ -27,16 +28,38 @@ import {
 } from '@shared/ui/select/select.component';
 import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
 import {
+  PROPERTY_ACQUISITION_MODES,
+  PROPERTY_PAYMENT_MODES,
   PropertyAcquisitionMode,
+  PropertyAgreement,
+  PropertyImprovement,
   PropertyKind,
+  PropertyPayment,
+  PropertyPaymentMode,
   PropertySaleRequest,
   PropertySaleResponse,
+  PropertyValuation,
+  formatAcquisitionMode,
+  formatPaymentMode,
+  formatPropertyExpense,
+  formatPropertyKind,
   requiresPreviousOwner,
 } from '../../models/portfolio-workflows.model';
 import {
   PORTFOLIO_DEMO_MUTATION_ERROR,
   PortfolioWorkflowsService,
 } from '../../services/portfolio-workflows.service';
+
+export interface ImprovementDraft {
+  improvedOn: string;
+  costRupees: number | null;
+}
+
+export interface PaymentDraft {
+  paidOn: string;
+  rupees: number | null;
+  mode: PropertyPaymentMode;
+}
 
 @Component({
   selector: 'app-property-sales-panel',
@@ -49,6 +72,7 @@ import {
     ExpansionPanelComponent,
     BadgeComponent,
     ButtonComponent,
+    DatePickerComponent,
     EmptyStateComponent,
     SelectComponent,
   ],
@@ -64,22 +88,28 @@ export class PropertySalesPanelComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly isDemo = this.authService.isDemo;
-  readonly modes: PropertyAcquisitionMode[] = [
-    'PURCHASE',
-    'GIFT',
-    'WILL',
-    'INHERITANCE',
-  ];
+  readonly modes: readonly PropertyAcquisitionMode[] =
+    PROPERTY_ACQUISITION_MODES;
   readonly modeOptions: SelectOption<PropertyAcquisitionMode>[] =
-    this.modes.map((m) => ({ label: m, value: m }));
-  readonly kinds: PropertyKind[] = [
+    this.modes.map((m) => ({ label: formatAcquisitionMode(m), value: m }));
+
+  readonly kinds: readonly PropertyKind[] = [
     'RESIDENTIAL_HOUSE',
     'OTHER_LAND_OR_BUILDING',
   ];
   readonly kindOptions: SelectOption<PropertyKind | ''>[] = [
     { label: 'Unspecified', value: '' },
-    ...this.kinds.map((k) => ({ label: k, value: k as PropertyKind | '' })),
+    ...this.kinds.map((k) => ({
+      label: formatPropertyKind(k),
+      value: k as PropertyKind | '',
+    })),
   ];
+
+  readonly paymentModeOptions: SelectOption<PropertyPaymentMode>[] =
+    PROPERTY_PAYMENT_MODES.map((m) => ({
+      label: formatPaymentMode(m),
+      value: m,
+    }));
 
   readonly holders = signal<AccountHolderResponse[]>([]);
 
@@ -89,6 +119,7 @@ export class PropertySalesPanelComponent implements OnInit {
       ...this.holders().map((h) => ({ label: h.name, value: h.id })),
     ];
   }
+
   readonly sales = signal<PropertySaleResponse[]>([]);
   readonly loading = signal<boolean>(false);
   readonly loadError = signal<string | null>(null);
@@ -98,38 +129,69 @@ export class PropertySalesPanelComponent implements OnInit {
   readonly showForm = signal<boolean>(false);
   readonly saving = signal<boolean>(false);
   readonly formError = signal<string | null>(null);
+  readonly fieldErrors = signal<Record<string, string>>({});
   readonly deletingId = signal<string | null>(null);
+  readonly expandedSaleId = signal<string | null>(null);
 
-  // Create form fields
+  // Section 1: Property
   propertyName = '';
   acquisitionMode: PropertyAcquisitionMode = 'PURCHASE';
   propertyKind: PropertyKind | '' = 'OTHER_LAND_OR_BUILDING';
   accountHolderId = '';
-  acquiredOn = '';
-  transferredOn = '';
-  costRupees = 0;
-  considerationRupees = 0;
-  stampDutyValueRupees = 0;
-  taxedOnReceiptRupees: number | null = null;
 
-  // Expenses (PropertyExpense enum keys)
+  // Section 2: Purchase / Acquisition
+  acquiredOn = '';
+  costRupees = 0;
   acqStampDuty = 0;
   acqRegistration = 0;
   acqBrokerage = 0;
   acqLegalFee = 0;
 
+  // Conditional Previous Owner (GIFT / WILL / INHERITANCE / PARTITION / LIQUIDATION / DISSOLUTION)
+  prevAcquiredOn = '';
+  prevCostRupees: number | null = null;
+  prevFmvRupees: number | null = null;
+  prevAcqStampDuty = 0;
+  prevAcqRegistration = 0;
+  prevAcqBrokerage = 0;
+  prevAcqLegalFee = 0;
+  prevImprovements: ImprovementDraft[] = [];
+
+  // Section 3: Sale
+  transferredOn = '';
+  considerationRupees = 0;
+  stampDutyValueRupees = 0;
   trfStampDuty = 0;
   trfRegistration = 0;
   trfBrokerage = 0;
   trfLegalFee = 0;
 
-  // Conditional previousOwner (required for GIFT / WILL / INHERITANCE)
-  prevAcquiredOn = '';
-  prevCostRupees: number | null = null;
-  prevFmvRupees: number | null = null;
+  // Section 4: Optional Details
+  improvements: ImprovementDraft[] = [];
+  taxedOnReceiptRupees: number | null = null;
+
+  includeValuation = false;
+  valuationDate = '2001-04-01';
+  valuationFmvRupees: number | null = null;
+  valuationSdvRupees: number | null = null;
+
+  includeAgreement = false;
+  agreementDate = '';
+  agreementSdvRupees: number | null = null;
+  agreementPayments: PaymentDraft[] = [];
+
+  // Label helpers exposed to template
+  readonly formatMode = formatAcquisitionMode;
+  readonly formatKind = formatPropertyKind;
+  readonly formatExpense = formatPropertyExpense;
+  readonly formatPayMode = formatPaymentMode;
 
   get needsPreviousOwner(): boolean {
     return requiresPreviousOwner(this.acquisitionMode);
+  }
+
+  fieldError(key: string): string | null {
+    return this.fieldErrors()[key] ?? null;
   }
 
   ngOnInit(): void {
@@ -179,6 +241,46 @@ export class PropertySalesPanelComponent implements OnInit {
     }
     this.showForm.update((v) => !v);
     this.formError.set(null);
+    this.fieldErrors.set({});
+  }
+
+  toggleSaleDetails(id: string): void {
+    this.expandedSaleId.update((current) => (current === id ? null : id));
+  }
+
+  addImprovement(): void {
+    this.improvements = [
+      ...this.improvements,
+      { improvedOn: '', costRupees: null },
+    ];
+  }
+
+  removeImprovement(index: number): void {
+    this.improvements = this.improvements.filter((_, i) => i !== index);
+  }
+
+  addPrevImprovement(): void {
+    this.prevImprovements = [
+      ...this.prevImprovements,
+      { improvedOn: '', costRupees: null },
+    ];
+  }
+
+  removePrevImprovement(index: number): void {
+    this.prevImprovements = this.prevImprovements.filter((_, i) => i !== index);
+  }
+
+  addAgreementPayment(): void {
+    this.agreementPayments = [
+      ...this.agreementPayments,
+      { paidOn: '', rupees: null, mode: 'NET_BANKING' },
+    ];
+  }
+
+  removeAgreementPayment(index: number): void {
+    this.agreementPayments = this.agreementPayments.filter(
+      (_, i) => i !== index,
+    );
   }
 
   recordSale(): void {
@@ -190,75 +292,281 @@ export class PropertySalesPanelComponent implements OnInit {
       );
       return;
     }
-    this.formError.set(null);
 
+    const errors: Record<string, string> = {};
     const name = this.propertyName.trim();
     if (!name) {
-      this.formError.set('Property name is required.');
-      return;
+      errors['propertyName'] = 'Property name is required.';
     }
-    if (!this.acquiredOn || !this.transferredOn) {
-      this.formError.set('Acquired date and transferred date are required.');
-      return;
+    if (!this.acquiredOn) {
+      errors['acquiredOn'] = 'Acquired date is required.';
     }
-    if (this.transferredOn < this.acquiredOn) {
-      this.formError.set('Transferred date cannot precede acquired date.');
-      return;
+    if (!this.transferredOn) {
+      errors['transferredOn'] = 'Sale / transferred date is required.';
     }
-    if (this.acquisitionMode === 'PURCHASE' && this.costRupees <= 0) {
-      this.formError.set('Purchase cost must be greater than zero.');
-      return;
-    }
-    if (this.costRupees < 0) {
-      this.formError.set('Cost cannot be negative.');
-      return;
-    }
-    if (this.considerationRupees <= 0 || this.stampDutyValueRupees <= 0) {
-      this.formError.set(
-        'Sale consideration and stamp duty value must both be positive.',
-      );
-      return;
+    if (
+      this.acquiredOn &&
+      this.transferredOn &&
+      this.transferredOn <= this.acquiredOn
+    ) {
+      errors['transferredOn'] = 'Sale date must be after the acquired date.';
     }
 
+    if (!this.needsPreviousOwner) {
+      if (
+        !Number.isFinite(Number(this.costRupees)) ||
+        Number(this.costRupees) <= 0
+      ) {
+        errors['costRupees'] = 'Purchase cost must be greater than zero.';
+      }
+      this.validateExpenses(
+        {
+          acqStampDuty: this.acqStampDuty,
+          acqRegistration: this.acqRegistration,
+          acqBrokerage: this.acqBrokerage,
+          acqLegalFee: this.acqLegalFee,
+        },
+        errors,
+      );
+    }
+
+    if (
+      !Number.isFinite(Number(this.considerationRupees)) ||
+      Number(this.considerationRupees) <= 0
+    ) {
+      errors['considerationRupees'] = 'Sale consideration must be positive.';
+    }
+    if (
+      !Number.isFinite(Number(this.stampDutyValueRupees)) ||
+      Number(this.stampDutyValueRupees) <= 0
+    ) {
+      errors['stampDutyValueRupees'] = 'Stamp duty value must be positive.';
+    }
+
+    this.validateExpenses(
+      {
+        trfStampDuty: this.trfStampDuty,
+        trfRegistration: this.trfRegistration,
+        trfBrokerage: this.trfBrokerage,
+        trfLegalFee: this.trfLegalFee,
+      },
+      errors,
+    );
+
+    if (
+      this.taxedOnReceiptRupees !== null &&
+      String(this.taxedOnReceiptRupees) !== '' &&
+      Number(this.taxedOnReceiptRupees) <= 0
+    ) {
+      errors['taxedOnReceiptRupees'] =
+        'Taxed on receipt amount must be positive, or leave blank.';
+    }
+
+    // Validate own improvements
+    const parsedImprovements = this.validateImprovements(
+      this.improvements,
+      this.acquiredOn,
+      this.transferredOn,
+      'improvement',
+      errors,
+    );
+
+    // Validate previousOwner for received modes
     let previousOwner: PropertySaleRequest['previousOwner'] = null;
     if (this.needsPreviousOwner) {
       if (!this.prevAcquiredOn) {
-        this.formError.set(
-          'Previous owner acquired date is required for GIFT, WILL, or INHERITANCE.',
-        );
-        return;
+        errors['prevAcquiredOn'] =
+          `Previous owner acquired date is required for ${formatAcquisitionMode(this.acquisitionMode)}.`;
+      } else if (this.acquiredOn && this.prevAcquiredOn > this.acquiredOn) {
+        errors['prevAcquiredOn'] =
+          'Previous owner acquired date must be on or before your acquired date.';
       }
-      const hasCost =
-        this.prevCostRupees !== null && Number(this.prevCostRupees) > 0;
-      const hasFmv =
-        this.prevFmvRupees !== null && Number(this.prevFmvRupees) > 0;
-      if (!hasCost && !hasFmv) {
-        this.formError.set(
-          'Enter either previous owner cost or fair market value (positive).',
-        );
-        return;
+
+      const rawCost = this.prevCostRupees;
+      const rawFmv = this.prevFmvRupees;
+      const hasCostInput = rawCost !== null && String(rawCost) !== '';
+      const hasFmvInput = rawFmv !== null && String(rawFmv) !== '';
+      const costVal = hasCostInput ? Number(rawCost) : null;
+      const fmvVal = hasFmvInput ? Number(rawFmv) : null;
+
+      if (hasCostInput && (costVal === null || costVal <= 0)) {
+        errors['prevCostRupees'] = 'Previous owner cost must be positive.';
       }
-      previousOwner = {
-        acquiredOn: this.prevAcquiredOn,
-        costRupees: hasCost ? Number(this.prevCostRupees) : null,
-        fairMarketValueRupees:
-          !hasCost && hasFmv ? Number(this.prevFmvRupees) : null,
-        acquisitionExpenses: {},
-        improvements: [],
-      };
+      if (hasFmvInput && (fmvVal === null || fmvVal <= 0)) {
+        errors['prevFmvRupees'] = 'Previous owner FMV must be positive.';
+      }
+      if (hasCostInput && hasFmvInput) {
+        errors['prevCostRupees'] =
+          'Enter either previous owner cost or fair market value, not both.';
+        errors['prevFmvRupees'] =
+          'Enter either previous owner cost or fair market value, not both.';
+      } else if (!hasCostInput && !hasFmvInput) {
+        errors['prevCostRupees'] =
+          'Enter either previous owner cost or fair market value.';
+      }
+
+      this.validateExpenses(
+        {
+          prevAcqStampDuty: this.prevAcqStampDuty,
+          prevAcqRegistration: this.prevAcqRegistration,
+          prevAcqBrokerage: this.prevAcqBrokerage,
+          prevAcqLegalFee: this.prevAcqLegalFee,
+        },
+        errors,
+      );
+
+      const parsedPrevImprovements = this.validateImprovements(
+        this.prevImprovements,
+        this.prevAcquiredOn,
+        this.acquiredOn,
+        'prevImprovement',
+        errors,
+      );
+
+      if (
+        !errors['prevAcquiredOn'] &&
+        !errors['prevCostRupees'] &&
+        !errors['prevFmvRupees']
+      ) {
+        previousOwner = {
+          acquiredOn: this.prevAcquiredOn,
+          costRupees: hasCostInput ? costVal : null,
+          fairMarketValueRupees: hasFmvInput ? fmvVal : null,
+          acquisitionExpenses: this.buildExpenseMap(
+            this.prevAcqStampDuty,
+            this.prevAcqRegistration,
+            this.prevAcqBrokerage,
+            this.prevAcqLegalFee,
+          ),
+          improvements: parsedPrevImprovements,
+        };
+      }
     }
+
+    // Validate optional Pre-2001 Valuation
+    let valuation: PropertyValuation | null = null;
+    if (this.includeValuation) {
+      if (!this.valuationDate) {
+        errors['valuationDate'] = 'Valuation date is required.';
+      }
+      if (
+        this.valuationFmvRupees === null ||
+        Number(this.valuationFmvRupees) <= 0
+      ) {
+        errors['valuationFmvRupees'] = 'Fair market value must be positive.';
+      }
+      if (
+        this.valuationSdvRupees !== null &&
+        String(this.valuationSdvRupees) !== '' &&
+        Number(this.valuationSdvRupees) <= 0
+      ) {
+        errors['valuationSdvRupees'] =
+          'Valuation stamp duty value must be positive, or leave blank.';
+      }
+      if (
+        !errors['valuationDate'] &&
+        !errors['valuationFmvRupees'] &&
+        !errors['valuationSdvRupees']
+      ) {
+        valuation = {
+          valuedOn: this.valuationDate,
+          fairMarketValueRupees: Number(this.valuationFmvRupees),
+          stampDutyValueRupees:
+            this.valuationSdvRupees !== null &&
+            String(this.valuationSdvRupees) !== ''
+              ? Number(this.valuationSdvRupees)
+              : null,
+        };
+      }
+    }
+
+    // Validate optional Sale Agreement
+    let agreement: PropertyAgreement | null = null;
+    if (this.includeAgreement) {
+      if (!this.agreementDate) {
+        errors['agreementDate'] = 'Agreement date is required.';
+      } else if (
+        this.transferredOn &&
+        this.agreementDate > this.transferredOn
+      ) {
+        errors['agreementDate'] =
+          'Agreement date must be on or before the sale date.';
+      }
+      if (
+        this.agreementSdvRupees === null ||
+        Number(this.agreementSdvRupees) <= 0
+      ) {
+        errors['agreementSdvRupees'] =
+          'Agreement stamp duty value must be positive.';
+      }
+
+      const parsedPayments: PropertyPayment[] = [];
+      let totalPaid = 0;
+      this.agreementPayments.forEach((p, idx) => {
+        if (!p.paidOn) {
+          errors[`agreementPayment_${idx}_date`] = 'Payment date is required.';
+        } else if (this.transferredOn && p.paidOn > this.transferredOn) {
+          errors[`agreementPayment_${idx}_date`] =
+            'Payment date must be on or before the sale date.';
+        }
+        if (p.rupees === null || Number(p.rupees) <= 0) {
+          errors[`agreementPayment_${idx}_amount`] =
+            'Payment amount must be positive.';
+        } else {
+          totalPaid += Number(p.rupees);
+        }
+        if (p.paidOn && p.rupees !== null && Number(p.rupees) > 0) {
+          parsedPayments.push({
+            paidOn: p.paidOn,
+            rupees: Number(p.rupees),
+            mode: p.mode,
+          });
+        }
+      });
+
+      if (
+        Number(this.considerationRupees) > 0 &&
+        totalPaid > Number(this.considerationRupees)
+      ) {
+        errors['agreementPayments'] =
+          'Total agreement payments cannot exceed the sale consideration.';
+      }
+
+      if (
+        !errors['agreementDate'] &&
+        !errors['agreementSdvRupees'] &&
+        !errors['agreementPayments'] &&
+        !Object.keys(errors).some((k) => k.startsWith('agreementPayment_'))
+      ) {
+        agreement = {
+          agreedOn: this.agreementDate,
+          stampDutyValueRupees: Number(this.agreementSdvRupees),
+          payments: parsedPayments,
+        };
+      }
+    }
+
+    this.fieldErrors.set(errors);
+    const firstError = Object.values(errors)[0] ?? null;
+    if (firstError) {
+      this.formError.set(firstError);
+      return;
+    }
+    this.formError.set(null);
 
     const request: PropertySaleRequest = {
       propertyName: name,
       acquiredOn: this.acquiredOn,
       acquisitionMode: this.acquisitionMode,
       costRupees: this.needsPreviousOwner ? 0 : Number(this.costRupees),
-      acquisitionExpenses: this.buildExpenseMap(
-        this.acqStampDuty,
-        this.acqRegistration,
-        this.acqBrokerage,
-        this.acqLegalFee,
-      ),
+      acquisitionExpenses: this.needsPreviousOwner
+        ? {}
+        : this.buildExpenseMap(
+            this.acqStampDuty,
+            this.acqRegistration,
+            this.acqBrokerage,
+            this.acqLegalFee,
+          ),
       transferredOn: this.transferredOn,
       considerationRupees: Number(this.considerationRupees),
       transferExpenses: this.buildExpenseMap(
@@ -268,9 +576,13 @@ export class PropertySalesPanelComponent implements OnInit {
         this.trfLegalFee,
       ),
       stampDutyValueRupees: Number(this.stampDutyValueRupees),
-      improvements: [],
+      improvements: parsedImprovements,
+      ...(agreement ? { agreement } : {}),
+      ...(valuation ? { valuation } : {}),
       ...(previousOwner ? { previousOwner } : {}),
-      ...(this.taxedOnReceiptRupees && Number(this.taxedOnReceiptRupees) > 0
+      ...(this.taxedOnReceiptRupees !== null &&
+      String(this.taxedOnReceiptRupees) !== '' &&
+      Number(this.taxedOnReceiptRupees) > 0
         ? { taxedOnReceiptRupees: Number(this.taxedOnReceiptRupees) }
         : {}),
       ...(this.propertyKind ? { propertyKind: this.propertyKind } : {}),
@@ -337,6 +649,9 @@ export class PropertySalesPanelComponent implements OnInit {
       .subscribe({
         next: (msg) => {
           this.deletingId.set(null);
+          if (this.expandedSaleId() === sale.id) {
+            this.expandedSaleId.set(null);
+          }
           this.loadSales(this.page());
           this.notifications.addNotification(
             'Property sale removed',
@@ -353,6 +668,135 @@ export class PropertySalesPanelComponent implements OnInit {
           );
         },
       });
+  }
+
+  holdingPeriodLabel(sale: PropertySaleResponse): string {
+    const startDate = sale.previousOwner?.acquiredOn ?? sale.acquiredOn;
+    const days = this.daysBetween(startDate, sale.transferredOn);
+    if (days === null) return '—';
+    if (days >= 365) {
+      const years = Math.floor(days / 365);
+      const months = Math.floor((days % 365) / 30);
+      return months > 0 ? `${years}y ${months}m` : `${years}y`;
+    }
+    if (days >= 30) {
+      const months = Math.floor(days / 30);
+      return `${months}m (${days}d)`;
+    }
+    return `${days}d`;
+  }
+
+  effectiveCost(sale: PropertySaleResponse): { amount: number; note: string } {
+    if (sale.previousOwner) {
+      if (sale.previousOwner.costRupees != null) {
+        return {
+          amount: sale.previousOwner.costRupees,
+          note: 'Prev. owner cost',
+        };
+      }
+      if (sale.previousOwner.fairMarketValueRupees != null) {
+        return {
+          amount: sale.previousOwner.fairMarketValueRupees,
+          note: 'Prev. owner FMV',
+        };
+      }
+    }
+    return { amount: sale.costRupees ?? 0, note: '' };
+  }
+
+  totalExpenses(sale: PropertySaleResponse): number {
+    return (
+      this.sumExpenseMap(sale.acquisitionExpenses) +
+      this.sumExpenseMap(sale.transferExpenses) +
+      this.sumExpenseMap(sale.previousOwner?.acquisitionExpenses)
+    );
+  }
+
+  totalImprovements(sale: PropertySaleResponse): {
+    count: number;
+    amount: number;
+  } {
+    const own = sale.improvements ?? [];
+    const prev = sale.previousOwner?.improvements ?? [];
+    const all = [...own, ...prev];
+    return {
+      count: all.length,
+      amount: all.reduce((sum, item) => sum + (item.costRupees || 0), 0),
+    };
+  }
+
+  expenseEntries(
+    map: Record<string, number> | null | undefined,
+  ): { label: string; amount: number }[] {
+    if (!map) return [];
+    return Object.entries(map)
+      .filter(([, value]) => Number(value) > 0)
+      .map(([code, amount]) => ({
+        label: formatPropertyExpense(code),
+        amount: Number(amount),
+      }));
+  }
+
+  private sumExpenseMap(
+    map: Record<string, number> | null | undefined,
+  ): number {
+    if (!map) return 0;
+    return Object.values(map).reduce((sum, v) => sum + (Number(v) || 0), 0);
+  }
+
+  private daysBetween(fromIso: string, toIso: string): number | null {
+    if (!fromIso || !toIso) return null;
+    const from = Date.parse(`${fromIso}T00:00:00Z`);
+    const to = Date.parse(`${toIso}T00:00:00Z`);
+    if (Number.isNaN(from) || Number.isNaN(to) || to < from) return null;
+    return Math.round((to - from) / 86_400_000);
+  }
+
+  private validateExpenses(
+    fields: Record<string, number>,
+    errors: Record<string, string>,
+  ): void {
+    for (const [key, val] of Object.entries(fields)) {
+      if (Number(val) < 0) {
+        errors[key] = 'Expense cannot be negative.';
+      }
+    }
+  }
+
+  private validateImprovements(
+    drafts: ImprovementDraft[],
+    fromDate: string,
+    toDate: string,
+    prefix: string,
+    errors: Record<string, string>,
+  ): PropertyImprovement[] {
+    const result: PropertyImprovement[] = [];
+    drafts.forEach((item, idx) => {
+      if (!item.improvedOn) {
+        errors[`${prefix}_${idx}_date`] = 'Improvement date is required.';
+      } else if (
+        fromDate &&
+        toDate &&
+        (item.improvedOn < fromDate || item.improvedOn > toDate)
+      ) {
+        errors[`${prefix}_${idx}_date`] =
+          `Date must be between ${fromDate} and ${toDate}.`;
+      }
+      if (item.costRupees === null || Number(item.costRupees) <= 0) {
+        errors[`${prefix}_${idx}_cost`] = 'Improvement cost must be positive.';
+      }
+      if (
+        item.improvedOn &&
+        item.costRupees !== null &&
+        Number(item.costRupees) > 0
+      ) {
+        result.push({
+          improvedOn: item.improvedOn,
+          costRupees: Number(item.costRupees),
+        });
+      }
+    });
+    return result;
   }
 
   private buildExpenseMap(
@@ -391,5 +835,21 @@ export class PropertySalesPanelComponent implements OnInit {
     this.prevAcquiredOn = '';
     this.prevCostRupees = null;
     this.prevFmvRupees = null;
+    this.prevAcqStampDuty = 0;
+    this.prevAcqRegistration = 0;
+    this.prevAcqBrokerage = 0;
+    this.prevAcqLegalFee = 0;
+    this.prevImprovements = [];
+    this.improvements = [];
+    this.includeValuation = false;
+    this.valuationDate = '2001-04-01';
+    this.valuationFmvRupees = null;
+    this.valuationSdvRupees = null;
+    this.includeAgreement = false;
+    this.agreementDate = '';
+    this.agreementSdvRupees = null;
+    this.agreementPayments = [];
+    this.fieldErrors.set({});
+    this.formError.set(null);
   }
 }
