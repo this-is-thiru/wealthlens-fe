@@ -374,7 +374,9 @@
               class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
             >
               Ratio
-              <span class="text-danger">*</span>
+              @if (type !== 'BUYBACK') {
+                <span class="text-danger">*</span>
+              }
             </label>
             <input
               id="reg-ratio"
@@ -395,6 +397,9 @@
                 class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
               >
                 {{ type === 'BUYBACK' ? 'Buyback price' : 'Issue price' }} (₹)
+                @if (type === 'BUYBACK') {
+                  <span class="text-danger">*</span>
+                }
               </label>
               <input
                 id="reg-action-price"
@@ -412,6 +417,80 @@
             </div>
           }
         </div>
+
+        @if (type === 'BUYBACK') {
+          <div
+            class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-4 pt-4 border-t border-border"
+          >
+            <div>
+              <label
+                for="reg-announcement-date"
+                class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+              >
+                Announcement date
+              </label>
+              <input
+                id="reg-announcement-date"
+                name="announcementDate"
+                type="date"
+                [(ngModel)]="announcementDate"
+                class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono"
+              />
+            </div>
+
+            <div>
+              <label
+                for="reg-window-opens"
+                class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+              >
+                Tender opens
+                <span class="text-danger">*</span>
+              </label>
+              <input
+                id="reg-window-opens"
+                name="windowOpens"
+                type="date"
+                [(ngModel)]="windowOpens"
+                class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono"
+              />
+            </div>
+
+            <div>
+              <label
+                for="reg-window-closes"
+                class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+              >
+                Tender closes
+              </label>
+              <input
+                id="reg-window-closes"
+                name="windowCloses"
+                type="date"
+                [(ngModel)]="windowCloses"
+                [min]="windowOpens"
+                class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono"
+              />
+            </div>
+
+            <div>
+              <label
+                for="reg-window-settles"
+                class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
+              >
+                Settlement date
+                <span class="text-danger">*</span>
+              </label>
+              <input
+                id="reg-window-settles"
+                name="windowSettles"
+                type="date"
+                [(ngModel)]="windowSettles"
+                [min]="windowCloses || windowOpens"
+                class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono"
+              />
+            </div>
+          </div>
+        }
       </div>
     }
 
