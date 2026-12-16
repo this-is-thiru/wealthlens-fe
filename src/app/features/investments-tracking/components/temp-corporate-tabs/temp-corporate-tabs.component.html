@@ -86,5 +86,54 @@
         }
       </div>
     }
+
+    @if (activeTab === 'movements') {
+      <div class="space-y-5">
+        <div
+          class="inline-flex items-center gap-1 p-1 rounded-xl bg-surface-alt border border-border"
+          role="tablist"
+          aria-label="Movements and custody transfers view"
+        >
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="movementsSubView === 'movements'"
+            (click)="movementsSubView = 'movements'"
+            class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
+            [ngClass]="
+              movementsSubView === 'movements'
+                ? 'bg-accent/20 text-white border border-accent/30'
+                : 'text-text-secondary hover:text-white'
+            "
+          >
+            Security Movements (IPO / ESOP / Gift)
+          </button>
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="movementsSubView === 'transfers'"
+            (click)="movementsSubView = 'transfers'"
+            class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
+            [ngClass]="
+              movementsSubView === 'transfers'
+                ? 'bg-accent/20 text-white border border-accent/30'
+                : 'text-text-secondary hover:text-white'
+            "
+          >
+            Own-Account Custody Transfers
+          </button>
+        </div>
+
+        @if (movementsSubView === 'movements') {
+          <app-security-movements-panel
+            (movementRecorded)="onTradeResolved()"
+          ></app-security-movements-panel>
+        } @else {
+          <app-custody-transfers-panel
+            (transferChanged)="onTradeResolved()"
+          ></app-custody-transfers-panel>
+        }
+      </div>
+    }
   </div>
 </app-expansion-panel>
