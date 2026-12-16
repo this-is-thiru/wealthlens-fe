@@ -9,20 +9,21 @@ import { SkeletonModule } from 'primeng/skeleton';
 import { ToastModule } from 'primeng/toast';
 import { ChartModule } from 'primeng/chart';
 import { TooltipModule } from 'primeng/tooltip';
-
+import { DatePickerModule } from 'primeng/datepicker';
 
 @NgModule({
-exports: [
-TableModule,
-InputTextModule,
-ButtonModule,
-PaginatorModule,
-SelectModule,
-SelectButtonModule,
-SkeletonModule,
-ToastModule,
-ChartModule,
-TooltipModule,
-],
+  exports: [
+    TableModule,
+    InputTextModule,
+    ButtonModule,
+    PaginatorModule,
+    SelectModule,
+    SelectButtonModule,
+    SkeletonModule,
+    ToastModule,
+    ChartModule,
+    TooltipModule,
+    DatePickerModule,
+  ],
 })
 export class PrimeNgModule {}
