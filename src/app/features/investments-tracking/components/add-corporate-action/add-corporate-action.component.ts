@@ -75,6 +75,12 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
   dividendAmount: number | null = null;
   actionPrice = '';
 
+  // Buyback tender window fields (W-564)
+  announcementDate = '';
+  windowOpens = '';
+  windowCloses = '';
+  windowSettles = '';
+
   // Name or Symbol Change / ISIN fields
   toStockCode = '';
   toStockName = '';
@@ -382,7 +388,7 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
         return;
       }
       payload.ratio = this.ratio.replace(/\s/g, '');
-    } else if (this.type === 'BUYBACK' || this.type === 'RIGHTS_ISSUANCE') {
+    } else if (this.type === 'RIGHTS_ISSUANCE') {
       if (!this.isRatio(this.ratio)) {
         this.showValidationError(
           'Enter the ratio as two numbers, like 1:1 or 1:10.',
@@ -390,12 +396,59 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
         return;
       }
       payload.ratio = this.ratio.replace(/\s/g, '');
+    } else if (this.type === 'BUYBACK' && this.ratio.trim()) {
+      if (!this.isRatio(this.ratio)) {
+        this.showValidationError(
+          'Enter the buyback ratio as two numbers, like 1:10, or leave it blank.',
+        );
+        return;
+      }
+      payload.ratio = this.ratio.replace(/\s/g, '');
     }
 
-    if (
-      (this.type === 'BUYBACK' || this.type === 'RIGHTS_ISSUANCE') &&
-      this.actionPrice.trim()
-    ) {
+    if (this.type === 'BUYBACK') {
+      if (!this.actionPrice.trim() || !(Number(this.actionPrice.trim()) > 0)) {
+        this.showValidationError(
+          'Enter the buyback offer price as a positive number.',
+        );
+        return;
+      }
+      if (!this.windowOpens) {
+        this.showValidationError('Pick the buyback tender window open date.');
+        return;
+      }
+      if (!this.windowSettles) {
+        this.showValidationError('Pick the buyback settlement date.');
+        return;
+      }
+      if (this.windowCloses && this.windowCloses < this.windowOpens) {
+        this.showValidationError(
+          'The tender window close date cannot be before the open date.',
+        );
+        return;
+      }
+      if (this.windowCloses && this.windowSettles < this.windowCloses) {
+        this.showValidationError(
+          'The settlement date cannot be before the tender window close date.',
+        );
+        return;
+      }
+      if (this.windowSettles < this.windowOpens) {
+        this.showValidationError(
+          'The settlement date cannot be before the tender window open date.',
+        );
+        return;
+      }
+      payload.actionPrice = this.actionPrice.trim();
+      payload.windowOpens = this.windowOpens;
+      payload.windowSettles = this.windowSettles;
+      if (this.windowCloses) {
+        payload.windowCloses = this.windowCloses;
+      }
+      if (this.announcementDate) {
+        payload.announcementDate = this.announcementDate;
+      }
+    } else if (this.type === 'RIGHTS_ISSUANCE' && this.actionPrice.trim()) {
       const price = Number(this.actionPrice.trim());
       if (!(price > 0)) {
         this.showValidationError('The offer price must be a positive number.');
@@ -557,6 +610,10 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
     this.ratio = '';
     this.dividendAmount = null;
     this.actionPrice = '';
+    this.announcementDate = '';
+    this.windowOpens = '';
+    this.windowCloses = '';
+    this.windowSettles = '';
     this.toStockCode = '';
     this.toStockName = '';
     this.toIsin = '';
