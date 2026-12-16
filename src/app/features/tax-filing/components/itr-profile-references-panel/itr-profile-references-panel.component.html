@@ -37,7 +37,7 @@
         size="sm"
         type="button"
         [disabled]="isDemo() || !profileId"
-        (clicked)="openCreateForm()"
+        (click)="openCreateForm()"
       >
         <lucide-icon
           name="Plus"
@@ -58,7 +58,7 @@
           variant="secondary"
           size="sm"
           type="button"
-          (clicked)="loadActiveEntity()"
+          (click)="loadActiveEntity()"
         >
           Retry
         </ui-button>
@@ -76,7 +76,7 @@
             variant="ghost"
             size="sm"
             type="button"
-            (clicked)="closeForm()"
+            (click)="closeForm()"
           >
             Cancel
           </ui-button>
@@ -119,12 +119,7 @@
               >
                 Date of Birth *
               </label>
-              <input
-                id="ref-dob"
-                type="date"
-                class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
-                [(ngModel)]="formDob"
-              />
+              <ui-date-picker id="ref-dob" [(ngModel)]="formDob" />
             </div>
             <div>
               <label
@@ -146,12 +141,7 @@
               >
                 Date of Death (Optional)
               </label>
-              <input
-                id="ref-dod"
-                type="date"
-                class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
-                [(ngModel)]="formDateOfDeath"
-              />
+              <ui-date-picker id="ref-dod" [(ngModel)]="formDateOfDeath" />
             </div>
           }
 
@@ -362,7 +352,7 @@
             variant="ghost"
             size="sm"
             type="button"
-            (clicked)="closeForm()"
+            (click)="closeForm()"
           >
             Cancel
           </ui-button>
@@ -371,7 +361,7 @@
             size="sm"
             type="button"
             [disabled]="saving() || isDemo()"
-            (clicked)="saveEntity()"
+            (click)="saveEntity()"
           >
             {{ saving() ? 'Saving…' : editingId() ? 'Update' : 'Save' }}
           </ui-button>
@@ -424,7 +414,7 @@
                       size="sm"
                       type="button"
                       [disabled]="isDemo()"
-                      (clicked)="editFamilyMember(m)"
+                      (click)="editFamilyMember(m)"
                     >
                       <lucide-icon
                         name="Edit"
@@ -480,7 +470,7 @@
                       size="sm"
                       type="button"
                       [disabled]="isDemo()"
-                      (clicked)="editEmployer(e)"
+                      (click)="editEmployer(e)"
                     >
                       <lucide-icon
                         name="Edit"
@@ -532,7 +522,7 @@
                       size="sm"
                       type="button"
                       [disabled]="isDemo()"
-                      (clicked)="editLandlord(l)"
+                      (click)="editLandlord(l)"
                     >
                       <lucide-icon
                         name="Edit"
@@ -584,7 +574,7 @@
                       size="sm"
                       type="button"
                       [disabled]="isDemo()"
-                      (clicked)="editLender(ln)"
+                      (click)="editLender(ln)"
                     >
                       <lucide-icon
                         name="Edit"
@@ -650,7 +640,7 @@
                       size="sm"
                       type="button"
                       [disabled]="isDemo()"
-                      (clicked)="editBankAccount(b)"
+                      (click)="editBankAccount(b)"
                     >
                       <lucide-icon
                         name="Edit"

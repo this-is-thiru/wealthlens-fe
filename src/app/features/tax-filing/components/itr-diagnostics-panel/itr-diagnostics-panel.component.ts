@@ -19,6 +19,7 @@ import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
+import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import { moneyToNumber, TaxMoney } from '../../models/tax-filing.model';
 import { DraftView } from '../../models/itr-workspace.model';
@@ -58,6 +59,7 @@ export type DiagnosticToolTab =
     LucideIconsModule,
     BadgeComponent,
     ButtonComponent,
+    DatePickerComponent,
     CardComponent,
     EmptyStateComponent,
   ],

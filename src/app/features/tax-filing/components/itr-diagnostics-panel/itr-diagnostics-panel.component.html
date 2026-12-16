@@ -84,10 +84,8 @@
               >
                 Due Date (Optional)
               </label>
-              <input
+              <ui-date-picker
                 id="diag-ff-due"
-                type="date"
-                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
                 [(ngModel)]="firstFigureDueDate"
               />
             </div>
@@ -100,7 +98,7 @@
             size="sm"
             type="button"
             [disabled]="runningFirstFigure() || isDemo() || !profileId"
-            (clicked)="runFirstFigure()"
+            (click)="runFirstFigure()"
           >
             {{ runningFirstFigure() ? 'Computing…' : 'Run First Figure' }}
           </ui-button>
@@ -132,7 +130,7 @@
                 size="sm"
                 type="button"
                 [disabled]="comparingElections() || isDemo()"
-                (clicked)="runCompareElections()"
+                (click)="runCompareElections()"
               >
                 {{ comparingElections() ? 'Comparing…' : 'Compare Elections' }}
               </ui-button>
@@ -230,7 +228,7 @@
               size="sm"
               type="button"
               [disabled]="optimising() || isDemo()"
-              (clicked)="runOptimise()"
+              (click)="runOptimise()"
             >
               {{ optimising() ? 'Optimising…' : 'Run Optimiser' }}
             </ui-button>
@@ -288,7 +286,7 @@
               size="sm"
               type="button"
               [disabled]="loadingDeclarations()"
-              (clicked)="loadDeclarations()"
+              (click)="loadDeclarations()"
             >
               Refresh
             </ui-button>
@@ -352,7 +350,7 @@
                 size="sm"
                 type="button"
                 [disabled]="loadingForecast()"
-                (clicked)="loadForecast()"
+                (click)="loadForecast()"
               >
                 Refresh
               </ui-button>
@@ -420,19 +418,19 @@
                 >
                   As-Of Date (Optional)
                 </label>
-                <input
-                  id="diag-emp-asof"
-                  type="date"
-                  class="rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
-                  [(ngModel)]="employerAsOf"
-                />
+                <div class="w-40">
+                  <ui-date-picker
+                    id="diag-emp-asof"
+                    [(ngModel)]="employerAsOf"
+                  />
+                </div>
               </div>
               <ui-button
                 variant="secondary"
                 size="sm"
                 type="button"
                 [disabled]="loadingEmployerEstimate()"
-                (clicked)="loadEmployerEstimate()"
+                (click)="loadEmployerEstimate()"
               >
                 Load Employer Estimate
               </ui-button>
@@ -441,7 +439,7 @@
                 size="sm"
                 type="button"
                 [disabled]="loadingTdsProjection()"
-                (clicked)="loadTdsProjection()"
+                (click)="loadTdsProjection()"
               >
                 Load TDS Projection
               </ui-button>
@@ -564,7 +562,7 @@
                 size="sm"
                 type="button"
                 [disabled]="loadingReconciliation()"
-                (clicked)="loadReconciliation()"
+                (click)="loadReconciliation()"
               >
                 Refresh
               </ui-button>
@@ -598,7 +596,7 @@
                 size="sm"
                 type="button"
                 [disabled]="loadingDeptFigures()"
-                (clicked)="loadDepartmentFigures()"
+                (click)="loadDepartmentFigures()"
               >
                 Refresh
               </ui-button>
@@ -683,7 +681,7 @@
                 size="sm"
                 type="button"
                 [disabled]="loadingCalendar()"
-                (clicked)="loadCalendar()"
+                (click)="loadCalendar()"
               >
                 Refresh
               </ui-button>
@@ -743,7 +741,7 @@
                 size="sm"
                 type="button"
                 [disabled]="loadingOnboarding()"
-                (clicked)="loadOnboarding()"
+                (click)="loadOnboarding()"
               >
                 Refresh
               </ui-button>
@@ -781,7 +779,7 @@
                   size="sm"
                   type="button"
                   [disabled]="loadingClaims()"
-                  (clicked)="loadClaims()"
+                  (click)="loadClaims()"
                 >
                   Refresh Claims
                 </ui-button>
@@ -790,7 +788,7 @@
                   size="sm"
                   type="button"
                   [disabled]="loadingClaimIntegrity()"
-                  (clicked)="loadClaimIntegrity()"
+                  (click)="loadClaimIntegrity()"
                 >
                   Refresh Integrity
                 </ui-button>

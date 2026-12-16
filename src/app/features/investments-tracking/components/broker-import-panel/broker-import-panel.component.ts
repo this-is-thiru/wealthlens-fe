@@ -20,6 +20,7 @@ import { extractErrorMessage } from '@core/utils/http-error.util';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
+import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
 import {
   SelectComponent,
   SelectOption,
@@ -42,6 +43,7 @@ const ALLOWED_TRADEBOOK_EXTS = ['.csv', '.xlsx', '.xls'];
     LucideIconsModule,
     ButtonComponent,
     CardComponent,
+    DatePickerComponent,
     SelectComponent,
   ],
   templateUrl: './broker-import-panel.component.html',

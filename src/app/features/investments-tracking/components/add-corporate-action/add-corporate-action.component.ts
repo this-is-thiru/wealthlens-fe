@@ -21,6 +21,7 @@ import { PrimeNgModule } from '@core/prime-ng.module';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { BadgeComponent, BadgeTone } from '@shared/ui/badge/badge.component';
 import { AlertComponent } from '@shared/ui/alert/alert.component';
+import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
 import { TooltipDirective } from '@shared/directives/tooltip/tooltip.directive';
 import {
   CorporateActionDto,
@@ -40,6 +41,7 @@ import { AssetType } from '@models/asset-request.model';
     ButtonComponent,
     BadgeComponent,
     AlertComponent,
+    DatePickerComponent,
     TooltipDirective,
   ],
   templateUrl: './add-corporate-action.component.html',

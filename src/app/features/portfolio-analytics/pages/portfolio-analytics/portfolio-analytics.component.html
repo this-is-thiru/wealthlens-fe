@@ -309,27 +309,29 @@
 
             @if (selectedPreset === 'custom') {
               <div class="flex items-center gap-2">
-                <label for="analytics-date-from" class="sr-only">
-                  From date
-                </label>
-                <input
-                  id="analytics-date-from"
-                  type="date"
-                  [ngModel]="from"
-                  (ngModelChange)="from = $event; onDateFromChange()"
-                  class="px-2.5 py-1.5 text-xs rounded-lg bg-surface-hover border border-border text-white focus:ring-1 focus:ring-accent focus:outline-none"
-                />
+                <div class="w-36">
+                  <ui-date-picker
+                    id="analytics-date-from"
+                    placeholder="From date"
+                    ariaLabel="From date"
+                    size="sm"
+                    [ngModel]="from"
+                    (ngModelChange)="from = $event; onDateFromChange()"
+                  />
+                </div>
                 <span class="text-text-muted text-xs" aria-hidden="true">
                   →
                 </span>
-                <label for="analytics-date-to" class="sr-only">To date</label>
-                <input
-                  id="analytics-date-to"
-                  type="date"
-                  [ngModel]="to"
-                  (ngModelChange)="to = $event; onDateToChange()"
-                  class="px-2.5 py-1.5 text-xs rounded-lg bg-surface-hover border border-border text-white focus:ring-1 focus:ring-accent focus:outline-none"
-                />
+                <div class="w-36">
+                  <ui-date-picker
+                    id="analytics-date-to"
+                    placeholder="To date"
+                    ariaLabel="To date"
+                    size="sm"
+                    [ngModel]="to"
+                    (ngModelChange)="to = $event; onDateToChange()"
+                  />
+                </div>
               </div>
             }
 
