@@ -59,4 +59,17 @@ describe('SecurityMovementService', () => {
     expect(req.request.method).toBe('GET');
     req.flush([{ id: 'mov-2', stockCode: 'INFY' }]);
   });
+
+  it('POSTs void to /api/v1/me/portfolio/movements/{id}/void (W-574)', () => {
+    service.voidMovement('mov-9').subscribe((res) => {
+      expect(res.voided).toBe(true);
+    });
+
+    const req = httpMock.expectOne(
+      `${BASE}/api/v1/me/portfolio/movements/mov-9/void`,
+    );
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toBeNull();
+    req.flush({ id: 'mov-9', stockCode: 'INFY', voided: true });
+  });
 });

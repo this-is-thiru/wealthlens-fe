@@ -51,4 +51,11 @@ export class SecurityMovementService {
     }
     return this.http.get<SecurityMovementResponse[]>(this.rootUrl, { params });
   }
+
+  voidMovement(id: string): Observable<SecurityMovementResponse> {
+    return this.http.post<SecurityMovementResponse>(
+      `${this.rootUrl}/${encodeURIComponent(id)}/void`,
+      null,
+    );
+  }
 }

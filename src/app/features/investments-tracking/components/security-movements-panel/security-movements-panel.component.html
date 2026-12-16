@@ -401,9 +401,23 @@
                 }
               </p>
             </div>
-            @if (m.notes) {
-              <span class="text-xs text-text-secondary">{{ m.notes }}</span>
-            }
+            <div class="flex items-center gap-2">
+              @if (m.notes) {
+                <span class="text-xs text-text-secondary">{{ m.notes }}</span>
+              }
+              @if (!m.voided && !isDemo) {
+                <ui-button
+                  variant="danger"
+                  size="sm"
+                  type="button"
+                  [loading]="voidingId === m.id"
+                  [disabled]="voidingId !== null"
+                  (click)="voidMovement(m)"
+                >
+                  Void
+                </ui-button>
+              }
+            </div>
           </div>
         }
       </div>

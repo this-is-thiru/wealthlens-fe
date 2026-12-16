@@ -32,6 +32,7 @@ import { AuthService } from '@services/auth.service';
 import { AlertComponent, AlertTone } from '@shared/ui/alert/alert.component';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
+import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import {
   SelectComponent,
@@ -80,8 +81,11 @@ export class SecurityMovementsPanelComponent implements OnInit, OnDestroy {
   private readonly service = inject(SecurityMovementService);
   private readonly holderService = inject(AccountHolderService);
   private readonly authService = inject(AuthService);
+  private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly subscriptions = new Subscription();
+
+  voidingId: string | null = null;
 
   readonly reasonOptions = REASON_OPTIONS;
   readonly filterReasonOptions: SelectOption<MovementReasonCode | ''>[] = [
@@ -283,5 +287,49 @@ export class SecurityMovementsPanelComponent implements OnInit, OnDestroy {
     this.previousOwnerAcquisitionDate = '';
     this.counterpartyHolderId = '';
     this.notes = '';
+  }
+
+  async voidMovement(movement: SecurityMovementResponse): Promise<void> {
+    if (this.isDemo || this.voidingId || movement.voided) return;
+    const confirmed = await this.confirmDialog.confirm({
+      title: 'Void security movement?',
+      message: `Void ${movement.reasonCode} (${movement.direction}) of ${movement.quantity} ${movement.stockCode} on ${movement.movementDate}?`,
+      tone: 'danger',
+      confirmLabel: 'Void Movement',
+    });
+    if (!confirmed) return;
+
+    this.voidingId = movement.id;
+    this.outcome = null;
+    const sub = this.service
+      .voidMovement(movement.id)
+      .pipe(
+        finalize(() => {
+          this.voidingId = null;
+          this.cdr.markForCheck();
+        }),
+      )
+      .subscribe({
+        next: () => {
+          this.outcome = {
+            tone: 'success',
+            title: 'Movement voided',
+            message: `Security movement for ${movement.stockCode} was voided.`,
+          };
+          this.refresh();
+          this.movementRecorded.emit();
+        },
+        error: (err) => {
+          this.outcome = {
+            tone: 'danger',
+            title: 'Could not void movement',
+            message: extractErrorMessage(
+              err,
+              'Failed to void security movement.',
+            ),
+          };
+        },
+      });
+    this.subscriptions.add(sub);
   }
 }

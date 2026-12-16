@@ -252,4 +252,5 @@ export interface ChargeSeedReport {
   instrumentsCreated: string[];
   instrumentsSkipped: string[];
   drift: ChargeScheduleDrift[];
+  instrumentDrift?: ChargeInstrumentDrift[];
 }
