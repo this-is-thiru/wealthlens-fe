@@ -81,6 +81,20 @@ describe('corporate action effect', () => {
     ).toBeNull();
   });
 
+  it('describes a tender-offer BUYBACK with actionPrice even when ratio is omitted', () => {
+    const e = describeEffect({
+      type: 'BUYBACK',
+      stockCode: 'MATRIMONY',
+      actionPrice: 1025,
+    })!;
+    expect(e).not.toBeNull();
+    expect(e.after[1].costPerShare).toBe(1025);
+    expect(e.summary).toContain('1,025');
+    expect(
+      describeEffect({ type: 'BUYBACK', stockCode: 'MATRIMONY' }),
+    ).toBeNull();
+  });
+
   it('returns null when terms are missing', () => {
     expect(describeEffect({ type: 'BONUS', stockCode: 'X' })).toBeNull();
     expect(describeEffect({ type: 'DIVIDEND', stockCode: 'X' })).toBeNull();

@@ -81,7 +81,7 @@
           size="sm"
           type="button"
           [disabled]="!selectedFile() || uploading() || isDemo() || !profileId"
-          (clicked)="uploadDocument()"
+          (click)="uploadDocument()"
         >
           <lucide-icon
             name="Upload"
@@ -120,7 +120,7 @@
           size="sm"
           type="button"
           [disabled]="loadingParse() || isDemo()"
-          (clicked)="lookupParse()"
+          (click)="lookupParse()"
         >
           <lucide-icon
             name="Search"
@@ -156,7 +156,7 @@
                 variant="ghost"
                 size="sm"
                 type="button"
-                (clicked)="inspectParse(doc.documentId)"
+                (click)="inspectParse(doc.documentId)"
               >
                 <lucide-icon
                   name="Eye"
@@ -209,7 +209,7 @@
               size="sm"
               type="button"
               [disabled]="loadingParse()"
-              (clicked)="inspectParse(pv.documentId)"
+              (click)="inspectParse(pv.documentId)"
             >
               <lucide-icon
                 name="RotateCw"
@@ -294,7 +294,7 @@
                 size="sm"
                 type="button"
                 [disabled]="confirming() || isDemo()"
-                (clicked)="submitConfirmation()"
+                (click)="submitConfirmation()"
               >
                 <lucide-icon
                   name="CheckCircle2"

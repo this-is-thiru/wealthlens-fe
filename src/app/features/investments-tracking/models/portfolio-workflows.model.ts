@@ -4,15 +4,111 @@ export type PropertyAcquisitionMode =
   | 'PURCHASE'
   | 'GIFT'
   | 'WILL'
-  | 'INHERITANCE';
+  | 'INHERITANCE'
+  | 'PARTITION'
+  | 'LIQUIDATION'
+  | 'DISSOLUTION';
+
+export const PROPERTY_ACQUISITION_MODES: readonly PropertyAcquisitionMode[] = [
+  'PURCHASE',
+  'GIFT',
+  'WILL',
+  'INHERITANCE',
+  'PARTITION',
+  'LIQUIDATION',
+  'DISSOLUTION',
+];
+
+export const PROPERTY_ACQUISITION_MODE_LABELS: Record<
+  PropertyAcquisitionMode,
+  string
+> = {
+  PURCHASE: 'Purchase',
+  GIFT: 'Gift',
+  WILL: 'Will',
+  INHERITANCE: 'Inheritance',
+  PARTITION: 'HUF Partition',
+  LIQUIDATION: 'Company Liquidation',
+  DISSOLUTION: 'Firm / AOP Dissolution',
+};
 
 export type PropertyKind = 'RESIDENTIAL_HOUSE' | 'OTHER_LAND_OR_BUILDING';
+
+export const PROPERTY_KIND_LABELS: Record<PropertyKind, string> = {
+  RESIDENTIAL_HOUSE: 'Residential House',
+  OTHER_LAND_OR_BUILDING: 'Other Land or Building',
+};
 
 export type PropertyExpense =
   | 'STAMP_DUTY'
   | 'REGISTRATION'
   | 'BROKERAGE'
   | 'LEGAL_FEE';
+
+export const PROPERTY_EXPENSES: readonly PropertyExpense[] = [
+  'STAMP_DUTY',
+  'REGISTRATION',
+  'BROKERAGE',
+  'LEGAL_FEE',
+];
+
+export const PROPERTY_EXPENSE_LABELS: Record<PropertyExpense, string> = {
+  STAMP_DUTY: 'Stamp Duty',
+  REGISTRATION: 'Registration',
+  BROKERAGE: 'Brokerage',
+  LEGAL_FEE: 'Legal Fee',
+};
+
+export type PropertyPaymentMode =
+  | 'ACCOUNT_PAYEE_CHEQUE'
+  | 'ACCOUNT_PAYEE_BANK_DRAFT'
+  | 'ELECTRONIC_CLEARING_SYSTEM'
+  | 'CREDIT_CARD'
+  | 'DEBIT_CARD'
+  | 'NET_BANKING'
+  | 'IMPS'
+  | 'UPI'
+  | 'RTGS'
+  | 'NEFT'
+  | 'BHIM_AADHAAR_PAY'
+  | 'CENTRAL_BANK_DIGITAL_CURRENCY'
+  | 'CASH'
+  | 'OTHER';
+
+export const PROPERTY_PAYMENT_MODES: readonly PropertyPaymentMode[] = [
+  'ACCOUNT_PAYEE_CHEQUE',
+  'ACCOUNT_PAYEE_BANK_DRAFT',
+  'ELECTRONIC_CLEARING_SYSTEM',
+  'NET_BANKING',
+  'UPI',
+  'IMPS',
+  'NEFT',
+  'RTGS',
+  'CREDIT_CARD',
+  'DEBIT_CARD',
+  'BHIM_AADHAAR_PAY',
+  'CENTRAL_BANK_DIGITAL_CURRENCY',
+  'CASH',
+  'OTHER',
+];
+
+export const PROPERTY_PAYMENT_MODE_LABELS: Record<PropertyPaymentMode, string> =
+  {
+    ACCOUNT_PAYEE_CHEQUE: 'Account Payee Cheque',
+    ACCOUNT_PAYEE_BANK_DRAFT: 'Account Payee Bank Draft',
+    ELECTRONIC_CLEARING_SYSTEM: 'Electronic Clearing System (ECS)',
+    CREDIT_CARD: 'Credit Card',
+    DEBIT_CARD: 'Debit Card',
+    NET_BANKING: 'Net Banking',
+    IMPS: 'IMPS',
+    UPI: 'UPI',
+    RTGS: 'RTGS',
+    NEFT: 'NEFT',
+    BHIM_AADHAAR_PAY: 'BHIM Aadhaar Pay',
+    CENTRAL_BANK_DIGITAL_CURRENCY: 'CBDC (Digital Rupee)',
+    CASH: 'Cash',
+    OTHER: 'Other',
+  };
 
 export interface BrokerImportStartRequest {
   brokerName: BrokerName;
@@ -21,9 +117,26 @@ export interface BrokerImportStartRequest {
 }
 
 export interface PropertyImprovement {
-  incurredOn: string;
-  amountRupees: number;
-  description?: string | null;
+  improvedOn: string;
+  costRupees: number;
+}
+
+export interface PropertyPayment {
+  paidOn: string;
+  rupees: number;
+  mode: PropertyPaymentMode;
+}
+
+export interface PropertyAgreement {
+  agreedOn: string;
+  stampDutyValueRupees: number;
+  payments: PropertyPayment[];
+}
+
+export interface PropertyValuation {
+  valuedOn: string;
+  fairMarketValueRupees: number;
+  stampDutyValueRupees?: number | null;
 }
 
 export interface PropertyPreviousOwner {
@@ -44,7 +157,9 @@ export interface PropertySaleRequest {
   considerationRupees: number;
   transferExpenses: Record<string, number>;
   stampDutyValueRupees: number;
+  agreement?: PropertyAgreement | null;
   improvements: PropertyImprovement[];
+  valuation?: PropertyValuation | null;
   previousOwner?: PropertyPreviousOwner | null;
   taxedOnReceiptRupees?: number | null;
   propertyKind?: PropertyKind | null;
@@ -62,7 +177,9 @@ export interface PropertySaleResponse {
   considerationRupees: number;
   transferExpenses: Record<string, number>;
   stampDutyValueRupees: number | null;
+  agreement: PropertyAgreement | null;
   improvements: PropertyImprovement[];
+  valuation: PropertyValuation | null;
   previousOwner: PropertyPreviousOwner | null;
   taxedOnReceiptRupees: number | null;
   propertyKind: PropertyKind | null;
@@ -85,5 +202,37 @@ export interface PagedPropertySales {
 export function requiresPreviousOwner(
   mode: PropertyAcquisitionMode | null | undefined,
 ): boolean {
-  return mode === 'GIFT' || mode === 'WILL' || mode === 'INHERITANCE';
+  return (
+    mode === 'GIFT' ||
+    mode === 'WILL' ||
+    mode === 'INHERITANCE' ||
+    mode === 'PARTITION' ||
+    mode === 'LIQUIDATION' ||
+    mode === 'DISSOLUTION'
+  );
+}
+
+export function formatAcquisitionMode(
+  mode: PropertyAcquisitionMode | null | undefined,
+): string {
+  const key = mode ?? 'PURCHASE';
+  return PROPERTY_ACQUISITION_MODE_LABELS[key] ?? key;
+}
+
+export function formatPropertyKind(
+  kind: PropertyKind | null | undefined,
+): string {
+  if (!kind) return 'Unspecified';
+  return PROPERTY_KIND_LABELS[kind] ?? kind;
+}
+
+export function formatPropertyExpense(code: string): string {
+  return (
+    PROPERTY_EXPENSE_LABELS[code as PropertyExpense] ??
+    code.replaceAll('_', ' ')
+  );
+}
+
+export function formatPaymentMode(mode: PropertyPaymentMode): string {
+  return PROPERTY_PAYMENT_MODE_LABELS[mode] ?? mode;
 }

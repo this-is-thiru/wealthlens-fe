@@ -28,6 +28,7 @@ import { ButtonComponent } from '@shared/ui/button/button.component';
 import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import { InputComponent } from '@shared/ui/input/input.component';
+import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
 import {
   SelectComponent,
   SelectOption,
@@ -51,6 +52,7 @@ const KIND_OPTIONS: SelectOption<AmendmentKind>[] = [
     ButtonComponent,
     EmptyStateComponent,
     InputComponent,
+    DatePickerComponent,
     SelectComponent,
   ],
   templateUrl: './trade-amendments-panel.component.html',

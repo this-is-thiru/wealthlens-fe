@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { MessageService } from 'primeng/api';
 
 import {
@@ -11,6 +11,7 @@ import {
   PortfolioStockRow,
 } from './portfolio-stocks.component';
 import { TransactionsResponse } from '@models/transactions-response.model';
+import { HoldingsWithMeta } from '@models/asset-request.model';
 import { TransactionService } from '@services/transaction.service';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
@@ -35,6 +36,9 @@ describe('PortfolioStocksComponent', () => {
       getTransactionsByStock: vi
         .fn()
         .mockName('TransactionService.getTransactionsByStock'),
+      exportPortfolioStocks: vi
+        .fn()
+        .mockName('TransactionService.exportPortfolioStocks'),
     } as unknown as MockedObject<TransactionService>;
 
     await TestBed.configureTestingModule({
@@ -61,7 +65,7 @@ describe('PortfolioStocksComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should load holdings and X-Held-Trades count on init (P3, Q3)', () => {
+  it('loads holdings, excludes 0-qty lots, computes totals, and filters by broker server-side', () => {
     mockTransactionService.getAllHoldingsWithMeta.mockReturnValue(
       of({
         holdings: [
@@ -70,12 +74,23 @@ describe('PortfolioStocksComponent', () => {
             stockName: 'Apple Inc',
             assetType: 'EQUITY',
             brokerName: 'ZERODHA',
+            accountHolder: 'Thiru',
+            accountHolderId: 'h-1',
             totalQuantity: 10,
             quantity: 10,
             totalValue: 1000,
             price: 100,
             brokerCharges: 5,
             miscCharges: 2,
+          },
+          {
+            stockCode: 'SOLD_OUT',
+            stockName: 'Sold Out Ltd',
+            assetType: 'EQUITY',
+            brokerName: 'ZERODHA',
+            quantity: 0,
+            totalValue: 0,
+            price: 100,
           },
           {
             stockCode: 'NO_BROKER',
@@ -96,8 +111,18 @@ describe('PortfolioStocksComponent', () => {
 
     expect(component.holdings).toHaveLength(2);
     expect(component.heldTradesHeaderCount).toBe(3);
+    expect(component.totalInvestedSummary).toBe(1500);
+    expect(component.totalChargesSummary).toBe(7);
 
-    // P2: Server-side broker filter sends snake_case broker_name with isDateField: false
+    // Search matches stock name, code, broker, holder, and asset type
+    component.searchQuery = 'apple';
+    component.applyFilters();
+    expect(component.filteredHoldings.map((h) => h.stockCode)).toEqual([
+      'AAPL',
+    ]);
+    component.searchQuery = '';
+
+    // Server-side broker filter sends snake_case broker_name with isDateField: false
     mockTransactionService.searchAssetsWithMeta.mockReturnValue(
       of({
         holdings: [
@@ -110,6 +135,15 @@ describe('PortfolioStocksComponent', () => {
             quantity: 10,
             totalValue: 1000,
             price: 100,
+          },
+          {
+            stockCode: 'FULLY_SOLD',
+            stockName: 'Fully Sold Corp',
+            assetType: 'EQUITY',
+            brokerName: 'ZERODHA',
+            quantity: 0,
+            totalValue: 0,
+            price: 50,
           },
         ],
         heldTradesCount: 3,
@@ -131,6 +165,53 @@ describe('PortfolioStocksComponent', () => {
     expect(component.filteredHoldings.map((h) => h.stockCode)).toEqual([
       'AAPL',
     ]);
+  });
+
+  it('cancels stale in-flight filter responses via switchMap', () => {
+    const first$ = new Subject<HoldingsWithMeta>();
+    const second$ = new Subject<HoldingsWithMeta>();
+    mockTransactionService.searchAssetsWithMeta
+      .mockReturnValueOnce(first$)
+      .mockReturnValueOnce(second$);
+
+    component.userEmail = 'user@example.com';
+    component.filterBroker = 'ZERODHA';
+    component.applyFilters();
+
+    component.filterBroker = 'UPSTOX';
+    component.applyFilters();
+
+    // Emit newer response first, then older stale response
+    second$.next({
+      holdings: [
+        {
+          stockCode: 'TCS',
+          stockName: 'TCS Ltd',
+          assetType: 'EQUITY',
+          brokerName: 'UPSTOX',
+          quantity: 4,
+          totalValue: 16000,
+          price: 4000,
+        },
+      ],
+      heldTradesCount: 0,
+    });
+    first$.next({
+      holdings: [
+        {
+          stockCode: 'STALE',
+          stockName: 'Stale Ltd',
+          assetType: 'EQUITY',
+          brokerName: 'ZERODHA',
+          quantity: 1,
+          totalValue: 100,
+          price: 100,
+        },
+      ],
+      heldTradesCount: 0,
+    });
+
+    expect(component.filteredHoldings.map((h) => h.stockCode)).toEqual(['TCS']);
   });
 
   it('calls server-side POST /stocks/search when date range is provided and validates inverted range', () => {
@@ -171,25 +252,29 @@ describe('PortfolioStocksComponent', () => {
     ]);
   });
 
-  it('should fetch transactions on expand and clear cache on refresh (P1)', () => {
-    const holding: PortfolioStockRow = {
+  it('keys expanded rows by composite rowKey and scopes transactions to that row broker', () => {
+    const zerodhaRow: PortfolioStockRow = {
+      rowKey: 'AAPL::ZERODHA::h-1',
       stockCode: 'AAPL',
       stockName: 'Apple Inc',
       assetType: 'EQUITY',
-      totalBought: 10,
-      totalSold: 0,
-      netHeld: 10,
+      brokerName: 'ZERODHA',
+      accountHolder: 'Own',
+      accountHolderId: 'h-1',
+      quantity: 10,
       totalInvested: 1000,
-      totalSoldValue: 0,
-      netInvested: 1000,
-      txnCount: 1,
       avgPrice: 100,
       totalCharges: 0,
-      sharePercent: 100,
+      sharePercent: 50,
+    };
+    const upstoxRow: PortfolioStockRow = {
+      ...zerodhaRow,
+      rowKey: 'AAPL::UPSTOX::h-1',
+      brokerName: 'UPSTOX',
     };
     component.userEmail = 'user@example.com';
-    component.holdings = [holding];
-    component.expandedRows = { AAPL: true };
+    component.holdings = [zerodhaRow, upstoxRow];
+    component.expandedRows = { [zerodhaRow.rowKey]: true };
     mockTransactionService.getTransactionsByStock.mockReturnValue(
       of([
         {
@@ -203,18 +288,69 @@ describe('PortfolioStocksComponent', () => {
           brokerCharges: 0,
           miscCharges: 0,
         },
+        {
+          stockCode: 'AAPL',
+          transactionType: 'BUY',
+          quantity: 5,
+          price: 110,
+          totalValue: 550,
+          transactionDate: '2024-02-01',
+          brokerName: 'UPSTOX',
+          brokerCharges: 0,
+          miscCharges: 0,
+        },
       ] as unknown as TransactionsResponse[]),
     );
     mockTransactionService.getAllHoldingsWithMeta.mockReturnValue(
       of({ holdings: [], heldTradesCount: 0 }),
     );
 
-    component.onRowExpand({ data: holding });
-    expect(component.stockTransactions['AAPL']).toHaveLength(1);
+    component.onRowExpand({ data: zerodhaRow });
+    expect(component.stockTransactions[zerodhaRow.rowKey]).toHaveLength(1);
+    expect(component.stockTransactions[zerodhaRow.rowKey][0].brokerName).toBe(
+      'ZERODHA',
+    );
+    expect(component.stockTransactions[upstoxRow.rowKey]).toBeUndefined();
 
     component.refresh();
     expect(component.stockTransactions).toEqual({});
     expect(component.expandedRows).toEqual({});
+  });
+
+  it('calls exportPortfolioStocks with active server filters', () => {
+    const createObjectUrlSpy = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockReturnValue('blob:mock');
+    const revokeObjectUrlSpy = vi
+      .spyOn(URL, 'revokeObjectURL')
+      .mockImplementation(() => undefined);
+
+    mockTransactionService.exportPortfolioStocks.mockReturnValue(
+      of({
+        blob: new Blob(['xlsx']),
+        filename: 'portfolio-2026.xlsx',
+      }),
+    );
+
+    component.userEmail = 'user@example.com';
+    component.filterBroker = 'ZERODHA';
+    component.exportHoldings();
+
+    expect(mockTransactionService.exportPortfolioStocks).toHaveBeenCalledWith(
+      'user@example.com',
+      [
+        {
+          filterKey: 'broker_name',
+          operation: 'EQUALS',
+          value: 'ZERODHA',
+          isDateField: false,
+        },
+      ],
+    );
+    expect(component.exporting).toBe(false);
+
+    createObjectUrlSpy.mockRestore();
+    revokeObjectUrlSpy.mockRestore();
   });
 
   it('should surface inline loadError when holdings fail to load (P4)', () => {

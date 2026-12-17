@@ -395,12 +395,11 @@
                     >
                       Transaction Date
                     </label>
-                    <input
+                    <ui-date-picker
                       id="sim-transaction-date"
-                      type="date"
+                      size="sm"
                       [(ngModel)]="simTransactionDate"
-                      (change)="runSimulation()"
-                      class="w-full bg-surface border border-border rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-accent font-mono"
+                      (ngModelChange)="runSimulation()"
                     />
                   </div>
                 </div>
@@ -748,24 +747,27 @@
               </div>
 
               <div class="flex items-center gap-2">
-                <label for="ledger-from-date" class="sr-only">From date</label>
-                <input
-                  id="ledger-from-date"
-                  type="date"
-                  [(ngModel)]="filterFromDate"
-                  (change)="loadLedger()"
-                  class="bg-surface border border-border rounded px-2 py-1 text-xs text-white"
-                />
-                <label for="ledger-to-date" class="text-xs text-text-muted">
-                  to
-                </label>
-                <input
-                  id="ledger-to-date"
-                  type="date"
-                  [(ngModel)]="filterToDate"
-                  (change)="loadLedger()"
-                  class="bg-surface border border-border rounded px-2 py-1 text-xs text-white"
-                />
+                <div class="w-36">
+                  <ui-date-picker
+                    id="ledger-from-date"
+                    placeholder="From date"
+                    ariaLabel="From date"
+                    size="sm"
+                    [(ngModel)]="filterFromDate"
+                    (ngModelChange)="loadLedger()"
+                  />
+                </div>
+                <span class="text-xs text-text-muted">to</span>
+                <div class="w-36">
+                  <ui-date-picker
+                    id="ledger-to-date"
+                    placeholder="To date"
+                    ariaLabel="To date"
+                    size="sm"
+                    [(ngModel)]="filterToDate"
+                    (ngModelChange)="loadLedger()"
+                  />
+                </div>
                 <ui-button
                   variant="secondary"
                   size="sm"
@@ -1327,11 +1329,10 @@
                 >
                   Target Billing Date
                 </label>
-                <input
+                <ui-date-picker
                   id="amc-billed-through"
-                  type="date"
+                  size="sm"
                   [(ngModel)]="amcBilledThrough"
-                  class="w-full bg-surface border border-border rounded px-2.5 py-1.5 text-xs text-white"
                 />
               </div>
 
@@ -1772,11 +1773,9 @@
               >
                 Opening Date
               </label>
-              <input
+              <ui-date-picker
                 id="new-demat-opened-on"
-                type="date"
                 [(ngModel)]="newDematOpenedOn"
-                class="w-full bg-surface border border-border rounded px-3 py-2 text-white font-mono"
               />
             </div>
             <div>

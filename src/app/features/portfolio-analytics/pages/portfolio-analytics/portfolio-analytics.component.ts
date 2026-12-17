@@ -32,6 +32,7 @@ import { TooltipDirective } from '@shared/directives/tooltip/tooltip.directive';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
+import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import { SampleDataNoticeComponent } from '@shared/ui/sample-data-notice/sample-data-notice.component';
 import { TabsComponent } from '@shared/ui/tabs/tabs.component';
@@ -125,6 +126,7 @@ const TONE_CLASSES: Record<
     BadgeComponent,
     ButtonComponent,
     CardComponent,
+    DatePickerComponent,
     EmptyStateComponent,
     SampleDataNoticeComponent,
     TabsComponent,

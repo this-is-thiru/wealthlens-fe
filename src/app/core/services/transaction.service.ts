@@ -115,10 +115,12 @@ export class TransactionService {
         stockCode: 'QUANT_SMALL',
         stockName: 'QUANT SMALL CAP FUND - DIRECT',
         assetType: 'MUTUAL_FUND',
-        totalQuantity: 100,
+        brokerName: 'ZERODHA',
+        accountHolder: 'Own',
+        totalQuantity: 80,
         quantity: 80,
         totalValue: 15000,
-        price: 150,
+        price: 187.5,
         brokerCharges: 20,
         miscCharges: 10,
       },
@@ -126,10 +128,12 @@ export class TransactionService {
         stockCode: 'SBI_BLUE',
         stockName: 'SBI BLUECHIP FUND - DIRECT',
         assetType: 'MUTUAL_FUND',
-        totalQuantity: 150,
+        brokerName: 'UPSTOX',
+        accountHolder: 'Own',
+        totalQuantity: 120,
         quantity: 120,
         totalValue: 24000,
-        price: 160,
+        price: 200,
         brokerCharges: 25,
         miscCharges: 15,
       },
@@ -791,6 +795,47 @@ export class TransactionService {
       heldTradesCount:
         Number.isFinite(parsedCount) && parsedCount > 0 ? parsedCount : 0,
     };
+  }
+
+  /**
+   * Export portfolio holdings as Excel via `POST /api/v1/me/portfolio/stocks/download`.
+   */
+  exportPortfolioStocks(
+    email: string,
+    queryFilters: PortfolioQueryFilter[] = [],
+  ): Observable<TemplateDownloadResult> {
+    if (email === 'demo@wealthlens.com') {
+      return throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 403,
+            error: {
+              message:
+                'Exporting portfolio holdings is disabled in read-only guest session.',
+            },
+          }),
+      );
+    }
+    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/portfolio/stocks/download`;
+    return this.http
+      .post(
+        url,
+        {
+          entityName: 'assets',
+          selectedColumns: [],
+          queryFilters,
+        },
+        { observe: 'response', responseType: 'blob' },
+      )
+      .pipe(
+        map((response: HttpResponse<Blob>) => ({
+          blob: response.body ?? new Blob(),
+          filename: this.extractFilename(
+            response.headers.get('Content-Disposition'),
+            'portfolio-stocks.xlsx',
+          ),
+        })),
+      );
   }
 
   /** Fetch transactions for a single stock */

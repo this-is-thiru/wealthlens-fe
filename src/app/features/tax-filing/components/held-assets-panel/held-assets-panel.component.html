@@ -68,13 +68,11 @@
           >
             As Of Date (optional)
           </label>
-          <input
+          <ui-date-picker
             id="held-assets-asof"
             name="asOfDate"
-            type="date"
             [ngModel]="asOfDate()"
             (ngModelChange)="asOfDate.set($event); loadHeldAssets()"
-            class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white font-mono focus:outline-none focus:border-accent"
           />
         </div>
 

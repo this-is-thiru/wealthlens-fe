@@ -403,8 +403,12 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
     this.selectedEffect = describeEffect(action);
     const today = this.todayIso();
     this.selectedTimeline = [
+      { label: 'Announced', date: action.announcementDate },
       { label: 'Ex-date', date: action.exDate },
       { label: 'Record date', date: action.recordDate },
+      { label: 'Window opens', date: action.windowOpens },
+      { label: 'Window closes', date: action.windowCloses },
+      { label: 'Settles', date: action.windowSettles },
       { label: 'Allotment date', date: action.allotmentDate ?? action.date },
     ]
       .filter((s) => !!s.date)

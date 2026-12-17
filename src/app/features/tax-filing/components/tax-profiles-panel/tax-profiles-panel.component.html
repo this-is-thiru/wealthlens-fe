@@ -140,13 +140,11 @@
             >
               Date of Birth {{ kind() === 'INDIVIDUAL' ? '*' : '(optional)' }}
             </label>
-            <input
+            <ui-date-picker
               id="tax-profile-dob"
               name="dateOfBirth"
-              type="date"
               [ngModel]="dateOfBirth()"
               (ngModelChange)="dateOfBirth.set($event); formError.set(null)"
-              class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white font-mono focus:outline-none focus:border-accent"
             />
           </div>
 
@@ -227,13 +225,11 @@
             >
               Date of Death (optional)
             </label>
-            <input
+            <ui-date-picker
               id="tax-profile-dod"
               name="dateOfDeath"
-              type="date"
               [ngModel]="dateOfDeath()"
               (ngModelChange)="dateOfDeath.set($event)"
-              class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white font-mono focus:outline-none focus:border-accent"
             />
           </div>
         </div>

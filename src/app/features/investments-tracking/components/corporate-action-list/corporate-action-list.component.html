@@ -326,12 +326,12 @@
                 @if (action.actionPrice) {
                   <span class="text-text-muted">·</span>
                   <span class="font-mono text-gray-300 tabular-nums">
-                    ₹{{ action.actionPrice }}
+                    ₹{{ action.actionPrice | number: '1.0-2' }}
                   </span>
                 }
               } @else if (action.actionPrice) {
                 <span class="font-mono text-gray-300 tabular-nums">
-                  ₹{{ action.actionPrice }}
+                  ₹{{ action.actionPrice | number: '1.0-2' }}
                 </span>
               } @else {
                 <span class="text-text-muted">—</span>
@@ -646,7 +646,7 @@
             @if (a.actionPrice) {
               Price
               <span class="font-mono text-text-secondary">
-                ₹{{ a.actionPrice }}
+                ₹{{ a.actionPrice | number: '1.0-2' }}
               </span>
               .
             }

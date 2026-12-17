@@ -81,7 +81,7 @@
           size="sm"
           type="button"
           [disabled]="!selectedFile() || previewing() || isDemo()"
-          (clicked)="runPreview()"
+          (click)="runPreview()"
         >
           <lucide-icon
             name="Upload"
@@ -135,7 +135,7 @@
               variant="primary"
               size="sm"
               type="button"
-              (clicked)="reloadLatestFromConflict()"
+              (click)="reloadLatestFromConflict()"
             >
               Reload Latest (rev-{{ conflict.current.revision }})
             </ui-button>
@@ -143,7 +143,7 @@
               variant="ghost"
               size="sm"
               type="button"
-              (clicked)="dismissConflict()"
+              (click)="dismissConflict()"
             >
               Dismiss &amp; Keep Mappings
             </ui-button>
@@ -271,7 +271,7 @@
               variant="ghost"
               size="sm"
               type="button"
-              (clicked)="resetPreview()"
+              (click)="resetPreview()"
             >
               Reset Preview
             </ui-button>
@@ -280,7 +280,7 @@
               size="sm"
               type="button"
               [disabled]="!canApply || applying() || isDemo()"
-              (clicked)="applyImport()"
+              (click)="applyImport()"
             >
               <lucide-icon
                 name="Check"
