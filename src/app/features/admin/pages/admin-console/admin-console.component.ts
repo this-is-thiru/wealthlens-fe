@@ -18,6 +18,7 @@ import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
 import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
+import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import {
   SelectComponent,
@@ -73,6 +74,7 @@ export interface HoldingRebuildKey {
     CardComponent,
     ButtonComponent,
     BadgeComponent,
+    DatePickerComponent,
     TabsComponent,
     EmptyStateComponent,
     SelectComponent,

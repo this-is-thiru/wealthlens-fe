@@ -120,6 +120,8 @@ export interface AssetHoldingResponse {
   stockName: string;
   exchangeName?: string;
   brokerName?: BrokerName | string;
+  accountHolder?: string;
+  accountHolderId?: string;
   assetType: AssetType | string;
   price: number;
   quantity: number;

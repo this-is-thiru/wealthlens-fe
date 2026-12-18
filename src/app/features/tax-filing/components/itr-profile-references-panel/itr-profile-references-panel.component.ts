@@ -17,6 +17,7 @@ import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
+import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import {
   SelectComponent,
@@ -57,6 +58,7 @@ const PAN_REGEX = /^[A-Z]{5}\d{4}[A-Z]$/;
     BadgeComponent,
     ButtonComponent,
     CardComponent,
+    DatePickerComponent,
     EmptyStateComponent,
     SelectComponent,
   ],

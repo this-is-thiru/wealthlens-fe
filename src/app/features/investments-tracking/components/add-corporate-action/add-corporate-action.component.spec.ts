@@ -216,23 +216,22 @@ describe('AddCorporateActionComponent', () => {
     expect(Object.prototype.hasOwnProperty.call(sent, 'toIsin')).toBe(false);
   });
 
-  it('requires buyback offer price and tender window dates (W-564)', () => {
+  it('requires buyback offer price, windowOpens, and windowSettles while keeping ratio and windowCloses optional (W-564)', () => {
     component.stockCode = 'BAJAJ-AUTO';
     component.stockName = 'Bajaj Auto Ltd';
     component.type = 'BUYBACK';
     component.recordDate = '2024-02-29';
-    component.ratio = '1:10';
+    component.ratio = '';
     component.actionPrice = '10000';
-    component.windowOpens = '';
+    component.windowOpens = '2024-03-06';
     component.windowCloses = '';
+    component.windowSettles = '';
 
     component.submitForm();
     expect(
       mockCorporateActionService.addCorporateAction,
     ).not.toHaveBeenCalled();
 
-    component.windowOpens = '2024-03-06';
-    component.windowCloses = '2024-03-13';
     component.windowSettles = '2024-03-20';
     component.submitForm();
 
@@ -241,7 +240,6 @@ describe('AddCorporateActionComponent', () => {
         type: 'BUYBACK',
         actionPrice: '10000',
         windowOpens: '2024-03-06',
-        windowCloses: '2024-03-13',
         windowSettles: '2024-03-20',
       }),
     );

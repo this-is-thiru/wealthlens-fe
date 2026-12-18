@@ -301,13 +301,11 @@
               <span class="text-danger">*</span>
             }
           </label>
-          <input
+          <ui-date-picker
             id="reg-ex-date"
             name="exDate"
-            type="date"
             [ngModel]="exDate"
             (ngModelChange)="onExDateChange($event)"
-            class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono"
           />
         </div>
 
@@ -318,13 +316,11 @@
           >
             Record date
           </label>
-          <input
+          <ui-date-picker
             id="reg-record-date"
             name="recordDate"
-            type="date"
             [(ngModel)]="recordDate"
-            [min]="exDate"
-            class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono"
+            [minDate]="exDate"
           />
           <p class="text-2xs text-text-muted mt-1">Defaults to the ex-date.</p>
         </div>
@@ -339,12 +335,10 @@
               <span class="text-danger">*</span>
             }
           </label>
-          <input
+          <ui-date-picker
             id="reg-allotment-date"
             name="allotmentDate"
-            type="date"
             [(ngModel)]="allotmentDate"
-            class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono"
           />
           <p class="text-2xs text-text-muted mt-1">
             {{
@@ -374,7 +368,9 @@
               class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
             >
               Ratio
-              <span class="text-danger">*</span>
+              @if (type !== 'BUYBACK') {
+                <span class="text-danger">*</span>
+              }
             </label>
             <input
               id="reg-ratio"
@@ -427,12 +423,10 @@
               >
                 Announcement date
               </label>
-              <input
+              <ui-date-picker
                 id="reg-announcement-date"
                 name="announcementDate"
-                type="date"
                 [(ngModel)]="announcementDate"
-                class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono"
               />
             </div>
 
@@ -444,12 +438,10 @@
                 Tender opens
                 <span class="text-danger">*</span>
               </label>
-              <input
+              <ui-date-picker
                 id="reg-window-opens"
                 name="windowOpens"
-                type="date"
                 [(ngModel)]="windowOpens"
-                class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono"
               />
             </div>
 
@@ -459,15 +451,12 @@
                 class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
               >
                 Tender closes
-                <span class="text-danger">*</span>
               </label>
-              <input
+              <ui-date-picker
                 id="reg-window-closes"
                 name="windowCloses"
-                type="date"
                 [(ngModel)]="windowCloses"
-                [min]="windowOpens"
-                class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono"
+                [minDate]="windowOpens"
               />
             </div>
 
@@ -477,13 +466,13 @@
                 class="block text-2xs font-semibold text-text-secondary uppercase tracking-wider mb-1.5"
               >
                 Settlement date
+                <span class="text-danger">*</span>
               </label>
-              <input
+              <ui-date-picker
                 id="reg-window-settles"
                 name="windowSettles"
-                type="date"
                 [(ngModel)]="windowSettles"
-                class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white focus:ring-1 focus:ring-accent focus:border-accent focus:outline-none font-mono"
+                [minDate]="windowCloses || windowOpens"
               />
             </div>
           </div>

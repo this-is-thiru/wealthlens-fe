@@ -1,0 +1,61 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+:host ::ng-deep .ui-date-picker {
+  width: 100%;
+  display: inline-flex;
+}
+
+:host ::ng-deep .ui-date-picker .ui-date-picker-input {
+  width: 100%;
+  background-color: var(--color-surface-input);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+  border-radius: var(--radius-md);
+  font-family: inherit;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+:host ::ng-deep .ui-date-picker--md .ui-date-picker-input {
+  font-size: 0.875rem;
+  padding: 0.375rem 2.1rem 0.375rem 0.75rem;
+}
+
+:host ::ng-deep .ui-date-picker--sm .ui-date-picker-input {
+  font-size: 0.75rem;
+  padding: 0.425rem 2rem 0.425rem 0.65rem;
+}
+
+:host ::ng-deep .ui-date-picker .ui-date-picker-input::placeholder {
+  color: var(--color-text-muted);
+}
+
+:host ::ng-deep .ui-date-picker .ui-date-picker-input:hover:not(:disabled) {
+  border-color: var(--color-border-hover);
+}
+
+:host ::ng-deep .ui-date-picker .ui-date-picker-input:focus {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent);
+  outline: none;
+}
+
+:host ::ng-deep .ui-date-picker--error .ui-date-picker-input {
+  border-color: var(--color-danger) !important;
+}
+
+:host ::ng-deep .ui-date-picker--error .ui-date-picker-input:focus {
+  box-shadow: 0 0 0 1px var(--color-danger) !important;
+}
+
+:host ::ng-deep .ui-date-picker.p-disabled {
+  opacity: 0.5;
+}
+
+:host ::ng-deep .ui-date-picker .p-datepicker-input-icon-container {
+  color: var(--color-text-secondary);
+}

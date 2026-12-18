@@ -21,6 +21,7 @@ import { PrimeNgModule } from '@core/prime-ng.module';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { BadgeComponent, BadgeTone } from '@shared/ui/badge/badge.component';
 import { AlertComponent } from '@shared/ui/alert/alert.component';
+import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
 import { TooltipDirective } from '@shared/directives/tooltip/tooltip.directive';
 import {
   CorporateActionDto,
@@ -40,6 +41,7 @@ import { AssetType } from '@models/asset-request.model';
     ButtonComponent,
     BadgeComponent,
     AlertComponent,
+    DatePickerComponent,
     TooltipDirective,
   ],
   templateUrl: './add-corporate-action.component.html',
@@ -405,10 +407,18 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
         return;
       }
       payload.ratio = this.ratio.replace(/\s/g, '');
-    } else if (this.type === 'BUYBACK' || this.type === 'RIGHTS_ISSUANCE') {
+    } else if (this.type === 'RIGHTS_ISSUANCE') {
       if (!this.isRatio(this.ratio)) {
         this.showValidationError(
           'Enter the ratio as two numbers, like 1:1 or 1:10.',
+        );
+        return;
+      }
+      payload.ratio = this.ratio.replace(/\s/g, '');
+    } else if (this.type === 'BUYBACK' && this.ratio.trim()) {
+      if (!this.isRatio(this.ratio)) {
+        this.showValidationError(
+          'Enter the buyback ratio as two numbers, like 1:10, or leave it blank.',
         );
         return;
       }
@@ -422,26 +432,40 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
         );
         return;
       }
-      if (!this.windowOpens || !this.windowCloses) {
-        this.showValidationError(
-          'Pick both the buyback tender window open and close dates.',
-        );
+      if (!this.windowOpens) {
+        this.showValidationError('Pick the buyback tender window open date.');
         return;
       }
-      if (this.windowCloses < this.windowOpens) {
+      if (!this.windowSettles) {
+        this.showValidationError('Pick the buyback settlement date.');
+        return;
+      }
+      if (this.windowCloses && this.windowCloses < this.windowOpens) {
         this.showValidationError(
           'The tender window close date cannot be before the open date.',
         );
         return;
       }
+      if (this.windowCloses && this.windowSettles < this.windowCloses) {
+        this.showValidationError(
+          'The settlement date cannot be before the tender window close date.',
+        );
+        return;
+      }
+      if (this.windowSettles < this.windowOpens) {
+        this.showValidationError(
+          'The settlement date cannot be before the tender window open date.',
+        );
+        return;
+      }
       payload.actionPrice = this.actionPrice.trim();
       payload.windowOpens = this.windowOpens;
-      payload.windowCloses = this.windowCloses;
+      payload.windowSettles = this.windowSettles;
+      if (this.windowCloses) {
+        payload.windowCloses = this.windowCloses;
+      }
       if (this.announcementDate) {
         payload.announcementDate = this.announcementDate;
-      }
-      if (this.windowSettles) {
-        payload.windowSettles = this.windowSettles;
       }
     } else if (this.type === 'RIGHTS_ISSUANCE' && this.actionPrice.trim()) {
       const price = Number(this.actionPrice.trim());

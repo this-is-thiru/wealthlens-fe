@@ -1,0 +1,23 @@
+<p-datepicker
+  [inputId]="id"
+  [ngModel]="dateValue"
+  (ngModelChange)="handleChange($event)"
+  dateFormat="yy-mm-dd"
+  [placeholder]="placeholder"
+  [ariaLabel]="ariaLabel ?? undefined"
+  [disabled]="disabled"
+  [showIcon]="true"
+  iconDisplay="input"
+  [showClear]="showClear && !disabled"
+  [showButtonBar]="showButtonBar"
+  [minDate]="resolvedMinDate"
+  [maxDate]="resolvedMaxDate"
+  [appendTo]="appendTo"
+  [styleClass]="
+    'ui-date-picker ui-date-picker--' +
+    size +
+    (error ? ' ui-date-picker--error' : '')
+  "
+  inputStyleClass="ui-date-picker-input"
+  panelStyleClass="ui-date-picker-panel"
+/>

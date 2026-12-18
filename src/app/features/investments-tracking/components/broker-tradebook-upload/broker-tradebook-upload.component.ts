@@ -33,7 +33,7 @@ import { BrokerImportStartStateService } from '@services/broker-import-start-sta
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { AlertComponent, AlertTone } from '@shared/ui/alert/alert.component';
-import { InputComponent } from '@shared/ui/input/input.component';
+import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import {
   BROKER_FORMAT_SPECS,
@@ -70,7 +70,7 @@ const MAX_PREVIEW_ROWS = 100;
     ButtonComponent,
     BadgeComponent,
     AlertComponent,
-    InputComponent,
+    DatePickerComponent,
     EmptyStateComponent,
   ],
   templateUrl: './broker-tradebook-upload.component.html',

@@ -13,7 +13,7 @@
         size="sm"
         type="button"
         [disabled]="loading()"
-        (clicked)="loadSales(page())"
+        (click)="loadSales(page())"
       >
         <lucide-icon
           name="RotateCw"
@@ -27,7 +27,7 @@
         size="sm"
         type="button"
         [disabled]="isDemo()"
-        (clicked)="toggleForm()"
+        (click)="toggleForm()"
       >
         <lucide-icon
           name="Plus"
@@ -48,254 +48,942 @@
           variant="secondary"
           size="sm"
           type="button"
-          (clicked)="loadSales(page())"
+          (click)="loadSales(page())"
         >
           Retry
         </ui-button>
       </div>
     }
 
-    <!-- Record Property Sale Form -->
+    <!-- Record Property Sale Form (Grouped into Property, Purchase, Sale, Optional) -->
     @if (showForm()) {
-      <div class="p-4 rounded-xl border border-border bg-surface-alt space-y-4">
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div>
-            <label
-              for="ps-name"
-              class="block text-xs font-medium text-text-secondary mb-1"
-            >
-              Property Name *
-            </label>
-            <input
-              id="ps-name"
-              type="text"
-              placeholder="e.g. Whitefield Plot"
-              class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
-              [(ngModel)]="propertyName"
-            />
-          </div>
-          <div>
-            <label
-              for="ps-mode"
-              class="block text-xs font-medium text-text-secondary mb-1"
-            >
-              Acquisition Mode *
-            </label>
-            <ui-select
-              id="ps-mode"
-              [options]="modeOptions"
-              [(ngModel)]="acquisitionMode"
-            />
-          </div>
-          <div>
-            <label
-              for="ps-kind"
-              class="block text-xs font-medium text-text-secondary mb-1"
-            >
-              Property Kind
-            </label>
-            <ui-select
-              id="ps-kind"
-              [options]="kindOptions"
-              [(ngModel)]="propertyKind"
-            />
-          </div>
-          <div>
-            <label
-              for="ps-holder"
-              class="block text-xs font-medium text-text-secondary mb-1"
-            >
-              Account Holder (Optional)
-            </label>
-            <ui-select
-              id="ps-holder"
-              [options]="holderOptions"
-              [(ngModel)]="accountHolderId"
-            />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div>
-            <label
-              for="ps-acq-on"
-              class="block text-xs font-medium text-text-secondary mb-1"
-            >
-              Acquired On *
-            </label>
-            <input
-              id="ps-acq-on"
-              type="date"
-              class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
-              [(ngModel)]="acquiredOn"
-            />
-          </div>
-          <div>
-            <label
-              for="ps-trf-on"
-              class="block text-xs font-medium text-text-secondary mb-1"
-            >
-              Transferred On *
-            </label>
-            <input
-              id="ps-trf-on"
-              type="date"
-              class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
-              [(ngModel)]="transferredOn"
-            />
-          </div>
-          <div>
-            <label
-              for="ps-cost"
-              class="block text-xs font-medium text-text-secondary mb-1"
-            >
-              Cost (₹) {{ needsPreviousOwner ? '(0 for non-purchase)' : '*' }}
-            </label>
-            <input
-              id="ps-cost"
-              type="number"
-              min="0"
-              [disabled]="needsPreviousOwner"
-              class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary disabled:opacity-60"
-              [(ngModel)]="costRupees"
-            />
-          </div>
-          <div>
-            <label
-              for="ps-cons"
-              class="block text-xs font-medium text-text-secondary mb-1"
-            >
-              Sale Consideration (₹) *
-            </label>
-            <input
-              id="ps-cons"
-              type="number"
-              min="1"
-              class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
-              [(ngModel)]="considerationRupees"
-            />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div>
-            <label
-              for="ps-sdv"
-              class="block text-xs font-medium text-text-secondary mb-1"
-            >
-              Stamp Duty Value (₹) *
-            </label>
-            <input
-              id="ps-sdv"
-              type="number"
-              min="1"
-              class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
-              [(ngModel)]="stampDutyValueRupees"
-            />
-          </div>
-          <div>
-            <label
-              for="ps-taxed"
-              class="block text-xs font-medium text-text-secondary mb-1"
-            >
-              Taxed on Receipt (₹, Optional)
-            </label>
-            <input
-              id="ps-taxed"
-              type="number"
-              min="0"
-              class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
-              [(ngModel)]="taxedOnReceiptRupees"
-            />
-          </div>
-          <div>
-            <label
-              for="ps-acq-sd"
-              class="block text-xs font-medium text-text-secondary mb-1"
-            >
-              Acq. Stamp Duty (₹)
-            </label>
-            <input
-              id="ps-acq-sd"
-              type="number"
-              min="0"
-              class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
-              [(ngModel)]="acqStampDuty"
-            />
-          </div>
-          <div>
-            <label
-              for="ps-trf-brk"
-              class="block text-xs font-medium text-text-secondary mb-1"
-            >
-              Transfer Brokerage (₹)
-            </label>
-            <input
-              id="ps-trf-brk"
-              type="number"
-              min="0"
-              class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
-              [(ngModel)]="trfBrokerage"
-            />
-          </div>
-        </div>
-
-        <!-- Conditional Previous Owner (GIFT / WILL / INHERITANCE) -->
-        @if (needsPreviousOwner) {
-          <div
-            class="p-3 rounded-lg border border-warning/40 bg-warning/10 space-y-3"
+      <div class="p-4 rounded-xl border border-border bg-surface-alt space-y-5">
+        <!-- 1. Property Details -->
+        <fieldset class="space-y-3">
+          <legend
+            class="text-xs font-semibold uppercase tracking-wider text-text-secondary"
           >
-            <p class="text-xs font-semibold text-warning">
-              Previous Owner Details (Required for {{ acquisitionMode }})
+            1. Property
+          </legend>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label
+                for="ps-name"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Property Name *
+              </label>
+              <input
+                id="ps-name"
+                type="text"
+                placeholder="e.g. Whitefield Plot"
+                class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
+                [class.border-danger]="fieldError('propertyName')"
+                [class.border-border]="!fieldError('propertyName')"
+                [attr.aria-invalid]="fieldError('propertyName') ? 'true' : null"
+                [(ngModel)]="propertyName"
+              />
+              @if (fieldError('propertyName'); as err) {
+                <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+              }
+            </div>
+            <div>
+              <label
+                for="ps-mode"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Acquisition Mode *
+              </label>
+              <ui-select
+                id="ps-mode"
+                [options]="modeOptions"
+                [(ngModel)]="acquisitionMode"
+              />
+            </div>
+            <div>
+              <label
+                for="ps-kind"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Property Kind
+              </label>
+              <ui-select
+                id="ps-kind"
+                [options]="kindOptions"
+                [(ngModel)]="propertyKind"
+              />
+            </div>
+            <div>
+              <label
+                for="ps-holder"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Account Holder (Optional)
+              </label>
+              <ui-select
+                id="ps-holder"
+                [options]="holderOptions"
+                [(ngModel)]="accountHolderId"
+              />
+            </div>
+          </div>
+        </fieldset>
+
+        <!-- 2. Purchase / Acquisition -->
+        <fieldset class="space-y-3 border-t border-divider pt-4">
+          <legend
+            class="text-xs font-semibold uppercase tracking-wider text-text-secondary"
+          >
+            2.
+            {{ needsPreviousOwner ? 'Receipt & Previous Owner' : 'Purchase' }}
+          </legend>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label
+                for="ps-acq-on"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                {{ needsPreviousOwner ? 'Received On *' : 'Acquired On *' }}
+              </label>
+              <ui-date-picker
+                id="ps-acq-on"
+                [error]="!!fieldError('acquiredOn')"
+                [(ngModel)]="acquiredOn"
+              />
+              @if (fieldError('acquiredOn'); as err) {
+                <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+              }
+            </div>
+
+            @if (!needsPreviousOwner) {
+              <div>
+                <label
+                  for="ps-cost"
+                  class="block text-xs font-medium text-text-secondary mb-1"
+                >
+                  Purchase Cost (₹) *
+                </label>
+                <input
+                  id="ps-cost"
+                  type="number"
+                  min="1"
+                  class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
+                  [class.border-danger]="fieldError('costRupees')"
+                  [class.border-border]="!fieldError('costRupees')"
+                  [attr.aria-invalid]="fieldError('costRupees') ? 'true' : null"
+                  [(ngModel)]="costRupees"
+                />
+                @if (fieldError('costRupees'); as err) {
+                  <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                }
+              </div>
+            }
+          </div>
+
+          <!-- Own Acquisition Expenses (Purchase only) -->
+          @if (!needsPreviousOwner) {
+            <div class="space-y-2">
+              <p class="text-xs font-medium text-text-muted">
+                Acquisition Expenses (₹, Optional)
+              </p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label
+                    for="ps-acq-sd"
+                    class="block text-xs font-medium text-text-secondary mb-1"
+                  >
+                    Stamp Duty (₹)
+                  </label>
+                  <input
+                    id="ps-acq-sd"
+                    type="number"
+                    min="0"
+                    class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                    [(ngModel)]="acqStampDuty"
+                  />
+                  @if (fieldError('acqStampDuty'); as err) {
+                    <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                  }
+                </div>
+                <div>
+                  <label
+                    for="ps-acq-reg"
+                    class="block text-xs font-medium text-text-secondary mb-1"
+                  >
+                    Registration (₹)
+                  </label>
+                  <input
+                    id="ps-acq-reg"
+                    type="number"
+                    min="0"
+                    class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                    [(ngModel)]="acqRegistration"
+                  />
+                  @if (fieldError('acqRegistration'); as err) {
+                    <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                  }
+                </div>
+                <div>
+                  <label
+                    for="ps-acq-brk"
+                    class="block text-xs font-medium text-text-secondary mb-1"
+                  >
+                    Brokerage (₹)
+                  </label>
+                  <input
+                    id="ps-acq-brk"
+                    type="number"
+                    min="0"
+                    class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                    [(ngModel)]="acqBrokerage"
+                  />
+                  @if (fieldError('acqBrokerage'); as err) {
+                    <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                  }
+                </div>
+                <div>
+                  <label
+                    for="ps-acq-leg"
+                    class="block text-xs font-medium text-text-secondary mb-1"
+                  >
+                    Legal Fee (₹)
+                  </label>
+                  <input
+                    id="ps-acq-leg"
+                    type="number"
+                    min="0"
+                    class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                    [(ngModel)]="acqLegalFee"
+                  />
+                  @if (fieldError('acqLegalFee'); as err) {
+                    <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                  }
+                </div>
+              </div>
+            </div>
+          }
+
+          <!-- Conditional Previous Owner (GIFT / WILL / INHERITANCE / PARTITION / LIQUIDATION / DISSOLUTION) -->
+          @if (needsPreviousOwner) {
+            <div
+              class="p-3.5 rounded-lg border border-warning/40 bg-warning/10 space-y-4"
+            >
+              <div>
+                <p class="text-xs font-semibold text-warning">
+                  Previous Owner Details (Required for
+                  {{ formatMode(acquisitionMode) }})
+                </p>
+                <p class="text-2xs text-text-secondary mt-0.5">
+                  Properties received by {{ formatMode(acquisitionMode) }} carry
+                  no purchase cost or acquisition expenses of your own — enter
+                  the last owner who bought it below.
+                </p>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label
+                    for="ps-prev-acq"
+                    class="block text-xs font-medium text-text-secondary mb-1"
+                  >
+                    Previous Owner Acquired On *
+                  </label>
+                  <ui-date-picker
+                    id="ps-prev-acq"
+                    [error]="!!fieldError('prevAcquiredOn')"
+                    [(ngModel)]="prevAcquiredOn"
+                  />
+                  @if (fieldError('prevAcquiredOn'); as err) {
+                    <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                  }
+                </div>
+                <div>
+                  <label
+                    for="ps-prev-cost"
+                    class="block text-xs font-medium text-text-secondary mb-1"
+                  >
+                    Previous Owner Cost (₹)
+                  </label>
+                  <input
+                    id="ps-prev-cost"
+                    type="number"
+                    min="1"
+                    class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
+                    [class.border-danger]="fieldError('prevCostRupees')"
+                    [class.border-border]="!fieldError('prevCostRupees')"
+                    [(ngModel)]="prevCostRupees"
+                  />
+                  @if (fieldError('prevCostRupees'); as err) {
+                    <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                  }
+                </div>
+                <div>
+                  <label
+                    for="ps-prev-fmv"
+                    class="block text-xs font-medium text-text-secondary mb-1"
+                  >
+                    OR Fair Market Value on Acquisition (₹)
+                  </label>
+                  <input
+                    id="ps-prev-fmv"
+                    type="number"
+                    min="1"
+                    class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
+                    [class.border-danger]="fieldError('prevFmvRupees')"
+                    [class.border-border]="!fieldError('prevFmvRupees')"
+                    [(ngModel)]="prevFmvRupees"
+                  />
+                  @if (fieldError('prevFmvRupees'); as err) {
+                    <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                  }
+                </div>
+              </div>
+
+              <!-- Previous Owner Acquisition Expenses -->
+              <div class="space-y-2">
+                <p class="text-xs font-medium text-text-secondary">
+                  Previous Owner Acquisition Expenses (₹, Optional)
+                </p>
+                <div
+                  class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
+                >
+                  <div>
+                    <label
+                      for="ps-prev-sd"
+                      class="block text-2xs font-medium text-text-secondary mb-1"
+                    >
+                      Stamp Duty (₹)
+                    </label>
+                    <input
+                      id="ps-prev-sd"
+                      type="number"
+                      min="0"
+                      class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                      [(ngModel)]="prevAcqStampDuty"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      for="ps-prev-reg"
+                      class="block text-2xs font-medium text-text-secondary mb-1"
+                    >
+                      Registration (₹)
+                    </label>
+                    <input
+                      id="ps-prev-reg"
+                      type="number"
+                      min="0"
+                      class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                      [(ngModel)]="prevAcqRegistration"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      for="ps-prev-brk"
+                      class="block text-2xs font-medium text-text-secondary mb-1"
+                    >
+                      Brokerage (₹)
+                    </label>
+                    <input
+                      id="ps-prev-brk"
+                      type="number"
+                      min="0"
+                      class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                      [(ngModel)]="prevAcqBrokerage"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      for="ps-prev-leg"
+                      class="block text-2xs font-medium text-text-secondary mb-1"
+                    >
+                      Legal Fee (₹)
+                    </label>
+                    <input
+                      id="ps-prev-leg"
+                      type="number"
+                      min="0"
+                      class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                      [(ngModel)]="prevAcqLegalFee"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Previous Owner Improvements -->
+              <div class="space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <p class="text-xs font-medium text-text-secondary">
+                    Previous Owner Improvements (Optional)
+                  </p>
+                  <ui-button
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    (click)="addPrevImprovement()"
+                  >
+                    <lucide-icon
+                      name="Plus"
+                      class="w-3.5 h-3.5 mr-1"
+                      aria-hidden="true"
+                    ></lucide-icon>
+                    Add Improvement
+                  </ui-button>
+                </div>
+                @for (imp of prevImprovements; track $index) {
+                  <div
+                    class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 items-start"
+                  >
+                    <div>
+                      <label
+                        [for]="'ps-prev-imp-date-' + $index"
+                        class="block text-2xs text-text-muted mb-1"
+                      >
+                        Improved On *
+                      </label>
+                      <ui-date-picker
+                        [id]="'ps-prev-imp-date-' + $index"
+                        [error]="
+                          !!fieldError('prevImprovement_' + $index + '_date')
+                        "
+                        [(ngModel)]="imp.improvedOn"
+                      />
+                      @if (
+                        fieldError('prevImprovement_' + $index + '_date');
+                        as err
+                      ) {
+                        <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                      }
+                    </div>
+                    <div>
+                      <label
+                        [for]="'ps-prev-imp-cost-' + $index"
+                        class="block text-2xs text-text-muted mb-1"
+                      >
+                        Cost (₹) *
+                      </label>
+                      <input
+                        [id]="'ps-prev-imp-cost-' + $index"
+                        type="number"
+                        min="1"
+                        class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                        [(ngModel)]="imp.costRupees"
+                      />
+                      @if (
+                        fieldError('prevImprovement_' + $index + '_cost');
+                        as err
+                      ) {
+                        <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                      }
+                    </div>
+                    <div class="sm:pt-5">
+                      <ui-button
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        (click)="removePrevImprovement($index)"
+                      >
+                        Remove
+                      </ui-button>
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        </fieldset>
+
+        <!-- 3. Sale Details -->
+        <fieldset class="space-y-3 border-t border-divider pt-4">
+          <legend
+            class="text-xs font-semibold uppercase tracking-wider text-text-secondary"
+          >
+            3. Sale
+          </legend>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label
+                for="ps-trf-on"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Sold / Transferred On *
+              </label>
+              <ui-date-picker
+                id="ps-trf-on"
+                [error]="!!fieldError('transferredOn')"
+                [(ngModel)]="transferredOn"
+              />
+              @if (fieldError('transferredOn'); as err) {
+                <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+              }
+            </div>
+            <div>
+              <label
+                for="ps-cons"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Sale Consideration (₹) *
+              </label>
+              <input
+                id="ps-cons"
+                type="number"
+                min="1"
+                class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
+                [class.border-danger]="fieldError('considerationRupees')"
+                [class.border-border]="!fieldError('considerationRupees')"
+                [(ngModel)]="considerationRupees"
+              />
+              @if (fieldError('considerationRupees'); as err) {
+                <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+              }
+            </div>
+            <div>
+              <label
+                for="ps-sdv"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Stamp Duty Value (₹) *
+              </label>
+              <input
+                id="ps-sdv"
+                type="number"
+                min="1"
+                class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
+                [class.border-danger]="fieldError('stampDutyValueRupees')"
+                [class.border-border]="!fieldError('stampDutyValueRupees')"
+                [(ngModel)]="stampDutyValueRupees"
+              />
+              @if (fieldError('stampDutyValueRupees'); as err) {
+                <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+              }
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <p class="text-xs font-medium text-text-muted">
+              Selling / Transfer Expenses (₹, Optional)
             </p>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
                 <label
-                  for="ps-prev-acq"
+                  for="ps-trf-sd"
                   class="block text-xs font-medium text-text-secondary mb-1"
                 >
-                  Previous Owner Acquired On *
+                  Stamp Duty (₹)
                 </label>
                 <input
-                  id="ps-prev-acq"
-                  type="date"
+                  id="ps-trf-sd"
+                  type="number"
+                  min="0"
                   class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
-                  [(ngModel)]="prevAcquiredOn"
+                  [(ngModel)]="trfStampDuty"
                 />
+                @if (fieldError('trfStampDuty'); as err) {
+                  <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                }
               </div>
               <div>
                 <label
-                  for="ps-prev-cost"
+                  for="ps-trf-reg"
                   class="block text-xs font-medium text-text-secondary mb-1"
                 >
-                  Previous Owner Cost (₹)
+                  Registration (₹)
                 </label>
                 <input
-                  id="ps-prev-cost"
+                  id="ps-trf-reg"
                   type="number"
-                  min="1"
+                  min="0"
                   class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
-                  [(ngModel)]="prevCostRupees"
+                  [(ngModel)]="trfRegistration"
                 />
+                @if (fieldError('trfRegistration'); as err) {
+                  <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                }
               </div>
               <div>
                 <label
-                  for="ps-prev-fmv"
+                  for="ps-trf-brk"
                   class="block text-xs font-medium text-text-secondary mb-1"
                 >
-                  OR Fair Market Value (₹)
+                  Brokerage (₹)
                 </label>
                 <input
-                  id="ps-prev-fmv"
+                  id="ps-trf-brk"
                   type="number"
-                  min="1"
+                  min="0"
                   class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
-                  [(ngModel)]="prevFmvRupees"
+                  [(ngModel)]="trfBrokerage"
                 />
+                @if (fieldError('trfBrokerage'); as err) {
+                  <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                }
+              </div>
+              <div>
+                <label
+                  for="ps-trf-leg"
+                  class="block text-xs font-medium text-text-secondary mb-1"
+                >
+                  Legal Fee (₹)
+                </label>
+                <input
+                  id="ps-trf-leg"
+                  type="number"
+                  min="0"
+                  class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                  [(ngModel)]="trfLegalFee"
+                />
+                @if (fieldError('trfLegalFee'); as err) {
+                  <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                }
               </div>
             </div>
           </div>
-        }
+        </fieldset>
+
+        <!-- 4. Optional Details -->
+        <fieldset class="space-y-4 border-t border-divider pt-4">
+          <legend
+            class="text-xs font-semibold uppercase tracking-wider text-text-secondary"
+          >
+            4. Optional Details
+          </legend>
+
+          <!-- Your Improvements -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-xs font-medium text-text-secondary">
+                Capital Improvements During Your Ownership
+              </p>
+              <ui-button
+                variant="secondary"
+                size="sm"
+                type="button"
+                (click)="addImprovement()"
+              >
+                <lucide-icon
+                  name="Plus"
+                  class="w-3.5 h-3.5 mr-1"
+                  aria-hidden="true"
+                ></lucide-icon>
+                Add Improvement
+              </ui-button>
+            </div>
+            @for (imp of improvements; track $index) {
+              <div
+                class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 items-start"
+              >
+                <div>
+                  <label
+                    [for]="'ps-imp-date-' + $index"
+                    class="block text-2xs text-text-muted mb-1"
+                  >
+                    Improved On *
+                  </label>
+                  <ui-date-picker
+                    [id]="'ps-imp-date-' + $index"
+                    [error]="!!fieldError('improvement_' + $index + '_date')"
+                    [(ngModel)]="imp.improvedOn"
+                  />
+                  @if (fieldError('improvement_' + $index + '_date'); as err) {
+                    <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                  }
+                </div>
+                <div>
+                  <label
+                    [for]="'ps-imp-cost-' + $index"
+                    class="block text-2xs text-text-muted mb-1"
+                  >
+                    Cost (₹) *
+                  </label>
+                  <input
+                    [id]="'ps-imp-cost-' + $index"
+                    type="number"
+                    min="1"
+                    class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                    [(ngModel)]="imp.costRupees"
+                  />
+                  @if (fieldError('improvement_' + $index + '_cost'); as err) {
+                    <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                  }
+                </div>
+                <div class="sm:pt-5">
+                  <ui-button
+                    variant="ghost"
+                    size="sm"
+                    type="button"
+                    (click)="removeImprovement($index)"
+                  >
+                    Remove
+                  </ui-button>
+                </div>
+              </div>
+            }
+          </div>
+
+          <!-- Taxed on Receipt -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div>
+              <label
+                for="ps-taxed"
+                class="block text-xs font-medium text-text-secondary mb-1"
+              >
+                Amount Taxed on Receipt (₹, Optional)
+              </label>
+              <input
+                id="ps-taxed"
+                type="number"
+                min="1"
+                placeholder="Only if taxed as income on receipt"
+                class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
+                [class.border-danger]="fieldError('taxedOnReceiptRupees')"
+                [class.border-border]="!fieldError('taxedOnReceiptRupees')"
+                [(ngModel)]="taxedOnReceiptRupees"
+              />
+              @if (fieldError('taxedOnReceiptRupees'); as err) {
+                <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+              }
+            </div>
+          </div>
+
+          <!-- Pre-2001 Valuation Toggle -->
+          <div
+            class="space-y-3 rounded-lg border border-divider bg-surface p-3"
+          >
+            <label
+              class="inline-flex items-center gap-2 text-xs font-medium text-text-primary cursor-pointer"
+            >
+              <input
+                id="ps-include-val"
+                type="checkbox"
+                class="rounded border-border bg-background text-accent focus:ring-accent"
+                [(ngModel)]="includeValuation"
+              />
+              <span>
+                Pre-2001 Fair Market Valuation (elect FMV on valuation date as
+                cost)
+              </span>
+            </label>
+
+            @if (includeValuation) {
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                <div>
+                  <label
+                    for="ps-val-date"
+                    class="block text-xs font-medium text-text-secondary mb-1"
+                  >
+                    Valued On *
+                  </label>
+                  <ui-date-picker
+                    id="ps-val-date"
+                    [error]="!!fieldError('valuationDate')"
+                    [(ngModel)]="valuationDate"
+                  />
+                  @if (fieldError('valuationDate'); as err) {
+                    <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                  }
+                </div>
+                <div>
+                  <label
+                    for="ps-val-fmv"
+                    class="block text-xs font-medium text-text-secondary mb-1"
+                  >
+                    Fair Market Value (₹) *
+                  </label>
+                  <input
+                    id="ps-val-fmv"
+                    type="number"
+                    min="1"
+                    class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
+                    [class.border-danger]="fieldError('valuationFmvRupees')"
+                    [class.border-border]="!fieldError('valuationFmvRupees')"
+                    [(ngModel)]="valuationFmvRupees"
+                  />
+                  @if (fieldError('valuationFmvRupees'); as err) {
+                    <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                  }
+                </div>
+                <div>
+                  <label
+                    for="ps-val-sdv"
+                    class="block text-xs font-medium text-text-secondary mb-1"
+                  >
+                    Stamp Duty Value on Date (₹, Optional)
+                  </label>
+                  <input
+                    id="ps-val-sdv"
+                    type="number"
+                    min="1"
+                    class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
+                    [class.border-danger]="fieldError('valuationSdvRupees')"
+                    [class.border-border]="!fieldError('valuationSdvRupees')"
+                    [(ngModel)]="valuationSdvRupees"
+                  />
+                  @if (fieldError('valuationSdvRupees'); as err) {
+                    <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+
+          <!-- Prior Sale Agreement Toggle -->
+          <div
+            class="space-y-3 rounded-lg border border-divider bg-surface p-3"
+          >
+            <label
+              class="inline-flex items-center gap-2 text-xs font-medium text-text-primary cursor-pointer"
+            >
+              <input
+                id="ps-include-agr"
+                type="checkbox"
+                class="rounded border-border bg-background text-accent focus:ring-accent"
+                [(ngModel)]="includeAgreement"
+              />
+              <span>
+                Prior Sale Agreement (fixed price before registration)
+              </span>
+            </label>
+
+            @if (includeAgreement) {
+              <div class="space-y-3 pt-1">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label
+                      for="ps-agr-date"
+                      class="block text-xs font-medium text-text-secondary mb-1"
+                    >
+                      Agreement Date *
+                    </label>
+                    <ui-date-picker
+                      id="ps-agr-date"
+                      [error]="!!fieldError('agreementDate')"
+                      [(ngModel)]="agreementDate"
+                    />
+                    @if (fieldError('agreementDate'); as err) {
+                      <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                    }
+                  </div>
+                  <div>
+                    <label
+                      for="ps-agr-sdv"
+                      class="block text-xs font-medium text-text-secondary mb-1"
+                    >
+                      Stamp Duty Value on Agreement Date (₹) *
+                    </label>
+                    <input
+                      id="ps-agr-sdv"
+                      type="number"
+                      min="1"
+                      class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
+                      [class.border-danger]="fieldError('agreementSdvRupees')"
+                      [class.border-border]="!fieldError('agreementSdvRupees')"
+                      [(ngModel)]="agreementSdvRupees"
+                    />
+                    @if (fieldError('agreementSdvRupees'); as err) {
+                      <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                    }
+                  </div>
+                </div>
+
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <p class="text-xs font-medium text-text-secondary">
+                      Payments Made Towards Price
+                    </p>
+                    <ui-button
+                      variant="secondary"
+                      size="sm"
+                      type="button"
+                      (click)="addAgreementPayment()"
+                    >
+                      <lucide-icon
+                        name="Plus"
+                        class="w-3.5 h-3.5 mr-1"
+                        aria-hidden="true"
+                      ></lucide-icon>
+                      Add Payment
+                    </ui-button>
+                  </div>
+                  @if (fieldError('agreementPayments'); as err) {
+                    <p class="text-2xs text-danger">{{ err }}</p>
+                  }
+                  @for (pay of agreementPayments; track $index) {
+                    <div
+                      class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1.2fr_auto] gap-2 items-start"
+                    >
+                      <div>
+                        <label
+                          [for]="'ps-pay-date-' + $index"
+                          class="block text-2xs text-text-muted mb-1"
+                        >
+                          Paid On *
+                        </label>
+                        <ui-date-picker
+                          [id]="'ps-pay-date-' + $index"
+                          [error]="
+                            !!fieldError('agreementPayment_' + $index + '_date')
+                          "
+                          [(ngModel)]="pay.paidOn"
+                        />
+                        @if (
+                          fieldError('agreementPayment_' + $index + '_date');
+                          as err
+                        ) {
+                          <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                        }
+                      </div>
+                      <div>
+                        <label
+                          [for]="'ps-pay-amt-' + $index"
+                          class="block text-2xs text-text-muted mb-1"
+                        >
+                          Amount (₹) *
+                        </label>
+                        <input
+                          [id]="'ps-pay-amt-' + $index"
+                          type="number"
+                          min="1"
+                          class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                          [(ngModel)]="pay.rupees"
+                        />
+                        @if (
+                          fieldError('agreementPayment_' + $index + '_amount');
+                          as err
+                        ) {
+                          <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                        }
+                      </div>
+                      <div>
+                        <label
+                          [for]="'ps-pay-mode-' + $index"
+                          class="block text-2xs text-text-muted mb-1"
+                        >
+                          Payment Mode *
+                        </label>
+                        <ui-select
+                          [id]="'ps-pay-mode-' + $index"
+                          [options]="paymentModeOptions"
+                          [(ngModel)]="pay.mode"
+                        />
+                      </div>
+                      <div class="sm:pt-5">
+                        <ui-button
+                          variant="ghost"
+                          size="sm"
+                          type="button"
+                          (click)="removeAgreementPayment($index)"
+                        >
+                          Remove
+                        </ui-button>
+                      </div>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        </fieldset>
 
         @if (formError(); as ferr) {
           <p role="alert" class="text-xs text-danger">{{ ferr }}</p>
@@ -306,7 +994,7 @@
             variant="ghost"
             size="sm"
             type="button"
-            (clicked)="toggleForm()"
+            (click)="toggleForm()"
           >
             Cancel
           </ui-button>
@@ -315,7 +1003,7 @@
             size="sm"
             type="button"
             [disabled]="saving() || isDemo()"
-            (clicked)="recordSale()"
+            (click)="recordSale()"
           >
             {{ saving() ? 'Recording…' : 'Record Sale' }}
           </ui-button>
@@ -332,7 +1020,7 @@
       <ui-empty-state
         icon="Home"
         title="No property sales recorded"
-        description="Record land or building sales here so they are included in your capital-gains computations."
+        message="Record land or building sales here so they are included in your capital-gains computations."
       />
     } @else {
       <div class="overflow-x-auto">
@@ -341,57 +1029,315 @@
             <tr class="border-b border-divider text-text-muted">
               <th scope="col" class="py-2 pr-4 font-medium">Property</th>
               <th scope="col" class="py-2 pr-4 font-medium">Mode / Kind</th>
-              <th scope="col" class="py-2 pr-4 font-medium">Dates</th>
+              <th scope="col" class="py-2 pr-4 font-medium">Dates & Holding</th>
               <th scope="col" class="py-2 pr-4 font-medium">Cost</th>
               <th scope="col" class="py-2 pr-4 font-medium">Sale / SDV</th>
-              <th scope="col" class="py-2 font-medium">Action</th>
+              <th scope="col" class="py-2 pr-4 font-medium">Expenses</th>
+              <th scope="col" class="py-2 pr-4 font-medium">Improvements</th>
+              <th scope="col" class="py-2 font-medium text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
             @for (s of sales(); track s.id) {
-              <tr class="border-b border-divider/60">
-                <td class="py-2 pr-4 font-medium text-text-primary">
+              @let effCost = effectiveCost(s);
+              @let impr = totalImprovements(s);
+              @let expTotal = totalExpenses(s);
+              <tr class="border-b border-divider/60 align-top">
+                <td class="py-2.5 pr-4 font-medium text-text-primary">
                   {{ s.propertyName }}
                 </td>
-                <td class="py-2 pr-4 space-x-1">
-                  <ui-badge tone="neutral">
-                    {{ s.acquisitionMode || 'PURCHASE' }}
-                  </ui-badge>
-                  @if (s.propertyKind) {
-                    <ui-badge tone="accent">{{ s.propertyKind }}</ui-badge>
+                <td class="py-2.5 pr-4 space-y-1">
+                  <div class="flex flex-wrap gap-1">
+                    <ui-badge tone="neutral">
+                      {{ formatMode(s.acquisitionMode) }}
+                    </ui-badge>
+                    @if (s.propertyKind) {
+                      <ui-badge tone="accent">
+                        {{ formatKind(s.propertyKind) }}
+                      </ui-badge>
+                    }
+                  </div>
+                </td>
+                <td class="py-2.5 pr-4 text-text-secondary whitespace-nowrap">
+                  <div>{{ s.acquiredOn }} → {{ s.transferredOn }}</div>
+                  <div class="text-2xs text-text-muted">
+                    Held {{ holdingPeriodLabel(s) }}
+                  </div>
+                </td>
+                <td class="py-2.5 pr-4 text-text-primary tabular-nums">
+                  <div>₹{{ effCost.amount | number: '1.0-0' }}</div>
+                  @if (effCost.note) {
+                    <div class="text-2xs text-text-muted">
+                      {{ effCost.note }}
+                    </div>
                   }
                 </td>
-                <td class="py-2 pr-4 text-text-secondary">
-                  {{ s.acquiredOn }} → {{ s.transferredOn }}
-                </td>
-                <td class="py-2 pr-4 text-text-primary">
-                  ₹{{ s.costRupees | number: '1.0-0' }}
-                </td>
-                <td class="py-2 pr-4 text-text-primary">
-                  ₹{{ s.considerationRupees | number: '1.0-0' }}
+                <td class="py-2.5 pr-4 text-text-primary tabular-nums">
+                  <div>₹{{ s.considerationRupees | number: '1.0-0' }}</div>
                   @if (s.stampDutyValueRupees !== null) {
-                    <span class="text-text-muted">
-                      / SDV ₹{{ s.stampDutyValueRupees | number: '1.0-0' }}
-                    </span>
+                    <div class="text-2xs text-text-muted">
+                      SDV ₹{{ s.stampDutyValueRupees | number: '1.0-0' }}
+                    </div>
                   }
                 </td>
-                <td class="py-2">
-                  <ui-button
-                    variant="danger"
-                    size="sm"
-                    type="button"
-                    [disabled]="isDemo() || deletingId() === s.id"
-                    (clicked)="deleteSale(s)"
-                  >
-                    <lucide-icon
-                      name="Trash2"
-                      class="w-3.5 h-3.5 mr-1"
-                      aria-hidden="true"
-                    ></lucide-icon>
-                    Delete
-                  </ui-button>
+                <td class="py-2.5 pr-4 text-text-primary tabular-nums">
+                  ₹{{ expTotal | number: '1.0-0' }}
+                </td>
+                <td class="py-2.5 pr-4 text-text-primary tabular-nums">
+                  @if (impr.count > 0) {
+                    <div>₹{{ impr.amount | number: '1.0-0' }}</div>
+                    <div class="text-2xs text-text-muted">
+                      {{ impr.count }}
+                      {{ impr.count === 1 ? 'item' : 'items' }}
+                    </div>
+                  } @else {
+                    <span class="text-text-muted">None</span>
+                  }
+                </td>
+                <td class="py-2.5 text-right whitespace-nowrap">
+                  <div class="inline-flex items-center gap-1.5">
+                    <ui-button
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      (click)="toggleSaleDetails(s.id)"
+                    >
+                      {{ expandedSaleId() === s.id ? 'Hide' : 'Details' }}
+                    </ui-button>
+                    <ui-button
+                      variant="danger"
+                      size="sm"
+                      type="button"
+                      [disabled]="isDemo() || deletingId() === s.id"
+                      (click)="deleteSale(s)"
+                    >
+                      <lucide-icon
+                        name="Trash2"
+                        class="w-3.5 h-3.5 mr-1"
+                        aria-hidden="true"
+                      ></lucide-icon>
+                      Delete
+                    </ui-button>
+                  </div>
                 </td>
               </tr>
+
+              @if (expandedSaleId() === s.id) {
+                <tr class="border-b border-divider bg-surface-alt/70">
+                  <td colspan="8" class="p-4">
+                    <div
+                      class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs"
+                    >
+                      <!-- Acquisition & Transfer Expenses -->
+                      <div class="space-y-1.5">
+                        <p class="font-semibold text-text-primary">Expenses</p>
+                        @let acqExp = expenseEntries(s.acquisitionExpenses);
+                        @let trfExp = expenseEntries(s.transferExpenses);
+                        @if (acqExp.length === 0 && trfExp.length === 0) {
+                          <p class="text-text-muted">
+                            No own expenses recorded.
+                          </p>
+                        } @else {
+                          @for (e of acqExp; track e.label) {
+                            <div
+                              class="flex justify-between text-text-secondary"
+                            >
+                              <span>Acq. {{ e.label }}</span>
+                              <span class="tabular-nums text-text-primary">
+                                ₹{{ e.amount | number: '1.0-0' }}
+                              </span>
+                            </div>
+                          }
+                          @for (e of trfExp; track e.label) {
+                            <div
+                              class="flex justify-between text-text-secondary"
+                            >
+                              <span>Sale {{ e.label }}</span>
+                              <span class="tabular-nums text-text-primary">
+                                ₹{{ e.amount | number: '1.0-0' }}
+                              </span>
+                            </div>
+                          }
+                        }
+                      </div>
+
+                      <!-- Improvements -->
+                      <div class="space-y-1.5">
+                        <p class="font-semibold text-text-primary">
+                          Your Improvements
+                        </p>
+                        @if (s.improvements.length === 0) {
+                          <p class="text-text-muted">None recorded.</p>
+                        } @else {
+                          @for (imp of s.improvements; track $index) {
+                            <div
+                              class="flex justify-between text-text-secondary"
+                            >
+                              <span>{{ imp.improvedOn }}</span>
+                              <span class="tabular-nums text-text-primary">
+                                ₹{{ imp.costRupees | number: '1.0-0' }}
+                              </span>
+                            </div>
+                          }
+                        }
+                      </div>
+
+                      <!-- Previous Owner (if present) -->
+                      @if (s.previousOwner; as prev) {
+                        <div class="space-y-1.5">
+                          <p class="font-semibold text-warning">
+                            Previous Owner
+                          </p>
+                          <div class="flex justify-between text-text-secondary">
+                            <span>Acquired On</span>
+                            <span class="text-text-primary">
+                              {{ prev.acquiredOn }}
+                            </span>
+                          </div>
+                          @if (
+                            prev.costRupees !== null &&
+                            prev.costRupees !== undefined
+                          ) {
+                            <div
+                              class="flex justify-between text-text-secondary"
+                            >
+                              <span>Cost</span>
+                              <span class="tabular-nums text-text-primary">
+                                ₹{{ prev.costRupees | number: '1.0-0' }}
+                              </span>
+                            </div>
+                          }
+                          @if (
+                            prev.fairMarketValueRupees !== null &&
+                            prev.fairMarketValueRupees !== undefined
+                          ) {
+                            <div
+                              class="flex justify-between text-text-secondary"
+                            >
+                              <span>FMV on Acquisition</span>
+                              <span class="tabular-nums text-text-primary">
+                                ₹{{
+                                  prev.fairMarketValueRupees | number: '1.0-0'
+                                }}
+                              </span>
+                            </div>
+                          }
+                          @for (
+                            e of expenseEntries(prev.acquisitionExpenses);
+                            track e.label
+                          ) {
+                            <div
+                              class="flex justify-between text-text-secondary"
+                            >
+                              <span>Prev. {{ e.label }}</span>
+                              <span class="tabular-nums text-text-primary">
+                                ₹{{ e.amount | number: '1.0-0' }}
+                              </span>
+                            </div>
+                          }
+                          @for (imp of prev.improvements; track $index) {
+                            <div
+                              class="flex justify-between text-text-secondary"
+                            >
+                              <span>Prev. Impr. ({{ imp.improvedOn }})</span>
+                              <span class="tabular-nums text-text-primary">
+                                ₹{{ imp.costRupees | number: '1.0-0' }}
+                              </span>
+                            </div>
+                          }
+                        </div>
+                      }
+
+                      <!-- Pre-2001 Valuation (if present) -->
+                      @if (s.valuation; as val) {
+                        <div class="space-y-1.5">
+                          <p class="font-semibold text-text-primary">
+                            Pre-2001 Valuation
+                          </p>
+                          <div class="flex justify-between text-text-secondary">
+                            <span>Valued On</span>
+                            <span class="text-text-primary">
+                              {{ val.valuedOn }}
+                            </span>
+                          </div>
+                          <div class="flex justify-between text-text-secondary">
+                            <span>Fair Market Value</span>
+                            <span class="tabular-nums text-text-primary">
+                              ₹{{ val.fairMarketValueRupees | number: '1.0-0' }}
+                            </span>
+                          </div>
+                          @if (
+                            val.stampDutyValueRupees !== null &&
+                            val.stampDutyValueRupees !== undefined
+                          ) {
+                            <div
+                              class="flex justify-between text-text-secondary"
+                            >
+                              <span>Stamp Duty Value</span>
+                              <span class="tabular-nums text-text-primary">
+                                ₹{{
+                                  val.stampDutyValueRupees | number: '1.0-0'
+                                }}
+                              </span>
+                            </div>
+                          }
+                        </div>
+                      }
+
+                      <!-- Prior Sale Agreement (if present) -->
+                      @if (s.agreement; as agr) {
+                        <div class="space-y-1.5">
+                          <p class="font-semibold text-text-primary">
+                            Prior Sale Agreement
+                          </p>
+                          <div class="flex justify-between text-text-secondary">
+                            <span>Agreed On</span>
+                            <span class="text-text-primary">
+                              {{ agr.agreedOn }}
+                            </span>
+                          </div>
+                          <div class="flex justify-between text-text-secondary">
+                            <span>Agreement SDV</span>
+                            <span class="tabular-nums text-text-primary">
+                              ₹{{ agr.stampDutyValueRupees | number: '1.0-0' }}
+                            </span>
+                          </div>
+                          @for (p of agr.payments; track $index) {
+                            <div
+                              class="flex justify-between text-text-secondary"
+                            >
+                              <span>
+                                {{ p.paidOn }} ({{ formatPayMode(p.mode) }})
+                              </span>
+                              <span class="tabular-nums text-text-primary">
+                                ₹{{ p.rupees | number: '1.0-0' }}
+                              </span>
+                            </div>
+                          }
+                        </div>
+                      }
+
+                      <!-- Taxed on Receipt (if present) -->
+                      @if (
+                        s.taxedOnReceiptRupees !== null &&
+                        s.taxedOnReceiptRupees !== undefined
+                      ) {
+                        <div class="space-y-1.5">
+                          <p class="font-semibold text-text-primary">
+                            Taxed on Receipt
+                          </p>
+                          <div class="flex justify-between text-text-secondary">
+                            <span>Income Taxed</span>
+                            <span class="tabular-nums text-text-primary">
+                              ₹{{ s.taxedOnReceiptRupees | number: '1.0-0' }}
+                            </span>
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
             }
           </tbody>
         </table>
@@ -404,7 +1350,7 @@
             size="sm"
             type="button"
             [disabled]="page() <= 0"
-            (clicked)="loadSales(page() - 1)"
+            (click)="loadSales(page() - 1)"
           >
             Prev
           </ui-button>
@@ -416,7 +1362,7 @@
             size="sm"
             type="button"
             [disabled]="page() + 1 >= totalPages()"
-            (clicked)="loadSales(page() + 1)"
+            (click)="loadSales(page() + 1)"
           >
             Next
           </ui-button>

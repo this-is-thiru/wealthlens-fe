@@ -71,7 +71,7 @@
             size="sm"
             type="button"
             [disabled]="!draftId || computing() || isDemo()"
-            (clicked)="runCompute()"
+            (click)="runCompute()"
           >
             {{ computing() ? 'Computing…' : 'Compute Tax' }}
           </ui-button>
@@ -170,7 +170,7 @@
           size="sm"
           type="button"
           [disabled]="!draftId || comparingRegimes() || isDemo()"
-          (clicked)="runCompareRegimes()"
+          (click)="runCompareRegimes()"
         >
           {{ comparingRegimes() ? 'Comparing…' : 'Compare Regimes' }}
         </ui-button>
@@ -268,7 +268,7 @@
             size="sm"
             type="button"
             [disabled]="!draftId || determiningForm() || isDemo()"
-            (clicked)="runDetermineItrForm()"
+            (click)="runDetermineItrForm()"
           >
             {{ determiningForm() ? 'Checking…' : 'Determine ITR Form' }}
           </ui-button>
@@ -402,7 +402,7 @@
           size="sm"
           type="button"
           [disabled]="!draftId || loadingCompleteness()"
-          (clicked)="loadCompleteness()"
+          (click)="loadCompleteness()"
         >
           {{ loadingCompleteness() ? 'Loading…' : 'Refresh Completeness' }}
         </ui-button>
@@ -479,7 +479,7 @@
           size="sm"
           type="button"
           [disabled]="!draftId || loadingChecklist()"
-          (clicked)="loadChecklist()"
+          (click)="loadChecklist()"
         >
           {{ loadingChecklist() ? 'Loading…' : 'Refresh Checklist' }}
         </ui-button>
@@ -596,7 +596,7 @@
                           variant="ghost"
                           size="sm"
                           type="button"
-                          (clicked)="viewReceipt(item.receipt)"
+                          (click)="viewReceipt(item.receipt)"
                         >
                           View
                         </ui-button>
@@ -607,7 +607,7 @@
                           [disabled]="
                             isDemo() || downloadingReceipt() === item.receipt
                           "
-                          (clicked)="downloadPdf(item.receipt)"
+                          (click)="downloadPdf(item.receipt)"
                         >
                           <lucide-icon
                             name="Download"
@@ -635,7 +635,7 @@
                 size="sm"
                 type="button"
                 [disabled]="historyPage() <= 0"
-                (clicked)="loadHistory(historyPage() - 1)"
+                (click)="loadHistory(historyPage() - 1)"
               >
                 Prev
               </ui-button>
@@ -647,7 +647,7 @@
                 size="sm"
                 type="button"
                 [disabled]="historyPage() + 1 >= historyTotalPages()"
-                (clicked)="loadHistory(historyPage() + 1)"
+                (click)="loadHistory(historyPage() + 1)"
               >
                 Next
               </ui-button>

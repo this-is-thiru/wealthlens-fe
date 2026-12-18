@@ -130,12 +130,10 @@
             >
               First instalment date
             </label>
-            <input
+            <ui-date-picker
               id="chit-first-date"
               name="firstInstalmentDate"
-              type="date"
               [(ngModel)]="form.firstInstalmentDate"
-              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
             />
           </div>
           <div>
@@ -217,13 +215,11 @@
                 class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
               />
             } @else {
-              <label for="chit-payout-date" class="sr-only">Payout date</label>
-              <input
+              <ui-date-picker
                 id="chit-payout-date"
                 name="payoutDate"
-                type="date"
+                ariaLabel="Payout date"
                 [(ngModel)]="form.payoutDate"
-                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
               />
             }
           </fieldset>
@@ -294,12 +290,10 @@
                   >
                     Deferred cash date
                   </label>
-                  <input
+                  <ui-date-picker
                     id="chit-deferred-date"
                     name="deferredDate"
-                    type="date"
                     [(ngModel)]="form.deferredDate"
-                    class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
                   />
                 </div>
               </div>
@@ -536,12 +530,10 @@
                   >
                     Valuation date
                   </label>
-                  <input
+                  <ui-date-picker
                     id="chit-valuation-date"
                     name="valuationDate"
-                    type="date"
                     [(ngModel)]="form.valuationDate"
-                    class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
                   />
                 </div>
               </div>

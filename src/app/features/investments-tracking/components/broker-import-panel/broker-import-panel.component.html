@@ -55,12 +55,7 @@
           >
             Starts On *
           </label>
-          <input
-            id="bi-starts-on"
-            type="date"
-            class="w-full rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
-            [(ngModel)]="startsOn"
-          />
+          <ui-date-picker id="bi-starts-on" [(ngModel)]="startsOn" />
         </div>
       </div>
 
@@ -79,7 +74,7 @@
           size="sm"
           type="button"
           [disabled]="savingStart() || isDemo()"
-          (clicked)="saveStartDate()"
+          (click)="saveStartDate()"
         >
           {{ savingStart() ? 'Saving…' : 'Save Start Date' }}
         </ui-button>
@@ -190,7 +185,7 @@
           size="sm"
           type="button"
           [disabled]="!selectedFile() || importing() || isDemo()"
-          (clicked)="submitImport()"
+          (click)="submitImport()"
         >
           <lucide-icon
             name="Upload"

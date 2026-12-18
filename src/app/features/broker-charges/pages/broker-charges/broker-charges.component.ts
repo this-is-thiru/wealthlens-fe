@@ -15,6 +15,7 @@ import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expa
 import { FooterComponent } from '@shared/components/footer/footer.component';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
+import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
 import {
   SelectComponent,
   SelectOption,
@@ -61,6 +62,7 @@ const DEMO_MUTATION_BLOCK_MSG =
     FooterComponent,
     BadgeComponent,
     ButtonComponent,
+    DatePickerComponent,
     SelectComponent,
   ],
   templateUrl: './broker-charges.component.html',

@@ -10,9 +10,13 @@ import {
 } from '@angular/core';
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Subscription } from 'rxjs';
+import { Observable, Subject, Subscription, of } from 'rxjs';
+import { catchError, debounceTime, map, switchMap } from 'rxjs/operators';
 import { TransactionsResponse } from '@models/transactions-response.model';
-import { AssetHoldingResponse } from '@models/asset-request.model';
+import {
+  AssetHoldingResponse,
+  HoldingsWithMeta,
+} from '@models/asset-request.model';
 import {
   PortfolioQueryFilter,
   TransactionService,
@@ -26,20 +30,19 @@ import { NotificationService } from '@services/notification.service';
 import { AlertComponent } from '@shared/ui/alert/alert.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
+import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 
 export interface PortfolioStockRow {
+  rowKey: string;
   stockCode: string;
   stockName: string;
   assetType: string;
-  brokerName?: string;
-  totalBought: number;
-  totalSold: number;
-  netHeld: number;
+  brokerName: string;
+  accountHolder: string;
+  accountHolderId: string;
+  quantity: number;
   totalInvested: number;
-  totalSoldValue: number;
-  netInvested: number;
-  txnCount: number;
   avgPrice: number;
   totalCharges: number;
   sharePercent: number;
@@ -55,6 +58,22 @@ export interface TransactionSummary {
   totalCharges: number;
 }
 
+interface FilterRequest {
+  source$: Observable<HoldingsWithMeta>;
+  aggregateLots: boolean;
+  errorFallback: string;
+}
+
+const ASSET_TYPE_LABELS: Record<string, string> = {
+  EQUITY: 'Equity',
+  MUTUAL_FUND: 'Mutual Fund',
+  BOND: 'Bond',
+  GOLD_BOND: 'Gold Bond',
+  FD: 'Fixed Deposit',
+  INSURANCE: 'Insurance',
+  LAND_OR_BUILDING: 'Land / Building',
+};
+
 @Component({
   selector: 'app-portfolio-stocks',
   standalone: true,
@@ -69,6 +88,7 @@ export interface TransactionSummary {
     AlertComponent,
     ButtonComponent,
     BadgeComponent,
+    DatePickerComponent,
     EmptyStateComponent,
   ],
   templateUrl: './portfolio-stocks.component.html',
@@ -81,10 +101,13 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
   private readonly notificationService = inject(NotificationService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly subscriptions = new Subscription();
+  private readonly searchInput$ = new Subject<void>();
+  private readonly filterRequest$ = new Subject<FilterRequest>();
 
   holdings: PortfolioStockRow[] = [];
   filteredHoldings: PortfolioStockRow[] = [];
   loading = false;
+  exporting = false;
   loadError: string | null = null;
   /** Count from backend `X-Held-Trades` response header; non-blocking warning when > 0 (`P3`, `Q3`). */
   heldTradesHeaderCount = 0;
@@ -92,25 +115,46 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
   expandedRows: Record<string, boolean> = {};
   stockTransactions: Record<string, TransactionsResponse[]> = {};
   loadingStockTransactions: Record<string, boolean> = {};
+  expandedTxnTypeFilter: Record<string, '' | 'BUY' | 'SELL'> = {};
 
   searchQuery = '';
   filterAssetType: string | null = null;
   filterBroker: string | null = null;
-  filterType: string | null = null;
   filterStartDate = '';
   filterEndDate = '';
   availableAssetTypes: string[] = [];
   availableBrokers: string[] = [];
-  availableTypes: string[] = ['BUY', 'SELL'];
 
-  getFilteredTransactions(stockCode: string): TransactionsResponse[] {
-    const txns = this.stockTransactions[stockCode] || [];
-    if (!this.filterType) return txns;
-    return txns.filter((t) => t.transactionType === this.filterType);
+  get isDemoUser(): boolean {
+    return this.userEmail === 'demo@wealthlens.com';
   }
 
-  getTransactionSummary(stockCode: string): TransactionSummary {
-    const txns = this.getFilteredTransactions(stockCode);
+  get totalInvestedSummary(): number {
+    return this.filteredHoldings.reduce((sum, h) => sum + h.totalInvested, 0);
+  }
+
+  get totalChargesSummary(): number {
+    return this.filteredHoldings.reduce((sum, h) => sum + h.totalCharges, 0);
+  }
+
+  formatAssetType(assetType: string | null | undefined): string {
+    if (!assetType) return '—';
+    return ASSET_TYPE_LABELS[assetType] ?? assetType.replaceAll('_', ' ');
+  }
+
+  getFilteredTransactions(rowKey: string): TransactionsResponse[] {
+    const txns = this.stockTransactions[rowKey] || [];
+    const typeFilter = this.expandedTxnTypeFilter[rowKey] || '';
+    if (!typeFilter) return txns;
+    return txns.filter((t) => t.transactionType === typeFilter);
+  }
+
+  setExpandedTxnTypeFilter(rowKey: string, type: '' | 'BUY' | 'SELL'): void {
+    this.expandedTxnTypeFilter[rowKey] = type;
+  }
+
+  getTransactionSummary(rowKey: string): TransactionSummary {
+    const txns = this.getFilteredTransactions(rowKey);
     let buyQty = 0;
     let sellQty = 0;
     let totalBuyValue = 0;
@@ -144,24 +188,76 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.setupStreams();
     this.loadHoldings();
   }
 
   ngOnDestroy(): void {
     this.subscriptions.unsubscribe();
+    this.searchInput$.complete();
+    this.filterRequest$.complete();
   }
 
-  /** P1: Clear drill-down transaction cache & expanded state so refreshed holdings never show stale trades. */
+  private streamsInitialized = false;
+
+  private setupStreams(): void {
+    if (this.streamsInitialized) return;
+    this.streamsInitialized = true;
+
+    this.subscriptions.add(
+      this.searchInput$.pipe(debounceTime(250)).subscribe(() => {
+        this.applyFilters();
+      }),
+    );
+
+    this.subscriptions.add(
+      this.filterRequest$
+        .pipe(
+          switchMap((req) =>
+            req.source$.pipe(
+              map((res) => ({ ...res, aggregateLots: req.aggregateLots })),
+              catchError((err) => {
+                this.loading = false;
+                this.loadError = extractErrorMessage(err, req.errorFallback);
+                this.cdr.detectChanges();
+                return of(null);
+              }),
+            ),
+          ),
+        )
+        .subscribe((result) => {
+          if (!result) return;
+          this.heldTradesHeaderCount = result.heldTradesCount;
+          const mapped = this.mapHoldingsRows(
+            result.holdings,
+            result.aggregateLots,
+          );
+          this.filteredHoldings = this.applyClientRefinement(mapped);
+          this.loading = false;
+          this.cdr.detectChanges();
+        }),
+    );
+  }
+
+  onSearchInput(): void {
+    this.setupStreams();
+    this.searchInput$.next();
+  }
+
+  /** Clear drill-down transaction cache & expanded state so refreshed holdings never show stale trades. */
   refresh(): void {
     this.stockTransactions = {};
     this.loadingStockTransactions = {};
     this.expandedRows = {};
+    this.expandedTxnTypeFilter = {};
     this.loadHoldings();
   }
 
   applyFilters(): void {
+    this.setupStreams();
+
     if (!this.userEmail) {
-      this.filteredHoldings = this.holdings;
+      this.filteredHoldings = this.applyClientRefinement(this.holdings);
       return;
     }
 
@@ -179,52 +275,79 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
     if (startDate && endDate) {
       this.loading = true;
       this.loadError = null;
-      const sub = this.transactionService
-        .searchStocksByDateRangeWithMeta(this.userEmail, startDate, endDate)
-        .subscribe({
-          next: ({ holdings, heldTradesCount }) => {
-            this.heldTradesHeaderCount = heldTradesCount;
-            const mapped = this.mapHoldingsRows(holdings, false);
-            this.filteredHoldings = this.applyClientRefinement(mapped);
-            this.loading = false;
-            this.cdr.detectChanges();
-          },
-          error: (err) => {
-            this.loading = false;
-            this.loadError = extractErrorMessage(
-              err,
-              'Failed to search portfolio stocks by date range.',
-            );
-            this.cdr.detectChanges();
-          },
-        });
-      this.subscriptions.add(sub);
+      this.filterRequest$.next({
+        source$: this.transactionService.searchStocksByDateRangeWithMeta(
+          this.userEmail,
+          startDate,
+          endDate,
+        ),
+        aggregateLots: false,
+        errorFallback: 'Failed to search portfolio stocks by date range.',
+      });
       return;
     }
 
     const queryFilters = this.buildServerQueryFilters();
     if (queryFilters.length === 0) {
       this.loadError = null;
-      this.filteredHoldings = this.holdings;
+      this.filteredHoldings = this.applyClientRefinement(this.holdings);
+      this.cdr.detectChanges();
       return;
     }
 
     this.loading = true;
     this.loadError = null;
+    this.filterRequest$.next({
+      source$: this.transactionService.searchAssetsWithMeta(
+        this.userEmail,
+        queryFilters,
+      ),
+      aggregateLots: true,
+      errorFallback: 'Failed to search portfolio assets.',
+    });
+  }
+
+  resetFilters(): void {
+    this.searchQuery = '';
+    this.filterAssetType = null;
+    this.filterBroker = null;
+    this.filterStartDate = '';
+    this.filterEndDate = '';
+    this.loadError = null;
+    this.loadHoldings();
+  }
+
+  exportHoldings(): void {
+    if (!this.userEmail || this.exporting) return;
+    if (this.isDemoUser) {
+      this.notificationService.addNotification(
+        'Demo mode',
+        'Exporting portfolio holdings is disabled in read-only guest session.',
+        'info',
+      );
+      return;
+    }
+
+    this.exporting = true;
     const sub = this.transactionService
-      .searchAssetsWithMeta(this.userEmail, queryFilters)
+      .exportPortfolioStocks(this.userEmail, this.buildServerQueryFilters())
       .subscribe({
-        next: ({ holdings, heldTradesCount }) => {
-          this.heldTradesHeaderCount = heldTradesCount;
-          this.filteredHoldings = this.mapHoldingsRows(holdings, true);
-          this.loading = false;
+        next: ({ blob, filename }) => {
+          this.exporting = false;
+          this.triggerDownload(blob, filename);
+          this.notificationService.addNotification(
+            'Export ready',
+            `Downloaded ${filename}.`,
+            'success',
+          );
           this.cdr.detectChanges();
         },
         error: (err) => {
-          this.loading = false;
-          this.loadError = extractErrorMessage(
-            err,
-            'Failed to search portfolio assets.',
+          this.exporting = false;
+          this.notificationService.addNotification(
+            'Export failed',
+            extractErrorMessage(err, 'Could not export portfolio holdings.'),
+            'error',
           );
           this.cdr.detectChanges();
         },
@@ -232,29 +355,19 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
     this.subscriptions.add(sub);
   }
 
-  resetFilters(): void {
-    this.searchQuery = '';
-    this.filterAssetType = null;
-    this.filterBroker = null;
-    this.filterType = null;
-    this.filterStartDate = '';
-    this.filterEndDate = '';
-    this.loadError = null;
-    this.loadHoldings();
+  private triggerDownload(blob: Blob, filename: string): void {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
   }
 
   private buildServerQueryFilters(): PortfolioQueryFilter[] {
     const filters: PortfolioQueryFilter[] = [];
-    const q = (this.searchQuery || '').trim();
-    if (q) {
-      filters.push({
-        filterKey: 'stock_code',
-        operation: 'CONTAINS',
-        value: q,
-        caseSensitive: false,
-        isDateField: false,
-      });
-    }
     if (this.filterAssetType) {
       filters.push({
         filterKey: 'asset_type',
@@ -271,14 +384,6 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
         isDateField: false,
       });
     }
-    if (this.filterType) {
-      filters.push({
-        filterKey: 'transaction_type',
-        operation: 'EQUALS',
-        value: this.filterType,
-        isDateField: false,
-      });
-    }
     return filters;
   }
 
@@ -286,10 +391,10 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
     rows: PortfolioStockRow[],
   ): PortfolioStockRow[] {
     const q = (this.searchQuery || '').toLowerCase().trim();
-    return rows.filter((h) => {
+    const filtered = rows.filter((h) => {
       if (q) {
         const haystack =
-          `${h.stockName} ${h.stockCode} ${h.assetType} ${h.brokerName || ''}`.toLowerCase();
+          `${h.stockName} ${h.stockCode} ${h.assetType} ${this.formatAssetType(h.assetType)} ${h.brokerName} ${h.accountHolder}`.toLowerCase();
         if (!haystack.includes(q)) return false;
       }
       if (this.filterAssetType && h.assetType !== this.filterAssetType) {
@@ -300,6 +405,7 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
       }
       return true;
     });
+    return this.recomputeSharePercent(filtered);
   }
 
   private mapHoldingsRows(
@@ -310,46 +416,47 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
     const grouped = new Map<string, PortfolioStockRow>();
 
     for (const d of data) {
+      const held = Number(d.quantity ?? 0);
+      // Exclude fully sold / zero-quantity lots (POST /assets/search can return 0-qty lots)
+      if (!Number.isFinite(held) || held <= 0) {
+        continue;
+      }
+
+      const broker = (d.brokerName || '').trim();
+      const holderId = (d.accountHolderId || '').trim();
+      const holderName = (d.accountHolder || '').trim();
+      const baseKey = `${d.stockCode}::${broker}::${holderId || holderName}`;
       const key = aggregateLots
-        ? `${d.stockCode}::${d.brokerName || ''}`
-        : `${d.stockCode}::${d.brokerName || ''}::${grouped.size}`;
-      const invested = d.totalValue || (d.price || 0) * (d.quantity || 0);
-      const bought = d.totalQuantity ?? d.quantity ?? 0;
-      const held = d.quantity || 0;
-      const sold = Math.max(0, bought - held);
+        ? baseKey
+        : grouped.has(baseKey)
+          ? `${baseKey}::${grouped.size}`
+          : baseKey;
+
+      const invested = d.totalValue || (d.price || 0) * held;
       const charges =
         (d.brokerCharges ?? d.allocatedBuyCharges ?? 0) +
         (d.miscCharges ?? d.allocatedBuyMiscCharges ?? 0);
-      const txnCount =
-        (d.buyTransactionIds?.length || 0) +
-          (d.sellTransactionIds?.length || 0) ||
-        Object.keys(d.transactionQuantities || {}).length ||
-        1;
 
       const existing = grouped.get(key);
       if (existing) {
-        existing.totalBought += bought;
-        existing.totalSold += sold;
-        existing.netHeld += held;
+        existing.quantity += held;
         existing.totalInvested += invested;
-        existing.netInvested += invested;
-        existing.txnCount += txnCount;
         existing.totalCharges += charges;
         existing.avgPrice =
-          existing.netHeld > 0 ? existing.totalInvested / existing.netHeld : 0;
+          existing.quantity > 0
+            ? existing.totalInvested / existing.quantity
+            : 0;
       } else {
         grouped.set(key, {
+          rowKey: key,
           stockCode: d.stockCode,
           stockName: d.stockName,
           assetType: d.assetType,
-          brokerName: d.brokerName || '',
-          totalBought: bought,
-          totalSold: sold,
-          netHeld: held,
+          brokerName: broker,
+          accountHolder: holderName || 'Own',
+          accountHolderId: holderId,
+          quantity: held,
           totalInvested: invested,
-          totalSoldValue: 0,
-          netInvested: invested,
-          txnCount,
           avgPrice: d.price || (held > 0 ? invested / held : 0),
           totalCharges: charges,
           sharePercent: 0,
@@ -357,15 +464,20 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
       }
     }
 
-    const rows = Array.from(grouped.values());
-    const totalAllInvested = rows.reduce((sum, r) => sum + r.totalInvested, 0);
-    if (totalAllInvested > 0) {
-      rows.forEach((h) => {
-        h.sharePercent = (h.totalInvested / totalAllInvested) * 100;
-      });
-    }
+    const rows = this.recomputeSharePercent(Array.from(grouped.values()));
     rows.sort((a, b) => b.totalInvested - a.totalInvested);
     return rows;
+  }
+
+  private recomputeSharePercent(
+    rows: PortfolioStockRow[],
+  ): PortfolioStockRow[] {
+    const totalAllInvested = rows.reduce((sum, r) => sum + r.totalInvested, 0);
+    return rows.map((h) => ({
+      ...h,
+      sharePercent:
+        totalAllInvested > 0 ? (h.totalInvested / totalAllInvested) * 100 : 0,
+    }));
   }
 
   loadHoldings(): void {
@@ -392,7 +504,7 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
             ),
           ).sort((a, b) => a.localeCompare(b));
 
-          this.filteredHoldings = this.holdings;
+          this.filteredHoldings = this.applyClientRefinement(this.holdings);
           this.holdingsLoaded.emit(this.holdings.length);
 
           this.loading = false;
@@ -417,21 +529,27 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
 
   onRowExpand(event: { data?: PortfolioStockRow }): void {
     const stock = event.data;
-    if (!stock?.stockCode) return;
-    if (this.stockTransactions[stock.stockCode]) return;
+    if (!stock?.stockCode || !stock.rowKey) return;
+    if (this.stockTransactions[stock.rowKey]) return;
 
-    this.loadingStockTransactions[stock.stockCode] = true;
+    const key = stock.rowKey;
+    this.loadingStockTransactions[key] = true;
     const sub = this.transactionService
       .getTransactionsByStock(this.userEmail, stock.stockCode)
       .subscribe({
         next: (data) => {
-          this.stockTransactions[stock.stockCode] = data;
-          this.loadingStockTransactions[stock.stockCode] = false;
+          const brokerLower = stock.brokerName.toLowerCase();
+          this.stockTransactions[key] = brokerLower
+            ? data.filter(
+                (t) => (t.brokerName || '').toLowerCase() === brokerLower,
+              )
+            : data;
+          this.loadingStockTransactions[key] = false;
           this.cdr.detectChanges();
         },
         error: (err) => {
-          this.loadingStockTransactions[stock.stockCode] = false;
-          this.stockTransactions[stock.stockCode] = [];
+          this.loadingStockTransactions[key] = false;
+          this.stockTransactions[key] = [];
           this.notificationService.addNotification(
             'Error',
             extractErrorMessage(

@@ -37,7 +37,7 @@
             variant="secondary"
             size="sm"
             type="button"
-            (clicked)="copyReceipt()"
+            (click)="copyReceipt()"
           >
             <lucide-icon
               name="Check"
@@ -107,7 +107,7 @@
           variant="secondary"
           size="sm"
           type="button"
-          (clicked)="jumpToReports.emit()"
+          (click)="jumpToReports.emit()"
         >
           <lucide-icon
             name="Download"
@@ -164,7 +164,7 @@
               size="sm"
               type="button"
               [disabled]="!nameMatches() || erasing()"
-              (clicked)="requestErasure()"
+              (click)="requestErasure()"
             >
               <lucide-icon
                 name="Trash2"

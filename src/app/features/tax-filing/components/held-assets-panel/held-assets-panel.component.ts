@@ -17,6 +17,7 @@ import { extractErrorMessage } from '@core/utils/http-error.util';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
+import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
 import {
   SelectComponent,
   SelectOption,
@@ -38,6 +39,7 @@ import { TaxFilingService } from '../../services/tax-filing.service';
     ExpansionPanelComponent,
     BadgeComponent,
     ButtonComponent,
+    DatePickerComponent,
     SelectComponent,
   ],
   templateUrl: './held-assets-panel.component.html',

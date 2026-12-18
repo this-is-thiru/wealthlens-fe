@@ -16,7 +16,7 @@
       <ui-button
         variant="primary"
         type="button"
-        (clicked)="navigateToProfiles.emit()"
+        (click)="navigateToProfiles.emit()"
       >
         Go to Taxpayer Profiles
       </ui-button>
@@ -69,7 +69,7 @@
             size="sm"
             type="button"
             [disabled]="loadingWorkspace()"
-            (clicked)="loadWorkspaceAndDrafts()"
+            (click)="loadWorkspaceAndDrafts()"
           >
             <lucide-icon
               name="RotateCw"
@@ -159,7 +159,7 @@
             variant="secondary"
             size="sm"
             type="button"
-            (clicked)="loadWorkspaceAndDrafts()"
+            (click)="loadWorkspaceAndDrafts()"
           >
             Retry
           </ui-button>
@@ -190,7 +190,7 @@
                 size="sm"
                 type="button"
                 [disabled]="isDemo() || !selectedProfileId()"
-                (clicked)="toggleCreateForm()"
+                (click)="toggleCreateForm()"
               >
                 <lucide-icon
                   name="Plus"
@@ -230,7 +230,7 @@
                     variant="ghost"
                     size="sm"
                     type="button"
-                    (clicked)="toggleCreateForm()"
+                    (click)="toggleCreateForm()"
                   >
                     Cancel
                   </ui-button>
@@ -239,7 +239,7 @@
                     size="sm"
                     type="button"
                     [disabled]="creatingDraft() || isDemo()"
-                    (clicked)="createDraft()"
+                    (click)="createDraft()"
                   >
                     {{ creatingDraft() ? 'Creating…' : 'Create' }}
                   </ui-button>
@@ -342,7 +342,7 @@
                         variant="ghost"
                         size="sm"
                         type="button"
-                        (clicked)="viewRevisionSnapshot(rev.revisionNumber)"
+                        (click)="viewRevisionSnapshot(rev.revisionNumber)"
                       >
                         <lucide-icon
                           name="Eye"
@@ -362,7 +362,7 @@
                       size="sm"
                       type="button"
                       [disabled]="revisionsPage() <= 0"
-                      (clicked)="loadRevisions(active.id, revisionsPage() - 1)"
+                      (click)="loadRevisions(active.id, revisionsPage() - 1)"
                     >
                       Prev
                     </ui-button>
@@ -375,7 +375,7 @@
                       size="sm"
                       type="button"
                       [disabled]="revisionsPage() + 1 >= revisionsTotalPages()"
-                      (clicked)="loadRevisions(active.id, revisionsPage() + 1)"
+                      (click)="loadRevisions(active.id, revisionsPage() + 1)"
                     >
                       Next
                     </ui-button>
@@ -395,7 +395,7 @@
                       variant="ghost"
                       size="sm"
                       type="button"
-                      (clicked)="closeSnapshot()"
+                      (click)="closeSnapshot()"
                     >
                       Close
                     </ui-button>
@@ -451,7 +451,7 @@
                       size="sm"
                       type="button"
                       [disabled]="settingPrimary() || isDemo()"
-                      (clicked)="setPrimaryDraft(draft.id)"
+                      (click)="setPrimaryDraft(draft.id)"
                     >
                       Set as Primary
                     </ui-button>
@@ -475,7 +475,7 @@
                       size="sm"
                       type="button"
                       [disabled]="updatingStatus() || isDemo()"
-                      (clicked)="transitionStatus(nextStatus)"
+                      (click)="transitionStatus(nextStatus)"
                     >
                       {{ getTransitionLabel(nextStatus) }}
                     </ui-button>
@@ -554,7 +554,7 @@
                       variant="primary"
                       size="sm"
                       type="button"
-                      (clicked)="reloadLatestFromConflict()"
+                      (click)="reloadLatestFromConflict()"
                     >
                       Reload Latest (rev-{{ conflict.current.revision }})
                     </ui-button>
@@ -562,7 +562,7 @@
                       variant="ghost"
                       size="sm"
                       type="button"
-                      (clicked)="dismissConflict()"
+                      (click)="dismissConflict()"
                     >
                       Dismiss &amp; Keep My Text
                     </ui-button>
@@ -647,7 +647,7 @@
                       size="sm"
                       type="button"
                       [disabled]="!canEditSelectedDraft()"
-                      (clicked)="formatInputsJson()"
+                      (click)="formatInputsJson()"
                     >
                       Format JSON
                     </ui-button>
@@ -656,7 +656,7 @@
                       size="sm"
                       type="button"
                       [disabled]="!editorDirty()"
-                      (clicked)="resetInputsToSaved()"
+                      (click)="resetInputsToSaved()"
                     >
                       Reset
                     </ui-button>
@@ -672,7 +672,7 @@
                       loadingDraft() ||
                       isDemo()
                     "
-                    (clicked)="saveDraftInputs()"
+                    (click)="saveDraftInputs()"
                   >
                     <lucide-icon
                       name="Check"
