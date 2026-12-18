@@ -118,6 +118,7 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
   previewSearch = '';
   /** `W-540e` — non-blocking Excel-resave warnings for FYERS; upload stays enabled regardless. */
   fyersResaveWarnings: FyersResaveWarning[] = [];
+  ipoCreditRows: { symbol: string; creditDate: string }[] = [];
 
   // Step 3 — Import
   isBrokerImporting = false;
@@ -436,6 +437,7 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
     this.preview = null;
     this.previewSearch = '';
     this.fyersResaveWarnings = [];
+    this.ipoCreditRows = [];
     this.brokerProgress = 0;
     this.isBrokerImporting = false;
     this.brokerResult = null;
@@ -453,6 +455,29 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
 
   dismissFyersResaveWarnings(): void {
     this.fyersResaveWarnings = [];
+  }
+
+  addIpoCreditRow(): void {
+    this.ipoCreditRows = [
+      ...this.ipoCreditRows,
+      { symbol: '', creditDate: '' },
+    ];
+  }
+
+  removeIpoCreditRow(index: number): void {
+    this.ipoCreditRows = this.ipoCreditRows.filter((_, i) => i !== index);
+  }
+
+  private buildIpoCreditDates(): string[] | undefined {
+    if (this.brokerName !== 'ZERODHA') return undefined;
+    const entries = this.ipoCreditRows
+      .map((r) => ({
+        symbol: r.symbol.trim().toUpperCase(),
+        creditDate: r.creditDate.trim(),
+      }))
+      .filter((r) => r.symbol && r.creditDate)
+      .map((r) => `${r.symbol}:${r.creditDate}`);
+    return entries.length ? entries : undefined;
   }
 
   toggleImportStartPanel(): void {
@@ -555,6 +580,7 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
         accountHolderId: this.brokerAccountHolderId || null,
         exchangeName:
           this.brokerName === 'FYERS' ? this.brokerExchangeName : undefined,
+        ipoCreditDates: this.buildIpoCreditDates(),
       })
       .subscribe({
         next: (event: HttpEvent<string>) => {

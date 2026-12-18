@@ -112,6 +112,16 @@
           </div>
         </div>
       </div>
+      @if (importResult.skippedNotHeldCodes?.length) {
+        <div class="pt-2 text-xs text-text-muted">
+          <span class="font-medium text-text-secondary">
+            Skipped (not held):
+          </span>
+          <span class="font-mono">
+            {{ importResult.skippedNotHeldCodes!.join(', ') }}
+          </span>
+        </div>
+      }
     }
   </div>
 
@@ -221,12 +231,10 @@
           >
             Ex-Date
           </label>
-          <input
+          <ui-date-picker
             id="prom-ex-date"
             name="promoteExDate"
-            type="date"
             [(ngModel)]="promoteExDate"
-            class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white font-mono focus:ring-1 focus:ring-accent focus:outline-none"
           />
         </div>
 
@@ -238,12 +246,10 @@
             Record Date
             <span class="text-danger">*</span>
           </label>
-          <input
+          <ui-date-picker
             id="prom-record-date"
             name="promoteRecordDate"
-            type="date"
             [(ngModel)]="promoteRecordDate"
-            class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white font-mono focus:ring-1 focus:ring-accent focus:outline-none"
           />
         </div>
 
@@ -254,12 +260,10 @@
           >
             Allotment Date
           </label>
-          <input
+          <ui-date-picker
             id="prom-allotment-date"
             name="promoteAllotmentDate"
-            type="date"
             [(ngModel)]="promoteAllotmentDate"
-            class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white font-mono focus:ring-1 focus:ring-accent focus:outline-none"
           />
         </div>
 
@@ -346,12 +350,10 @@
             >
               Tender Window Opens
             </label>
-            <input
+            <ui-date-picker
               id="prom-win-opens"
               name="promoteWindowOpens"
-              type="date"
               [(ngModel)]="promoteWindowOpens"
-              class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white font-mono focus:ring-1 focus:ring-accent focus:outline-none"
             />
           </div>
           <div>
@@ -361,12 +363,10 @@
             >
               Tender Window Closes
             </label>
-            <input
+            <ui-date-picker
               id="prom-win-closes"
               name="promoteWindowCloses"
-              type="date"
               [(ngModel)]="promoteWindowCloses"
-              class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white font-mono focus:ring-1 focus:ring-accent focus:outline-none"
             />
           </div>
           <div>
@@ -376,12 +376,10 @@
             >
               Settlement Date
             </label>
-            <input
+            <ui-date-picker
               id="prom-win-settles"
               name="promoteWindowSettles"
-              type="date"
               [(ngModel)]="promoteWindowSettles"
-              class="w-full px-3 py-2 text-sm rounded-lg bg-surface border border-border text-white font-mono focus:ring-1 focus:ring-accent focus:outline-none"
             />
           </div>
         </div>

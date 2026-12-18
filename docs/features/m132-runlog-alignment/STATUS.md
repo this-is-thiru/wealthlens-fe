@@ -8,7 +8,7 @@
 | Branch | `feature/m132-runlog-alignment` (branched from verified `origin/development` at `75f58ee`) |
 | Current phase | 6 — Commit & Push |
 | Phase status | DONE |
-| Last updated | 2026-12-16 20:40 |
+| Last updated | 2026-12-18 22:03 |
 
 ## Goal
 Align `wealthlens-fe` with all new backend endpoints, DTOs, enums, and validations introduced between our previous alignment (`e514944`) and `origin/m1.32-runlog` (`ef82ed5e`):
@@ -61,6 +61,22 @@ Align `wealthlens-fe` with all new backend endpoints, DTOs, enums, and validatio
 - **Uncommitted changes:** no
 - **Next exact step:** User creates PR `feature/m132-runlog-alignment` → `development` and executes `05-manual-test-cases.md` once backend `m1.32-runlog` is running.
 
+### Checkpoint 4 — 2026-12-18 22:00
+- **Phase:** 5 — Test Checklist (`WI-6` post-merge `master` @ `eb827aa` alignment)
+- **Last completed:** Implemented `WI-6.1`–`WI-6.4` (`ipoCreditDate`, all 16 `CorporateActionType`s, `StagedCorporateActionsPanel` `PagedModel` + `skippedNotHeldCodes`, `<ui-date-picker>` across all 3 `m132` panels + `GET /movements` broker/holder filters), verified `typecheck`, `lint`, `format:check`, `541/541` Vitest tests, and `build` (all PASS), and updated all 7 lifecycle docs (`01-discovery.md` through `05-manual-test-cases.md`, `WORK-ITEMS.md`, `STATUS.md`).
+- **In progress:** Awaiting Phase 5 Gate approval before Phase 6 Commit & Push.
+- **Files touched:** 13 `src/app/` files + 7 `docs/features/m132-runlog-alignment/` files (all uncommitted).
+- **Uncommitted changes:** yes
+- **Next exact step:** Upon `APPROVE`, proceed to Phase 6 Commit & Push on `feature/m132-runlog-alignment`.
+
+### Checkpoint 5 — 2026-12-18 22:03
+- **Phase:** 6 — Commit & Push
+- **Last completed:** Marked `WI-6` and `STATUS.md` `DONE`, committing and pushing all `WI-6` code and lifecycle doc updates to `origin/feature/m132-runlog-alignment`.
+- **In progress:** none
+- **Files touched:** 13 `src/app/` files + 7 `docs/features/m132-runlog-alignment/` files
+- **Uncommitted changes:** no (after push)
+- **Next exact step:** Monitor GitHub Actions CI & Sonar on the `feature/m132-runlog-alignment` PR into `development`.
+
 ---
 
 ## Changelog
@@ -69,3 +85,4 @@ Align `wealthlens-fe` with all new backend endpoints, DTOs, enums, and validatio
 | 1.0 | 2026-12-16 | Created Phase 0 Intake `STATUS.md` for `m132-runlog-alignment`. |
 | 1.1 | 2026-12-16 | Recorded autonomous Phases 1–5 completion and Checkpoint 2. |
 | 1.2 | 2026-12-16 | Phase 6 Commit & Push completed; marked `STATUS.md` DONE (Checkpoint 3). |
+| 1.3 | 2026-12-18 | Added `WI-6` (`master` @ `eb827aa` alignment) across all lifecycle docs; paused at Phase 5 Gate (Checkpoint 4). |

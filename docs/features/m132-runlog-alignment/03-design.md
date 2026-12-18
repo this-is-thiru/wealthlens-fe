@@ -30,7 +30,15 @@ Adds a 4th tab **`Movements & Transfers`** with a clean sub-toggle:
 
 ---
 
+## Follow-up Design Notes (`WI-6`, 18 Dec 2026)
+- **Zerodha IPO Credit Dates (`BrokerTradebookUploadComponent`):** Compact optional card shown when `brokerName === 'ZERODHA'` and a file is selected, with `+ Add IPO Credit Date` adding `(Symbol, <ui-date-picker>, Remove)` rows using existing `bg-surface/60 border-border rounded-xl` tokens.
+- **Staged Import Skipped Codes:** Compact mono list under the 4-card import receipt whenever `skippedNotHeldCodes.length > 0`.
+- **Shared Calendar Consistency:** All 10 remaining native `type="date"` inputs in `m132` panels replaced with `<ui-date-picker>` so the entire application uses one WealthLens dark-theme calendar.
+
+---
+
 ## Changelog
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 2026-12-16 | Created Phase 3 design for all 4 `m1.32-runlog` alignment areas. |
+| 1.1 | 2026-12-18 | Added design notes for Zerodha IPO credit dates, skipped codes display, and `<ui-date-picker>` consistency. |

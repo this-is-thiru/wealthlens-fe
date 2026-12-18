@@ -33,6 +33,7 @@ import { AlertComponent, AlertTone } from '@shared/ui/alert/alert.component';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
+import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import {
   SelectComponent,
@@ -70,6 +71,7 @@ const ASSET_TYPE_OPTIONS: SelectOption<AssetType>[] = [
     AlertComponent,
     BadgeComponent,
     ButtonComponent,
+    DatePickerComponent,
     EmptyStateComponent,
     SelectComponent,
   ],
@@ -98,9 +100,16 @@ export class SecurityMovementsPanelComponent implements OnInit, OnDestroy {
     { label: 'Select broker (optional)', value: '' },
     ...ALLOWED_BROKERS.map((b) => ({ label: b, value: b })),
   ];
+  readonly filterBrokerOptions: SelectOption<BrokerName | ''>[] = [
+    { label: 'All brokers', value: '' },
+    ...ALLOWED_BROKERS.map((b) => ({ label: b, value: b })),
+  ];
 
   accountHolders: AccountHolderResponse[] = [];
   holderOptions: SelectOption<string>[] = [{ label: 'Self', value: '' }];
+  filterHolderOptions: SelectOption<string>[] = [
+    { label: 'All holders', value: '' },
+  ];
   counterpartyOptions: SelectOption<string>[] = [
     { label: 'None / External', value: '' },
   ];
@@ -133,6 +142,8 @@ export class SecurityMovementsPanelComponent implements OnInit, OnDestroy {
   loadError: string | null = null;
   filterReason: MovementReasonCode | '' = '';
   filterStock = '';
+  filterBroker: BrokerName | '' = '';
+  filterAccountHolderId = '';
 
   ngOnInit(): void {
     this.loadAccountHolders();
@@ -176,6 +187,10 @@ export class SecurityMovementsPanelComponent implements OnInit, OnDestroy {
             .filter((h) => !h.own)
             .map((h) => ({ label: h.name, value: h.id })),
         ];
+        this.filterHolderOptions = [
+          { label: 'All holders', value: '' },
+          ...this.accountHolders.map((h) => ({ label: h.name, value: h.id })),
+        ];
         this.counterpartyOptions = [
           { label: 'None / External', value: '' },
           ...this.accountHolders.map((h) => ({ label: h.name, value: h.id })),
@@ -195,6 +210,8 @@ export class SecurityMovementsPanelComponent implements OnInit, OnDestroy {
       .list({
         reasonCode: this.filterReason,
         stockCode: this.filterStock,
+        brokerName: this.filterBroker,
+        accountHolderId: this.filterAccountHolderId,
       })
       .pipe(
         finalize(() => {

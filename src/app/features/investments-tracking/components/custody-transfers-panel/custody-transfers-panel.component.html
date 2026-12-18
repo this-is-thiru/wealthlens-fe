@@ -139,12 +139,7 @@
           >
             Transfer Date *
           </label>
-          <input
-            id="ct-date"
-            type="date"
-            [(ngModel)]="transferDate"
-            class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary focus:border-accent focus:outline-none"
-          />
+          <ui-date-picker id="ct-date" [(ngModel)]="transferDate" />
         </div>
 
         <div>

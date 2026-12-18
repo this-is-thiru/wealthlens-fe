@@ -9,6 +9,7 @@ export type CorporateActionType =
   | 'BUYBACK'
   | 'RIGHTS_ISSUANCE'
   | 'DEMERGER'
+  | 'MERGER'
   | 'NAME_OR_SYMBOL_CHANGE'
   | 'ISIN_CHANGE'
   | 'CONSOLIDATION_WITH_CASH'

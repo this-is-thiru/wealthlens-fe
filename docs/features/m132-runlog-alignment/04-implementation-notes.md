@@ -40,6 +40,13 @@
 - Added **Shipped Instrument Profile Drift** card to `AdminConsoleComponent` (`/admin/charges`) with Refresh, differing-fields badges, and Danger-confirmed **Apply Shipped** action, loaded alongside schedule drift.
 - Updated `BROKER_FORMAT_SPECS.FYERS.note` in `src/app/features/investments-tracking/components/upload-transactions/upload-validation.util.ts` to document backend support for `Delivery`, `Intraday`, and `"-"` product types (`W-570`).
 
+### WI-6 — Post-Merge `master` (`eb827aa`) Alignment & Calendar Consistency (18 Dec 2026)
+- **Zerodha `ipoCreditDate` (`W-540l2`):** Added `ipoCreditDates?: string[]` to `BrokerImportRequest`, appended repeatable `ipoCreditDate` form parts in `TransactionService.importBrokerTradebook()`, and added optional `(Symbol, Depository Credit Date)` rows to `BrokerTradebookUploadComponent` when `brokerName === 'ZERODHA'`.
+- **All 16 `CorporateActionType` values:** Added `'MERGER'` to `CorporateActionType`, added plain-English labels/filters for all 16 types in `CorporateActionListComponent`, and added `Merger` to `StagedCorporateActionsPanelComponent`.
+- **Staged Corporate Actions (`W-579` & `PagedModel`):** Fixed `PagedModel` pagination (`res?.page?.totalElements` / `res?.page?.totalPages`) and displayed `skippedNotHeldCodes` after CSV import.
+- **Shared `<ui-date-picker>` & Movements filters:** Replaced all 10 remaining native `type="date"` inputs across `StagedCorporateActionsPanel` (6), `CustodyTransfersPanel` (1), and `SecurityMovementsPanel` (3) (`0` remaining in `src/`), and added `brokerName` + `accountHolderId` filters to `SecurityMovementsPanel`.
+- **Re-verified (18 Dec 2026):** `typecheck` PASS · `lint` PASS (0 errors/warnings) · `format:check` PASS (13 changed files) · `test:ci` PASS (**541/541 tests**) · `build` PASS (0 warnings).
+
 ## 2. Files Created / Modified
 **Created:**
 - `src/app/shared/models/security-movement.model.ts`
@@ -94,3 +101,4 @@ npm run build
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 2026-12-16 | Documented Phase 4 implementation and automated verification results. |
+| 1.1 | 2026-12-18 | Added `WI-6` post-merge `master` (`eb827aa`) alignment changes and re-verification results (541/541 tests pass). |

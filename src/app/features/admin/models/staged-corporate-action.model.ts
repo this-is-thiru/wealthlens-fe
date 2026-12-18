@@ -12,6 +12,8 @@ export interface StagedCorporateActionImportResult {
   skippedDuplicate: number;
   skippedNotHeld: number;
   skippedNonStructural: number;
+  /** Stock codes skipped because no user holds them (`W-579`). */
+  skippedNotHeldCodes?: string[];
 }
 
 export interface StagedCorporateActionResponse {
@@ -35,10 +37,16 @@ export interface StagedCorporateActionResponse {
 
 export interface StagedCorporateActionPage {
   content: StagedCorporateActionResponse[];
-  totalElements: number;
-  totalPages: number;
-  number: number;
-  size: number;
+  page?: {
+    size: number;
+    number: number;
+    totalElements: number;
+    totalPages: number;
+  };
+  totalElements?: number;
+  totalPages?: number;
+  number?: number;
+  size?: number;
 }
 
 export interface StagedCorporateActionRejectRequest {

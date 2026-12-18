@@ -55,7 +55,16 @@
 
 ---
 
+## Follow-up Alignment Plan (`WI-6`, 18 Dec 2026)
+1. **WI-6.1 (`W-540l2` Zerodha `ipoCreditDate`):** Add `ipoCreditDates?: string[]` to `BrokerImportRequest`, append repeatable `ipoCreditDate` in `TransactionService.importBrokerTradebook()`, and add optional `(Symbol, Depository Credit Date)` rows in `BrokerTradebookUploadComponent` for `ZERODHA`.
+2. **WI-6.2 (All 16 `CorporateActionType`s):** Add `'MERGER'` to `CorporateActionType`, add all 16 plain-English filter/label options in `CorporateActionListComponent`, and add `Merger` to `StagedCorporateActionsPanelComponent`.
+3. **WI-6.3 (`W-579` Staged Corporate Actions):** Parse `PagedModel` `page.totalElements` / `page.totalPages` (with top-level fallback) and display `skippedNotHeldCodes` after CSV import.
+4. **WI-6.4 (`<ui-date-picker>` & Movements Filters):** Migrate all 10 native `type="date"` inputs in `StagedCorporateActionsPanel` (6), `CustodyTransfersPanel` (1), and `SecurityMovementsPanel` (3) to `<ui-date-picker>`, and expose `brokerName` + `accountHolderId` filters in `SecurityMovementsPanel`.
+
+---
+
 ## Changelog
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 2026-12-16 | Created Phase 2 plan for all 4 `m1.32-runlog` areas. |
+| 1.1 | 2026-12-18 | Added follow-up alignment plan (`WI-6.1`–`WI-6.4`). |
