@@ -76,7 +76,7 @@ export interface DraftForecast {
 }
 
 export interface EmployerEstimate {
-  employment: number;
+  employmentId: string;
   asOf: string;
   regime: string;
   salaryAsKnown: TaxMoney | number;
@@ -94,7 +94,7 @@ export interface TdsProjectionRun {
 }
 
 export interface TdsProjection {
-  employment: number;
+  employmentId: string;
   regime: string;
   runs: TdsProjectionRun[];
   deducted: TaxMoney | number;

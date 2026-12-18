@@ -105,6 +105,13 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
     { label: 'Rights Issue', value: 'RIGHTS_ISSUANCE' },
     { label: 'Name / Symbol Change', value: 'NAME_OR_SYMBOL_CHANGE' },
     { label: 'ISIN Change', value: 'ISIN_CHANGE' },
+    { label: 'Consolidation With Cash', value: 'CONSOLIDATION_WITH_CASH' },
+    { label: 'Scheme Merger', value: 'SCHEME_MERGER' },
+    { label: 'Segregated Portfolio', value: 'SEGREGATED_PORTFOLIO' },
+    { label: 'Rights Entitlement', value: 'RIGHTS_ENTITLEMENT' },
+    { label: 'Rights Entitlement Lapse', value: 'RIGHTS_ENTITLEMENT_LAPSE' },
+    { label: 'Partly Paid Call', value: 'PARTLY_PAID_CALL' },
+    { label: 'Bond Face Value Reduction', value: 'BOND_FACE_VALUE_REDUCTION' },
   ];
 
   assetTypes: { label: string; value: AssetType }[] = [
@@ -181,7 +188,17 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
       case 'NAME_OR_SYMBOL_CHANGE':
         return 'warning';
       case 'ISIN_CHANGE':
+      case 'RIGHTS_ENTITLEMENT':
+      case 'PARTLY_PAID_CALL':
         return 'info';
+      case 'SCHEME_MERGER':
+      case 'SEGREGATED_PORTFOLIO':
+        return 'purple';
+      case 'CONSOLIDATION_WITH_CASH':
+      case 'BOND_FACE_VALUE_REDUCTION':
+        return 'warning';
+      case 'RIGHTS_ENTITLEMENT_LAPSE':
+        return 'danger';
       default:
         return 'neutral';
     }

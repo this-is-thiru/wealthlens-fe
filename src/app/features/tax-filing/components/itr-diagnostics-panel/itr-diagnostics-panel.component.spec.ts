@@ -114,17 +114,17 @@ describe('ItrDiagnosticsPanelComponent', () => {
     });
   });
 
-  it('validates non-negative 0-based employment index on employer-estimate and tds-projection', () => {
-    component.employmentIndex = -1;
+  it('validates non-blank employmentId on employer-estimate and tds-projection (W-504b)', () => {
+    component.employmentId = '   ';
     component.loadEmployerEstimate();
-    expect(component.employerEstimateError()).toContain('non-negative');
+    expect(component.employerEstimateError()).toContain('employment ID');
     expect(diagnosticsMock.getEmployerEstimate).not.toHaveBeenCalled();
 
-    component.employmentIndex = 0;
+    component.employmentId = 'emp-1';
     component.employerAsOf = '2026-03-31';
     diagnosticsMock.getEmployerEstimate.mockReturnValue(
       of({
-        employment: 0,
+        employmentId: 'emp-1',
         asOf: '2026-03-31',
         regime: 'NEW',
         salaryAsKnown: { amountInRupees: 1200000 },
@@ -134,7 +134,7 @@ describe('ItrDiagnosticsPanelComponent', () => {
     component.loadEmployerEstimate();
     expect(diagnosticsMock.getEmployerEstimate).toHaveBeenCalledWith(
       'draft-1',
-      0,
+      'emp-1',
       '2026-03-31',
     );
   });

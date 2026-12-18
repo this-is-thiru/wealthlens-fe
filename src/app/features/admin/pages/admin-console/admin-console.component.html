@@ -683,6 +683,129 @@
           }
         </ui-card>
 
+        <!-- Instrument Profile Drift Monitor (W-221a) -->
+        <ui-card variant="default" padding="lg">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="text-base font-semibold text-text-primary">
+                Shipped Instrument Profile Drift
+              </h3>
+              <p class="text-xs text-text-muted mt-0.5">
+                Detects per-instrument charge overrides (e.g. STT/stamp-duty
+                exemptions) that differ from shipped definitions.
+              </p>
+            </div>
+            <ui-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              [loading]="instrumentDriftLoading()"
+              [disabled]="instrumentDriftLoading()"
+              (click)="loadInstrumentProfileDrift()"
+            >
+              <lucide-icon name="RotateCw" class="w-3.5 h-3.5"></lucide-icon>
+              Refresh Instrument Drift
+            </ui-button>
+          </div>
+
+          @if (appliedInstrumentDriftResult(); as appliedInst) {
+            <div
+              role="status"
+              aria-live="polite"
+              class="mb-4 rounded-lg border border-success/40 bg-success/10 px-3.5 py-2.5 text-sm text-success"
+            >
+              Applied shipped instrument profile
+              <strong>{{ appliedInst.stockCode }}</strong>
+              ({{ appliedInst.startDate }} · {{ appliedInst.fileName }}) —
+              cleared {{ appliedInst.differingFields.length }} differing
+              field(s).
+            </div>
+          }
+
+          @if (instrumentDriftError()) {
+            <div
+              role="alert"
+              class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm text-danger"
+            >
+              <span>{{ instrumentDriftError() }}</span>
+              <ui-button
+                variant="secondary"
+                size="sm"
+                type="button"
+                (click)="loadInstrumentProfileDrift()"
+              >
+                Retry
+              </ui-button>
+            </div>
+          } @else if (
+            instrumentDriftList().length === 0 && !instrumentDriftLoading()
+          ) {
+            <ui-empty-state
+              icon="CheckCircle2"
+              title="No instrument profile drift detected"
+              message="All stored instrument charge profiles match their shipped definitions."
+              size="sm"
+            ></ui-empty-state>
+          } @else {
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm border-collapse">
+                <thead>
+                  <tr
+                    class="border-b border-divider text-xs uppercase text-text-muted"
+                  >
+                    <th scope="col" class="py-2.5 pr-4">Stock Code</th>
+                    <th scope="col" class="py-2.5 pr-4">Start Date</th>
+                    <th scope="col" class="py-2.5 pr-4">Shipped File</th>
+                    <th scope="col" class="py-2.5 pr-4">Differing Fields</th>
+                    <th scope="col" class="py-2.5 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-divider">
+                  @for (
+                    row of instrumentDriftList();
+                    track instrumentDriftKey(row)
+                  ) {
+                    <tr>
+                      <td
+                        class="py-3 pr-4 font-mono font-semibold text-text-primary"
+                      >
+                        {{ row.stockCode }}
+                      </td>
+                      <td class="py-3 pr-4 font-mono text-text-secondary">
+                        {{ row.startDate }}
+                      </td>
+                      <td class="py-3 pr-4 text-text-secondary">
+                        {{ row.fileName }}
+                      </td>
+                      <td class="py-3 pr-4">
+                        <div class="flex flex-wrap gap-1">
+                          @for (field of row.differingFields; track field) {
+                            <ui-badge tone="warning">{{ field }}</ui-badge>
+                          }
+                        </div>
+                      </td>
+                      <td class="py-3 text-right">
+                        <ui-button
+                          variant="danger"
+                          size="sm"
+                          type="button"
+                          [loading]="
+                            applyingInstrumentKey() === instrumentDriftKey(row)
+                          "
+                          [disabled]="applyingInstrumentKey() !== null"
+                          (click)="applyShippedInstrumentProfile(row)"
+                        >
+                          Apply Shipped
+                        </ui-button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </ui-card>
+
         <!-- User Charges Inspector -->
         <ui-card variant="default" padding="lg">
           <h3 class="text-base font-semibold text-text-primary mb-4">

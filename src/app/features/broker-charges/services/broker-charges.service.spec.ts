@@ -257,4 +257,28 @@ describe('BrokerChargesService (API v1 aligned)', () => {
       differingFields: [],
     });
   });
+
+  it('GETs instrument profile drift and PUTs shipped instrument profile with startDate param (W-221a)', () => {
+    service.getInstrumentProfileDrift().subscribe();
+    const driftReq = httpMock.expectOne(
+      `${BASE}/api/v1/admin/charges/instrument-profiles/drift`,
+    );
+    expect(driftReq.request.method).toBe('GET');
+    driftReq.flush([]);
+
+    service
+      .applyShippedInstrumentProfile('NIFTYBEES', '2025-04-01')
+      .subscribe();
+    const applyReq = httpMock.expectOne(
+      `${BASE}/api/v1/admin/charges/instrument-profiles/NIFTYBEES/shipped?startDate=2025-04-01`,
+    );
+    expect(applyReq.request.method).toBe('PUT');
+    expect(applyReq.request.body).toBeNull();
+    applyReq.flush({
+      stockCode: 'NIFTYBEES',
+      startDate: '2025-04-01',
+      fileName: 'niftybees.json',
+      differingFields: ['sttRate'],
+    });
+  });
 });

@@ -23,6 +23,8 @@ describe('AdminConsoleComponent', () => {
   let brokerChargesMock: {
     getScheduleDrift: ReturnType<typeof vi.fn>;
     applyShippedSchedule: ReturnType<typeof vi.fn>;
+    getInstrumentProfileDrift: ReturnType<typeof vi.fn>;
+    applyShippedInstrumentProfile: ReturnType<typeof vi.fn>;
     getAdminUserChargeReconciliation: ReturnType<typeof vi.fn>;
     getAdminUserChargeGaps: ReturnType<typeof vi.fn>;
     getAdminUserChargeContractNote: ReturnType<typeof vi.fn>;
@@ -55,6 +57,8 @@ describe('AdminConsoleComponent', () => {
     brokerChargesMock = {
       getScheduleDrift: vi.fn().mockReturnValue(of([])),
       applyShippedSchedule: vi.fn(),
+      getInstrumentProfileDrift: vi.fn().mockReturnValue(of([])),
+      applyShippedInstrumentProfile: vi.fn(),
       getAdminUserChargeReconciliation: vi.fn(),
       getAdminUserChargeGaps: vi.fn(),
       getAdminUserChargeContractNote: vi.fn(),
@@ -350,5 +354,30 @@ describe('AdminConsoleComponent', () => {
     await component.submitAdminTradeAmendment();
 
     expect(holdingRebuildMock.amendUserTrade).not.toHaveBeenCalled();
+  });
+
+  it('loads instrument profile drift on charges-admin tab and confirms before applying shipped profile (W-221a)', async () => {
+    const row = {
+      stockCode: 'NIFTYBEES',
+      startDate: '2025-04-01',
+      fileName: 'niftybees-2025-04-01.json',
+      differingFields: ['sttRate'],
+    };
+    brokerChargesMock.getInstrumentProfileDrift.mockReturnValue(of([row]));
+    brokerChargesMock.applyShippedInstrumentProfile.mockReturnValue(
+      of({ ...row, differingFields: ['sttRate'] }),
+    );
+
+    component.onTabChange('charges-admin');
+    expect(brokerChargesMock.getInstrumentProfileDrift).toHaveBeenCalled();
+    expect(component.instrumentDriftList()).toEqual([row]);
+
+    await component.applyShippedInstrumentProfile(row);
+    expect(confirmDialogMock.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ tone: 'danger' }),
+    );
+    expect(
+      brokerChargesMock.applyShippedInstrumentProfile,
+    ).toHaveBeenCalledWith('NIFTYBEES', '2025-04-01');
   });
 });

@@ -397,18 +397,17 @@
             <div class="flex flex-col sm:flex-row sm:items-end gap-3 flex-wrap">
               <div>
                 <label
-                  for="diag-emp-idx"
+                  for="diag-emp-id"
                   class="block text-xs font-medium text-text-secondary mb-1"
                 >
-                  Employment Index (0-based) *
+                  Employment ID *
                 </label>
                 <input
-                  id="diag-emp-idx"
-                  type="number"
-                  min="0"
-                  step="1"
-                  class="w-36 rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
-                  [(ngModel)]="employmentIndex"
+                  id="diag-emp-id"
+                  type="text"
+                  placeholder="e.g. emp-1"
+                  class="w-48 rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary font-mono"
+                  [(ngModel)]="employmentId"
                 />
               </div>
               <div>

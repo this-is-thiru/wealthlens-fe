@@ -236,6 +236,14 @@ export interface ChargeScheduleDrift {
   differingFields: string[];
 }
 
+export interface ChargeInstrumentDrift {
+  stockCode: string;
+  /** `yyyy-MM-dd` */
+  startDate: string;
+  fileName: string;
+  differingFields: string[];
+}
+
 export interface ChargeSeedReport {
   seededBy: string;
   catalogueCreated: string[];
@@ -244,4 +252,5 @@ export interface ChargeSeedReport {
   instrumentsCreated: string[];
   instrumentsSkipped: string[];
   drift: ChargeScheduleDrift[];
+  instrumentDrift?: ChargeInstrumentDrift[];
 }

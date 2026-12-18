@@ -18,6 +18,7 @@ import {
   ChargeSchedule,
   ChargeScheduleRequest,
   ChargeScheduleDrift,
+  ChargeInstrumentDrift,
   ChargeSeedReport,
   AmcChargeFrequency,
 } from '../models/broker-charges.model';
@@ -273,6 +274,27 @@ export class BrokerChargesService {
     return this.http.put<ChargeScheduleDrift>(
       `${this.apiUrl}/api/v1/admin/charges/charge-schedules/${encodeURIComponent(scheduleCode)}/shipped`,
       null,
+    );
+  }
+
+  getInstrumentProfileDrift(): Observable<ChargeInstrumentDrift[]> {
+    if (this.isDemoSession()) {
+      return of([]);
+    }
+    return this.http.get<ChargeInstrumentDrift[]>(
+      `${this.apiUrl}/api/v1/admin/charges/instrument-profiles/drift`,
+    );
+  }
+
+  applyShippedInstrumentProfile(
+    stockCode: string,
+    startDate: string,
+  ): Observable<ChargeInstrumentDrift> {
+    const params = new HttpParams().set('startDate', startDate);
+    return this.http.put<ChargeInstrumentDrift>(
+      `${this.apiUrl}/api/v1/admin/charges/instrument-profiles/${encodeURIComponent(stockCode)}/shipped`,
+      null,
+      { params },
     );
   }
 

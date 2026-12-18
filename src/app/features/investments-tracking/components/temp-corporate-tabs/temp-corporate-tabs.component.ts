@@ -17,13 +17,15 @@ import { CorporateActionPerformFormComponent } from '../corporate-action-perform
 import { HoldingCorrectionsListComponent } from '../holding-corrections-list/holding-corrections-list.component';
 import { TradeAmendmentsPanelComponent } from '../trade-amendments-panel/trade-amendments-panel.component';
 import { CorporateActionListComponent } from '../corporate-action-list/corporate-action-list.component';
+import { SecurityMovementsPanelComponent } from '../security-movements-panel/security-movements-panel.component';
+import { CustodyTransfersPanelComponent } from '../custody-transfers-panel/custody-transfers-panel.component';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { TabItem, TabsComponent } from '@shared/ui/tabs/tabs.component';
 import { PendingTradeService } from '../../services/pending-trade.service';
 import { AuthService } from '@services/auth.service';
 
-type Tab = 'pending' | 'list-actions' | 'amendments';
+type Tab = 'pending' | 'list-actions' | 'amendments' | 'movements';
 
 @Component({
   selector: 'app-temp-corporate-tabs',
@@ -35,6 +37,8 @@ type Tab = 'pending' | 'list-actions' | 'amendments';
     HoldingCorrectionsListComponent,
     TradeAmendmentsPanelComponent,
     CorporateActionListComponent,
+    SecurityMovementsPanelComponent,
+    CustodyTransfersPanelComponent,
     ExpansionPanelComponent,
     LucideIconsModule,
     TabsComponent,
@@ -59,8 +63,15 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
   @ViewChild(TradeAmendmentsPanelComponent)
   tradeAmendmentsPanel?: TradeAmendmentsPanelComponent;
 
+  @ViewChild(SecurityMovementsPanelComponent)
+  securityMovementsPanel?: SecurityMovementsPanelComponent;
+
+  @ViewChild(CustodyTransfersPanelComponent)
+  custodyTransfersPanel?: CustodyTransfersPanelComponent;
+
   activeTab: Tab = 'pending';
   fixesSubView: 'amendments' | 'corrections' = 'amendments';
+  movementsSubView: 'movements' | 'transfers' = 'movements';
 
   private readonly pendingTradeService = inject(PendingTradeService);
   private readonly authService = inject(AuthService);
@@ -97,6 +108,7 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
       },
       { label: 'Corporate Actions', value: 'list-actions', icon: 'file-text' },
       { label: 'Trade Fixes & History', value: 'amendments', icon: 'edit' },
+      { label: 'Movements & Transfers', value: 'movements', icon: 'layers' },
     ];
   }
 
@@ -159,5 +171,7 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
     this.listActionsComponent?.refresh();
     this.holdingCorrectionsList?.refresh();
     this.tradeAmendmentsPanel?.refresh();
+    this.securityMovementsPanel?.refresh();
+    this.custodyTransfersPanel?.refresh();
   }
 }

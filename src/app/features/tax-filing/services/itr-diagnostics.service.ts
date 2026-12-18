@@ -42,7 +42,7 @@ const DEMO_FORECAST: DraftForecast = {
 };
 
 const DEMO_EMPLOYER_ESTIMATE: EmployerEstimate = {
-  employment: 0,
+  employmentId: 'demo-emp-1',
   asOf: '2026-03-31',
   regime: 'NEW',
   salaryAsKnown: { amountInRupees: 1450000 },
@@ -50,7 +50,7 @@ const DEMO_EMPLOYER_ESTIMATE: EmployerEstimate = {
 };
 
 const DEMO_TDS_PROJECTION: TdsProjection = {
-  employment: 0,
+  employmentId: 'demo-emp-1',
   regime: 'NEW',
   runs: [
     {
@@ -236,17 +236,17 @@ export class ItrDiagnosticsService {
 
   getEmployerEstimate(
     draftId: string,
-    employment: number,
+    employmentId: string,
     asOf?: string,
   ): Observable<EmployerEstimate> {
     if (this.authService.isDemo()) {
       return of({
         ...DEMO_EMPLOYER_ESTIMATE,
-        employment,
+        employmentId,
         asOf: asOf || DEMO_EMPLOYER_ESTIMATE.asOf,
       });
     }
-    let params = new HttpParams().set('employment', String(employment));
+    let params = new HttpParams().set('employmentId', employmentId.trim());
     if (asOf?.trim()) {
       params = params.set('asOf', asOf.trim());
     }
@@ -258,16 +258,16 @@ export class ItrDiagnosticsService {
 
   getTdsProjection(
     draftId: string,
-    employment: number,
+    employmentId: string,
   ): Observable<TdsProjection> {
     if (this.authService.isDemo()) {
       return of({
         ...DEMO_TDS_PROJECTION,
-        employment,
+        employmentId,
         runs: DEMO_TDS_PROJECTION.runs.map((r) => ({ ...r })),
       });
     }
-    const params = new HttpParams().set('employment', String(employment));
+    const params = new HttpParams().set('employmentId', employmentId.trim());
     return this.http.get<TdsProjection>(
       `${this.baseUrl}/drafts/${encodeURIComponent(draftId)}/tds-projection`,
       { params },

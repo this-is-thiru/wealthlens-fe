@@ -1,0 +1,457 @@
+import { CommonModule } from '@angular/common';
+import {
+  ChangeDetectorRef,
+  Component,
+  EventEmitter,
+  OnDestroy,
+  OnInit,
+  Output,
+  inject,
+} from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
+import { finalize } from 'rxjs/operators';
+import { LucideIconsModule } from '@core/icons/lucide-icons.module';
+import { extractErrorMessage } from '@core/utils/http-error.util';
+import { AssetType } from '@models/asset-request.model';
+import {
+  CorporateActionDto,
+  CorporateActionType,
+} from '@models/corporate-action.model';
+import { AlertComponent, AlertTone } from '@shared/ui/alert/alert.component';
+import { BadgeComponent, BadgeTone } from '@shared/ui/badge/badge.component';
+import { ButtonComponent } from '@shared/ui/button/button.component';
+import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
+import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
+import {
+  SelectComponent,
+  SelectOption,
+} from '@shared/ui/select/select.component';
+import {
+  StagedCorporateActionExchange,
+  StagedCorporateActionImportResult,
+  StagedCorporateActionResponse,
+  StagedCorporateActionStatus,
+} from '../../models/staged-corporate-action.model';
+import { StagedCorporateActionService } from '../../services/staged-corporate-action.service';
+
+const EXCHANGE_OPTIONS: SelectOption<StagedCorporateActionExchange>[] = [
+  { label: 'NSE Corporate Actions CSV', value: 'NSE' },
+  { label: 'BSE Corporate Actions CSV', value: 'BSE' },
+];
+
+const STATUS_FILTER_OPTIONS: SelectOption<StagedCorporateActionStatus | ''>[] =
+  [
+    { label: 'Pending Review', value: 'PENDING_REVIEW' },
+    { label: 'Promoted', value: 'PROMOTED' },
+    { label: 'Rejected', value: 'REJECTED' },
+    { label: 'All Statuses', value: '' },
+  ];
+
+const ACTION_TYPE_OPTIONS: SelectOption<CorporateActionType>[] = [
+  { label: 'Bonus Issue', value: 'BONUS' },
+  { label: 'Stock Split', value: 'STOCK_SPLIT' },
+  { label: 'Demerger', value: 'DEMERGER' },
+  { label: 'Dividend', value: 'DIVIDEND' },
+  { label: 'Buyback', value: 'BUYBACK' },
+  { label: 'Rights Issue', value: 'RIGHTS_ISSUANCE' },
+  { label: 'Name / Symbol Change', value: 'NAME_OR_SYMBOL_CHANGE' },
+  { label: 'ISIN Change', value: 'ISIN_CHANGE' },
+  { label: 'Consolidation With Cash', value: 'CONSOLIDATION_WITH_CASH' },
+  { label: 'Scheme Merger', value: 'SCHEME_MERGER' },
+  { label: 'Segregated Portfolio', value: 'SEGREGATED_PORTFOLIO' },
+  { label: 'Rights Entitlement', value: 'RIGHTS_ENTITLEMENT' },
+  { label: 'Rights Entitlement Lapse', value: 'RIGHTS_ENTITLEMENT_LAPSE' },
+  { label: 'Partly Paid Call', value: 'PARTLY_PAID_CALL' },
+  { label: 'Bond Face Value Reduction', value: 'BOND_FACE_VALUE_REDUCTION' },
+];
+
+const ASSET_TYPE_OPTIONS: SelectOption<AssetType>[] = [
+  { label: 'Equity', value: 'EQUITY' },
+  { label: 'Mutual Fund', value: 'MUTUAL_FUND' },
+  { label: 'Bond', value: 'BOND' },
+  { label: 'Gold Bond', value: 'GOLD_BOND' },
+];
+
+@Component({
+  selector: 'app-staged-corporate-actions-panel',
+  standalone: true,
+  imports: [
+    CommonModule,
+    FormsModule,
+    LucideIconsModule,
+    AlertComponent,
+    BadgeComponent,
+    ButtonComponent,
+    EmptyStateComponent,
+    SelectComponent,
+  ],
+  templateUrl: './staged-corporate-actions-panel.component.html',
+})
+export class StagedCorporateActionsPanelComponent implements OnInit, OnDestroy {
+  @Output() actionPromoted = new EventEmitter<void>();
+
+  private readonly service = inject(StagedCorporateActionService);
+  private readonly confirmDialog = inject(ConfirmDialogService);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly subscriptions = new Subscription();
+
+  readonly exchangeOptions = EXCHANGE_OPTIONS;
+  readonly statusFilterOptions = STATUS_FILTER_OPTIONS;
+  readonly actionTypeOptions = ACTION_TYPE_OPTIONS;
+  readonly assetTypeOptions = ASSET_TYPE_OPTIONS;
+
+  // CSV Import state
+  selectedExchange: StagedCorporateActionExchange = 'NSE';
+  heldOnly = true;
+  selectedFile: File | null = null;
+  importing = false;
+  importResult: StagedCorporateActionImportResult | null = null;
+
+  // Queue state
+  statusFilter: StagedCorporateActionStatus | '' = 'PENDING_REVIEW';
+  page = 0;
+  readonly pageSize = 20;
+  totalElements = 0;
+  totalPages = 0;
+  loading = false;
+  rows: StagedCorporateActionResponse[] = [];
+
+  // Active review / promote / reject state
+  activeRow: StagedCorporateActionResponse | null = null;
+  reviewMode: 'promote' | 'reject' | null = null;
+  processingId: string | null = null;
+
+  // Editable promote fields
+  promoteStockCode = '';
+  promoteStockName = '';
+  promoteType: CorporateActionType = 'BONUS';
+  promoteAssetType: AssetType = 'EQUITY';
+  promoteExDate = '';
+  promoteRecordDate = '';
+  promoteAllotmentDate = '';
+  promoteRatio = '';
+  promoteActionPrice = '';
+  promotePriority = 0;
+  promoteDescription = '';
+  promoteWindowOpens = '';
+  promoteWindowCloses = '';
+  promoteWindowSettles = '';
+  promoteRawPayload: Partial<CorporateActionDto> | null = null;
+
+  // Reject field
+  rejectNote = '';
+
+  feedback: { tone: AlertTone; title: string; message: string } | null = null;
+
+  ngOnInit(): void {
+    this.loadQueue();
+  }
+
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
+  }
+
+  refresh(): void {
+    this.loadQueue();
+  }
+
+  onFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.selectedFile =
+      input.files && input.files.length > 0 ? input.files[0] : null;
+  }
+
+  importCsv(): void {
+    if (this.importing || !this.selectedFile) return;
+    this.feedback = null;
+    this.importResult = null;
+    this.importing = true;
+
+    const sub = this.service
+      .importCsv(this.selectedExchange, this.selectedFile, this.heldOnly)
+      .pipe(
+        finalize(() => {
+          this.importing = false;
+          this.cdr.markForCheck();
+        }),
+      )
+      .subscribe({
+        next: (result) => {
+          this.importResult = result;
+          this.selectedFile = null;
+          this.feedback = {
+            tone: 'success',
+            title: 'Exchange CSV imported',
+            message: `${result.staged} row(s) staged for review.`,
+          };
+          this.page = 0;
+          this.loadQueue();
+        },
+        error: (err) => {
+          this.feedback = {
+            tone: 'danger',
+            title: 'Import failed',
+            message: extractErrorMessage(
+              err,
+              'Could not import exchange corporate actions CSV.',
+            ),
+          };
+        },
+      });
+    this.subscriptions.add(sub);
+  }
+
+  onFilterChange(): void {
+    this.page = 0;
+    this.closeReview();
+    this.loadQueue();
+  }
+
+  goToPage(nextPage: number): void {
+    if (nextPage < 0 || nextPage >= this.totalPages) return;
+    this.page = nextPage;
+    this.closeReview();
+    this.loadQueue();
+  }
+
+  loadQueue(): void {
+    this.loading = true;
+    const sub = this.service
+      .list(this.statusFilter, this.page, this.pageSize)
+      .pipe(
+        finalize(() => {
+          this.loading = false;
+          this.cdr.markForCheck();
+        }),
+      )
+      .subscribe({
+        next: (res) => {
+          this.rows = res?.content ?? [];
+          this.totalElements = res?.totalElements ?? 0;
+          this.totalPages = res?.totalPages ?? 0;
+        },
+        error: (err) => {
+          this.feedback = {
+            tone: 'danger',
+            title: 'Could not load staged queue',
+            message: extractErrorMessage(
+              err,
+              'Unable to load staged corporate actions.',
+            ),
+          };
+        },
+      });
+    this.subscriptions.add(sub);
+  }
+
+  openPromote(row: StagedCorporateActionResponse): void {
+    this.feedback = null;
+    this.activeRow = row;
+    this.reviewMode = 'promote';
+
+    let parsed: Partial<CorporateActionDto> = {};
+    if (row.proposedPayloadJson) {
+      try {
+        parsed = JSON.parse(
+          row.proposedPayloadJson,
+        ) as Partial<CorporateActionDto>;
+      } catch {
+        parsed = {};
+      }
+    }
+    this.promoteRawPayload = parsed;
+    this.promoteStockCode = (
+      parsed.stockCode ||
+      row.stockCode ||
+      ''
+    ).toUpperCase();
+    this.promoteStockName =
+      parsed.stockName || row.companyName || row.stockCode || '';
+    this.promoteType = parsed.type || row.proposedType || 'BONUS';
+    this.promoteAssetType = (parsed.assetType as AssetType) || 'EQUITY';
+    this.promoteExDate = parsed.exDate || row.exDate || '';
+    this.promoteRecordDate =
+      parsed.recordDate || row.recordDate || this.promoteExDate;
+    this.promoteAllotmentDate = parsed.allotmentDate || '';
+    this.promoteRatio = parsed.ratio || '';
+    this.promoteActionPrice = parsed.actionPrice
+      ? String(parsed.actionPrice)
+      : '';
+    this.promotePriority = parsed.priority ?? 0;
+    this.promoteDescription = parsed.description || row.rawPurpose || '';
+    this.promoteWindowOpens = parsed.windowOpens || '';
+    this.promoteWindowCloses = parsed.windowCloses || '';
+    this.promoteWindowSettles = parsed.windowSettles || '';
+  }
+
+  openReject(row: StagedCorporateActionResponse): void {
+    this.feedback = null;
+    this.activeRow = row;
+    this.reviewMode = 'reject';
+    this.rejectNote = '';
+  }
+
+  closeReview(): void {
+    this.activeRow = null;
+    this.reviewMode = null;
+    this.promoteRawPayload = null;
+    this.rejectNote = '';
+  }
+
+  submitPromote(): void {
+    if (!this.activeRow || this.processingId) return;
+    const stockCode = this.promoteStockCode.trim().toUpperCase();
+    if (!stockCode) {
+      this.feedback = {
+        tone: 'danger',
+        title: 'Check the promotion form',
+        message: 'Stock code is required.',
+      };
+      return;
+    }
+    const recordDate = this.promoteRecordDate || this.promoteExDate;
+    if (!recordDate) {
+      this.feedback = {
+        tone: 'danger',
+        title: 'Check the promotion form',
+        message: 'Record date or ex-date is required.',
+      };
+      return;
+    }
+
+    const payload: CorporateActionDto = {
+      ...(this.promoteRawPayload ?? {}),
+      stockCode,
+      stockName: this.promoteStockName.trim() || stockCode,
+      type: this.promoteType,
+      assetType: this.promoteAssetType,
+      recordDate,
+      priority: Number(this.promotePriority) || 0,
+      ...(this.promoteExDate ? { exDate: this.promoteExDate } : {}),
+      ...(this.promoteAllotmentDate
+        ? { allotmentDate: this.promoteAllotmentDate }
+        : {}),
+      ...(this.promoteRatio.trim()
+        ? { ratio: this.promoteRatio.replace(/\s/g, '') }
+        : {}),
+      ...(this.promoteActionPrice.trim()
+        ? { actionPrice: this.promoteActionPrice.trim() }
+        : {}),
+      ...(this.promoteDescription.trim()
+        ? { description: this.promoteDescription.trim() }
+        : {}),
+      ...(this.promoteWindowOpens
+        ? { windowOpens: this.promoteWindowOpens }
+        : {}),
+      ...(this.promoteWindowCloses
+        ? { windowCloses: this.promoteWindowCloses }
+        : {}),
+      ...(this.promoteWindowSettles
+        ? { windowSettles: this.promoteWindowSettles }
+        : {}),
+    };
+
+    const rowId = this.activeRow.id;
+    this.processingId = rowId;
+    const sub = this.service
+      .promote(rowId, payload)
+      .pipe(
+        finalize(() => {
+          this.processingId = null;
+          this.cdr.markForCheck();
+        }),
+      )
+      .subscribe({
+        next: (updated) => {
+          this.feedback = {
+            tone: 'success',
+            title: 'Staged action promoted',
+            message: `${updated.stockCode} (${this.promoteType}) has been promoted to the global corporate actions registry.`,
+          };
+          this.closeReview();
+          this.loadQueue();
+          this.actionPromoted.emit();
+        },
+        error: (err) => {
+          this.feedback = {
+            tone: 'danger',
+            title: 'Promotion failed',
+            message: extractErrorMessage(
+              err,
+              'Could not promote staged corporate action.',
+            ),
+          };
+        },
+      });
+    this.subscriptions.add(sub);
+  }
+
+  async submitReject(): Promise<void> {
+    if (!this.activeRow || this.processingId) return;
+    const note = this.rejectNote.trim();
+    if (!note) {
+      this.feedback = {
+        tone: 'danger',
+        title: 'Review note required',
+        message: 'Enter a brief reason before rejecting this staged action.',
+      };
+      return;
+    }
+
+    const row = this.activeRow;
+    const confirmed = await this.confirmDialog.confirm({
+      title: 'Reject staged corporate action?',
+      message: `Mark ${row.stockCode} (${row.rawPurpose || 'staged filing'}) as REJECTED? It will not be promoted to the global registry.`,
+      confirmLabel: 'Reject Filing',
+      cancelLabel: 'Cancel',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
+
+    this.processingId = row.id;
+    const reqSub = this.service
+      .reject(row.id, { reviewNote: note })
+      .pipe(
+        finalize(() => {
+          this.processingId = null;
+          this.cdr.markForCheck();
+        }),
+      )
+      .subscribe({
+        next: (updated) => {
+          this.feedback = {
+            tone: 'success',
+            title: 'Staged action rejected',
+            message: `${updated.stockCode} was marked as rejected.`,
+          };
+          this.closeReview();
+          this.loadQueue();
+        },
+        error: (err) => {
+          this.feedback = {
+            tone: 'danger',
+            title: 'Rejection failed',
+            message: extractErrorMessage(
+              err,
+              'Could not reject staged corporate action.',
+            ),
+          };
+        },
+      });
+    this.subscriptions.add(reqSub);
+  }
+
+  statusTone(status: StagedCorporateActionStatus): BadgeTone {
+    switch (status) {
+      case 'PENDING_REVIEW':
+        return 'warning';
+      case 'PROMOTED':
+        return 'success';
+      case 'REJECTED':
+        return 'danger';
+      default:
+        return 'neutral';
+    }
+  }
+}

@@ -1,0 +1,355 @@
+<div class="space-y-5">
+  <div
+    class="bg-surface-alt border border-border rounded-xl p-4 sm:p-5 space-y-4"
+  >
+    <div class="space-y-1">
+      <h3 class="text-sm font-semibold text-white uppercase tracking-wider">
+        Own-Account Custody Transfer
+      </h3>
+      <p class="text-xs text-text-secondary">
+        Move shares between two brokers of the same account holder (preserving
+        original acquisition dates, cost bases, and undoable lot links).
+      </p>
+    </div>
+
+    @if (outcome; as res) {
+      <ui-alert
+        [tone]="res.tone"
+        [title]="res.title"
+        [dismissible]="true"
+        (dismissed)="outcome = null"
+      >
+        {{ res.message }}
+      </ui-alert>
+    }
+
+    @if (isDemo) {
+      <ui-alert tone="info" title="Demo mode">
+        Recording or undoing custody transfers is disabled in read-only guest
+        sessions.
+      </ui-alert>
+    } @else {
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div>
+          <label
+            for="ct-from-broker"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            From Broker *
+          </label>
+          <ui-select
+            id="ct-from-broker"
+            [options]="brokerOptions"
+            [(ngModel)]="fromBroker"
+            ariaLabel="From broker"
+          />
+        </div>
+
+        <div>
+          <label
+            for="ct-to-broker"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            To Broker *
+          </label>
+          <ui-select
+            id="ct-to-broker"
+            [options]="brokerOptions"
+            [(ngModel)]="toBroker"
+            ariaLabel="To broker"
+          />
+        </div>
+
+        <div>
+          <label
+            for="ct-asset-type"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            Asset Type *
+          </label>
+          <ui-select
+            id="ct-asset-type"
+            [options]="assetTypeOptions"
+            [(ngModel)]="assetType"
+            ariaLabel="Asset type"
+          />
+        </div>
+
+        <div>
+          <label
+            for="ct-holder"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            Account Holder
+          </label>
+          <ui-select
+            id="ct-holder"
+            [options]="holderOptions"
+            [(ngModel)]="accountHolderId"
+            ariaLabel="Account holder"
+          />
+        </div>
+      </div>
+
+      @if (fromBroker === toBroker) {
+        <p class="text-xs text-warning">
+          From Broker and To Broker must be different.
+        </p>
+      }
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div>
+          <label
+            for="ct-stock-code"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            Stock Code *
+          </label>
+          <input
+            id="ct-stock-code"
+            type="text"
+            [(ngModel)]="stockCode"
+            placeholder="e.g. INFY"
+            class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none uppercase"
+          />
+        </div>
+
+        <div>
+          <label
+            for="ct-quantity"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            Quantity *
+          </label>
+          <input
+            id="ct-quantity"
+            type="number"
+            step="any"
+            min="0"
+            [(ngModel)]="quantity"
+            placeholder="e.g. 25"
+            class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label
+            for="ct-date"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            Transfer Date *
+          </label>
+          <input
+            id="ct-date"
+            type="date"
+            [(ngModel)]="transferDate"
+            class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary focus:border-accent focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label
+            for="ct-dp-charge"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            DP Charge (₹, optional)
+          </label>
+          <input
+            id="ct-dp-charge"
+            type="number"
+            step="any"
+            min="0"
+            [(ngModel)]="dpCharge"
+            placeholder="0.00"
+            class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label
+            for="ct-source-lots"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            Source Lot IDs (optional, comma-separated; blank = FIFO)
+          </label>
+          <input
+            id="ct-source-lots"
+            type="text"
+            [(ngModel)]="sourceLotIdsText"
+            placeholder="Leave blank for automatic FIFO lot selection"
+            class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
+          />
+        </div>
+
+        <div>
+          <label
+            for="ct-notes"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            Notes (optional)
+          </label>
+          <input
+            id="ct-notes"
+            type="text"
+            [(ngModel)]="notes"
+            placeholder="CDSL Easiest / DIS slip reference"
+            class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <div class="flex justify-end">
+        <ui-button
+          variant="primary"
+          size="sm"
+          type="button"
+          [loading]="submitting"
+          [disabled]="!canSubmit"
+          (click)="submit()"
+        >
+          Record Transfer
+        </ui-button>
+      </div>
+    }
+  </div>
+
+  <!-- Recorded transfers list -->
+  <div class="space-y-3">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h4 class="text-xs font-semibold uppercase tracking-wider text-white">
+        Recorded Transfers ({{ transfers.length }})
+      </h4>
+      <div class="flex flex-wrap items-center gap-2">
+        <label for="ct-filter-stock" class="sr-only">Filter by stock</label>
+        <input
+          id="ct-filter-stock"
+          type="text"
+          [(ngModel)]="filterStock"
+          placeholder="Stock code…"
+          class="w-32 rounded-lg border border-border bg-surface-input px-2.5 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none uppercase"
+        />
+        <label
+          for="ct-include-voided"
+          class="inline-flex items-center gap-1.5 text-xs text-text-secondary cursor-pointer"
+        >
+          <input
+            id="ct-include-voided"
+            type="checkbox"
+            [(ngModel)]="includeVoided"
+            (ngModelChange)="refresh()"
+            class="rounded border-border bg-surface-input text-accent focus:ring-accent"
+          />
+          Include voided
+        </label>
+        <ui-button
+          variant="secondary"
+          size="sm"
+          type="button"
+          [loading]="loading"
+          (click)="refresh()"
+        >
+          Refresh
+        </ui-button>
+      </div>
+    </div>
+
+    @if (loadError) {
+      <ui-alert tone="danger" title="Could not load custody transfers">
+        {{ loadError }}
+      </ui-alert>
+    } @else if (!loading && transfers.length === 0) {
+      <div
+        class="bg-surface-alt border border-divider rounded-xl py-8 px-4 text-center"
+      >
+        <ui-empty-state
+          icon="file-text"
+          title="No custody transfers yet"
+          description="Record inter-broker share transfers above to keep original lot dates and cost bases intact."
+        />
+      </div>
+    } @else if (transfers.length > 0) {
+      <div
+        class="border border-divider rounded-xl bg-background overflow-hidden divide-y divide-divider"
+      >
+        @for (t of transfers; track t.id) {
+          <div class="px-4 py-3 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="space-y-0.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-sm font-semibold text-white">
+                    {{ t.stockCode }}
+                  </span>
+                  <ui-badge tone="accent">
+                    {{ t.fromBroker }} → {{ t.toBroker }}
+                  </ui-badge>
+                  @if (t.voided) {
+                    <ui-badge tone="danger">VOIDED</ui-badge>
+                  }
+                </div>
+                <p class="text-xs text-text-muted">
+                  {{ t.transferDate }} · Qty {{ t.quantity | number: '1.0-4' }}
+                  @if (t.dpCharge > 0) {
+                    · DP Charge ₹{{ t.dpCharge | number: '1.2-2' }}
+                  }
+                  · {{ t.lots.length }} lot link{{
+                    t.lots.length === 1 ? '' : 's'
+                  }}
+                </p>
+              </div>
+              <div class="flex items-center gap-2">
+                @if (t.lots.length > 0) {
+                  <ui-button
+                    variant="ghost"
+                    size="sm"
+                    type="button"
+                    (click)="toggleLots(t.id)"
+                  >
+                    {{
+                      expandedTransferId === t.id ? 'Hide Lots' : 'View Lots'
+                    }}
+                  </ui-button>
+                }
+                @if (!t.voided && !isDemo) {
+                  <ui-button
+                    variant="danger"
+                    size="sm"
+                    type="button"
+                    [loading]="undoingId === t.id"
+                    [disabled]="!!undoingId"
+                    (click)="undoTransfer(t)"
+                  >
+                    Undo
+                  </ui-button>
+                }
+              </div>
+            </div>
+
+            @if (expandedTransferId === t.id && t.lots.length > 0) {
+              <div
+                class="rounded-lg bg-surface-alt border border-border p-3 space-y-1.5 text-xs"
+              >
+                @for (lot of t.lots; track lot.id) {
+                  <div
+                    class="flex flex-wrap items-center justify-between gap-2 text-text-secondary"
+                  >
+                    <span class="font-mono">
+                      Qty {{ lot.movedQuantity | number: '1.0-4' }} @ ₹{{
+                        lot.unitCost | number: '1.2-2'
+                      }}
+                    </span>
+                    <span>
+                      Orig Acq: {{ lot.originalAcquisitionDate }} ·
+                      {{ lot.acquisitionMode }}
+                    </span>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+</div>
