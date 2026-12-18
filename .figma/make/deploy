@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+npm run build
+test -d dist/wealthlens/browser
+figma make deploy --build-dir dist/wealthlens/browser

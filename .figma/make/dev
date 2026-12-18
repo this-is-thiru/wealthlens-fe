@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+exec npx ng serve --port "$PORT" --host "${FIGMA_DEV_SERVER_HOST:-0.0.0.0}" --allowed-hosts
