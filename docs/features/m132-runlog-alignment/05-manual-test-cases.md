@@ -60,10 +60,22 @@
 
 ---
 
+## 6. Post-Merge `master` (`eb827aa`) Alignment (`WI-6`)
+
+| ID | Priority | Preconditions | Steps | Expected Result | Status |
+|---|---|---|---|---|---|
+| TC-M132-22 | P0 | Signed in as `USER` on **Import Broker Tradebook** with Broker = `ZERODHA` and a tradebook file selected. | 1. Click **Add IPO Credit Date**. 2. Enter Symbol `ORKLAINDIA` and pick Depository Credit Date via `<ui-date-picker>`. 3. Click **Import ZERODHA Tradebook**. | Multipart `POST /api/v1/me/portfolio/transactions/broker-imports` includes `ipoCreditDate=ORKLAINDIA:yyyy-MM-dd` (verified in Network tab); IPO row imports on the stated credit date. | Not Run |
+| TC-M132-23 | P0 | Signed in as `SUPER_USER` on `/admin/corporate-actions` → **Staged Review Queue**. | 1. Import an NSE/BSE CSV containing symbols not held by any user (`heldOnly=true`). 2. Navigate across pages when `totalPages > 1`. | Import summary displays `Skipped (not held): <codes>` from `skippedNotHeldCodes`; `PagedModel` `page.totalElements` and `page.totalPages` render accurately and Next/Prev pagination works. | Not Run |
+| TC-M132-24 | P1 | Signed in as `USER` on **Transactions & Corporate Actions** → **Registered Actions**. | 1. Open the **Type** filter dropdown. 2. Filter by `Merger`, `Scheme Merger`, `Bond Face Value Reduction`, etc. | All 16 backend `CorporateActionType` values appear with plain-English labels (including `Merger`); filtering returns matching rows. | Not Run |
+| TC-M132-25 | P1 | Signed in as `USER` on **Movements & Transfers** → **Security Movements**. | 1. Select a **Broker** and **Account Holder** filter in the Recorded Movements toolbar. 2. Click **Refresh**. | `GET /api/v1/me/portfolio/movements` includes `brokerName` and `accountHolderId` query params and filters rows accordingly. | Not Run |
+| TC-M132-26 | P1 | Signed in on **Staged Review Queue**, **Custody Transfers**, and **Security Movements**. | 1. Click every date field across all 3 panels. | Every date input opens the themed WealthLens `<ui-date-picker>` calendar (zero native browser date pickers) and binds `yyyy-MM-dd` strings cleanly. | Not Run |
+
+---
+
 ## Case Count Summary
-- **P0 (Critical):** 12 cases
-- **P1 (High):** 9 cases
-- **Total:** **21 cases** — **0 Executed / 21 Not Run**
+- **P0 (Critical):** 14 cases
+- **P1 (High):** 12 cases
+- **Total:** **26 cases** — **0 Executed / 26 Not Run**
 
 ### Riskiest Areas to Test First
 1. **Staged Corporate Action CSV Import & Promote (`TC-M132-10`–`TC-M132-12`)**: multipart upload + JSON payload editing + promotion into the global registry.
@@ -77,3 +89,4 @@
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 2026-12-16 | Created Phase 5 manual test checklist (21 cases, all `Not Run`). |
+| 1.1 | 2026-12-18 | Added 5 manual test cases (`TC-M132-22`–`TC-M132-26`, all `Not Run`) for `WI-6` (`master` @ `eb827aa` alignment). |

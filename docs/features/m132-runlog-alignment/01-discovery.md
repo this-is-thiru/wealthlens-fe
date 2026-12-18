@@ -68,7 +68,16 @@ Controller: `ChargeSchedulePublishingController` (`@AdminApi`, `/api/v1/admin/ch
 
 ---
 
+## 5. Follow-up Alignment Discovery (`master` @ `eb827aa`, 18 Dec 2026)
+- **`BrokerImportController` (`W-540l2`):** `POST /api/v1/me/portfolio/transactions/broker-imports` accepts optional repeatable `ipoCreditDate=SYMBOL:yyyy-MM-dd` so Zerodha IPO rows are imported as `IPO` credits on their depository credit date.
+- **`StagedCorporateActionController` (`W-579`):** `StagedCorporateActionImportResult` returns `skippedNotHeldCodes: List<String>`; `GET /staged` returns Spring `PagedModel` (`page: { size, number, totalElements, totalPages }`).
+- **`CorporateActionType`:** Backend defines 16 values including `MERGER`; `corporate-action.model.ts` omitted `MERGER` and `CorporateActionListComponent.typeOptions` omitted all 8 newer types (`MERGER`, `SCHEME_MERGER`, `CONSOLIDATION_WITH_CASH`, `SEGREGATED_PORTFOLIO`, `RIGHTS_ENTITLEMENT`, `RIGHTS_ENTITLEMENT_LAPSE`, `PARTLY_PAID_CALL`, `BOND_FACE_VALUE_REDUCTION`).
+- **`SecurityMovementController`:** `GET /api/v1/me/portfolio/movements` accepts optional `brokerName` and `accountHolderId` query filters in addition to `stockCode` and `reasonCode`.
+
+---
+
 ## Changelog
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 2026-12-16 | Audited all 4 new backend areas directly against `origin/m1.32-runlog` (`ef82ed5e`). |
+| 1.1 | 2026-12-18 | Added follow-up `master` (`eb827aa`) alignment findings (`W-540l2`, `W-579`, `MERGER`, `GET /movements` filters). |

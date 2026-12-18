@@ -28,6 +28,7 @@ import { AlertComponent, AlertTone } from '@shared/ui/alert/alert.component';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
+import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import {
   SelectComponent,
@@ -53,6 +54,7 @@ const ASSET_TYPE_OPTIONS: SelectOption<AssetType>[] = [
     AlertComponent,
     BadgeComponent,
     ButtonComponent,
+    DatePickerComponent,
     EmptyStateComponent,
     SelectComponent,
   ],

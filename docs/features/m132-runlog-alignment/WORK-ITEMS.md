@@ -14,6 +14,11 @@ Per autonomous Phase 1–5 instructions, **no Git staging, commits, pushes, or P
 | WI-4.1 | Add `ChargeInstrumentDrift`, `getInstrumentProfileDrift()`, and `applyShippedInstrumentProfile()` to `BrokerChargesService` (+ spec), render Instrument Profile Drift card in `/admin/charges`, and update Fyers upload hint in `upload-validation.util.ts`. | — | DONE |
 | **WI-5** | **Full Verification, Implementation Notes & Manual Test Checklist** | WI-1..WI-4 | DONE |
 | WI-5.1 | Run `npm run format:changed`, `npm run verify`, `npm run test:ci`, `npm run build` (Docker-free, Rule 11), write `04-implementation-notes.md` and `05-manual-test-cases.md` (all `Not Run`), and update `STATUS.md` & `BACKLOG.md`. | WI-1.1..WI-4.1 | DONE |
+| **WI-6** | **Post-Merge `master` (`eb827aa`) Alignment & Calendar Consistency** | WI-1..WI-5 | DONE |
+| WI-6.1 | Wire `W-540l2` repeatable `ipoCreditDate` (`SYMBOL:yyyy-MM-dd`) into `BrokerImportRequest`, `TransactionService.importBrokerTradebook()`, and `BrokerTradebookUploadComponent`. | — | DONE |
+| WI-6.2 | Add `'MERGER'` to `CorporateActionType` and all 16 plain-English filter/label options to `CorporateActionListComponent` + `StagedCorporateActionsPanelComponent`. | — | DONE |
+| WI-6.3 | Fix `StagedCorporateActionsPanel` `PagedModel` pagination parsing (`page.totalElements`/`page.totalPages`) and render `W-579` `skippedNotHeldCodes`. | — | DONE |
+| WI-6.4 | Replace all 10 remaining native `type="date"` inputs in `m132` panels with `<ui-date-picker>` and add `brokerName`/`accountHolderId` filters to `SecurityMovementsPanel`. | — | DONE |
 
 ---
 
@@ -24,3 +29,5 @@ Per autonomous Phase 1–5 instructions, **no Git staging, commits, pushes, or P
 | 1.1 | 2026-12-16 | Populated `WI-1.1`–`WI-5.1` during Phase 2 Planning. |
 | 1.2 | 2026-12-16 | Completed `WI-1.1`–`WI-5.1` (all `IN_REVIEW` pending Phase 5 review & Phase 6 commit/push). |
 | 1.3 | 2026-12-16 | Marked `WI-1`–`WI-5` `DONE` for Phase 6 Commit & Push. |
+| 1.4 | 2026-12-18 | Added and implemented `WI-6` (`WI-6.1`–`WI-6.4`) for post-merge `master` (`eb827aa`) alignment (`IN_REVIEW` at Phase 5 gate). |
+| 1.5 | 2026-12-18 | Marked `WI-6` `DONE` for Phase 6 Commit & Push. |

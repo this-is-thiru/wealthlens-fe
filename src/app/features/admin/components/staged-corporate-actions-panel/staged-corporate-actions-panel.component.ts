@@ -22,6 +22,7 @@ import { AlertComponent, AlertTone } from '@shared/ui/alert/alert.component';
 import { BadgeComponent, BadgeTone } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
+import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import {
   SelectComponent,
@@ -52,6 +53,7 @@ const ACTION_TYPE_OPTIONS: SelectOption<CorporateActionType>[] = [
   { label: 'Bonus Issue', value: 'BONUS' },
   { label: 'Stock Split', value: 'STOCK_SPLIT' },
   { label: 'Demerger', value: 'DEMERGER' },
+  { label: 'Merger', value: 'MERGER' },
   { label: 'Dividend', value: 'DIVIDEND' },
   { label: 'Buyback', value: 'BUYBACK' },
   { label: 'Rights Issue', value: 'RIGHTS_ISSUANCE' },
@@ -83,6 +85,7 @@ const ASSET_TYPE_OPTIONS: SelectOption<AssetType>[] = [
     AlertComponent,
     BadgeComponent,
     ButtonComponent,
+    DatePickerComponent,
     EmptyStateComponent,
     SelectComponent,
   ],
@@ -228,8 +231,12 @@ export class StagedCorporateActionsPanelComponent implements OnInit, OnDestroy {
       .subscribe({
         next: (res) => {
           this.rows = res?.content ?? [];
-          this.totalElements = res?.totalElements ?? 0;
-          this.totalPages = res?.totalPages ?? 0;
+          this.totalElements =
+            res?.page?.totalElements ?? res?.totalElements ?? this.rows.length;
+          this.totalPages =
+            res?.page?.totalPages ??
+            res?.totalPages ??
+            (this.totalElements > 0 ? 1 : 0);
         },
         error: (err) => {
           this.feedback = {

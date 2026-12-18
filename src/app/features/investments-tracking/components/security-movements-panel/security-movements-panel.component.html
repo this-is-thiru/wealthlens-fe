@@ -147,12 +147,7 @@
           >
             Movement / Credit Date *
           </label>
-          <input
-            id="sm-date"
-            type="date"
-            [(ngModel)]="movementDate"
-            class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary focus:border-accent focus:outline-none"
-          />
+          <ui-date-picker id="sm-date" [(ngModel)]="movementDate" />
         </div>
       </div>
 
@@ -225,11 +220,9 @@
                   : 'Allotment / Transfer Date'
               }}
             </label>
-            <input
+            <ui-date-picker
               id="sm-allotment-date"
-              type="date"
               [(ngModel)]="allotmentOrTransferDate"
-              class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary focus:border-accent focus:outline-none"
             />
           </div>
 
@@ -241,11 +234,9 @@
               >
                 Previous Owner Acquisition Date
               </label>
-              <input
+              <ui-date-picker
                 id="sm-prev-acq-date"
-                type="date"
                 [(ngModel)]="previousOwnerAcquisitionDate"
-                class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary focus:border-accent focus:outline-none"
               />
             </div>
 
@@ -337,6 +328,22 @@
             [options]="filterReasonOptions"
             [(ngModel)]="filterReason"
             ariaLabel="Filter by reason"
+          />
+        </div>
+        <div class="w-36">
+          <ui-select
+            id="sm-filter-broker"
+            [options]="filterBrokerOptions"
+            [(ngModel)]="filterBroker"
+            ariaLabel="Filter by broker"
+          />
+        </div>
+        <div class="w-36">
+          <ui-select
+            id="sm-filter-holder"
+            [options]="filterHolderOptions"
+            [(ngModel)]="filterAccountHolderId"
+            ariaLabel="Filter by account holder"
           />
         </div>
         <ui-button

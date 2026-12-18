@@ -101,6 +101,8 @@ export interface BrokerImportRequest {
   accountHolderId?: string | null;
   /** Required for `FYERS` only (`NSE` | `BSE`); must be omitted for `ZERODHA` and `UPSTOX`. */
   exchangeName?: FyersExchange;
+  /** Optional repeatable `SYMBOL:yyyy-MM-dd` depository credit dates for Zerodha IPO rows (`W-540l2`). */
+  ipoCreditDates?: string[];
 }
 
 /** Request payload for `PUT /api/v1/me/portfolio/broker-import-starts`. */
