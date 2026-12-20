@@ -44,6 +44,13 @@ const REASON_LABELS: Record<PendingReasonCode, string> = {
   INSIDE_TENDER_WINDOW:
     'Inside a buyback tender window — enter accepted quantity',
   OFFSETTING_PAIR: 'Offsetting pair with an opposite same-day pending row',
+  EXCEEDS_HOLDING:
+    'Sale exceeds held units — upload earlier trades or open holdings',
+  UNKNOWN_INSTRUMENT:
+    'Instrument symbol not registered yet — add an alias in Admin',
+  BEFORE_OPENING:
+    'Trade predates an opening position — upload full history or resolve',
+  REBUILD_REFUSED: 'Holding rebuild refused during backfill — review manually',
 };
 
 const STATUS_OPTIONS: SelectOption<PendingTradeStatus>[] = [
@@ -58,6 +65,7 @@ const RESOLUTION_CHOICES: { value: PendingTradeResolution; label: string }[] = [
   { value: 'RECORD_CORRECTED', label: 'Record corrected' },
   { value: 'NOT_A_TRADE', label: 'Not a trade' },
   { value: 'SAME_TRADE', label: 'Same trade' },
+  { value: 'KEEP_RESIDUAL_OPENING', label: 'Keep residual opening' },
 ];
 
 interface ResolutionDraft {

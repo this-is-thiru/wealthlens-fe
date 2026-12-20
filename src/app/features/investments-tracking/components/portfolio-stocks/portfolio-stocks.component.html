@@ -80,72 +80,88 @@
       </div>
     }
 
-    <div class="flex flex-col lg:flex-row lg:items-center gap-2.5">
-      <!-- Search Input (debounced; matches name, code, broker, holder, asset type) -->
-      <div class="relative w-full lg:flex-1 lg:min-w-[200px]">
-        <label for="portfolio-stocks-search" class="sr-only">
-          Search portfolio stocks
-        </label>
-        <span
-          class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none"
-        >
-          <lucide-icon
-            name="Search"
-            class="w-4 h-4 text-text-disabled"
-          ></lucide-icon>
-        </span>
-        <input
-          id="portfolio-stocks-search"
-          type="text"
-          [(ngModel)]="searchQuery"
-          (ngModelChange)="onSearchInput()"
-          placeholder="Search stock, code, broker, holder, asset type..."
-          class="w-full pl-9 pr-8 py-2 text-sm rounded-lg bg-surface-hover border border-border text-white placeholder-text-disabled focus:ring-1 focus:ring-purple-accent focus:outline-none"
-        />
-        @if (searchQuery) {
-          <button
-            type="button"
-            (click)="searchQuery = ''; applyFilters()"
-            class="absolute inset-y-0 right-0 flex items-center pr-2.5 text-text-disabled hover:text-white transition-colors"
-            title="Clear search"
-          >
-            <lucide-icon name="X" class="w-3.5 h-3.5"></lucide-icon>
-          </button>
-        }
-      </div>
+    @if (filterError) {
+      <ui-alert tone="warning" title="Check date range">
+        {{ filterError }}
+      </ui-alert>
+    }
 
-      <!-- Filters & Actions -->
-      <div
-        class="flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap items-stretch sm:items-center gap-2 w-full lg:w-auto"
-      >
-        <div
-          class="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto"
-        >
-          <!-- Asset Type Dropdown -->
+    <div class="space-y-2.5">
+      <!-- Row 1: Search + Quick Dropdown Filters -->
+      <div class="flex flex-col lg:flex-row lg:items-center gap-2.5">
+        <div class="relative w-full lg:flex-1 lg:min-w-[220px]">
+          <label for="portfolio-stocks-search" class="sr-only">
+            Search portfolio stocks
+          </label>
+          <span
+            class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none"
+          >
+            <lucide-icon
+              name="Search"
+              class="w-4 h-4 text-text-disabled"
+            ></lucide-icon>
+          </span>
+          <input
+            id="portfolio-stocks-search"
+            type="text"
+            [(ngModel)]="searchQuery"
+            (ngModelChange)="onSearchInput()"
+            placeholder="Search stock, code, broker, holder, asset type..."
+            class="w-full pl-9 pr-8 py-2 text-sm rounded-lg bg-surface-hover border border-border text-white placeholder-text-disabled focus:ring-1 focus:ring-purple-accent focus:outline-none"
+          />
+          @if (searchQuery) {
+            <button
+              type="button"
+              (click)="searchQuery = ''; applyFilters()"
+              class="absolute inset-y-0 right-0 flex items-center pr-2.5 text-text-disabled hover:text-white transition-colors"
+              title="Clear search"
+            >
+              <lucide-icon name="X" class="w-3.5 h-3.5"></lucide-icon>
+            </button>
+          }
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full lg:w-auto">
           <p-select
             [options]="availableAssetTypes"
             [(ngModel)]="filterAssetType"
             (ngModelChange)="applyFilters()"
             placeholder="Asset type"
-            styleClass="text-sm w-full sm:w-36 lg:w-40"
+            styleClass="text-sm w-full lg:w-40"
             appendTo="body"
             [showClear]="true"
           ></p-select>
 
-          <!-- Broker Dropdown -->
           <p-select
             [options]="availableBrokers"
             [(ngModel)]="filterBroker"
             (ngModelChange)="applyFilters()"
             placeholder="Broker"
-            styleClass="text-sm w-full sm:w-36 lg:w-40"
+            styleClass="text-sm w-full lg:w-40"
+            appendTo="body"
+            [showClear]="true"
+          ></p-select>
+
+          <p-select
+            [options]="availableHolders"
+            [(ngModel)]="filterHolder"
+            (ngModelChange)="applyFilters()"
+            placeholder="Holder"
+            styleClass="text-sm w-full lg:w-40"
             appendTo="body"
             [showClear]="true"
           ></p-select>
         </div>
+      </div>
 
-        <!-- Optional Date Range Filter (POST /api/v1/me/portfolio/stocks/search) -->
-        <div class="flex items-center gap-2 w-full sm:w-auto">
+      <!-- Row 2: Optional Date Range + Reset / Refresh -->
+      <div
+        class="flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+      >
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-2xs uppercase tracking-wider text-text-muted">
+            Date range:
+          </span>
           <div class="w-36">
             <ui-date-picker
               id="portfolio-filter-start"
@@ -171,24 +187,17 @@
             [disabled]="loading"
             (click)="applyFilters()"
           >
-            Search
+            Apply dates
           </ui-button>
         </div>
 
-        <!-- Action Buttons -->
         <div class="flex items-center gap-2 w-full sm:w-auto shrink-0">
           <ui-button
             variant="secondary"
             size="sm"
             type="button"
             (click)="resetFilters()"
-            [disabled]="
-              !searchQuery &&
-              !filterAssetType &&
-              !filterBroker &&
-              !filterStartDate &&
-              !filterEndDate
-            "
+            [disabled]="!hasActiveFilters"
             [fullWidth]="true"
             class="flex-1 sm:flex-initial"
           >
@@ -422,7 +431,7 @@
                   <div
                     class="flex flex-wrap items-center justify-between gap-2 mb-4"
                   >
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                       <lucide-icon
                         name="file-text"
                         class="w-4 h-4 text-purple-accent"
@@ -435,6 +444,21 @@
                           </span>
                         }
                       </h4>
+                      @if (h.exchangeName) {
+                        <ui-badge tone="neutral" styleVariant="soft">
+                          {{ h.exchangeName }}
+                        </ui-badge>
+                      }
+                      @if (h.segment) {
+                        <ui-badge tone="info" styleVariant="soft">
+                          {{ h.segment }}
+                        </ui-badge>
+                      }
+                      @if (formatHoldingAge(h.oldestDaysHeld); as age) {
+                        <ui-badge tone="accent" styleVariant="soft">
+                          Oldest lot: {{ age }}
+                        </ui-badge>
+                      }
                     </div>
                     <div class="flex items-center gap-1">
                       <ui-button
@@ -760,11 +784,28 @@
           <ng-template pTemplate="emptymessage">
             <tr>
               <td colspan="10" class="py-12 px-4 text-center">
-                <ui-empty-state
-                  icon="briefcase"
-                  title="No holdings yet"
-                  message="Upload transactions to see your portfolio stocks."
-                />
+                @if (hasActiveFilters && holdings.length > 0) {
+                  <ui-empty-state
+                    icon="search"
+                    title="No matching holdings"
+                    message="Try adjusting your search or clearing the active filters."
+                  >
+                    <ui-button
+                      variant="secondary"
+                      size="sm"
+                      type="button"
+                      (click)="resetFilters()"
+                    >
+                      Reset filters
+                    </ui-button>
+                  </ui-empty-state>
+                } @else {
+                  <ui-empty-state
+                    icon="briefcase"
+                    title="No holdings yet"
+                    message="Upload transactions or open positions from a holdings statement to see your portfolio stocks."
+                  />
+                }
               </td>
             </tr>
           </ng-template>

@@ -41,6 +41,9 @@ export interface PortfolioStockRow {
   brokerName: string;
   accountHolder: string;
   accountHolderId: string;
+  exchangeName?: string;
+  segment?: string;
+  oldestDaysHeld?: number | null;
   quantity: number;
   totalInvested: number;
   avgPrice: number;
@@ -109,6 +112,7 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
   loading = false;
   exporting = false;
   loadError: string | null = null;
+  filterError: string | null = null;
   /** Count from backend `X-Held-Trades` response header; non-blocking warning when > 0 (`P3`, `Q3`). */
   heldTradesHeaderCount = 0;
 
@@ -120,10 +124,33 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
   searchQuery = '';
   filterAssetType: string | null = null;
   filterBroker: string | null = null;
+  filterHolder: string | null = null;
   filterStartDate = '';
   filterEndDate = '';
   availableAssetTypes: string[] = [];
   availableBrokers: string[] = [];
+  availableHolders: string[] = [];
+
+  get hasActiveFilters(): boolean {
+    return Boolean(
+      this.searchQuery ||
+      this.filterAssetType ||
+      this.filterBroker ||
+      this.filterHolder ||
+      this.filterStartDate ||
+      this.filterEndDate,
+    );
+  }
+
+  formatHoldingAge(days: number | null | undefined): string {
+    if (days == null || !Number.isFinite(days) || days < 0) return '';
+    if (days < 30) return `${days}d`;
+    const months = Math.floor(days / 30);
+    if (months < 12) return `${months}m`;
+    const years = Math.floor(months / 12);
+    const rem = months % 12;
+    return rem > 0 ? `${years}y ${rem}m` : `${years}y`;
+  }
 
   get isDemoUser(): boolean {
     return this.userEmail === 'demo@wealthlens.com';
@@ -264,13 +291,15 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
     const startDate = this.filterStartDate.trim();
     const endDate = this.filterEndDate.trim();
     if ((startDate && !endDate) || (!startDate && endDate)) {
-      this.loadError = 'Select both From and To dates to filter by date range.';
+      this.filterError =
+        'Select both From and To dates to filter by date range.';
       return;
     }
     if (startDate && endDate && startDate > endDate) {
-      this.loadError = 'From date cannot be later than To date.';
+      this.filterError = 'From date cannot be later than To date.';
       return;
     }
+    this.filterError = null;
 
     if (startDate && endDate) {
       this.loading = true;
@@ -311,9 +340,11 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
     this.searchQuery = '';
     this.filterAssetType = null;
     this.filterBroker = null;
+    this.filterHolder = null;
     this.filterStartDate = '';
     this.filterEndDate = '';
     this.loadError = null;
+    this.filterError = null;
     this.loadHoldings();
   }
 
@@ -384,6 +415,19 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
         isDateField: false,
       });
     }
+    if (this.filterHolder) {
+      const matched = this.holdings.find(
+        (h) => h.accountHolder === this.filterHolder && h.accountHolderId,
+      );
+      if (matched?.accountHolderId) {
+        filters.push({
+          filterKey: 'account_holder_id',
+          operation: 'EQUALS',
+          value: matched.accountHolderId,
+          isDateField: false,
+        });
+      }
+    }
     return filters;
   }
 
@@ -401,6 +445,9 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
         return false;
       }
       if (this.filterBroker && h.brokerName !== this.filterBroker) {
+        return false;
+      }
+      if (this.filterHolder && h.accountHolder !== this.filterHolder) {
         return false;
       }
       return true;
@@ -437,6 +484,7 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
         (d.brokerCharges ?? d.allocatedBuyCharges ?? 0) +
         (d.miscCharges ?? d.allocatedBuyMiscCharges ?? 0);
 
+      const oldestDays = this.extractOldestDaysHeld(d.daysHeld);
       const existing = grouped.get(key);
       if (existing) {
         existing.quantity += held;
@@ -446,6 +494,13 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
           existing.quantity > 0
             ? existing.totalInvested / existing.quantity
             : 0;
+        if (
+          oldestDays != null &&
+          (existing.oldestDaysHeld == null ||
+            oldestDays > existing.oldestDaysHeld)
+        ) {
+          existing.oldestDaysHeld = oldestDays;
+        }
       } else {
         grouped.set(key, {
           rowKey: key,
@@ -455,6 +510,9 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
           brokerName: broker,
           accountHolder: holderName || 'Own',
           accountHolderId: holderId,
+          exchangeName: d.exchangeName || undefined,
+          segment: d.segment && d.segment !== 'NA' ? d.segment : undefined,
+          oldestDaysHeld: oldestDays,
           quantity: held,
           totalInvested: invested,
           avgPrice: d.price || (held > 0 ? invested / held : 0),
@@ -467,6 +525,14 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
     const rows = this.recomputeSharePercent(Array.from(grouped.values()));
     rows.sort((a, b) => b.totalInvested - a.totalInvested);
     return rows;
+  }
+
+  private extractOldestDaysHeld(
+    daysHeld: Record<string, number> | undefined,
+  ): number | null {
+    if (!daysHeld) return null;
+    const values = Object.values(daysHeld).filter((v) => Number.isFinite(v));
+    return values.length > 0 ? Math.max(...values) : null;
   }
 
   private recomputeSharePercent(
@@ -501,6 +567,14 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
               this.holdings
                 .map((h) => h.brokerName)
                 .filter((b): b is string => Boolean(b)),
+            ),
+          ).sort((a, b) => a.localeCompare(b));
+
+          this.availableHolders = Array.from(
+            new Set(
+              this.holdings
+                .map((h) => h.accountHolder)
+                .filter((holder): holder is string => Boolean(holder)),
             ),
           ).sort((a, b) => a.localeCompare(b));
 

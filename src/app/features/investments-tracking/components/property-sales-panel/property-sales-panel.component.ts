@@ -114,9 +114,14 @@ export class PropertySalesPanelComponent implements OnInit {
   readonly holders = signal<AccountHolderResponse[]>([]);
 
   get holderOptions(): SelectOption<string>[] {
+    const list = this.holders();
+    const sorted = [...list].sort((a, b) => Number(b.own) - Number(a.own));
+    if (sorted.some((h) => h.own)) {
+      return sorted.map((h) => ({ label: h.name, value: h.id }));
+    }
     return [
-      { label: 'Own (Default)', value: '' },
-      ...this.holders().map((h) => ({ label: h.name, value: h.id })),
+      { label: 'Self (Default)', value: '' },
+      ...sorted.map((h) => ({ label: h.name, value: h.id })),
     ];
   }
 
@@ -127,11 +132,186 @@ export class PropertySalesPanelComponent implements OnInit {
   readonly totalPages = signal<number>(1);
 
   readonly showForm = signal<boolean>(false);
+  readonly showOptional = signal<boolean>(false);
   readonly saving = signal<boolean>(false);
   readonly formError = signal<string | null>(null);
   readonly fieldErrors = signal<Record<string, string>>({});
   readonly deletingId = signal<string | null>(null);
   readonly expandedSaleId = signal<string | null>(null);
+
+  // Table search & mode filter
+  readonly salesSearch = signal<string>('');
+  readonly salesModeFilter = signal<PropertyAcquisitionMode | ''>('');
+
+  readonly filterModeOptions: SelectOption<PropertyAcquisitionMode | ''>[] = [
+    { label: 'All Modes', value: '' },
+    ...this.modeOptions,
+  ];
+
+  filteredSales(): PropertySaleResponse[] {
+    const q = this.salesSearch().trim().toLowerCase();
+    const mode = this.salesModeFilter();
+    return this.sales().filter((s) => {
+      if (mode && (s.acquisitionMode ?? 'PURCHASE') !== mode) return false;
+      if (q) {
+        const hay =
+          `${s.propertyName} ${formatAcquisitionMode(s.acquisitionMode)} ${formatPropertyKind(s.propertyKind)} ${s.acquiredOn} ${s.transferredOn}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  get optionalFilledCount(): number {
+    let count = 0;
+    if (this.improvements.length > 0) count++;
+    if (this.taxedOnReceiptRupees && this.taxedOnReceiptRupees > 0) count++;
+    if (this.includeValuation) count++;
+    if (this.includeAgreement) count++;
+    return count;
+  }
+
+  get draftSummary(): {
+    effectiveCost: number;
+    expenses: number;
+    improvements: number;
+    proceeds: number;
+    indicativeGain: number;
+    holdingMonths: number | null;
+    isLongTerm: boolean;
+  } {
+    const baseCost = this.needsPreviousOwner
+      ? Number(this.prevCostRupees || this.prevFmvRupees || 0)
+      : Number(this.costRupees || 0);
+    const acqExp = this.needsPreviousOwner
+      ? (this.prevAcqStampDuty || 0) +
+        (this.prevAcqRegistration || 0) +
+        (this.prevAcqBrokerage || 0) +
+        (this.prevAcqLegalFee || 0)
+      : (this.acqStampDuty || 0) +
+        (this.acqRegistration || 0) +
+        (this.acqBrokerage || 0) +
+        (this.acqLegalFee || 0);
+    const trfExp =
+      (this.trfStampDuty || 0) +
+      (this.trfRegistration || 0) +
+      (this.trfBrokerage || 0) +
+      (this.trfLegalFee || 0);
+    const impr = [
+      ...this.improvements,
+      ...(this.needsPreviousOwner ? this.prevImprovements : []),
+    ].reduce((sum, i) => sum + Number(i.costRupees || 0), 0);
+    const proceeds = Math.max(
+      Number(this.considerationRupees || 0),
+      Number(this.stampDutyValueRupees || 0),
+    );
+    const taxed = Number(this.taxedOnReceiptRupees || 0);
+    const effectiveCost = baseCost + taxed;
+    const indicativeGain = proceeds - trfExp - (effectiveCost + acqExp + impr);
+
+    let holdingMonths: number | null = null;
+    const startStr = this.needsPreviousOwner
+      ? this.prevAcquiredOn || this.acquiredOn
+      : this.acquiredOn;
+    if (startStr && this.transferredOn && this.transferredOn > startStr) {
+      const start = new Date(startStr + 'T00:00:00Z').getTime();
+      const end = new Date(this.transferredOn + 'T00:00:00Z').getTime();
+      holdingMonths = Math.floor((end - start) / (1000 * 60 * 60 * 24 * 30.44));
+    }
+
+    return {
+      effectiveCost,
+      expenses: acqExp + trfExp,
+      improvements: impr,
+      proceeds,
+      indicativeGain,
+      holdingMonths,
+      isLongTerm: holdingMonths !== null && holdingMonths > 24,
+    };
+  }
+
+  toggleOptional(): void {
+    this.showOptional.update((v) => !v);
+  }
+
+  duplicateSale(s: PropertySaleResponse): void {
+    if (this.isDemo()) {
+      this.notifications.addNotification(
+        'Demo mode',
+        PORTFOLIO_DEMO_MUTATION_ERROR,
+        'info',
+      );
+      return;
+    }
+    this.propertyName = `${s.propertyName} (Copy)`;
+    this.acquisitionMode = s.acquisitionMode ?? 'PURCHASE';
+    this.propertyKind = s.propertyKind ?? '';
+    this.acquiredOn = s.acquiredOn;
+    this.costRupees = s.costRupees ?? 0;
+    this.acqStampDuty = s.acquisitionExpenses?.['STAMP_DUTY'] ?? 0;
+    this.acqRegistration = s.acquisitionExpenses?.['REGISTRATION'] ?? 0;
+    this.acqBrokerage = s.acquisitionExpenses?.['BROKERAGE'] ?? 0;
+    this.acqLegalFee = s.acquisitionExpenses?.['LEGAL_FEE'] ?? 0;
+    this.transferredOn = s.transferredOn;
+    this.considerationRupees = s.considerationRupees ?? 0;
+    this.stampDutyValueRupees = s.stampDutyValueRupees ?? 0;
+    this.trfStampDuty = s.transferExpenses?.['STAMP_DUTY'] ?? 0;
+    this.trfRegistration = s.transferExpenses?.['REGISTRATION'] ?? 0;
+    this.trfBrokerage = s.transferExpenses?.['BROKERAGE'] ?? 0;
+    this.trfLegalFee = s.transferExpenses?.['LEGAL_FEE'] ?? 0;
+    this.improvements = (s.improvements ?? []).map((i) => ({
+      improvedOn: i.improvedOn,
+      costRupees: i.costRupees,
+    }));
+    this.taxedOnReceiptRupees = s.taxedOnReceiptRupees ?? null;
+    this.includeValuation = Boolean(s.valuation);
+    this.valuationDate = s.valuation?.valuedOn ?? '2001-04-01';
+    this.valuationFmvRupees = s.valuation?.fairMarketValueRupees ?? null;
+    this.valuationSdvRupees = s.valuation?.stampDutyValueRupees ?? null;
+    this.includeAgreement = Boolean(s.agreement);
+    this.agreementDate = s.agreement?.agreedOn ?? '';
+    this.agreementSdvRupees = s.agreement?.stampDutyValueRupees ?? null;
+    this.agreementPayments = (s.agreement?.payments ?? []).map((p) => ({
+      paidOn: p.paidOn,
+      rupees: p.rupees,
+      mode: p.mode,
+    }));
+    if (s.previousOwner) {
+      this.prevAcquiredOn = s.previousOwner.acquiredOn;
+      this.prevCostRupees = s.previousOwner.costRupees ?? null;
+      this.prevFmvRupees = s.previousOwner.fairMarketValueRupees ?? null;
+      this.prevAcqStampDuty =
+        s.previousOwner.acquisitionExpenses?.['STAMP_DUTY'] ?? 0;
+      this.prevAcqRegistration =
+        s.previousOwner.acquisitionExpenses?.['REGISTRATION'] ?? 0;
+      this.prevAcqBrokerage =
+        s.previousOwner.acquisitionExpenses?.['BROKERAGE'] ?? 0;
+      this.prevAcqLegalFee =
+        s.previousOwner.acquisitionExpenses?.['LEGAL_FEE'] ?? 0;
+      this.prevImprovements = (s.previousOwner.improvements ?? []).map((i) => ({
+        improvedOn: i.improvedOn,
+        costRupees: i.costRupees,
+      }));
+    } else {
+      this.prevAcquiredOn = '';
+      this.prevCostRupees = null;
+      this.prevFmvRupees = null;
+      this.prevAcqStampDuty = 0;
+      this.prevAcqRegistration = 0;
+      this.prevAcqBrokerage = 0;
+      this.prevAcqLegalFee = 0;
+      this.prevImprovements = [];
+    }
+    this.showOptional.set(this.optionalFilledCount > 0);
+    this.showForm.set(true);
+    this.formError.set(null);
+    this.fieldErrors.set({});
+  }
+
+  clearSalesFilters(): void {
+    this.salesSearch.set('');
+    this.salesModeFilter.set('');
+  }
 
   // Section 1: Property
   propertyName = '';
@@ -200,7 +380,13 @@ export class PropertySalesPanelComponent implements OnInit {
       .getAccountHolders()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (list) => this.holders.set(list),
+        next: (list) => {
+          this.holders.set(list);
+          const own = list.find((h) => h.own);
+          if (own && !this.accountHolderId) {
+            this.accountHolderId = own.id;
+          }
+        },
         error: () => this.holders.set([]),
       });
   }

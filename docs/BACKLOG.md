@@ -41,6 +41,7 @@ Every feature and chore, in priority order. Updated by the agent at each phase c
 | 35 | m132-runlog-alignment | Backend `m1.32-runlog` (`ef82ed5e`) Alignment: Security Movements (IPO/ESOP/Gifts), Custody Transfers, Staged Corporate Actions CSV Queue & new action shapes, Charges Instrument Profile Drift, Fyers Intraday hint | Feature | 6 — Commit & Push | DONE | — | `docs/features/m132-runlog-alignment/` |
 | 31 | chit-fund-calculator | Monthly Chit Fund Calculator (`POST /chits/monthly`: schedule, totals, prize reconciliation, XNPV, rate status) | Feature | 6 — Commit & Push | DONE | — | `docs/features/chit-fund-calculator/` |
 | 36 | property-sales-stocks-click-fix | Fix `(clicked)` → `(click)` bindings (Property Sales, Broker Import, 7 ITR panels) & align Property Sales + Portfolio Stocks UI/models to backend `04e90c2` (supersedes #28) | Feature | 6 — Commit & Push | DONE | — | `docs/features/property-sales-stocks-click-fix/` |
+| 37 | stocks-property-ux-alignment | Portfolio Stocks & Property Sales simplified user flows, backend `master` (`4f3cbee`) alignment, Openings Import & Coverage Timeline | Feature | 5 — Manual Test Checklist | AWAITING APPROVAL | — | `docs/features/stocks-property-ux-alignment/` |
 
 **Phase values:** 0 Intake · 1 Discovery · 2 Planning · 3 Design · 4 Development · 5 Test Checklist · 6 Commit & Push
 **Status values:** NOT STARTED · IN PROGRESS · AWAITING APPROVAL · BLOCKED · DONE

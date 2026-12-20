@@ -641,349 +641,452 @@
           </div>
         </fieldset>
 
-        <!-- 4. Optional Details -->
+        <!-- 4. Optional Details (Progressive Disclosure) -->
         <fieldset class="space-y-4 border-t border-divider pt-4">
-          <legend
-            class="text-xs font-semibold uppercase tracking-wider text-text-secondary"
+          <button
+            type="button"
+            class="w-full flex items-center justify-between gap-2 text-left group"
+            (click)="toggleOptional()"
+            [attr.aria-expanded]="showOptional()"
           >
-            4. Optional Details
-          </legend>
-
-          <!-- Your Improvements -->
-          <div class="space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <p class="text-xs font-medium text-text-secondary">
-                Capital Improvements During Your Ownership
-              </p>
-              <ui-button
-                variant="secondary"
-                size="sm"
-                type="button"
-                (click)="addImprovement()"
+            <div class="flex items-center gap-2">
+              <span
+                class="text-xs font-semibold uppercase tracking-wider text-text-secondary group-hover:text-text-primary transition-colors"
               >
-                <lucide-icon
-                  name="Plus"
-                  class="w-3.5 h-3.5 mr-1"
-                  aria-hidden="true"
-                ></lucide-icon>
-                Add Improvement
-              </ui-button>
-            </div>
-            @for (imp of improvements; track $index) {
-              <div
-                class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 items-start"
-              >
-                <div>
-                  <label
-                    [for]="'ps-imp-date-' + $index"
-                    class="block text-2xs text-text-muted mb-1"
-                  >
-                    Improved On *
-                  </label>
-                  <ui-date-picker
-                    [id]="'ps-imp-date-' + $index"
-                    [error]="!!fieldError('improvement_' + $index + '_date')"
-                    [(ngModel)]="imp.improvedOn"
-                  />
-                  @if (fieldError('improvement_' + $index + '_date'); as err) {
-                    <p class="mt-1 text-2xs text-danger">{{ err }}</p>
-                  }
-                </div>
-                <div>
-                  <label
-                    [for]="'ps-imp-cost-' + $index"
-                    class="block text-2xs text-text-muted mb-1"
-                  >
-                    Cost (₹) *
-                  </label>
-                  <input
-                    [id]="'ps-imp-cost-' + $index"
-                    type="number"
-                    min="1"
-                    class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
-                    [(ngModel)]="imp.costRupees"
-                  />
-                  @if (fieldError('improvement_' + $index + '_cost'); as err) {
-                    <p class="mt-1 text-2xs text-danger">{{ err }}</p>
-                  }
-                </div>
-                <div class="sm:pt-5">
-                  <ui-button
-                    variant="ghost"
-                    size="sm"
-                    type="button"
-                    (click)="removeImprovement($index)"
-                  >
-                    Remove
-                  </ui-button>
-                </div>
-              </div>
-            }
-          </div>
-
-          <!-- Taxed on Receipt -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            <div>
-              <label
-                for="ps-taxed"
-                class="block text-xs font-medium text-text-secondary mb-1"
-              >
-                Amount Taxed on Receipt (₹, Optional)
-              </label>
-              <input
-                id="ps-taxed"
-                type="number"
-                min="1"
-                placeholder="Only if taxed as income on receipt"
-                class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
-                [class.border-danger]="fieldError('taxedOnReceiptRupees')"
-                [class.border-border]="!fieldError('taxedOnReceiptRupees')"
-                [(ngModel)]="taxedOnReceiptRupees"
-              />
-              @if (fieldError('taxedOnReceiptRupees'); as err) {
-                <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                4. Optional Details (Improvements, Valuation, Agreement)
+              </span>
+              @if (optionalFilledCount > 0) {
+                <ui-badge tone="accent" styleVariant="soft">
+                  {{ optionalFilledCount }} added
+                </ui-badge>
               }
             </div>
-          </div>
+            <lucide-icon
+              name="ChevronDown"
+              class="w-4 h-4 text-text-muted transition-transform"
+              [class.rotate-180]="showOptional()"
+              aria-hidden="true"
+            ></lucide-icon>
+          </button>
 
-          <!-- Pre-2001 Valuation Toggle -->
-          <div
-            class="space-y-3 rounded-lg border border-divider bg-surface p-3"
-          >
-            <label
-              class="inline-flex items-center gap-2 text-xs font-medium text-text-primary cursor-pointer"
-            >
-              <input
-                id="ps-include-val"
-                type="checkbox"
-                class="rounded border-border bg-background text-accent focus:ring-accent"
-                [(ngModel)]="includeValuation"
-              />
-              <span>
-                Pre-2001 Fair Market Valuation (elect FMV on valuation date as
-                cost)
-              </span>
-            </label>
-
-            @if (includeValuation) {
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-                <div>
-                  <label
-                    for="ps-val-date"
-                    class="block text-xs font-medium text-text-secondary mb-1"
-                  >
-                    Valued On *
-                  </label>
-                  <ui-date-picker
-                    id="ps-val-date"
-                    [error]="!!fieldError('valuationDate')"
-                    [(ngModel)]="valuationDate"
-                  />
-                  @if (fieldError('valuationDate'); as err) {
-                    <p class="mt-1 text-2xs text-danger">{{ err }}</p>
-                  }
-                </div>
-                <div>
-                  <label
-                    for="ps-val-fmv"
-                    class="block text-xs font-medium text-text-secondary mb-1"
-                  >
-                    Fair Market Value (₹) *
-                  </label>
-                  <input
-                    id="ps-val-fmv"
-                    type="number"
-                    min="1"
-                    class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
-                    [class.border-danger]="fieldError('valuationFmvRupees')"
-                    [class.border-border]="!fieldError('valuationFmvRupees')"
-                    [(ngModel)]="valuationFmvRupees"
-                  />
-                  @if (fieldError('valuationFmvRupees'); as err) {
-                    <p class="mt-1 text-2xs text-danger">{{ err }}</p>
-                  }
-                </div>
-                <div>
-                  <label
-                    for="ps-val-sdv"
-                    class="block text-xs font-medium text-text-secondary mb-1"
-                  >
-                    Stamp Duty Value on Date (₹, Optional)
-                  </label>
-                  <input
-                    id="ps-val-sdv"
-                    type="number"
-                    min="1"
-                    class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
-                    [class.border-danger]="fieldError('valuationSdvRupees')"
-                    [class.border-border]="!fieldError('valuationSdvRupees')"
-                    [(ngModel)]="valuationSdvRupees"
-                  />
-                  @if (fieldError('valuationSdvRupees'); as err) {
-                    <p class="mt-1 text-2xs text-danger">{{ err }}</p>
-                  }
-                </div>
+          @if (showOptional()) {
+            <!-- Your Improvements -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-xs font-medium text-text-secondary">
+                  Capital Improvements During Your Ownership
+                </p>
+                <ui-button
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  (click)="addImprovement()"
+                >
+                  <lucide-icon
+                    name="Plus"
+                    class="w-3.5 h-3.5 mr-1"
+                    aria-hidden="true"
+                  ></lucide-icon>
+                  Add Improvement
+                </ui-button>
               </div>
-            }
-          </div>
-
-          <!-- Prior Sale Agreement Toggle -->
-          <div
-            class="space-y-3 rounded-lg border border-divider bg-surface p-3"
-          >
-            <label
-              class="inline-flex items-center gap-2 text-xs font-medium text-text-primary cursor-pointer"
-            >
-              <input
-                id="ps-include-agr"
-                type="checkbox"
-                class="rounded border-border bg-background text-accent focus:ring-accent"
-                [(ngModel)]="includeAgreement"
-              />
-              <span>
-                Prior Sale Agreement (fixed price before registration)
-              </span>
-            </label>
-
-            @if (includeAgreement) {
-              <div class="space-y-3 pt-1">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              @for (imp of improvements; track $index) {
+                <div
+                  class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 items-start"
+                >
                   <div>
                     <label
-                      for="ps-agr-date"
-                      class="block text-xs font-medium text-text-secondary mb-1"
+                      [for]="'ps-imp-date-' + $index"
+                      class="block text-2xs text-text-muted mb-1"
                     >
-                      Agreement Date *
+                      Improved On *
                     </label>
                     <ui-date-picker
-                      id="ps-agr-date"
-                      [error]="!!fieldError('agreementDate')"
-                      [(ngModel)]="agreementDate"
+                      [id]="'ps-imp-date-' + $index"
+                      [error]="!!fieldError('improvement_' + $index + '_date')"
+                      [(ngModel)]="imp.improvedOn"
                     />
-                    @if (fieldError('agreementDate'); as err) {
+                    @if (
+                      fieldError('improvement_' + $index + '_date');
+                      as err
+                    ) {
                       <p class="mt-1 text-2xs text-danger">{{ err }}</p>
                     }
                   </div>
                   <div>
                     <label
-                      for="ps-agr-sdv"
-                      class="block text-xs font-medium text-text-secondary mb-1"
+                      [for]="'ps-imp-cost-' + $index"
+                      class="block text-2xs text-text-muted mb-1"
                     >
-                      Stamp Duty Value on Agreement Date (₹) *
+                      Cost (₹) *
                     </label>
                     <input
-                      id="ps-agr-sdv"
+                      [id]="'ps-imp-cost-' + $index"
+                      type="number"
+                      min="1"
+                      class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                      [(ngModel)]="imp.costRupees"
+                    />
+                    @if (
+                      fieldError('improvement_' + $index + '_cost');
+                      as err
+                    ) {
+                      <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                    }
+                  </div>
+                  <div class="sm:pt-5">
+                    <ui-button
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      (click)="removeImprovement($index)"
+                    >
+                      Remove
+                    </ui-button>
+                  </div>
+                </div>
+              }
+            </div>
+
+            <!-- Taxed on Receipt -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div>
+                <label
+                  for="ps-taxed"
+                  class="block text-xs font-medium text-text-secondary mb-1"
+                >
+                  Amount Taxed on Receipt (₹, Optional)
+                </label>
+                <input
+                  id="ps-taxed"
+                  type="number"
+                  min="1"
+                  placeholder="Only if taxed as income on receipt"
+                  class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
+                  [class.border-danger]="fieldError('taxedOnReceiptRupees')"
+                  [class.border-border]="!fieldError('taxedOnReceiptRupees')"
+                  [(ngModel)]="taxedOnReceiptRupees"
+                />
+                @if (fieldError('taxedOnReceiptRupees'); as err) {
+                  <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                }
+              </div>
+            </div>
+
+            <!-- Pre-2001 Valuation Toggle -->
+            <div
+              class="space-y-3 rounded-lg border border-divider bg-surface p-3"
+            >
+              <label
+                class="inline-flex items-center gap-2 text-xs font-medium text-text-primary cursor-pointer"
+              >
+                <input
+                  id="ps-include-val"
+                  type="checkbox"
+                  class="rounded border-border bg-background text-accent focus:ring-accent"
+                  [(ngModel)]="includeValuation"
+                />
+                <span>
+                  Pre-2001 Fair Market Valuation (elect FMV on valuation date as
+                  cost)
+                </span>
+              </label>
+
+              @if (includeValuation) {
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                  <div>
+                    <label
+                      for="ps-val-date"
+                      class="block text-xs font-medium text-text-secondary mb-1"
+                    >
+                      Valued On *
+                    </label>
+                    <ui-date-picker
+                      id="ps-val-date"
+                      [error]="!!fieldError('valuationDate')"
+                      [(ngModel)]="valuationDate"
+                    />
+                    @if (fieldError('valuationDate'); as err) {
+                      <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                    }
+                  </div>
+                  <div>
+                    <label
+                      for="ps-val-fmv"
+                      class="block text-xs font-medium text-text-secondary mb-1"
+                    >
+                      Fair Market Value (₹) *
+                    </label>
+                    <input
+                      id="ps-val-fmv"
                       type="number"
                       min="1"
                       class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
-                      [class.border-danger]="fieldError('agreementSdvRupees')"
-                      [class.border-border]="!fieldError('agreementSdvRupees')"
-                      [(ngModel)]="agreementSdvRupees"
+                      [class.border-danger]="fieldError('valuationFmvRupees')"
+                      [class.border-border]="!fieldError('valuationFmvRupees')"
+                      [(ngModel)]="valuationFmvRupees"
                     />
-                    @if (fieldError('agreementSdvRupees'); as err) {
+                    @if (fieldError('valuationFmvRupees'); as err) {
+                      <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                    }
+                  </div>
+                  <div>
+                    <label
+                      for="ps-val-sdv"
+                      class="block text-xs font-medium text-text-secondary mb-1"
+                    >
+                      Stamp Duty Value on Date (₹, Optional)
+                    </label>
+                    <input
+                      id="ps-val-sdv"
+                      type="number"
+                      min="1"
+                      class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
+                      [class.border-danger]="fieldError('valuationSdvRupees')"
+                      [class.border-border]="!fieldError('valuationSdvRupees')"
+                      [(ngModel)]="valuationSdvRupees"
+                    />
+                    @if (fieldError('valuationSdvRupees'); as err) {
                       <p class="mt-1 text-2xs text-danger">{{ err }}</p>
                     }
                   </div>
                 </div>
+              }
+            </div>
 
-                <div class="space-y-2">
-                  <div class="flex items-center justify-between gap-2">
-                    <p class="text-xs font-medium text-text-secondary">
-                      Payments Made Towards Price
-                    </p>
-                    <ui-button
-                      variant="secondary"
-                      size="sm"
-                      type="button"
-                      (click)="addAgreementPayment()"
-                    >
-                      <lucide-icon
-                        name="Plus"
-                        class="w-3.5 h-3.5 mr-1"
-                        aria-hidden="true"
-                      ></lucide-icon>
-                      Add Payment
-                    </ui-button>
-                  </div>
-                  @if (fieldError('agreementPayments'); as err) {
-                    <p class="text-2xs text-danger">{{ err }}</p>
-                  }
-                  @for (pay of agreementPayments; track $index) {
-                    <div
-                      class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1.2fr_auto] gap-2 items-start"
-                    >
-                      <div>
-                        <label
-                          [for]="'ps-pay-date-' + $index"
-                          class="block text-2xs text-text-muted mb-1"
-                        >
-                          Paid On *
-                        </label>
-                        <ui-date-picker
-                          [id]="'ps-pay-date-' + $index"
-                          [error]="
-                            !!fieldError('agreementPayment_' + $index + '_date')
-                          "
-                          [(ngModel)]="pay.paidOn"
-                        />
-                        @if (
-                          fieldError('agreementPayment_' + $index + '_date');
-                          as err
-                        ) {
-                          <p class="mt-1 text-2xs text-danger">{{ err }}</p>
-                        }
-                      </div>
-                      <div>
-                        <label
-                          [for]="'ps-pay-amt-' + $index"
-                          class="block text-2xs text-text-muted mb-1"
-                        >
-                          Amount (₹) *
-                        </label>
-                        <input
-                          [id]="'ps-pay-amt-' + $index"
-                          type="number"
-                          min="1"
-                          class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
-                          [(ngModel)]="pay.rupees"
-                        />
-                        @if (
-                          fieldError('agreementPayment_' + $index + '_amount');
-                          as err
-                        ) {
-                          <p class="mt-1 text-2xs text-danger">{{ err }}</p>
-                        }
-                      </div>
-                      <div>
-                        <label
-                          [for]="'ps-pay-mode-' + $index"
-                          class="block text-2xs text-text-muted mb-1"
-                        >
-                          Payment Mode *
-                        </label>
-                        <ui-select
-                          [id]="'ps-pay-mode-' + $index"
-                          [options]="paymentModeOptions"
-                          [(ngModel)]="pay.mode"
-                        />
-                      </div>
-                      <div class="sm:pt-5">
-                        <ui-button
-                          variant="ghost"
-                          size="sm"
-                          type="button"
-                          (click)="removeAgreementPayment($index)"
-                        >
-                          Remove
-                        </ui-button>
-                      </div>
+            <!-- Prior Sale Agreement Toggle -->
+            <div
+              class="space-y-3 rounded-lg border border-divider bg-surface p-3"
+            >
+              <label
+                class="inline-flex items-center gap-2 text-xs font-medium text-text-primary cursor-pointer"
+              >
+                <input
+                  id="ps-include-agr"
+                  type="checkbox"
+                  class="rounded border-border bg-background text-accent focus:ring-accent"
+                  [(ngModel)]="includeAgreement"
+                />
+                <span>
+                  Prior Sale Agreement (fixed price before registration)
+                </span>
+              </label>
+
+              @if (includeAgreement) {
+                <div class="space-y-3 pt-1">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        for="ps-agr-date"
+                        class="block text-xs font-medium text-text-secondary mb-1"
+                      >
+                        Agreement Date *
+                      </label>
+                      <ui-date-picker
+                        id="ps-agr-date"
+                        [error]="!!fieldError('agreementDate')"
+                        [(ngModel)]="agreementDate"
+                      />
+                      @if (fieldError('agreementDate'); as err) {
+                        <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                      }
                     </div>
-                  }
+                    <div>
+                      <label
+                        for="ps-agr-sdv"
+                        class="block text-xs font-medium text-text-secondary mb-1"
+                      >
+                        Stamp Duty Value on Agreement Date (₹) *
+                      </label>
+                      <input
+                        id="ps-agr-sdv"
+                        type="number"
+                        min="1"
+                        class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
+                        [class.border-danger]="fieldError('agreementSdvRupees')"
+                        [class.border-border]="
+                          !fieldError('agreementSdvRupees')
+                        "
+                        [(ngModel)]="agreementSdvRupees"
+                      />
+                      @if (fieldError('agreementSdvRupees'); as err) {
+                        <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                      }
+                    </div>
+                  </div>
+
+                  <div class="space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <p class="text-xs font-medium text-text-secondary">
+                        Payments Made Towards Price
+                      </p>
+                      <ui-button
+                        variant="secondary"
+                        size="sm"
+                        type="button"
+                        (click)="addAgreementPayment()"
+                      >
+                        <lucide-icon
+                          name="Plus"
+                          class="w-3.5 h-3.5 mr-1"
+                          aria-hidden="true"
+                        ></lucide-icon>
+                        Add Payment
+                      </ui-button>
+                    </div>
+                    @if (fieldError('agreementPayments'); as err) {
+                      <p class="text-2xs text-danger">{{ err }}</p>
+                    }
+                    @for (pay of agreementPayments; track $index) {
+                      <div
+                        class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1.2fr_auto] gap-2 items-start"
+                      >
+                        <div>
+                          <label
+                            [for]="'ps-pay-date-' + $index"
+                            class="block text-2xs text-text-muted mb-1"
+                          >
+                            Paid On *
+                          </label>
+                          <ui-date-picker
+                            [id]="'ps-pay-date-' + $index"
+                            [error]="
+                              !!fieldError(
+                                'agreementPayment_' + $index + '_date'
+                              )
+                            "
+                            [(ngModel)]="pay.paidOn"
+                          />
+                          @if (
+                            fieldError('agreementPayment_' + $index + '_date');
+                            as err
+                          ) {
+                            <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                          }
+                        </div>
+                        <div>
+                          <label
+                            [for]="'ps-pay-amt-' + $index"
+                            class="block text-2xs text-text-muted mb-1"
+                          >
+                            Amount (₹) *
+                          </label>
+                          <input
+                            [id]="'ps-pay-amt-' + $index"
+                            type="number"
+                            min="1"
+                            class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                            [(ngModel)]="pay.rupees"
+                          />
+                          @if (
+                            fieldError(
+                              'agreementPayment_' + $index + '_amount'
+                            );
+                            as err
+                          ) {
+                            <p class="mt-1 text-2xs text-danger">{{ err }}</p>
+                          }
+                        </div>
+                        <div>
+                          <label
+                            [for]="'ps-pay-mode-' + $index"
+                            class="block text-2xs text-text-muted mb-1"
+                          >
+                            Payment Mode *
+                          </label>
+                          <ui-select
+                            [id]="'ps-pay-mode-' + $index"
+                            [options]="paymentModeOptions"
+                            [(ngModel)]="pay.mode"
+                          />
+                        </div>
+                        <div class="sm:pt-5">
+                          <ui-button
+                            variant="ghost"
+                            size="sm"
+                            type="button"
+                            (click)="removeAgreementPayment($index)"
+                          >
+                            Remove
+                          </ui-button>
+                        </div>
+                      </div>
+                    }
+                  </div>
                 </div>
-              </div>
-            }
-          </div>
+              }
+            </div>
+          }
         </fieldset>
+
+        <!-- Live Indicative Summary Strip -->
+        @let summary = draftSummary;
+        @if (summary.effectiveCost > 0 || summary.proceeds > 0) {
+          <div
+            class="rounded-xl border border-divider bg-background p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs"
+          >
+            <div>
+              <span
+                class="text-2xs uppercase tracking-wider text-text-muted block"
+              >
+                Cost + Expenses + Impr.
+              </span>
+              <span class="font-semibold text-text-primary tabular-nums">
+                ₹{{
+                  summary.effectiveCost +
+                    summary.expenses +
+                    summary.improvements | number: '1.0-0'
+                }}
+              </span>
+            </div>
+            <div>
+              <span
+                class="text-2xs uppercase tracking-wider text-text-muted block"
+              >
+                Sale / SDV (Higher)
+              </span>
+              <span class="font-semibold text-text-primary tabular-nums">
+                ₹{{ summary.proceeds | number: '1.0-0' }}
+              </span>
+            </div>
+            <div>
+              <span
+                class="text-2xs uppercase tracking-wider text-text-muted block"
+              >
+                Indicative Gain
+              </span>
+              <span
+                class="font-bold tabular-nums"
+                [class.text-success]="summary.indicativeGain >= 0"
+                [class.text-danger]="summary.indicativeGain < 0"
+              >
+                ₹{{ summary.indicativeGain | number: '1.0-0' }}
+              </span>
+            </div>
+            <div>
+              <span
+                class="text-2xs uppercase tracking-wider text-text-muted block"
+              >
+                Holding Term (Est.)
+              </span>
+              <span class="font-semibold text-text-primary">
+                @if (summary.holdingMonths !== null) {
+                  {{
+                    summary.isLongTerm
+                      ? 'Long-term (>24m)'
+                      : 'Short-term (≤24m)'
+                  }}
+                } @else {
+                  —
+                }
+              </span>
+            </div>
+          </div>
+          <p class="text-2xs text-text-muted -mt-3">
+            Indicative estimate only — final capital gains, indexation, and
+            exemptions are computed in Tax Filing.
+          </p>
+        }
 
         @if (formError(); as ferr) {
           <p role="alert" class="text-xs text-danger">{{ ferr }}</p>
@@ -1023,350 +1126,440 @@
         message="Record land or building sales here so they are included in your capital-gains computations."
       />
     } @else {
-      <div class="overflow-x-auto">
-        <table class="w-full text-left text-xs border-collapse">
-          <thead>
-            <tr class="border-b border-divider text-text-muted">
-              <th scope="col" class="py-2 pr-4 font-medium">Property</th>
-              <th scope="col" class="py-2 pr-4 font-medium">Mode / Kind</th>
-              <th scope="col" class="py-2 pr-4 font-medium">Dates & Holding</th>
-              <th scope="col" class="py-2 pr-4 font-medium">Cost</th>
-              <th scope="col" class="py-2 pr-4 font-medium">Sale / SDV</th>
-              <th scope="col" class="py-2 pr-4 font-medium">Expenses</th>
-              <th scope="col" class="py-2 pr-4 font-medium">Improvements</th>
-              <th scope="col" class="py-2 font-medium text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (s of sales(); track s.id) {
-              @let effCost = effectiveCost(s);
-              @let impr = totalImprovements(s);
-              @let expTotal = totalExpenses(s);
-              <tr class="border-b border-divider/60 align-top">
-                <td class="py-2.5 pr-4 font-medium text-text-primary">
-                  {{ s.propertyName }}
-                </td>
-                <td class="py-2.5 pr-4 space-y-1">
-                  <div class="flex flex-wrap gap-1">
-                    <ui-badge tone="neutral">
-                      {{ formatMode(s.acquisitionMode) }}
-                    </ui-badge>
-                    @if (s.propertyKind) {
-                      <ui-badge tone="accent">
-                        {{ formatKind(s.propertyKind) }}
-                      </ui-badge>
-                    }
-                  </div>
-                </td>
-                <td class="py-2.5 pr-4 text-text-secondary whitespace-nowrap">
-                  <div>{{ s.acquiredOn }} → {{ s.transferredOn }}</div>
-                  <div class="text-2xs text-text-muted">
-                    Held {{ holdingPeriodLabel(s) }}
-                  </div>
-                </td>
-                <td class="py-2.5 pr-4 text-text-primary tabular-nums">
-                  <div>₹{{ effCost.amount | number: '1.0-0' }}</div>
-                  @if (effCost.note) {
-                    <div class="text-2xs text-text-muted">
-                      {{ effCost.note }}
-                    </div>
-                  }
-                </td>
-                <td class="py-2.5 pr-4 text-text-primary tabular-nums">
-                  <div>₹{{ s.considerationRupees | number: '1.0-0' }}</div>
-                  @if (s.stampDutyValueRupees !== null) {
-                    <div class="text-2xs text-text-muted">
-                      SDV ₹{{ s.stampDutyValueRupees | number: '1.0-0' }}
-                    </div>
-                  }
-                </td>
-                <td class="py-2.5 pr-4 text-text-primary tabular-nums">
-                  ₹{{ expTotal | number: '1.0-0' }}
-                </td>
-                <td class="py-2.5 pr-4 text-text-primary tabular-nums">
-                  @if (impr.count > 0) {
-                    <div>₹{{ impr.amount | number: '1.0-0' }}</div>
-                    <div class="text-2xs text-text-muted">
-                      {{ impr.count }}
-                      {{ impr.count === 1 ? 'item' : 'items' }}
-                    </div>
-                  } @else {
-                    <span class="text-text-muted">None</span>
-                  }
-                </td>
-                <td class="py-2.5 text-right whitespace-nowrap">
-                  <div class="inline-flex items-center gap-1.5">
-                    <ui-button
-                      variant="ghost"
-                      size="sm"
-                      type="button"
-                      (click)="toggleSaleDetails(s.id)"
-                    >
-                      {{ expandedSaleId() === s.id ? 'Hide' : 'Details' }}
-                    </ui-button>
-                    <ui-button
-                      variant="danger"
-                      size="sm"
-                      type="button"
-                      [disabled]="isDemo() || deletingId() === s.id"
-                      (click)="deleteSale(s)"
-                    >
-                      <lucide-icon
-                        name="Trash2"
-                        class="w-3.5 h-3.5 mr-1"
-                        aria-hidden="true"
-                      ></lucide-icon>
-                      Delete
-                    </ui-button>
-                  </div>
-                </td>
+      <!-- Search & Mode Filter Bar -->
+      <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+        <div class="relative flex-1">
+          <label for="ps-sales-search" class="sr-only">
+            Search property sales
+          </label>
+          <span
+            class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none"
+          >
+            <lucide-icon
+              name="Search"
+              class="w-3.5 h-3.5 text-text-disabled"
+              aria-hidden="true"
+            ></lucide-icon>
+          </span>
+          <input
+            id="ps-sales-search"
+            type="text"
+            [ngModel]="salesSearch()"
+            (ngModelChange)="salesSearch.set($event)"
+            placeholder="Search property name, mode, kind, or date..."
+            class="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-surface-hover border border-border text-text-primary placeholder-text-disabled focus:ring-1 focus:ring-accent focus:outline-none"
+          />
+        </div>
+        <div class="w-full sm:w-48">
+          <ui-select
+            id="ps-sales-mode-filter"
+            [options]="filterModeOptions"
+            [ngModel]="salesModeFilter()"
+            (ngModelChange)="salesModeFilter.set($event ?? '')"
+          />
+        </div>
+        @if (salesSearch() || salesModeFilter()) {
+          <ui-button
+            variant="secondary"
+            size="sm"
+            type="button"
+            (click)="clearSalesFilters()"
+          >
+            Reset
+          </ui-button>
+        }
+      </div>
+
+      @if (filteredSales().length === 0) {
+        <ui-empty-state
+          icon="Search"
+          title="No matching property sales"
+          message="Try clearing your search text or acquisition mode filter."
+        >
+          <ui-button
+            variant="secondary"
+            size="sm"
+            type="button"
+            (click)="clearSalesFilters()"
+          >
+            Reset filters
+          </ui-button>
+        </ui-empty-state>
+      } @else {
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-divider text-text-muted">
+                <th scope="col" class="py-2 pr-4 font-medium">Property</th>
+                <th scope="col" class="py-2 pr-4 font-medium">Mode / Kind</th>
+                <th scope="col" class="py-2 pr-4 font-medium">
+                  Dates & Holding
+                </th>
+                <th scope="col" class="py-2 pr-4 font-medium">Cost</th>
+                <th scope="col" class="py-2 pr-4 font-medium">Sale / SDV</th>
+                <th scope="col" class="py-2 pr-4 font-medium">Expenses</th>
+                <th scope="col" class="py-2 pr-4 font-medium">Improvements</th>
+                <th scope="col" class="py-2 font-medium text-right">Actions</th>
               </tr>
-
-              @if (expandedSaleId() === s.id) {
-                <tr class="border-b border-divider bg-surface-alt/70">
-                  <td colspan="8" class="p-4">
-                    <div
-                      class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs"
-                    >
-                      <!-- Acquisition & Transfer Expenses -->
-                      <div class="space-y-1.5">
-                        <p class="font-semibold text-text-primary">Expenses</p>
-                        @let acqExp = expenseEntries(s.acquisitionExpenses);
-                        @let trfExp = expenseEntries(s.transferExpenses);
-                        @if (acqExp.length === 0 && trfExp.length === 0) {
-                          <p class="text-text-muted">
-                            No own expenses recorded.
-                          </p>
-                        } @else {
-                          @for (e of acqExp; track e.label) {
-                            <div
-                              class="flex justify-between text-text-secondary"
-                            >
-                              <span>Acq. {{ e.label }}</span>
-                              <span class="tabular-nums text-text-primary">
-                                ₹{{ e.amount | number: '1.0-0' }}
-                              </span>
-                            </div>
-                          }
-                          @for (e of trfExp; track e.label) {
-                            <div
-                              class="flex justify-between text-text-secondary"
-                            >
-                              <span>Sale {{ e.label }}</span>
-                              <span class="tabular-nums text-text-primary">
-                                ₹{{ e.amount | number: '1.0-0' }}
-                              </span>
-                            </div>
-                          }
-                        }
-                      </div>
-
-                      <!-- Improvements -->
-                      <div class="space-y-1.5">
-                        <p class="font-semibold text-text-primary">
-                          Your Improvements
-                        </p>
-                        @if (s.improvements.length === 0) {
-                          <p class="text-text-muted">None recorded.</p>
-                        } @else {
-                          @for (imp of s.improvements; track $index) {
-                            <div
-                              class="flex justify-between text-text-secondary"
-                            >
-                              <span>{{ imp.improvedOn }}</span>
-                              <span class="tabular-nums text-text-primary">
-                                ₹{{ imp.costRupees | number: '1.0-0' }}
-                              </span>
-                            </div>
-                          }
-                        }
-                      </div>
-
-                      <!-- Previous Owner (if present) -->
-                      @if (s.previousOwner; as prev) {
-                        <div class="space-y-1.5">
-                          <p class="font-semibold text-warning">
-                            Previous Owner
-                          </p>
-                          <div class="flex justify-between text-text-secondary">
-                            <span>Acquired On</span>
-                            <span class="text-text-primary">
-                              {{ prev.acquiredOn }}
-                            </span>
-                          </div>
-                          @if (
-                            prev.costRupees !== null &&
-                            prev.costRupees !== undefined
-                          ) {
-                            <div
-                              class="flex justify-between text-text-secondary"
-                            >
-                              <span>Cost</span>
-                              <span class="tabular-nums text-text-primary">
-                                ₹{{ prev.costRupees | number: '1.0-0' }}
-                              </span>
-                            </div>
-                          }
-                          @if (
-                            prev.fairMarketValueRupees !== null &&
-                            prev.fairMarketValueRupees !== undefined
-                          ) {
-                            <div
-                              class="flex justify-between text-text-secondary"
-                            >
-                              <span>FMV on Acquisition</span>
-                              <span class="tabular-nums text-text-primary">
-                                ₹{{
-                                  prev.fairMarketValueRupees | number: '1.0-0'
-                                }}
-                              </span>
-                            </div>
-                          }
-                          @for (
-                            e of expenseEntries(prev.acquisitionExpenses);
-                            track e.label
-                          ) {
-                            <div
-                              class="flex justify-between text-text-secondary"
-                            >
-                              <span>Prev. {{ e.label }}</span>
-                              <span class="tabular-nums text-text-primary">
-                                ₹{{ e.amount | number: '1.0-0' }}
-                              </span>
-                            </div>
-                          }
-                          @for (imp of prev.improvements; track $index) {
-                            <div
-                              class="flex justify-between text-text-secondary"
-                            >
-                              <span>Prev. Impr. ({{ imp.improvedOn }})</span>
-                              <span class="tabular-nums text-text-primary">
-                                ₹{{ imp.costRupees | number: '1.0-0' }}
-                              </span>
-                            </div>
-                          }
-                        </div>
-                      }
-
-                      <!-- Pre-2001 Valuation (if present) -->
-                      @if (s.valuation; as val) {
-                        <div class="space-y-1.5">
-                          <p class="font-semibold text-text-primary">
-                            Pre-2001 Valuation
-                          </p>
-                          <div class="flex justify-between text-text-secondary">
-                            <span>Valued On</span>
-                            <span class="text-text-primary">
-                              {{ val.valuedOn }}
-                            </span>
-                          </div>
-                          <div class="flex justify-between text-text-secondary">
-                            <span>Fair Market Value</span>
-                            <span class="tabular-nums text-text-primary">
-                              ₹{{ val.fairMarketValueRupees | number: '1.0-0' }}
-                            </span>
-                          </div>
-                          @if (
-                            val.stampDutyValueRupees !== null &&
-                            val.stampDutyValueRupees !== undefined
-                          ) {
-                            <div
-                              class="flex justify-between text-text-secondary"
-                            >
-                              <span>Stamp Duty Value</span>
-                              <span class="tabular-nums text-text-primary">
-                                ₹{{
-                                  val.stampDutyValueRupees | number: '1.0-0'
-                                }}
-                              </span>
-                            </div>
-                          }
-                        </div>
-                      }
-
-                      <!-- Prior Sale Agreement (if present) -->
-                      @if (s.agreement; as agr) {
-                        <div class="space-y-1.5">
-                          <p class="font-semibold text-text-primary">
-                            Prior Sale Agreement
-                          </p>
-                          <div class="flex justify-between text-text-secondary">
-                            <span>Agreed On</span>
-                            <span class="text-text-primary">
-                              {{ agr.agreedOn }}
-                            </span>
-                          </div>
-                          <div class="flex justify-between text-text-secondary">
-                            <span>Agreement SDV</span>
-                            <span class="tabular-nums text-text-primary">
-                              ₹{{ agr.stampDutyValueRupees | number: '1.0-0' }}
-                            </span>
-                          </div>
-                          @for (p of agr.payments; track $index) {
-                            <div
-                              class="flex justify-between text-text-secondary"
-                            >
-                              <span>
-                                {{ p.paidOn }} ({{ formatPayMode(p.mode) }})
-                              </span>
-                              <span class="tabular-nums text-text-primary">
-                                ₹{{ p.rupees | number: '1.0-0' }}
-                              </span>
-                            </div>
-                          }
-                        </div>
-                      }
-
-                      <!-- Taxed on Receipt (if present) -->
-                      @if (
-                        s.taxedOnReceiptRupees !== null &&
-                        s.taxedOnReceiptRupees !== undefined
-                      ) {
-                        <div class="space-y-1.5">
-                          <p class="font-semibold text-text-primary">
-                            Taxed on Receipt
-                          </p>
-                          <div class="flex justify-between text-text-secondary">
-                            <span>Income Taxed</span>
-                            <span class="tabular-nums text-text-primary">
-                              ₹{{ s.taxedOnReceiptRupees | number: '1.0-0' }}
-                            </span>
-                          </div>
-                        </div>
+            </thead>
+            <tbody>
+              @for (s of filteredSales(); track s.id) {
+                @let effCost = effectiveCost(s);
+                @let impr = totalImprovements(s);
+                @let expTotal = totalExpenses(s);
+                <tr class="border-b border-divider/60 align-top">
+                  <td class="py-2.5 pr-4 font-medium text-text-primary">
+                    {{ s.propertyName }}
+                  </td>
+                  <td class="py-2.5 pr-4 space-y-1">
+                    <div class="flex flex-wrap gap-1">
+                      <ui-badge tone="neutral">
+                        {{ formatMode(s.acquisitionMode) }}
+                      </ui-badge>
+                      @if (s.propertyKind) {
+                        <ui-badge tone="accent">
+                          {{ formatKind(s.propertyKind) }}
+                        </ui-badge>
                       }
                     </div>
                   </td>
+                  <td class="py-2.5 pr-4 text-text-secondary whitespace-nowrap">
+                    <div>{{ s.acquiredOn }} → {{ s.transferredOn }}</div>
+                    <div class="text-2xs text-text-muted">
+                      Held {{ holdingPeriodLabel(s) }}
+                    </div>
+                  </td>
+                  <td class="py-2.5 pr-4 text-text-primary tabular-nums">
+                    <div>₹{{ effCost.amount | number: '1.0-0' }}</div>
+                    @if (effCost.note) {
+                      <div class="text-2xs text-text-muted">
+                        {{ effCost.note }}
+                      </div>
+                    }
+                  </td>
+                  <td class="py-2.5 pr-4 text-text-primary tabular-nums">
+                    <div>₹{{ s.considerationRupees | number: '1.0-0' }}</div>
+                    @if (s.stampDutyValueRupees !== null) {
+                      <div class="text-2xs text-text-muted">
+                        SDV ₹{{ s.stampDutyValueRupees | number: '1.0-0' }}
+                      </div>
+                    }
+                  </td>
+                  <td class="py-2.5 pr-4 text-text-primary tabular-nums">
+                    ₹{{ expTotal | number: '1.0-0' }}
+                  </td>
+                  <td class="py-2.5 pr-4 text-text-primary tabular-nums">
+                    @if (impr.count > 0) {
+                      <div>₹{{ impr.amount | number: '1.0-0' }}</div>
+                      <div class="text-2xs text-text-muted">
+                        {{ impr.count }}
+                        {{ impr.count === 1 ? 'item' : 'items' }}
+                      </div>
+                    } @else {
+                      <span class="text-text-muted">None</span>
+                    }
+                  </td>
+                  <td class="py-2.5 text-right whitespace-nowrap">
+                    <div class="inline-flex items-center gap-1.5">
+                      <ui-button
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        (click)="toggleSaleDetails(s.id)"
+                      >
+                        {{ expandedSaleId() === s.id ? 'Hide' : 'Details' }}
+                      </ui-button>
+                      <ui-button
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        [disabled]="isDemo()"
+                        (click)="duplicateSale(s)"
+                      >
+                        Duplicate
+                      </ui-button>
+                      <ui-button
+                        variant="danger"
+                        size="sm"
+                        type="button"
+                        [disabled]="isDemo() || deletingId() === s.id"
+                        (click)="deleteSale(s)"
+                      >
+                        <lucide-icon
+                          name="Trash2"
+                          class="w-3.5 h-3.5 mr-1"
+                          aria-hidden="true"
+                        ></lucide-icon>
+                        Delete
+                      </ui-button>
+                    </div>
+                  </td>
                 </tr>
-              }
-            }
-          </tbody>
-        </table>
-      </div>
 
-      @if (totalPages() > 1) {
-        <div class="flex items-center justify-between text-xs">
-          <ui-button
-            variant="ghost"
-            size="sm"
-            type="button"
-            [disabled]="page() <= 0"
-            (click)="loadSales(page() - 1)"
-          >
-            Prev
-          </ui-button>
-          <span class="text-text-muted">
-            Page {{ page() + 1 }} of {{ totalPages() }}
-          </span>
-          <ui-button
-            variant="ghost"
-            size="sm"
-            type="button"
-            [disabled]="page() + 1 >= totalPages()"
-            (click)="loadSales(page() + 1)"
-          >
-            Next
-          </ui-button>
+                @if (expandedSaleId() === s.id) {
+                  <tr class="border-b border-divider bg-surface-alt/70">
+                    <td colspan="8" class="p-4">
+                      <div
+                        class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs"
+                      >
+                        <!-- Acquisition & Transfer Expenses -->
+                        <div class="space-y-1.5">
+                          <p class="font-semibold text-text-primary">
+                            Expenses
+                          </p>
+                          @let acqExp = expenseEntries(s.acquisitionExpenses);
+                          @let trfExp = expenseEntries(s.transferExpenses);
+                          @if (acqExp.length === 0 && trfExp.length === 0) {
+                            <p class="text-text-muted">
+                              No own expenses recorded.
+                            </p>
+                          } @else {
+                            @for (e of acqExp; track e.label) {
+                              <div
+                                class="flex justify-between text-text-secondary"
+                              >
+                                <span>Acq. {{ e.label }}</span>
+                                <span class="tabular-nums text-text-primary">
+                                  ₹{{ e.amount | number: '1.0-0' }}
+                                </span>
+                              </div>
+                            }
+                            @for (e of trfExp; track e.label) {
+                              <div
+                                class="flex justify-between text-text-secondary"
+                              >
+                                <span>Sale {{ e.label }}</span>
+                                <span class="tabular-nums text-text-primary">
+                                  ₹{{ e.amount | number: '1.0-0' }}
+                                </span>
+                              </div>
+                            }
+                          }
+                        </div>
+
+                        <!-- Improvements -->
+                        <div class="space-y-1.5">
+                          <p class="font-semibold text-text-primary">
+                            Your Improvements
+                          </p>
+                          @if (s.improvements.length === 0) {
+                            <p class="text-text-muted">None recorded.</p>
+                          } @else {
+                            @for (imp of s.improvements; track $index) {
+                              <div
+                                class="flex justify-between text-text-secondary"
+                              >
+                                <span>{{ imp.improvedOn }}</span>
+                                <span class="tabular-nums text-text-primary">
+                                  ₹{{ imp.costRupees | number: '1.0-0' }}
+                                </span>
+                              </div>
+                            }
+                          }
+                        </div>
+
+                        <!-- Previous Owner (if present) -->
+                        @if (s.previousOwner; as prev) {
+                          <div class="space-y-1.5">
+                            <p class="font-semibold text-warning">
+                              Previous Owner
+                            </p>
+                            <div
+                              class="flex justify-between text-text-secondary"
+                            >
+                              <span>Acquired On</span>
+                              <span class="text-text-primary">
+                                {{ prev.acquiredOn }}
+                              </span>
+                            </div>
+                            @if (
+                              prev.costRupees !== null &&
+                              prev.costRupees !== undefined
+                            ) {
+                              <div
+                                class="flex justify-between text-text-secondary"
+                              >
+                                <span>Cost</span>
+                                <span class="tabular-nums text-text-primary">
+                                  ₹{{ prev.costRupees | number: '1.0-0' }}
+                                </span>
+                              </div>
+                            }
+                            @if (
+                              prev.fairMarketValueRupees !== null &&
+                              prev.fairMarketValueRupees !== undefined
+                            ) {
+                              <div
+                                class="flex justify-between text-text-secondary"
+                              >
+                                <span>FMV on Acquisition</span>
+                                <span class="tabular-nums text-text-primary">
+                                  ₹{{
+                                    prev.fairMarketValueRupees | number: '1.0-0'
+                                  }}
+                                </span>
+                              </div>
+                            }
+                            @for (
+                              e of expenseEntries(prev.acquisitionExpenses);
+                              track e.label
+                            ) {
+                              <div
+                                class="flex justify-between text-text-secondary"
+                              >
+                                <span>Prev. {{ e.label }}</span>
+                                <span class="tabular-nums text-text-primary">
+                                  ₹{{ e.amount | number: '1.0-0' }}
+                                </span>
+                              </div>
+                            }
+                            @for (imp of prev.improvements; track $index) {
+                              <div
+                                class="flex justify-between text-text-secondary"
+                              >
+                                <span>Prev. Impr. ({{ imp.improvedOn }})</span>
+                                <span class="tabular-nums text-text-primary">
+                                  ₹{{ imp.costRupees | number: '1.0-0' }}
+                                </span>
+                              </div>
+                            }
+                          </div>
+                        }
+
+                        <!-- Pre-2001 Valuation (if present) -->
+                        @if (s.valuation; as val) {
+                          <div class="space-y-1.5">
+                            <p class="font-semibold text-text-primary">
+                              Pre-2001 Valuation
+                            </p>
+                            <div
+                              class="flex justify-between text-text-secondary"
+                            >
+                              <span>Valued On</span>
+                              <span class="text-text-primary">
+                                {{ val.valuedOn }}
+                              </span>
+                            </div>
+                            <div
+                              class="flex justify-between text-text-secondary"
+                            >
+                              <span>Fair Market Value</span>
+                              <span class="tabular-nums text-text-primary">
+                                ₹{{
+                                  val.fairMarketValueRupees | number: '1.0-0'
+                                }}
+                              </span>
+                            </div>
+                            @if (
+                              val.stampDutyValueRupees !== null &&
+                              val.stampDutyValueRupees !== undefined
+                            ) {
+                              <div
+                                class="flex justify-between text-text-secondary"
+                              >
+                                <span>Stamp Duty Value</span>
+                                <span class="tabular-nums text-text-primary">
+                                  ₹{{
+                                    val.stampDutyValueRupees | number: '1.0-0'
+                                  }}
+                                </span>
+                              </div>
+                            }
+                          </div>
+                        }
+
+                        <!-- Prior Sale Agreement (if present) -->
+                        @if (s.agreement; as agr) {
+                          <div class="space-y-1.5">
+                            <p class="font-semibold text-text-primary">
+                              Prior Sale Agreement
+                            </p>
+                            <div
+                              class="flex justify-between text-text-secondary"
+                            >
+                              <span>Agreed On</span>
+                              <span class="text-text-primary">
+                                {{ agr.agreedOn }}
+                              </span>
+                            </div>
+                            <div
+                              class="flex justify-between text-text-secondary"
+                            >
+                              <span>Agreement SDV</span>
+                              <span class="tabular-nums text-text-primary">
+                                ₹{{
+                                  agr.stampDutyValueRupees | number: '1.0-0'
+                                }}
+                              </span>
+                            </div>
+                            @for (p of agr.payments; track $index) {
+                              <div
+                                class="flex justify-between text-text-secondary"
+                              >
+                                <span>
+                                  {{ p.paidOn }} ({{ formatPayMode(p.mode) }})
+                                </span>
+                                <span class="tabular-nums text-text-primary">
+                                  ₹{{ p.rupees | number: '1.0-0' }}
+                                </span>
+                              </div>
+                            }
+                          </div>
+                        }
+
+                        <!-- Taxed on Receipt (if present) -->
+                        @if (
+                          s.taxedOnReceiptRupees !== null &&
+                          s.taxedOnReceiptRupees !== undefined
+                        ) {
+                          <div class="space-y-1.5">
+                            <p class="font-semibold text-text-primary">
+                              Taxed on Receipt
+                            </p>
+                            <div
+                              class="flex justify-between text-text-secondary"
+                            >
+                              <span>Income Taxed</span>
+                              <span class="tabular-nums text-text-primary">
+                                ₹{{ s.taxedOnReceiptRupees | number: '1.0-0' }}
+                              </span>
+                            </div>
+                          </div>
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
         </div>
+
+        @if (totalPages() > 1) {
+          <div class="flex items-center justify-between text-xs">
+            <ui-button
+              variant="ghost"
+              size="sm"
+              type="button"
+              [disabled]="page() <= 0"
+              (click)="loadSales(page() - 1)"
+            >
+              Prev
+            </ui-button>
+            <span class="text-text-muted">
+              Page {{ page() + 1 }} of {{ totalPages() }}
+            </span>
+            <ui-button
+              variant="ghost"
+              size="sm"
+              type="button"
+              [disabled]="page() + 1 >= totalPages()"
+              (click)="loadSales(page() + 1)"
+            >
+              Next
+            </ui-button>
+          </div>
+        }
       }
     }
   </div>

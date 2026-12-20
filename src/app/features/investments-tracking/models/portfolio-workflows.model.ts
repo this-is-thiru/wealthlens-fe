@@ -236,3 +236,67 @@ export function formatPropertyExpense(code: string): string {
 export function formatPaymentMode(mode: PropertyPaymentMode): string {
   return PROPERTY_PAYMENT_MODE_LABELS[mode] ?? mode;
 }
+
+/** Matches backend `CostEvidence.java` (`W-586c`). */
+export type CostEvidence = 'COMPLETE' | 'STATED_OPENING' | 'UNKNOWN_COST';
+
+/** Matches backend `AcquisitionDateBound.java` (`W-591`). */
+export type AcquisitionDateBound = 'EXACT' | 'ON_OR_BEFORE';
+
+/** Matches backend `HoldingsOpeningResponse.OpeningLine` (`W-591`). */
+export interface OpeningLine {
+  row: number;
+  stockCode: string;
+  stockName: string;
+  isin?: string | null;
+  quantity: number;
+  totalCost?: number | null;
+  costUnknown: boolean;
+  costEvidence: CostEvidence;
+  acquisitionDateBound: AcquisitionDateBound;
+  acquisitionDate?: string | null;
+  movementId?: string | null;
+}
+
+/** Matches backend `HoldingsOpeningResponse.SkippedLine` (`W-591`). */
+export interface SkippedLine {
+  row: number;
+  name?: string | null;
+  isin?: string | null;
+  stockCode?: string | null;
+  reason: string;
+}
+
+/** Matches backend `HoldingsOpeningResponse.java` (`POST /api/v1/me/portfolio/holdings/openings`). */
+export interface HoldingsOpeningResponse {
+  brokerName: BrokerName;
+  accountHolder?: string | null;
+  statementDate?: string | null;
+  acquiredOnOrBefore: string;
+  confirmed: boolean;
+  importStartsOn?: string | null;
+  openings: OpeningLine[];
+  skipped: SkippedLine[];
+}
+
+/** Matches backend `CoverageTimeline.Range` (`W-586e`). */
+export interface CoverageRange {
+  coversFrom: string;
+  coversTo: string;
+}
+
+/** Matches backend `CoverageTimeline.java` (`GET /api/v1/me/portfolio/covered-periods`). */
+export interface CoverageTimeline {
+  islands: CoverageRange[];
+  gaps: CoverageRange[];
+}
+
+export const COST_EVIDENCE_LABELS: Record<CostEvidence, string> = {
+  COMPLETE: 'Complete',
+  STATED_OPENING: 'Stated opening',
+  UNKNOWN_COST: 'Unknown cost',
+};
+
+export function formatCostEvidence(evidence: CostEvidence): string {
+  return COST_EVIDENCE_LABELS[evidence] ?? evidence;
+}

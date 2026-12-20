@@ -17,14 +17,19 @@ export type PendingReasonCode =
   | 'AWAITING_CORPORATE_ACTION'
   | 'REFUSED_ON_RELEASE'
   | 'INSIDE_TENDER_WINDOW'
-  | 'OFFSETTING_PAIR';
+  | 'OFFSETTING_PAIR'
+  | 'EXCEEDS_HOLDING'
+  | 'UNKNOWN_INSTRUMENT'
+  | 'BEFORE_OPENING'
+  | 'REBUILD_REFUSED';
 
 export type PendingTradeResolution =
   | 'RECORD'
   | 'RECORD_CORRECTED'
   | 'NOT_A_TRADE'
   | 'SAME_TRADE'
-  | 'TENDER';
+  | 'TENDER'
+  | 'KEEP_RESIDUAL_OPENING';
 
 /** Matches backend `PendingTradeResponse.java` — one row of `GET /api/v1/me/portfolio/pending-trades`. */
 export interface PendingTradeResponse {
