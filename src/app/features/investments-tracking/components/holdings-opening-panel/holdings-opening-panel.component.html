@@ -1,0 +1,347 @@
+<ng-template #openingContent>
+  <div class="space-y-6">
+    <!-- Shared Broker / Holder Selector -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+      <div>
+        <label
+          for="ho-broker"
+          class="block text-xs font-medium text-text-secondary mb-1"
+        >
+          Broker *
+        </label>
+        <ui-select
+          id="ho-broker"
+          [options]="brokerOptions"
+          [(ngModel)]="brokerName"
+        />
+      </div>
+      <div>
+        <label
+          for="ho-holder"
+          class="block text-xs font-medium text-text-secondary mb-1"
+        >
+          Account Holder
+        </label>
+        <ui-select
+          id="ho-holder"
+          [options]="holderOptions"
+          [(ngModel)]="accountHolderId"
+        />
+      </div>
+      @if (section !== 'coverage') {
+        <div>
+          <label
+            for="ho-date"
+            class="block text-xs font-medium text-text-secondary mb-1"
+          >
+            Acquired On or Before *
+          </label>
+          <ui-date-picker
+            id="ho-date"
+            [(ngModel)]="acquiredOnOrBefore"
+            placeholder="YYYY-MM-DD"
+            ariaLabel="Acquired on or before"
+          />
+        </div>
+        <div class="flex items-center gap-2.5 pb-1.5">
+          <ui-toggle id="ho-unknown-cost" [(ngModel)]="allowUnknownCost" />
+          <label
+            for="ho-unknown-cost"
+            class="text-xs text-text-secondary cursor-pointer"
+          >
+            Allow unknown cost
+          </label>
+        </div>
+      }
+    </div>
+
+    <!-- Section A: Upload & Preview Holdings Statement -->
+    @if (section !== 'coverage') {
+      <div class="rounded-xl border border-border bg-surface-alt p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold text-text-primary">
+              Open Positions from Holdings Statement
+            </h3>
+            <p class="text-xs text-text-muted">
+              Preview first before recording. Confirming writes all opening
+              positions and sets your broker import start date in one step.
+            </p>
+          </div>
+          @if (selectedFile) {
+            <ui-button
+              variant="ghost"
+              size="sm"
+              type="button"
+              (click)="clearFile()"
+            >
+              Clear file
+            </ui-button>
+          }
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+          <input
+            id="ho-file"
+            type="file"
+            accept=".csv,.xlsx,.xls"
+            (change)="onFileSelected($event)"
+            class="block w-full text-xs text-text-secondary file:mr-3 file:rounded-lg file:border file:border-border file:bg-surface-hover file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-text-primary hover:file:border-accent"
+          />
+          <div class="flex items-center gap-2 shrink-0">
+            <ui-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              [disabled]="previewing() || confirming() || isDemo()"
+              [loading]="previewing()"
+              (click)="previewOpenings()"
+            >
+              Preview Openings
+            </ui-button>
+            @if (result(); as res) {
+              @if (!res.confirmed && res.openings.length > 0) {
+                <ui-button
+                  variant="primary"
+                  size="sm"
+                  type="button"
+                  [disabled]="confirming() || isDemo()"
+                  [loading]="confirming()"
+                  (click)="confirmOpenings()"
+                >
+                  Confirm &amp; Record ({{ res.openings.length }})
+                </ui-button>
+              }
+            }
+          </div>
+        </div>
+
+        @if (openingError(); as err) {
+          <ui-alert tone="danger" title="Holdings opening failed">
+            {{ err }}
+          </ui-alert>
+        }
+
+        @if (result(); as res) {
+          <ui-alert
+            [tone]="res.confirmed ? 'success' : 'info'"
+            [title]="
+              res.confirmed
+                ? 'Opening positions recorded'
+                : 'Preview ready — review before confirming'
+            "
+          >
+            {{ res.openings.length }} opening position(s),
+            {{ res.skipped.length }} skipped.
+            @if (res.importStartsOn) {
+              Broker import starts on
+              <strong class="text-text-primary">
+                {{ res.importStartsOn }}
+              </strong>
+              .
+            }
+          </ui-alert>
+
+          @if (res.openings.length > 0) {
+            <div class="overflow-x-auto rounded-lg border border-border">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr
+                    class="border-b border-divider bg-surface text-text-muted"
+                  >
+                    <th scope="col" class="py-2 px-3 font-medium">Stock</th>
+                    <th scope="col" class="py-2 px-3 font-medium">ISIN</th>
+                    <th scope="col" class="py-2 px-3 font-medium text-right">
+                      Qty
+                    </th>
+                    <th scope="col" class="py-2 px-3 font-medium text-right">
+                      Total Cost
+                    </th>
+                    <th scope="col" class="py-2 px-3 font-medium">
+                      Cost Basis
+                    </th>
+                    <th scope="col" class="py-2 px-3 font-medium">
+                      Date Bound
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (line of res.openings; track line.row) {
+                    <tr class="border-b border-divider/60">
+                      <td class="py-2 px-3 text-text-primary font-medium">
+                        <div>{{ line.stockName || line.stockCode }}</div>
+                        <div class="text-2xs text-text-muted">
+                          {{ line.stockCode }}
+                        </div>
+                      </td>
+                      <td class="py-2 px-3 text-text-secondary">
+                        {{ line.isin || '—' }}
+                      </td>
+                      <td
+                        class="py-2 px-3 text-right text-text-primary tabular-nums"
+                      >
+                        {{ line.quantity | number: '1.0-4' }}
+                      </td>
+                      <td
+                        class="py-2 px-3 text-right text-text-primary tabular-nums"
+                      >
+                        @if (
+                          line.costUnknown ||
+                          line.totalCost === null ||
+                          line.totalCost === undefined
+                        ) {
+                          <span class="text-text-muted">Unknown</span>
+                        } @else {
+                          ₹{{ line.totalCost | number: '1.2-2' }}
+                        }
+                      </td>
+                      <td class="py-2 px-3">
+                        <ui-badge
+                          [tone]="evidenceTone(line.costEvidence)"
+                          styleVariant="soft"
+                        >
+                          {{ formatEvidence(line.costEvidence) }}
+                        </ui-badge>
+                      </td>
+                      <td class="py-2 px-3 text-text-secondary">
+                        {{ line.acquisitionDateBound }}
+                        @if (line.acquisitionDate) {
+                          <span class="text-text-muted">
+                            ({{ line.acquisitionDate }})
+                          </span>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+
+          @if (res.skipped.length > 0) {
+            <div class="space-y-2">
+              <h4 class="text-xs font-semibold text-warning">
+                Skipped Statement Rows ({{ res.skipped.length }})
+              </h4>
+              <div class="overflow-x-auto rounded-lg border border-warning/30">
+                <table class="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr
+                      class="border-b border-warning/20 bg-warning/5 text-text-muted"
+                    >
+                      <th scope="col" class="py-2 px-3 font-medium">Row</th>
+                      <th scope="col" class="py-2 px-3 font-medium">
+                        Name / Code
+                      </th>
+                      <th scope="col" class="py-2 px-3 font-medium">ISIN</th>
+                      <th scope="col" class="py-2 px-3 font-medium">Reason</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (s of res.skipped; track s.row) {
+                      <tr class="border-b border-divider/60">
+                        <td class="py-2 px-3 text-text-muted">{{ s.row }}</td>
+                        <td class="py-2 px-3 text-text-primary">
+                          {{ s.name || s.stockCode || '—' }}
+                        </td>
+                        <td class="py-2 px-3 text-text-secondary">
+                          {{ s.isin || '—' }}
+                        </td>
+                        <td class="py-2 px-3 text-warning">{{ s.reason }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          }
+        }
+      </div>
+    }
+
+    <!-- Section B: Broker Upload Coverage Timeline -->
+    @if (section !== 'openings') {
+      <div class="rounded-xl border border-border bg-surface-alt p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold text-text-primary">
+              Broker Coverage Timeline
+            </h3>
+            <p class="text-xs text-text-muted">
+              Check covered tradebook upload ranges and uncovered gaps for
+              {{ brokerName }}.
+            </p>
+          </div>
+          <ui-button
+            variant="secondary"
+            size="sm"
+            type="button"
+            [loading]="loadingCoverage()"
+            [disabled]="loadingCoverage()"
+            (click)="loadCoverage()"
+          >
+            Check Coverage
+          </ui-button>
+        </div>
+
+        @if (coverageError(); as cerr) {
+          <ui-alert tone="danger" title="Could not load coverage">
+            {{ cerr }}
+          </ui-alert>
+        }
+
+        @if (coverage(); as cov) {
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div class="space-y-2">
+              <p class="font-semibold text-success">
+                Covered Periods ({{ cov.islands.length }})
+              </p>
+              @if (cov.islands.length === 0) {
+                <p class="text-text-muted">No covered upload ranges yet.</p>
+              } @else {
+                <div class="flex flex-wrap gap-2">
+                  @for (r of cov.islands; track r.coversFrom + r.coversTo) {
+                    <ui-badge tone="success" styleVariant="soft">
+                      {{ r.coversFrom }} → {{ r.coversTo }}
+                    </ui-badge>
+                  }
+                </div>
+              }
+            </div>
+            <div class="space-y-2">
+              <p class="font-semibold text-warning">
+                Uncovered Gaps ({{ cov.gaps.length }})
+              </p>
+              @if (cov.gaps.length === 0) {
+                <p class="text-text-muted">No gaps between uploaded ranges.</p>
+              } @else {
+                <div class="flex flex-wrap gap-2">
+                  @for (g of cov.gaps; track g.coversFrom + g.coversTo) {
+                    <ui-badge tone="warning" styleVariant="soft">
+                      {{ g.coversFrom }} → {{ g.coversTo }}
+                    </ui-badge>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    }
+  </div>
+</ng-template>
+
+@if (embedded) {
+  <ng-container *ngTemplateOutlet="openingContent" />
+} @else {
+  <app-expansion-panel
+    [title]="'Opening Holdings & Coverage Timeline'"
+    [subtitle]="'Open existing positions from a broker holdings statement and inspect upload coverage gaps.'"
+    [titleIcon]="'Layers'"
+    [iconBgClass]="'bg-gradient-to-br from-blue-accent to-blue-accent-hover p-2 rounded-lg text-white'"
+    [isExpanded]="expanded"
+    class="animate-fade-in-up stagger-2"
+  >
+    <ng-container *ngTemplateOutlet="openingContent" />
+  </app-expansion-panel>
+}

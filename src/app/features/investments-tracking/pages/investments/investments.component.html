@@ -47,25 +47,116 @@
   <main
     class="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-8 flex-1 flex flex-col gap-6"
   >
-    <!-- Section 1: Upload & Preview Transactions (Combined) -->
-    <app-upload-transactions
-      [expanded]="uploadExpanded"
-      (uploadComplete)="onUploadComplete()"
-    ></app-upload-transactions>
+    <!-- Section 1: Unified Import from Broker (Tradebook / Starting Holdings / Coverage) -->
+    <app-expansion-panel
+      [title]="'Import from Broker'"
+      [subtitle]="'Record trades, set starting holdings, or check upload coverage.'"
+      [titleIcon]="'Upload'"
+      [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg text-white shadow-md'"
+      [isExpanded]="uploadExpanded"
+      class="animate-fade-in-up stagger-2"
+    >
+      <div class="space-y-6">
+        <!-- Guided Mode Chooser -->
+        <div class="space-y-2.5">
+          <p class="text-xs font-medium text-text-secondary">
+            What would you like to do?
+          </p>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <ui-radio-card
+              [selected]="importMode === 'tradebook'"
+              (click)="setImportMode('tradebook')"
+            >
+              <div>
+                <p class="text-sm font-semibold text-text-primary">
+                  Upload Tradebook
+                </p>
+                <p class="text-xs text-text-muted mt-0.5">
+                  I have my broker tradebook (buys &amp; sells) to record.
+                </p>
+              </div>
+            </ui-radio-card>
 
-    <!-- Section 3: Temporary Transactions & Corporate Actions -->
+            <ui-radio-card
+              [selected]="importMode === 'openings'"
+              (click)="setImportMode('openings')"
+            >
+              <div>
+                <p class="text-sm font-semibold text-text-primary">
+                  Set Starting Holdings
+                </p>
+                <p class="text-xs text-text-muted mt-0.5">
+                  Start from what I already own today — no old tradebooks
+                  needed.
+                </p>
+              </div>
+            </ui-radio-card>
+          </div>
+        </div>
+
+        <!-- Selected Flow -->
+        @if (importMode === 'tradebook') {
+          <app-upload-transactions
+            [embedded]="true"
+            (uploadComplete)="onUploadComplete()"
+          ></app-upload-transactions>
+        } @else {
+          <app-holdings-opening-panel
+            [embedded]="true"
+            section="openings"
+            (openingsConfirmed)="onOpeningsConfirmed()"
+          ></app-holdings-opening-panel>
+        }
+
+        <!-- Optional Upload Coverage Timeline -->
+        <div class="border-t border-divider pt-4 space-y-3">
+          <button
+            type="button"
+            class="w-full flex items-center justify-between gap-2 text-left group"
+            (click)="toggleCoverage()"
+            [attr.aria-expanded]="showCoverage"
+          >
+            <div>
+              <p
+                class="text-xs font-semibold text-text-secondary group-hover:text-text-primary transition-colors"
+              >
+                Check Upload Coverage (optional)
+              </p>
+              <p class="text-2xs text-text-muted">
+                See which date ranges are uploaded and any missing gaps.
+              </p>
+            </div>
+            <lucide-icon
+              name="ChevronDown"
+              class="w-4 h-4 text-text-muted transition-transform shrink-0"
+              [class.rotate-180]="showCoverage"
+              aria-hidden="true"
+            ></lucide-icon>
+          </button>
+
+          @if (showCoverage) {
+            <app-holdings-opening-panel
+              [embedded]="true"
+              section="coverage"
+            ></app-holdings-opening-panel>
+          }
+        </div>
+      </div>
+    </app-expansion-panel>
+
+    <!-- Section 2: Temporary Transactions & Corporate Actions -->
     <app-temp-corporate-tabs
       [userEmail]="userEmail"
       (dataChanged)="onCorporateActionApplied()"
     ></app-temp-corporate-tabs>
 
-    <!-- Section 4: Portfolio Stocks -->
+    <!-- Section 3: Portfolio Stocks -->
     <app-portfolio-stocks
       [userEmail]="userEmail"
       (holdingsLoaded)="onHoldingsLoaded($event)"
     ></app-portfolio-stocks>
 
-    <!-- Section 5: Property Sales (Land & Building CG) -->
+    <!-- Section 4: Property Sales (Land & Building CG) -->
     <app-property-sales-panel />
   </main>
 </div>

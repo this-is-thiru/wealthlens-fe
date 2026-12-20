@@ -30,6 +30,7 @@ import { BrokerTradebookUploadComponent } from '../broker-tradebook-upload/broke
 })
 export class UploadTransactionsComponent implements OnInit, OnDestroy {
   @Input() expanded = true;
+  @Input() embedded = false;
   @Input() showToast?: (message: string, type: ToastType) => void;
   @Output() uploadComplete = new EventEmitter<void>();
 

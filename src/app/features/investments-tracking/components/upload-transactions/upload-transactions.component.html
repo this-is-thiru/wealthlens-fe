@@ -1,21 +1,4 @@
-<app-expansion-panel
-  [title]="
-    hasSelectedFile ? 'Preview & Import Tradebook' : 'Import Broker Tradebook'
-  "
-  [subtitle]="
-    hasSelectedFile
-      ? 'Review parsed broker trades before importing to portfolio'
-      : 'Import raw Zerodha, Upstox, or Fyers tradebooks with live file preview'
-  "
-  [titleIcon]="hasSelectedFile ? 'Eye' : 'Upload'"
-  [iconBgClass]="
-    hasSelectedFile
-      ? 'bg-gradient-to-br from-blue-accent to-blue-accent-hover p-2 rounded-lg text-white shadow-md'
-      : 'bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg text-white shadow-md'
-  "
-  [isExpanded]="expanded || hasSelectedFile"
-  class="animate-fade-in-up stagger-2"
->
+@if (embedded) {
   <div class="space-y-6">
     @if (pendingTradeCount > 0) {
       <ui-alert tone="warning" title="Resolve pending trades first">
@@ -35,4 +18,43 @@
       (importComplete)="onBrokerImportComplete()"
     ></app-broker-tradebook-upload>
   </div>
-</app-expansion-panel>
+} @else {
+  <app-expansion-panel
+    [title]="
+      hasSelectedFile ? 'Preview & Import Tradebook' : 'Import Broker Tradebook'
+    "
+    [subtitle]="
+      hasSelectedFile
+        ? 'Review parsed broker trades before importing to portfolio'
+        : 'Import raw Zerodha, Upstox, or Fyers tradebooks with live file preview'
+    "
+    [titleIcon]="hasSelectedFile ? 'Eye' : 'Upload'"
+    [iconBgClass]="
+      hasSelectedFile
+        ? 'bg-gradient-to-br from-blue-accent to-blue-accent-hover p-2 rounded-lg text-white shadow-md'
+        : 'bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg text-white shadow-md'
+    "
+    [isExpanded]="expanded || hasSelectedFile"
+    class="animate-fade-in-up stagger-2"
+  >
+    <div class="space-y-6">
+      @if (pendingTradeCount > 0) {
+        <ui-alert tone="warning" title="Resolve pending trades first">
+          You have {{ pendingTradeCount }} pending trade{{
+            pendingTradeCount === 1 ? '' : 's'
+          }}
+          waiting for a decision. Broker imports are blocked until they are
+          resolved from the Pending Trades tab below.
+        </ui-alert>
+      }
+
+      <app-broker-tradebook-upload
+        [hasUploadBlockers]="hasUploadBlockers"
+        [showToast]="showToast"
+        (fileSelectedChange)="onFileSelectedChange($event)"
+        (blockersRefreshRequested)="checkPreUploadBlockers()"
+        (importComplete)="onBrokerImportComplete()"
+      ></app-broker-tradebook-upload>
+    </div>
+  </app-expansion-panel>
+}

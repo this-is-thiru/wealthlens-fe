@@ -6,6 +6,8 @@ import { BaseurlService } from '@core/services/baseurl.service';
 import {
   BrokerImportStartRequest,
   BrokerName,
+  CoverageTimeline,
+  HoldingsOpeningResponse,
   PagedPropertySales,
   PropertySaleRequest,
 } from '../models/portfolio-workflows.model';
@@ -121,5 +123,56 @@ export class PortfolioWorkflowsService {
       `${this.baseUrl}/properties/sales/${encodeURIComponent(id)}`,
       { responseType: 'text' },
     );
+  }
+
+  /**
+   * Opens positions from a broker's holdings statement (`W-591`, `POST /holdings/openings`).
+   * Pass `confirm = false` to preview openings/skipped rows, `confirm = true` to record them.
+   */
+  openHoldingsFromStatement(
+    file: File,
+    brokerName: BrokerName,
+    acquiredOnOrBefore: string,
+    options?: {
+      accountHolderId?: string | null;
+      confirm?: boolean;
+      allowUnknownCost?: boolean;
+    },
+  ): Observable<HoldingsOpeningResponse> {
+    if (this.authService.isDemo()) {
+      return throwError(() => new Error(PORTFOLIO_DEMO_MUTATION_ERROR));
+    }
+    const form = new FormData();
+    form.append('file', file, file.name);
+    form.append('brokerName', brokerName);
+    form.append('acquiredOnOrBefore', acquiredOnOrBefore);
+    form.append('confirm', String(options?.confirm ?? false));
+    form.append('allowUnknownCost', String(options?.allowUnknownCost ?? false));
+    if (options?.accountHolderId?.trim()) {
+      form.append('accountHolderId', options.accountHolderId.trim());
+    }
+    return this.http.post<HoldingsOpeningResponse>(
+      `${this.baseUrl}/holdings/openings`,
+      form,
+    );
+  }
+
+  /**
+   * Reads covered broker upload islands and uncovered gaps (`W-586e`, `GET /covered-periods`).
+   */
+  getCoveredPeriods(
+    brokerName: BrokerName,
+    accountHolderId?: string | null,
+  ): Observable<CoverageTimeline> {
+    if (this.authService.isDemo()) {
+      return of({ islands: [], gaps: [] });
+    }
+    let params = new HttpParams().set('brokerName', brokerName);
+    if (accountHolderId?.trim()) {
+      params = params.set('accountHolderId', accountHolderId.trim());
+    }
+    return this.http.get<CoverageTimeline>(`${this.baseUrl}/covered-periods`, {
+      params,
+    });
   }
 }

@@ -4,6 +4,9 @@ import { UploadTransactionsComponent } from '../../components/upload-transaction
 import { TempCorporateTabsComponent } from '../../components/temp-corporate-tabs/temp-corporate-tabs.component';
 import { PortfolioStocksComponent } from '../../components/portfolio-stocks/portfolio-stocks.component';
 import { PropertySalesPanelComponent } from '../../components/property-sales-panel/property-sales-panel.component';
+import { HoldingsOpeningPanelComponent } from '../../components/holdings-opening-panel/holdings-opening-panel.component';
+import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
+import { RadioCardComponent } from '@shared/ui/radio-card/radio-card.component';
 import { FooterComponent } from '@shared/components/footer/footer.component';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { AuthService } from '@services/auth.service';
@@ -16,6 +19,9 @@ import { AuthService } from '@services/auth.service';
     TempCorporateTabsComponent,
     PortfolioStocksComponent,
     PropertySalesPanelComponent,
+    HoldingsOpeningPanelComponent,
+    ExpansionPanelComponent,
+    RadioCardComponent,
     FooterComponent,
     LucideIconsModule,
   ],
@@ -36,9 +42,21 @@ export class InvestmentsComponent {
 
   userEmail = this.authService.getUserEmail() || '';
 
-  // Returning users already have holdings, so keep the upload panel out of the way
+  // Returning users already have holdings, so keep the import panel collapsed by default
   uploadExpanded = true;
+  importMode: 'tradebook' | 'openings' = 'tradebook';
+  showCoverage = false;
   private initialHoldingsChecked = false;
+
+  setImportMode(mode: 'tradebook' | 'openings'): void {
+    this.importMode = mode;
+    this.cdr.markForCheck();
+  }
+
+  toggleCoverage(): void {
+    this.showCoverage = !this.showCoverage;
+    this.cdr.markForCheck();
+  }
 
   onHoldingsLoaded(count: number): void {
     if (this.initialHoldingsChecked) return;
@@ -55,5 +73,10 @@ export class InvestmentsComponent {
   onCorporateActionApplied(): void {
     this.portfolioStocks?.refresh();
     this.uploadTransactions?.checkPreUploadBlockers();
+  }
+
+  onOpeningsConfirmed(): void {
+    this.portfolioStocks?.refresh();
+    this.tempCorporateTabs?.refresh();
   }
 }

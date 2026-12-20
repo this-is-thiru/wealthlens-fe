@@ -239,7 +239,7 @@ describe('PortfolioStocksComponent', () => {
     expect(
       mockTransactionService.searchStocksByDateRangeWithMeta,
     ).not.toHaveBeenCalled();
-    expect(component.loadError).toContain('From date');
+    expect(component.filterError).toContain('From date');
 
     component.filterStartDate = '2025-04-01';
     component.filterEndDate = '2026-03-31';
