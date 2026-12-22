@@ -92,21 +92,84 @@ export class HoldingsOpeningPanelComponent implements OnInit {
   }
 
   brokerName: BrokerName = 'ZERODHA';
+  readonly brokers: readonly BrokerName[] = ['ZERODHA', 'UPSTOX', 'FYERS'];
   accountHolderId = '';
   acquiredOnOrBefore = '';
   allowUnknownCost = false;
   selectedFile: File | null = null;
+  step1Confirmed = false;
+  previewSearch = '';
 
   readonly previewing = signal(false);
   readonly confirming = signal(false);
   readonly openingError = signal<string | null>(null);
   readonly result = signal<HoldingsOpeningResponse | null>(null);
 
+  get filteredOpenings(): HoldingsOpeningResponse['openings'] {
+    const res = this.result();
+    if (!res) return [];
+    const q = this.previewSearch.trim().toLowerCase();
+    if (!q) return res.openings;
+    return res.openings.filter((l) => {
+      const hay =
+        `${l.stockName || ''} ${l.stockCode} ${l.isin || ''} ${this.formatEvidence(l.costEvidence)} ${l.acquisitionDateBound}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
   readonly loadingCoverage = signal(false);
   readonly coverageError = signal<string | null>(null);
   readonly coverage = signal<CoverageTimeline | null>(null);
 
   readonly formatEvidence = formatCostEvidence;
+
+  get hasMultipleHolders(): boolean {
+    return this.holders().length > 1;
+  }
+
+  get selectedHolderLabel(): string {
+    const match = this.holders().find((h) => h.id === this.accountHolderId);
+    if (match) return match.name;
+    const own = this.holders().find((h) => h.own);
+    return own?.name ?? 'Self';
+  }
+
+  get step1Summary(): string {
+    const parts = [this.brokerName, this.selectedHolderLabel];
+    if (this.acquiredOnOrBefore.trim()) {
+      parts.push(`on or before ${this.acquiredOnOrBefore.trim()}`);
+    }
+    if (this.allowUnknownCost) {
+      parts.push('unknown cost allowed');
+    }
+    return parts.join(' · ');
+  }
+
+  get canConfirmStep1(): boolean {
+    return Boolean(this.brokerName && this.acquiredOnOrBefore.trim());
+  }
+
+  selectBroker(broker: BrokerName): void {
+    this.brokerName = broker;
+    this.result.set(null);
+    this.openingError.set(null);
+  }
+
+  confirmStep1(): void {
+    if (!this.acquiredOnOrBefore.trim()) {
+      this.openingError.set(
+        'Select the latest acquisition date (Acquired On or Before) to continue.',
+      );
+      return;
+    }
+    this.openingError.set(null);
+    this.step1Confirmed = true;
+  }
+
+  editStep1(): void {
+    this.step1Confirmed = false;
+    this.openingError.set(null);
+  }
 
   ngOnInit(): void {
     this.holderService
@@ -127,9 +190,34 @@ export class HoldingsOpeningPanelComponent implements OnInit {
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement | null;
     const file = input?.files?.[0] ?? null;
+    this.setFile(file);
+  }
+
+  handleDragOver(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  handleFileDrop(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const file = event.dataTransfer?.files?.[0] ?? null;
+    this.setFile(file);
+  }
+
+  private setFile(file: File | null): void {
     this.selectedFile = file;
     this.result.set(null);
     this.openingError.set(null);
+    if (file && !this.isDemo()) {
+      this.previewOpenings();
+    }
+  }
+
+  formatFileSize(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
   }
 
   clearFile(): void {
