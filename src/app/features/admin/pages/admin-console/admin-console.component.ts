@@ -5,14 +5,6 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { extractErrorMessage } from '@core/utils/http-error.util';
-import {
-  ChargeBreakdownResponse,
-  ChargeInstrumentDrift,
-  ChargeReconciliationResponse,
-  ChargeScheduleDrift,
-  UserCharge,
-} from '@features/broker-charges/models/broker-charges.model';
-import { BrokerChargesService } from '@features/broker-charges/services/broker-charges.service';
 import { FooterComponent } from '@shared/components/footer/footer.component';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
@@ -25,6 +17,7 @@ import {
   SelectOption,
 } from '@shared/ui/select/select.component';
 import { TabItem, TabsComponent } from '@shared/ui/tabs/tabs.component';
+import { AdminChargesPanelComponent } from '../../components/admin-charges-panel/admin-charges-panel.component';
 import { AdminInstrumentsPanelComponent } from '../../components/admin-instruments-panel/admin-instruments-panel.component';
 import { AdminPrivacyPanelComponent } from '../../components/admin-privacy-panel/admin-privacy-panel.component';
 import {
@@ -78,6 +71,7 @@ export interface HoldingRebuildKey {
     TabsComponent,
     EmptyStateComponent,
     SelectComponent,
+    AdminChargesPanelComponent,
     AdminPrivacyPanelComponent,
     AdminInstrumentsPanelComponent,
   ],
@@ -85,7 +79,6 @@ export interface HoldingRebuildKey {
 })
 export class AdminConsoleComponent implements OnInit {
   private readonly adminService = inject(AdminOperationsService);
-  private readonly brokerChargesService = inject(BrokerChargesService);
   private readonly holdingRebuildService = inject(HoldingRebuildService);
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
@@ -159,28 +152,6 @@ export class AdminConsoleComponent implements OnInit {
   gazetteError = signal<string | null>(null);
   private gazetteLoadedOnce = false;
 
-  // --- Tab 4: Charges Admin ---
-  driftList = signal<ChargeScheduleDrift[]>([]);
-  driftLoading = signal(false);
-  driftError = signal<string | null>(null);
-  applyingScheduleCode = signal<string | null>(null);
-  appliedDriftResult = signal<ChargeScheduleDrift | null>(null);
-  private driftLoadedOnce = false;
-
-  instrumentDriftList = signal<ChargeInstrumentDrift[]>([]);
-  instrumentDriftLoading = signal(false);
-  instrumentDriftError = signal<string | null>(null);
-  applyingInstrumentKey = signal<string | null>(null);
-  appliedInstrumentDriftResult = signal<ChargeInstrumentDrift | null>(null);
-
-  chargesUserEmail = '';
-  chargesTxId = '';
-  chargesLookupLoading = signal(false);
-  chargesLookupError = signal<string | null>(null);
-  reconciliationResult = signal<ChargeReconciliationResponse | null>(null);
-  gapsResult = signal<UserCharge[] | null>(null);
-  contractNoteResult = signal<ChargeBreakdownResponse | null>(null);
-
   onTabChange(tab: string): void {
     if (
       tab === 'tax-jobs' ||
@@ -193,10 +164,6 @@ export class AdminConsoleComponent implements OnInit {
       this.activeTab.set(tab);
       if (tab === 'gazette-watch' && !this.gazetteLoadedOnce) {
         this.loadGazetteLeads(0);
-      }
-      if (tab === 'charges-admin' && !this.driftLoadedOnce) {
-        this.loadScheduleDrift();
-        this.loadInstrumentProfileDrift();
       }
     }
   }
@@ -355,191 +322,6 @@ export class AdminConsoleComponent implements OnInit {
             extractErrorMessage(err, 'Failed to seed Gazette cursor.'),
           );
           this.cursorLoading.set(false);
-        },
-      });
-  }
-
-  // ==================== Tab 4: Charges Admin ====================
-
-  loadScheduleDrift(): void {
-    this.driftLoadedOnce = true;
-    this.driftLoading.set(true);
-    this.driftError.set(null);
-
-    this.brokerChargesService
-      .getScheduleDrift()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (rows) => {
-          this.driftList.set(Array.isArray(rows) ? rows : []);
-          this.driftLoading.set(false);
-        },
-        error: (err: unknown) => {
-          this.driftError.set(
-            extractErrorMessage(err, 'Failed to load charge schedule drift.'),
-          );
-          this.driftLoading.set(false);
-        },
-      });
-  }
-
-  async applyShippedSchedule(scheduleCode: string): Promise<void> {
-    const confirmed = await this.confirmDialog.confirm({
-      title: `Apply Shipped Rate Card "${scheduleCode}"?`,
-      message: `Overwrite the stored database rate card for "${scheduleCode}" with the shipped repository definition. This affects broker charge calculations.`,
-      tone: 'danger',
-      confirmLabel: 'Apply Shipped',
-      cancelLabel: 'Cancel',
-    });
-    if (!confirmed) {
-      return;
-    }
-
-    this.applyingScheduleCode.set(scheduleCode);
-    this.driftError.set(null);
-
-    this.brokerChargesService
-      .applyShippedSchedule(scheduleCode)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (result) => {
-          this.appliedDriftResult.set(result);
-          this.applyingScheduleCode.set(null);
-          this.loadScheduleDrift();
-        },
-        error: (err: unknown) => {
-          this.driftError.set(
-            extractErrorMessage(
-              err,
-              `Failed to apply shipped rate card "${scheduleCode}".`,
-            ),
-          );
-          this.applyingScheduleCode.set(null);
-        },
-      });
-  }
-
-  loadInstrumentProfileDrift(): void {
-    this.instrumentDriftLoading.set(true);
-    this.instrumentDriftError.set(null);
-
-    this.brokerChargesService
-      .getInstrumentProfileDrift()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (rows) => {
-          this.instrumentDriftList.set(Array.isArray(rows) ? rows : []);
-          this.instrumentDriftLoading.set(false);
-        },
-        error: (err: unknown) => {
-          this.instrumentDriftError.set(
-            extractErrorMessage(
-              err,
-              'Failed to load instrument profile drift.',
-            ),
-          );
-          this.instrumentDriftLoading.set(false);
-        },
-      });
-  }
-
-  instrumentDriftKey(row: ChargeInstrumentDrift): string {
-    return `${row.stockCode}::${row.startDate}`;
-  }
-
-  async applyShippedInstrumentProfile(
-    row: ChargeInstrumentDrift,
-  ): Promise<void> {
-    const confirmed = await this.confirmDialog.confirm({
-      title: `Apply Shipped Instrument Profile "${row.stockCode}" (${row.startDate})?`,
-      message: `Overwrite the stored instrument charge profile for "${row.stockCode}" effective ${row.startDate} with the shipped repository definition (${row.fileName}).`,
-      tone: 'danger',
-      confirmLabel: 'Apply Shipped',
-      cancelLabel: 'Cancel',
-    });
-    if (!confirmed) {
-      return;
-    }
-
-    const key = this.instrumentDriftKey(row);
-    this.applyingInstrumentKey.set(key);
-    this.instrumentDriftError.set(null);
-
-    this.brokerChargesService
-      .applyShippedInstrumentProfile(row.stockCode, row.startDate)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (result) => {
-          this.appliedInstrumentDriftResult.set(result);
-          this.applyingInstrumentKey.set(null);
-          this.loadInstrumentProfileDrift();
-        },
-        error: (err: unknown) => {
-          this.instrumentDriftError.set(
-            extractErrorMessage(
-              err,
-              `Failed to apply shipped instrument profile "${row.stockCode}".`,
-            ),
-          );
-          this.applyingInstrumentKey.set(null);
-        },
-      });
-  }
-
-  loadAdminReconciliation(): void {
-    const email = this.chargesUserEmail.trim();
-    if (!email || !email.includes('@')) {
-      this.chargesLookupError.set('Enter a valid user email address.');
-      return;
-    }
-
-    this.chargesLookupLoading.set(true);
-    this.chargesLookupError.set(null);
-    this.gapsResult.set(null);
-    this.contractNoteResult.set(null);
-
-    this.brokerChargesService
-      .getAdminUserChargeReconciliation(email)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (res) => {
-          this.reconciliationResult.set(res);
-          this.chargesLookupLoading.set(false);
-        },
-        error: (err: unknown) => {
-          this.chargesLookupError.set(
-            extractErrorMessage(err, 'Failed to load charge reconciliation.'),
-          );
-          this.chargesLookupLoading.set(false);
-        },
-      });
-  }
-
-  loadAdminGaps(): void {
-    const email = this.chargesUserEmail.trim();
-    if (!email || !email.includes('@')) {
-      this.chargesLookupError.set('Enter a valid user email address.');
-      return;
-    }
-
-    this.chargesLookupLoading.set(true);
-    this.chargesLookupError.set(null);
-    this.reconciliationResult.set(null);
-    this.contractNoteResult.set(null);
-
-    this.brokerChargesService
-      .getAdminUserChargeGaps(email)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (rows) => {
-          this.gapsResult.set(Array.isArray(rows) ? rows : []);
-          this.chargesLookupLoading.set(false);
-        },
-        error: (err: unknown) => {
-          this.chargesLookupError.set(
-            extractErrorMessage(err, 'Failed to load user charge gaps.'),
-          );
-          this.chargesLookupLoading.set(false);
         },
       });
   }
@@ -784,45 +566,6 @@ export class AdminConsoleComponent implements OnInit {
             extractErrorMessage(err, 'Could not submit admin trade amendment.'),
           );
           this.adminAmendSubmitting.set(false);
-        },
-      });
-  }
-
-  loadAdminContractNote(): void {
-    const email = this.chargesUserEmail.trim();
-    const txId = this.chargesTxId.trim();
-    if (!email || !email.includes('@')) {
-      this.chargesLookupError.set('Enter a valid user email address.');
-      return;
-    }
-    if (!txId) {
-      this.chargesLookupError.set(
-        'Enter a transaction ID for contract-note lookup.',
-      );
-      return;
-    }
-
-    this.chargesLookupLoading.set(true);
-    this.chargesLookupError.set(null);
-    this.reconciliationResult.set(null);
-    this.gapsResult.set(null);
-
-    this.brokerChargesService
-      .getAdminUserChargeContractNote(email, txId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (res) => {
-          this.contractNoteResult.set(res);
-          this.chargesLookupLoading.set(false);
-        },
-        error: (err: unknown) => {
-          this.chargesLookupError.set(
-            extractErrorMessage(
-              err,
-              'Failed to load transaction contract note.',
-            ),
-          );
-          this.chargesLookupLoading.set(false);
         },
       });
   }

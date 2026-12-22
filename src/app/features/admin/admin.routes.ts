@@ -36,7 +36,13 @@ export const ADMIN_ROUTES: Routes = [
           ),
       },
       consoleRoute('holding-rebuild', 'holding-rebuild'),
-      consoleRoute('charges', 'charges-admin'),
+      {
+        path: 'charges',
+        loadComponent: () =>
+          import('./components/admin-charges-panel/admin-charges-panel.component').then(
+            (m) => m.AdminChargesPanelComponent,
+          ),
+      },
       consoleRoute('gazette-watch', 'gazette-watch'),
       {
         path: 'dpdp-privacy',
