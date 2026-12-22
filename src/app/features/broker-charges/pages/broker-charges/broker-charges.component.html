@@ -1,6 +1,6 @@
 <div class="w-full min-h-screen flex flex-col bg-background text-white">
   <!-- ============================================================== -->
-  <!-- HEADER STRIP (WealthLens Unified Pattern)                        -->
+  <!-- HEADER STRIP (WealthLens Unified Pattern — Strictly User-Only)  -->
   <!-- ============================================================== -->
   <section
     class="relative bg-background overflow-hidden border-b border-divider"
@@ -37,8 +37,9 @@
         </span>
       </h1>
       <p class="text-sm text-text-secondary max-w-2xl">
-        Automated trade fee calculation, official contract notes, statutory levy
-        breakdown, and Demat AMC tracking.
+        Simulate pre-trade fees, audit your recorded contract notes and
+        reconciliation deltas, track Demat AMC, and browse active broker rate
+        cards.
       </p>
     </div>
   </section>
@@ -70,7 +71,7 @@
     }
 
     <!-- ============================================================== -->
-    <!-- SUMMARY KPI RIBBON (Consistent WealthLens Pattern)              -->
+    <!-- SUMMARY KPI RIBBON                                              -->
     <!-- ============================================================== -->
     <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
       <!-- Total Charges Incurred -->
@@ -187,412 +188,479 @@
     </section>
 
     <!-- ============================================================== -->
-    <!-- VIEW SELECTOR BAR (SUPER_USER ONLY)                             -->
+    <!-- INVESTOR SUITE (5 EXPANDABLE USER-ONLY PANELS)                  -->
     <!-- ============================================================== -->
-    @if (isSuperUser()) {
-      <section
-        class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-surface-alt/60 backdrop-blur-sm px-4 py-3 border border-divider"
+    <div class="space-y-6">
+      <!-- PANEL 1: PRE-TRADE FEE SIMULATOR -->
+      <app-expansion-panel
+        [title]="'Pre-Trade Fee Simulator'"
+        [subtitle]="'Calculate exact itemized trading friction, break-even price, and statutory breakdown before placing an order'"
+        [titleIcon]="'Zap'"
+        [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover'"
+        [(isExpanded)]="simulatorExpanded"
       >
-        <div class="flex items-center gap-2">
-          <lucide-icon name="Sliders" class="w-4 h-4 text-accent"></lucide-icon>
-          <span
-            class="text-xs font-semibold text-text-secondary uppercase tracking-wider"
-          >
-            Workspace Mode
-          </span>
-        </div>
-
-        <div class="flex items-center gap-2">
-          <button
-            type="button"
-            (click)="setViewMode('investor')"
-            [ngClass]="
-              viewMode() === 'investor'
-                ? 'bg-accent text-white font-semibold shadow'
-                : 'bg-surface text-text-secondary hover:text-white'
-            "
-            class="px-4 py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-2 border border-border"
-          >
-            <lucide-icon name="User" class="w-3.5 h-3.5"></lucide-icon>
-            Investor Suite
-          </button>
-
-          <button
-            type="button"
-            (click)="setViewMode('admin')"
-            [ngClass]="
-              viewMode() === 'admin'
-                ? 'bg-purple-accent text-white font-semibold shadow'
-                : 'bg-surface text-text-secondary hover:text-white'
-            "
-            class="px-4 py-2 rounded-lg text-xs font-medium transition-all flex items-center gap-2 border border-border"
-          >
-            <lucide-icon name="Shield" class="w-3.5 h-3.5"></lucide-icon>
-            Admin &amp; Operations Console
-            <span
-              class="text-2xs bg-white/20 text-white px-1.5 py-0.2 rounded-full"
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- Left: Trade Parameters Form -->
+          <div class="lg:col-span-5 space-y-4">
+            <div
+              class="p-4 bg-surface-alt border border-border rounded-xl space-y-4"
             >
-              Super User
-            </span>
-          </button>
-        </div>
-      </section>
-    }
-
-    <!-- ============================================================== -->
-    <!-- INVESTOR SUITE (3 EXPANDABLE PANELS)                            -->
-    <!-- ============================================================== -->
-    @if (viewMode() === 'investor') {
-      <div class="space-y-6">
-        <!-- PANEL 1: PRE-TRADE FEE SIMULATOR -->
-        <app-expansion-panel
-          [title]="'Pre-Trade Fee Simulator'"
-          [subtitle]="'Calculate exact itemized trading friction, break-even price, and tax breakdown before placing an order'"
-          [titleIcon]="'Zap'"
-          [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover'"
-          [(isExpanded)]="simulatorExpanded"
-        >
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <!-- Left: Trade Parameters Form -->
-            <div class="lg:col-span-5 space-y-4">
               <div
-                class="p-4 bg-surface-alt border border-border rounded-xl space-y-4"
+                class="flex items-center justify-between pb-2 border-b border-divider"
               >
-                <div
-                  class="flex items-center justify-between pb-2 border-b border-divider"
+                <span
+                  class="text-xs font-semibold uppercase tracking-wider text-white"
                 >
-                  <span
-                    class="text-xs font-semibold uppercase tracking-wider text-white"
-                  >
-                    Order Inputs
-                  </span>
-                  <span class="text-2xs text-text-muted">
-                    Real-time contract note
-                  </span>
-                </div>
+                  Order Inputs
+                </span>
+                <span class="text-2xs text-text-muted">
+                  Real-time contract note
+                </span>
+              </div>
 
-                <!-- Buy / Sell Action -->
+              <!-- Buy / Sell Action -->
+              <div>
+                <span
+                  class="block text-2xs font-semibold text-text-secondary uppercase mb-1.5"
+                >
+                  Trade Action
+                </span>
+                <div class="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    (click)="simEvent.set('BUY'); runSimulation()"
+                    [ngClass]="
+                      simEvent() === 'BUY'
+                        ? 'bg-success text-white font-semibold'
+                        : 'bg-surface text-text-secondary hover:text-white border border-border'
+                    "
+                    class="py-2 px-3 rounded-lg text-xs text-center transition-all"
+                  >
+                    BUY (Acquire)
+                  </button>
+                  <button
+                    type="button"
+                    (click)="simEvent.set('SELL'); runSimulation()"
+                    [ngClass]="
+                      simEvent() === 'SELL'
+                        ? 'bg-danger text-white font-semibold'
+                        : 'bg-surface text-text-secondary hover:text-white border border-border'
+                    "
+                    class="py-2 px-3 rounded-lg text-xs text-center transition-all"
+                  >
+                    SELL (Dispose)
+                  </button>
+                </div>
+              </div>
+
+              <!-- Broker & Asset Type -->
+              <div class="grid grid-cols-2 gap-3">
                 <div>
-                  <span
-                    class="block text-2xs font-semibold text-text-secondary uppercase mb-1.5"
+                  <label
+                    for="sim-broker"
+                    class="block text-2xs font-semibold text-text-secondary uppercase mb-1"
                   >
-                    Trade Action
+                    Broker
+                  </label>
+                  <ui-select
+                    id="sim-broker"
+                    [options]="brokerOptions"
+                    [ngModel]="simBroker()"
+                    (ngModelChange)="onSimBrokerChange($event)"
+                  />
+                </div>
+                <div>
+                  <label
+                    for="sim-asset-type"
+                    class="block text-2xs font-semibold text-text-secondary uppercase mb-1"
+                  >
+                    Asset Class
+                  </label>
+                  <ui-select
+                    id="sim-asset-type"
+                    [options]="simAssetTypeOptions"
+                    [ngModel]="simAssetType()"
+                    (ngModelChange)="onSimAssetTypeChange($event)"
+                  />
+                </div>
+              </div>
+
+              <!-- Segment & Exchange -->
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label
+                    for="sim-segment"
+                    class="block text-2xs font-semibold text-text-secondary uppercase mb-1"
+                  >
+                    Segment
+                  </label>
+                  <ui-select
+                    id="sim-segment"
+                    [options]="segmentOptions"
+                    [ngModel]="simSegment()"
+                    (ngModelChange)="onSimSegmentChange($event)"
+                  />
+                </div>
+                <div>
+                  <label
+                    for="sim-exchange"
+                    class="block text-2xs font-semibold text-text-secondary uppercase mb-1"
+                  >
+                    Exchange
+                  </label>
+                  <ui-select
+                    id="sim-exchange"
+                    [options]="exchangeOptions"
+                    [ngModel]="simExchange()"
+                    (ngModelChange)="onSimExchangeChange($event)"
+                  />
+                </div>
+              </div>
+
+              <!-- Stock Symbol & Transaction Date -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    for="sim-stock-code"
+                    class="block text-2xs font-semibold text-text-secondary uppercase mb-1"
+                  >
+                    Symbol / Scrip
+                  </label>
+                  <input
+                    id="sim-stock-code"
+                    type="text"
+                    [ngModel]="simStockCode()"
+                    (ngModelChange)="
+                      simStockCode.set($event); scheduleSimulation()
+                    "
+                    placeholder="e.g. RELIANCE, TCS"
+                    class="w-full bg-surface border border-border rounded-lg px-2.5 py-1.5 text-xs text-white uppercase focus:outline-none focus:border-accent font-mono"
+                  />
+                </div>
+                <div>
+                  <label
+                    for="sim-transaction-date"
+                    class="block text-2xs font-semibold text-text-secondary uppercase mb-1"
+                  >
+                    Transaction Date
+                  </label>
+                  <ui-date-picker
+                    id="sim-transaction-date"
+                    size="sm"
+                    [ngModel]="simTransactionDate()"
+                    (ngModelChange)="
+                      simTransactionDate.set($event); runSimulation()
+                    "
+                  />
+                </div>
+              </div>
+
+              <!-- Quantity & Price -->
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label
+                    for="sim-quantity"
+                    class="block text-2xs font-semibold text-text-secondary uppercase mb-1"
+                  >
+                    Quantity
+                  </label>
+                  <input
+                    id="sim-quantity"
+                    type="number"
+                    min="1"
+                    [ngModel]="simQuantity()"
+                    (ngModelChange)="
+                      simQuantity.set($event); scheduleSimulation()
+                    "
+                    class="w-full bg-surface border border-border rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-accent font-mono"
+                  />
+                </div>
+                <div>
+                  <label
+                    for="sim-price"
+                    class="block text-2xs font-semibold text-text-secondary uppercase mb-1"
+                  >
+                    Price / Unit (₹)
+                  </label>
+                  <input
+                    id="sim-price"
+                    type="number"
+                    min="0"
+                    step="0.05"
+                    [ngModel]="simPrice()"
+                    (ngModelChange)="simPrice.set($event); scheduleSimulation()"
+                    class="w-full bg-surface border border-border rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-accent font-mono"
+                  />
+                </div>
+              </div>
+
+              <!-- Conditional MF Holding Days -->
+              @if (simAssetType() === 'MUTUAL_FUND' && simEvent() === 'SELL') {
+                <div
+                  class="p-3 bg-purple-accent/10 border border-purple-accent/30 rounded-lg"
+                >
+                  <label
+                    for="sim-holding-days"
+                    class="block text-2xs font-semibold text-purple-accent uppercase mb-1"
+                  >
+                    Holding Days (Exit Load)
+                  </label>
+                  <input
+                    id="sim-holding-days"
+                    type="number"
+                    min="0"
+                    [ngModel]="simHoldingDays()"
+                    (ngModelChange)="
+                      simHoldingDays.set($event); scheduleSimulation()
+                    "
+                    class="w-full bg-surface border border-border rounded-lg px-2.5 py-1.5 text-xs text-white font-mono"
+                  />
+                </div>
+              }
+
+              <!-- Collapsible Advanced Options -->
+              <div class="pt-1 border-t border-divider">
+                <button
+                  type="button"
+                  (click)="toggleAdvancedSim()"
+                  class="flex items-center justify-between w-full text-2xs font-semibold text-text-secondary hover:text-white transition-colors py-1"
+                >
+                  <span class="uppercase tracking-wider">
+                    Advanced Options (Holder / Plan / Lot Size)
                   </span>
-                  <div class="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      (click)="simEvent.set('BUY'); runSimulation()"
-                      [ngClass]="
-                        simEvent() === 'BUY'
-                          ? 'bg-success text-white font-semibold'
-                          : 'bg-surface text-text-secondary hover:text-white border border-border'
-                      "
-                      class="py-2 px-3 rounded-lg text-xs text-center transition-all"
-                    >
-                      BUY (Acquire)
-                    </button>
-                    <button
-                      type="button"
-                      (click)="simEvent.set('SELL'); runSimulation()"
-                      [ngClass]="
-                        simEvent() === 'SELL'
-                          ? 'bg-danger text-white font-semibold'
-                          : 'bg-surface text-text-secondary hover:text-white border border-border'
-                      "
-                      class="py-2 px-3 rounded-lg text-xs text-center transition-all"
-                    >
-                      SELL (Dispose)
-                    </button>
-                  </div>
-                </div>
+                  <lucide-icon
+                    [name]="showAdvancedSim() ? 'ChevronUp' : 'ChevronDown'"
+                    class="w-3.5 h-3.5"
+                  ></lucide-icon>
+                </button>
 
-                <!-- Broker & Asset Type -->
-                <div class="grid grid-cols-2 gap-3">
-                  <div>
-                    <label
-                      for="sim-broker"
-                      class="block text-2xs font-semibold text-text-secondary uppercase mb-1"
-                    >
-                      Broker
-                    </label>
-                    <ui-select
-                      id="sim-broker"
-                      [options]="brokerOptions"
-                      [ngModel]="simBroker"
-                      (ngModelChange)="simBroker = $event; runSimulation()"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      for="sim-asset-type"
-                      class="block text-2xs font-semibold text-text-secondary uppercase mb-1"
-                    >
-                      Asset Class
-                    </label>
-                    <ui-select
-                      id="sim-asset-type"
-                      [options]="simAssetTypeOptions"
-                      [ngModel]="simAssetType"
-                      (ngModelChange)="simAssetType = $event; runSimulation()"
-                    />
-                  </div>
-                </div>
-
-                <!-- Segment & Exchange -->
-                <div class="grid grid-cols-2 gap-3">
-                  <div>
-                    <label
-                      for="sim-segment"
-                      class="block text-2xs font-semibold text-text-secondary uppercase mb-1"
-                    >
-                      Segment
-                    </label>
-                    <ui-select
-                      id="sim-segment"
-                      [options]="segmentOptions"
-                      [ngModel]="simSegment"
-                      (ngModelChange)="simSegment = $event; runSimulation()"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      for="sim-exchange"
-                      class="block text-2xs font-semibold text-text-secondary uppercase mb-1"
-                    >
-                      Exchange
-                    </label>
-                    <ui-select
-                      id="sim-exchange"
-                      [options]="exchangeOptions"
-                      [ngModel]="simExchange"
-                      (ngModelChange)="simExchange = $event; runSimulation()"
-                    />
-                  </div>
-                </div>
-
-                <!-- Stock Symbol & Transaction Date -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label
-                      for="sim-stock-code"
-                      class="block text-2xs font-semibold text-text-secondary uppercase mb-1"
-                    >
-                      Symbol / Scrip
-                    </label>
-                    <input
-                      id="sim-stock-code"
-                      type="text"
-                      [(ngModel)]="simStockCode"
-                      (blur)="runSimulation()"
-                      placeholder="e.g. RELIANCE, TCS"
-                      class="w-full bg-surface border border-border rounded-lg px-2.5 py-1.5 text-xs text-white uppercase focus:outline-none focus:border-accent font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      for="sim-transaction-date"
-                      class="block text-2xs font-semibold text-text-secondary uppercase mb-1"
-                    >
-                      Transaction Date
-                    </label>
-                    <ui-date-picker
-                      id="sim-transaction-date"
-                      size="sm"
-                      [(ngModel)]="simTransactionDate"
-                      (ngModelChange)="runSimulation()"
-                    />
-                  </div>
-                </div>
-
-                <!-- Quantity & Price -->
-                <div class="grid grid-cols-2 gap-3">
-                  <div>
-                    <label
-                      for="sim-quantity"
-                      class="block text-2xs font-semibold text-text-secondary uppercase mb-1"
-                    >
-                      Quantity
-                    </label>
-                    <input
-                      id="sim-quantity"
-                      type="number"
-                      min="1"
-                      [(ngModel)]="simQuantity"
-                      (input)="runSimulation()"
-                      class="w-full bg-surface border border-border rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-accent font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      for="sim-price"
-                      class="block text-2xs font-semibold text-text-secondary uppercase mb-1"
-                    >
-                      Price / Share (₹)
-                    </label>
-                    <input
-                      id="sim-price"
-                      type="number"
-                      min="0.01"
-                      step="0.05"
-                      [(ngModel)]="simPrice"
-                      (input)="runSimulation()"
-                      class="w-full bg-surface border border-border rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-accent font-mono"
-                    />
-                  </div>
-                </div>
-
-                <!-- Conditional MF Holding Days -->
-                @if (
-                  simAssetType() === 'MUTUAL_FUND' && simEvent() === 'SELL'
-                ) {
-                  <div
-                    class="p-3 bg-purple-accent/10 border border-purple-accent/30 rounded-lg"
-                  >
-                    <label
-                      for="sim-holding-days"
-                      class="block text-2xs font-semibold text-purple-accent uppercase mb-1"
-                    >
-                      Holding Days (Exit Load)
-                    </label>
-                    <input
-                      id="sim-holding-days"
-                      type="number"
-                      [(ngModel)]="simHoldingDays"
-                      (input)="runSimulation()"
-                      class="w-full bg-surface border border-border rounded-lg px-2.5 py-1.5 text-xs text-white font-mono"
-                    />
+                @if (showAdvancedSim()) {
+                  <div class="mt-2.5 space-y-3">
+                    <div>
+                      <label
+                        for="sim-holder-id"
+                        class="block text-2xs font-semibold text-text-secondary uppercase mb-1"
+                      >
+                        Account Holder (Same-Day DP Dedupe)
+                      </label>
+                      <ui-select
+                        id="sim-holder-id"
+                        [options]="simHolderOptions()"
+                        [ngModel]="simAccountHolderId()"
+                        (ngModelChange)="
+                          simAccountHolderId.set($event); runSimulation()
+                        "
+                      />
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                      <div>
+                        <label
+                          for="sim-plan-code"
+                          class="block text-2xs font-semibold text-text-secondary uppercase mb-1"
+                        >
+                          Plan Code (Optional)
+                        </label>
+                        <input
+                          id="sim-plan-code"
+                          type="text"
+                          [ngModel]="simPlanCode()"
+                          (ngModelChange)="
+                            simPlanCode.set($event); scheduleSimulation()
+                          "
+                          placeholder="Default"
+                          class="w-full bg-surface border border-border rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-accent font-mono"
+                        />
+                      </div>
+                      @if (
+                        simSegment() === 'FUTURES' || simSegment() === 'OPTIONS'
+                      ) {
+                        <div>
+                          <label
+                            for="sim-lot-size"
+                            class="block text-2xs font-semibold text-text-secondary uppercase mb-1"
+                          >
+                            Lot Size
+                          </label>
+                          <input
+                            id="sim-lot-size"
+                            type="number"
+                            min="1"
+                            [ngModel]="simLotSize()"
+                            (ngModelChange)="
+                              simLotSize.set($event); scheduleSimulation()
+                            "
+                            class="w-full bg-surface border border-border rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-accent font-mono"
+                          />
+                        </div>
+                      }
+                    </div>
                   </div>
                 }
+              </div>
 
-                <ui-button
-                  variant="primary"
-                  [fullWidth]="true"
-                  size="sm"
-                  (click)="runSimulation()"
-                  [loading]="isSimulating()"
+              <ui-button
+                variant="primary"
+                [fullWidth]="true"
+                size="sm"
+                (click)="runSimulation()"
+                [loading]="isSimulating()"
+              >
+                <lucide-icon
+                  name="RotateCw"
+                  class="w-3.5 h-3.5 mr-1.5"
+                ></lucide-icon>
+                Recalculate Friction
+              </ui-button>
+            </div>
+          </div>
+
+          <!-- Right: Simulated Contract Note Breakdown -->
+          <div class="lg:col-span-7 space-y-4">
+            <!-- Result KPI Summary -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div class="p-3 bg-surface-alt border border-border rounded-lg">
+                <span class="text-2xs text-text-muted uppercase font-medium">
+                  Turnover
+                </span>
+                <div class="text-base font-bold text-white font-mono mt-0.5">
+                  ₹{{ simGrossTurnover() | number: '1.2-2' }}
+                </div>
+              </div>
+              <div class="p-3 bg-surface-alt border border-border rounded-lg">
+                <span class="text-2xs text-text-muted uppercase font-medium">
+                  Charges &amp; Taxes
+                </span>
+                <div class="text-base font-bold text-warning font-mono mt-0.5">
+                  ₹{{ simulationResult()?.totalCharges || 0 | number: '1.2-2' }}
+                </div>
+              </div>
+              <div class="p-3 bg-surface-alt border border-border rounded-lg">
+                <span class="text-2xs text-text-muted uppercase font-medium">
+                  Net Settlement
+                </span>
+                <div class="text-base font-bold text-accent font-mono mt-0.5">
+                  ₹{{ simNetTotal() | number: '1.2-2' }}
+                </div>
+              </div>
+              <div class="p-3 bg-surface-alt border border-border rounded-lg">
+                <span class="text-2xs text-text-muted uppercase font-medium">
+                  Break-Even / Unit
+                </span>
+                <div
+                  class="text-base font-bold text-blue-accent font-mono mt-0.5"
                 >
-                  <lucide-icon
-                    name="RotateCw"
-                    class="w-3.5 h-3.5 mr-1.5"
-                  ></lucide-icon>
-                  Recalculate Friction
-                </ui-button>
+                  +₹{{ simBreakEven() | number: '1.2-2' }}
+                </div>
               </div>
             </div>
 
-            <!-- Right: Simulated Contract Note Breakdown -->
-            <div class="lg:col-span-7 space-y-4">
-              <!-- Result KPI Summary -->
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div class="p-3 bg-surface-alt border border-border rounded-lg">
-                  <span class="text-2xs text-text-muted uppercase font-medium">
-                    Turnover
+            <!-- Non-RESOLVED Resolution Notice -->
+            @if (
+              simulationResult() &&
+              simulationResult()?.resolution !== 'RESOLVED'
+            ) {
+              <div
+                role="status"
+                class="p-3 rounded-lg border flex items-start gap-2.5 text-xs"
+                [ngClass]="
+                  isUnresolved(simulationResult()?.resolution)
+                    ? 'border-warning/40 bg-warning/10 text-warning'
+                    : 'border-blue-accent/40 bg-blue-accent/10 text-blue-accent'
+                "
+              >
+                <lucide-icon
+                  [name]="
+                    isUnresolved(simulationResult()?.resolution)
+                      ? 'AlertTriangle'
+                      : 'Info'
+                  "
+                  class="w-4 h-4 shrink-0 mt-0.5"
+                ></lucide-icon>
+                <div>
+                  <span class="font-semibold font-mono">
+                    {{ simulationResult()?.resolution }}:
                   </span>
-                  <div class="text-base font-bold text-white font-mono mt-0.5">
-                    ₹{{ simGrossTurnover() | number: '1.2-2' }}
-                  </div>
+                  <span class="text-text-secondary ml-1">
+                    {{ resolutionDescription(simulationResult()?.resolution) }}
+                  </span>
                 </div>
-                <div class="p-3 bg-surface-alt border border-border rounded-lg">
-                  <span class="text-2xs text-text-muted uppercase font-medium">
-                    Charges &amp; Taxes
+              </div>
+            }
+
+            <!-- Honest ChargeCategory Sub-banner -->
+            <div
+              class="p-3 rounded-lg bg-surface-alt border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+            >
+              <div
+                class="flex items-center gap-2"
+                [title]="
+                  !simCategorySummary().classified
+                    ? 'Category breakdown unavailable without charge catalogue'
+                    : ''
+                "
+              >
+                <span class="w-2 h-2 rounded-full bg-accent"></span>
+                <span class="text-text-secondary">
+                  Broker, Exchange &amp; Other Charges:
+                </span>
+                @if (simCategorySummary().otherCharges !== null) {
+                  <span class="font-semibold text-accent font-mono">
+                    ₹{{ simCategorySummary().otherCharges | number: '1.2-2' }}
                   </span>
-                  <div
-                    class="text-base font-bold text-warning font-mono mt-0.5"
-                  >
+                } @else {
+                  <span class="font-semibold text-text-muted font-mono">—</span>
+                }
+              </div>
+              <div
+                class="flex items-center gap-2"
+                [title]="
+                  !simCategorySummary().classified
+                    ? 'Category breakdown unavailable without charge catalogue'
+                    : ''
+                "
+              >
+                <span class="w-2 h-2 rounded-full bg-danger"></span>
+                <span class="text-text-secondary">
+                  Statutory Levies (STT / Stamp):
+                </span>
+                @if (simCategorySummary().statutoryCharges !== null) {
+                  <span class="font-semibold text-danger font-mono">
                     ₹{{
-                      simulationResult()?.totalCharges || 0 | number: '1.2-2'
+                      simCategorySummary().statutoryCharges | number: '1.2-2'
                     }}
-                  </div>
-                </div>
-                <div class="p-3 bg-surface-alt border border-border rounded-lg">
-                  <span class="text-2xs text-text-muted uppercase font-medium">
-                    Net Settlement
                   </span>
-                  <div class="text-base font-bold text-accent font-mono mt-0.5">
-                    ₹{{ simNetTotal() | number: '1.2-2' }}
-                  </div>
-                </div>
-                <div class="p-3 bg-surface-alt border border-border rounded-lg">
-                  <span class="text-2xs text-text-muted uppercase font-medium">
-                    Break-Even / Share
-                  </span>
-                  <div
-                    class="text-base font-bold text-blue-accent font-mono mt-0.5"
-                  >
-                    +₹{{ simBreakEven() | number: '1.2-2' }}
-                  </div>
-                </div>
+                } @else {
+                  <span class="font-semibold text-text-muted font-mono">—</span>
+                }
               </div>
+            </div>
 
-              <!-- Honest ChargeCategory Sub-banner -->
+            <!-- Lines Table -->
+            <div
+              class="border border-border rounded-xl bg-surface-alt overflow-hidden"
+            >
               <div
-                class="p-3 rounded-lg bg-surface-alt border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                class="px-4 py-2.5 border-b border-divider flex flex-wrap items-center justify-between gap-2 text-xs"
               >
+                <span class="font-semibold text-white uppercase tracking-wider">
+                  Itemized Contract Note Lines
+                </span>
                 <div
-                  class="flex items-center gap-2"
-                  [title]="
-                    !simCategorySummary().classified
-                      ? 'Category breakdown unavailable without charge catalogue'
-                      : ''
-                  "
+                  class="flex flex-wrap items-center gap-2 text-2xs font-mono"
                 >
-                  <span class="w-2 h-2 rounded-full bg-accent"></span>
-                  <span class="text-text-secondary">
-                    Broker, Exchange &amp; Other Charges:
+                  <span class="text-text-muted">
+                    Schedule: {{ simulationResult()?.scheduleCode || '—' }}
                   </span>
-                  @if (simCategorySummary().otherCharges !== null) {
-                    <span class="font-semibold text-accent font-mono">
-                      ₹{{ simCategorySummary().otherCharges | number: '1.2-2' }}
-                    </span>
-                  } @else {
-                    <span class="font-semibold text-text-muted font-mono">
-                      —
-                    </span>
-                  }
-                </div>
-                <div
-                  class="flex items-center gap-2"
-                  [title]="
-                    !simCategorySummary().classified
-                      ? 'Category breakdown unavailable without charge catalogue'
-                      : ''
-                  "
-                >
-                  <span class="w-2 h-2 rounded-full bg-danger"></span>
-                  <span class="text-text-secondary">
-                    Statutory Levies (STT / Stamp):
-                  </span>
-                  @if (simCategorySummary().statutoryCharges !== null) {
-                    <span class="font-semibold text-danger font-mono">
-                      ₹{{
-                        simCategorySummary().statutoryCharges | number: '1.2-2'
-                      }}
-                    </span>
-                  } @else {
-                    <span class="font-semibold text-text-muted font-mono">
-                      —
+                  @if (simulationResult()?.statutoryScheduleCode) {
+                    <span class="text-text-muted">
+                      · Statutory:
+                      {{ simulationResult()?.statutoryScheduleCode }}
                     </span>
                   }
                 </div>
               </div>
 
-              <!-- Lines Table -->
-              <div
-                class="border border-border rounded-xl bg-surface-alt overflow-hidden"
-              >
-                <div
-                  class="px-4 py-2.5 border-b border-divider flex items-center justify-between text-xs"
-                >
-                  <span
-                    class="font-semibold text-white uppercase tracking-wider"
-                  >
-                    Itemized Contract Note Lines
-                  </span>
-                  <span class="text-2xs text-text-muted font-mono">
-                    Schedule: {{ simulationResult()?.scheduleCode }}
-                  </span>
-                </div>
-
+              <div class="overflow-x-auto">
                 <table class="w-full text-left text-xs border-collapse">
                   <thead>
                     <tr
@@ -629,6 +697,13 @@
                             <div class="text-2xs text-text-muted">
                               {{ line.notes }}
                             </div>
+                          } @else if (line.rate) {
+                            <div class="text-2xs text-text-muted font-mono">
+                              {{ line.rate }}%
+                              @if (line.baseAmount) {
+                                on ₹{{ line.baseAmount | number: '1.2-2' }}
+                              }
+                            </div>
                           }
                         </td>
                         <td class="py-2 px-3 text-text-secondary font-mono">
@@ -646,6 +721,16 @@
                           class="py-2 px-4 text-right font-mono font-semibold text-white"
                         >
                           ₹{{ line.amount | number: '1.2-2' }}
+                        </td>
+                      </tr>
+                    }
+                    @if ((simulationResult()?.lines?.length || 0) === 0) {
+                      <tr>
+                        <td
+                          colspan="4"
+                          class="py-6 text-center text-text-muted"
+                        >
+                          No charge lines assessed for the current parameters.
                         </td>
                       </tr>
                     }
@@ -669,131 +754,187 @@
               </div>
             </div>
           </div>
-        </app-expansion-panel>
+        </div>
+      </app-expansion-panel>
 
-        <!-- PANEL 2: CHARGES LEDGER & CONTRACT NOTES -->
-        <app-expansion-panel
-          [title]="'Charges Ledger & Contract Notes'"
-          [subtitle]="'Historical transaction fees with line-by-line audited contract notes'"
-          [titleIcon]="'FileText'"
-          [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover'"
-          [(isExpanded)]="ledgerExpanded"
-        >
-          <div class="space-y-4">
-            <!-- Coverage Gaps Alert -->
-            @if (ledgerGaps().length > 0) {
-              <div
-                class="p-3.5 rounded-lg border border-warning/30 bg-warning/10 flex items-start gap-3"
-              >
+      <!-- PANEL 2: CHARGES LEDGER & COVERAGE GAPS -->
+      <app-expansion-panel
+        [title]="'Charges Ledger & Contract Notes'"
+        [subtitle]="'Historical transaction fees, coverage gaps, and line-by-line audited contract notes'"
+        [titleIcon]="'FileText'"
+        [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover'"
+        [(isExpanded)]="ledgerExpanded"
+      >
+        <div class="space-y-4">
+          <!-- Coverage Gaps Alert with Actionable Filter Toggle -->
+          @if (ledgerGaps().length > 0) {
+            <div
+              class="p-3.5 rounded-lg border border-warning/30 bg-warning/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
+              <div class="flex items-start gap-3">
                 <lucide-icon
                   name="AlertTriangle"
                   class="h-4 w-4 text-warning shrink-0 mt-0.5"
                 ></lucide-icon>
-                <div class="flex-1 text-xs">
+                <div class="text-xs">
                   <span class="font-semibold text-warning">
                     Coverage Gaps Detected:
                   </span>
                   <span class="text-text-secondary ml-1">
-                    {{ ledgerGaps().length }} trade(s) had missing rate cards
-                    and were recorded as zero-cost gaps to prevent silent
-                    under-costing.
+                    {{ ledgerGaps().length }} trade(s) could not be fully priced
+                    (missing rate card, statutory schedule, or instrument
+                    profile).
                   </span>
                 </div>
               </div>
-            }
+              <ui-button
+                variant="secondary"
+                size="sm"
+                (click)="toggleGapsOnly()"
+              >
+                {{
+                  showGapsOnly()
+                    ? 'Show Full Ledger'
+                    : 'Inspect ' + ledgerGaps().length + ' Gap(s)'
+                }}
+              </ui-button>
+            </div>
+          }
 
-            <!-- Filter Bar -->
-            <div
-              class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-surface-alt rounded-lg border border-border"
-            >
-              <div class="flex items-center gap-2">
-                <span class="text-xs text-text-muted">Asset:</span>
-                <button
-                  type="button"
-                  (click)="filterAssetType.set('ALL'); loadLedger()"
-                  [ngClass]="
-                    filterAssetType() === 'ALL'
-                      ? 'bg-accent text-white'
-                      : 'bg-surface text-text-secondary'
-                  "
-                  class="px-2.5 py-1 rounded text-xs font-medium transition-colors"
-                >
-                  All
-                </button>
-                <button
-                  type="button"
-                  (click)="filterAssetType.set('EQUITY'); loadLedger()"
-                  [ngClass]="
-                    filterAssetType() === 'EQUITY'
-                      ? 'bg-accent text-white'
-                      : 'bg-surface text-text-secondary'
-                  "
-                  class="px-2.5 py-1 rounded text-xs font-medium transition-colors"
-                >
-                  Equity
-                </button>
-                <button
-                  type="button"
-                  (click)="filterAssetType.set('MUTUAL_FUND'); loadLedger()"
-                  [ngClass]="
-                    filterAssetType() === 'MUTUAL_FUND'
-                      ? 'bg-accent text-white'
-                      : 'bg-surface text-text-secondary'
-                  "
-                  class="px-2.5 py-1 rounded text-xs font-medium transition-colors"
-                >
-                  Mutual Funds
-                </button>
+          <!-- Compact Single-Row Filter Toolbar -->
+          <div
+            class="flex flex-wrap items-center gap-2.5 p-3 bg-surface-alt rounded-xl border border-border"
+          >
+            <!-- Search Input -->
+            <div class="relative flex-1 min-w-[200px] max-w-xs">
+              <lucide-icon
+                name="Search"
+                class="w-3.5 h-3.5 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              ></lucide-icon>
+              <input
+                id="ledger-search"
+                type="text"
+                aria-label="Search symbol, transaction ID, or broker"
+                [ngModel]="ledgerSearchQuery()"
+                (ngModelChange)="ledgerSearchQuery.set($event)"
+                placeholder="Search symbol, txn ID, broker..."
+                class="w-full bg-surface border border-border rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-text-muted focus:outline-none focus:border-accent"
+              />
+            </div>
+
+            <!-- Asset Class Dropdown -->
+            <div class="w-40">
+              <ui-select
+                id="ledger-asset-filter"
+                ariaLabel="Filter by asset class"
+                [options]="ledgerAssetFilterOptions"
+                [ngModel]="filterAssetType()"
+                (ngModelChange)="onFilterAssetChange($event)"
+              />
+            </div>
+
+            <!-- Date Range & Quick Presets -->
+            <div class="flex flex-wrap items-center gap-1.5">
+              <div class="w-36">
+                <ui-date-picker
+                  id="ledger-from-date"
+                  placeholder="From date"
+                  ariaLabel="From date"
+                  size="sm"
+                  [ngModel]="filterFromDate()"
+                  (ngModelChange)="onFilterDateChange('from', $event)"
+                />
+              </div>
+              <span class="text-xs text-text-muted">–</span>
+              <div class="w-36">
+                <ui-date-picker
+                  id="ledger-to-date"
+                  placeholder="To date"
+                  ariaLabel="To date"
+                  size="sm"
+                  [ngModel]="filterToDate()"
+                  (ngModelChange)="onFilterDateChange('to', $event)"
+                />
               </div>
 
-              <div class="flex items-center gap-2">
-                <div class="w-36">
-                  <ui-date-picker
-                    id="ledger-from-date"
-                    placeholder="From date"
-                    ariaLabel="From date"
-                    size="sm"
-                    [(ngModel)]="filterFromDate"
-                    (ngModelChange)="loadLedger()"
-                  />
-                </div>
-                <span class="text-xs text-text-muted">to</span>
-                <div class="w-36">
-                  <ui-date-picker
-                    id="ledger-to-date"
-                    placeholder="To date"
-                    ariaLabel="To date"
-                    size="sm"
-                    [(ngModel)]="filterToDate"
-                    (ngModelChange)="loadLedger()"
-                  />
-                </div>
-                <ui-button
-                  variant="secondary"
-                  size="sm"
-                  (click)="loadLedger()"
-                  [loading]="ledgerLoading()"
-                  [disabled]="hasHalfOpenDateRange()"
+              <div
+                class="inline-flex items-center rounded-lg border border-border bg-surface p-0.5"
+              >
+                <button
+                  type="button"
+                  (click)="applyDatePreset('FY')"
+                  [ngClass]="
+                    activeDatePreset() === 'FY'
+                      ? 'bg-accent text-white font-semibold'
+                      : 'text-text-secondary hover:text-white'
+                  "
+                  class="px-2 py-1 rounded-md text-2xs transition-colors"
                 >
-                  Filter
-                </ui-button>
+                  This FY
+                </button>
+                <button
+                  type="button"
+                  (click)="applyDatePreset('90D')"
+                  [ngClass]="
+                    activeDatePreset() === '90D'
+                      ? 'bg-accent text-white font-semibold'
+                      : 'text-text-secondary hover:text-white'
+                  "
+                  class="px-2 py-1 rounded-md text-2xs transition-colors"
+                >
+                  90d
+                </button>
               </div>
             </div>
 
-            @if (hasHalfOpenDateRange()) {
-              <div
-                role="alert"
-                class="px-3 py-2 rounded-lg border border-warning/30 bg-warning/10 text-xs text-warning"
+            <!-- Right Actions: Clear Filters + Refresh -->
+            <div class="flex items-center gap-2 ml-auto">
+              <ui-button
+                variant="ghost"
+                size="sm"
+                type="button"
+                (click)="resetLedgerFilters()"
+                [disabled]="!hasActiveLedgerFilters()"
               >
-                Select both From and To dates, or clear both to view all
-                charges.
-              </div>
-            }
+                <lucide-icon name="X" class="w-3.5 h-3.5"></lucide-icon>
+                Clear Filters
+              </ui-button>
+              <ui-button
+                variant="secondary"
+                size="sm"
+                type="button"
+                (click)="loadLedger()"
+                [loading]="ledgerLoading()"
+                [disabled]="hasHalfOpenDateRange() || hasInvalidDateOrder()"
+              >
+                <lucide-icon name="RotateCw" class="w-3.5 h-3.5"></lucide-icon>
+                Refresh
+              </ui-button>
+            </div>
+          </div>
 
-            <!-- Ledger Table -->
+          @if (hasHalfOpenDateRange()) {
             <div
-              class="border border-border rounded-xl bg-surface-alt overflow-hidden"
+              role="alert"
+              class="px-3 py-2 rounded-lg border border-warning/30 bg-warning/10 text-xs text-warning"
             >
+              Select both From and To dates, or clear both to view all charges.
+            </div>
+          }
+          @if (hasInvalidDateOrder()) {
+            <div
+              role="alert"
+              class="px-3 py-2 rounded-lg border border-danger/30 bg-danger/10 text-xs text-danger"
+            >
+              From date cannot be later than To date.
+            </div>
+          }
+
+          <!-- Ledger Table -->
+          <div
+            class="border border-border rounded-xl bg-surface-alt overflow-hidden"
+          >
+            <div class="overflow-x-auto">
               <table class="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr
@@ -815,7 +956,7 @@
                 </thead>
                 <tbody class="divide-y divide-border/50">
                   @for (
-                    row of ledgerCharges();
+                    row of displayedLedgerRows();
                     track row.transactionId + '-' + $index
                   ) {
                     <tr class="hover:bg-surface-hover/40 transition-colors">
@@ -850,12 +991,17 @@
                       >
                         ₹{{ row.totalCharges | number: '1.2-2' }}
                       </td>
-                      <td class="py-2.5 px-3">
+                      <td
+                        class="py-2.5 px-3"
+                        [title]="resolutionDescription(row.resolution)"
+                      >
                         <ui-badge
                           [tone]="
                             row.resolution === 'RESOLVED'
                               ? 'success'
-                              : 'warning'
+                              : row.resolution === 'CORPORATE_ACTION_EXEMPT'
+                                ? 'info'
+                                : 'warning'
                           "
                           styleVariant="soft"
                         >
@@ -873,10 +1019,14 @@
                       </td>
                     </tr>
                   }
-                  @if (ledgerCharges().length === 0) {
+                  @if (displayedLedgerRows().length === 0) {
                     <tr>
                       <td colspan="8" class="py-8 text-center text-text-muted">
-                        No charges recorded for the current filter.
+                        {{
+                          showGapsOnly()
+                            ? 'No coverage gaps match the current filter.'
+                            : 'No charges recorded for the current filter.'
+                        }}
                       </td>
                     </tr>
                   }
@@ -884,34 +1034,282 @@
               </table>
             </div>
           </div>
-        </app-expansion-panel>
+        </div>
+      </app-expansion-panel>
 
-        <!-- PANEL 3: MY DEMAT ACCOUNTS & AMC -->
-        <app-expansion-panel
-          [title]="'Linked Demat Accounts'"
-          [subtitle]="'Manage depository accounts across brokers and track recurring maintenance fee schedules'"
-          [titleIcon]="'Briefcase'"
-          [iconBgClass]="'bg-gradient-to-br from-blue-accent to-blue-accent-hover'"
-          [(isExpanded)]="dematExpanded"
-        >
-          <div class="space-y-4">
-            <div
-              class="flex items-center justify-between pb-2 border-b border-divider"
-            >
-              <span class="text-xs text-text-secondary">
-                Depository Participant (DP) Accounts
-              </span>
-              <ui-button
-                variant="primary"
-                size="sm"
-                (click)="openAddDematModal()"
+      <!-- PANEL 3: MY CHARGE RECONCILIATION (@MeApi) -->
+      <app-expansion-panel
+        [title]="'My Charge Reconciliation'"
+        [subtitle]="'Compare engine-computed charges against the charges recorded in your tradebook'"
+        [titleIcon]="'RotateCw'"
+        [iconBgClass]="'bg-gradient-to-br from-purple-accent to-accent'"
+        [isExpanded]="reconExpanded()"
+        (isExpandedChange)="onReconExpandedChange($event)"
+      >
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                (click)="reconFilter.set('ALL')"
+                [ngClass]="
+                  reconFilter() === 'ALL'
+                    ? 'bg-accent text-white font-semibold'
+                    : 'bg-surface-alt text-text-secondary hover:text-white border border-border'
+                "
+                class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
               >
-                <lucide-icon name="Plus" class="w-3.5 h-3.5 mr-1"></lucide-icon>
-                Link Demat Account
-              </ui-button>
+                All
+              </button>
+              <button
+                type="button"
+                (click)="reconFilter.set('DISCREPANCIES')"
+                [ngClass]="
+                  reconFilter() === 'DISCREPANCIES'
+                    ? 'bg-accent text-white font-semibold'
+                    : 'bg-surface-alt text-text-secondary hover:text-white border border-border'
+                "
+                class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
+              >
+                Discrepancies Only
+              </button>
+              <button
+                type="button"
+                (click)="reconFilter.set('UNRESOLVED')"
+                [ngClass]="
+                  reconFilter() === 'UNRESOLVED'
+                    ? 'bg-accent text-white font-semibold'
+                    : 'bg-surface-alt text-text-secondary hover:text-white border border-border'
+                "
+                class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
+              >
+                Unresolved Gaps
+              </button>
             </div>
 
-            <!-- Demat Grid -->
+            <ui-button
+              variant="secondary"
+              size="sm"
+              (click)="loadMyReconciliation()"
+              [loading]="reconLoading()"
+            >
+              <lucide-icon name="RotateCw" class="w-3.5 h-3.5"></lucide-icon>
+              Refresh
+            </ui-button>
+          </div>
+
+          @if (reconError()) {
+            <div
+              role="alert"
+              class="p-3 rounded-lg border border-danger/40 bg-danger/10 text-xs text-danger flex items-center justify-between gap-2"
+            >
+              <span>{{ reconError() }}</span>
+              <ui-button
+                variant="secondary"
+                size="sm"
+                (click)="loadMyReconciliation()"
+              >
+                Retry
+              </ui-button>
+            </div>
+          }
+
+          @if (reconciliationData(); as rec) {
+            <!-- Reconciliation KPIs -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+              <div class="p-3 rounded-lg bg-surface-alt border border-border">
+                <span class="text-2xs text-text-muted uppercase">
+                  Engine Computed
+                </span>
+                <div class="text-sm font-bold text-white font-mono mt-0.5">
+                  ₹{{ rec.totalComputed | number: '1.2-2' }}
+                </div>
+              </div>
+              <div class="p-3 rounded-lg bg-surface-alt border border-border">
+                <span class="text-2xs text-text-muted uppercase">
+                  Tradebook Entered
+                </span>
+                <div class="text-sm font-bold text-white font-mono mt-0.5">
+                  ₹{{ rec.totalEntered | number: '1.2-2' }}
+                </div>
+              </div>
+              <div class="p-3 rounded-lg bg-surface-alt border border-border">
+                <span class="text-2xs text-text-muted uppercase">
+                  Total Delta
+                </span>
+                <div
+                  class="text-sm font-bold font-mono mt-0.5"
+                  [ngClass]="
+                    rec.totalDelta === 0 ? 'text-accent' : 'text-warning'
+                  "
+                >
+                  ₹{{ rec.totalDelta | number: '1.2-2' }}
+                </div>
+              </div>
+              <div class="p-3 rounded-lg bg-surface-alt border border-border">
+                <span class="text-2xs text-text-muted uppercase">
+                  Comparable
+                </span>
+                <div class="text-sm font-bold text-white font-mono mt-0.5">
+                  {{ rec.comparableCount }}
+                </div>
+              </div>
+              <div class="p-3 rounded-lg bg-surface-alt border border-border">
+                <span class="text-2xs text-text-muted uppercase">
+                  Unresolved
+                </span>
+                <div class="text-sm font-bold text-warning font-mono mt-0.5">
+                  {{ rec.unresolvedCount }}
+                </div>
+              </div>
+              <div class="p-3 rounded-lg bg-surface-alt border border-border">
+                <span class="text-2xs text-text-muted uppercase">
+                  Unpriced Txns
+                </span>
+                <div
+                  class="text-sm font-bold text-text-secondary font-mono mt-0.5"
+                >
+                  {{ rec.transactionsWithoutComputation }}
+                </div>
+              </div>
+            </div>
+
+            <!-- Reconciliation Table -->
+            <div
+              class="border border-border rounded-xl bg-surface-alt overflow-hidden"
+            >
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr
+                      class="border-b border-divider text-text-muted bg-surface/60"
+                    >
+                      <th scope="col" class="py-2.5 px-4">Date</th>
+                      <th scope="col" class="py-2.5 px-3">Txn ID</th>
+                      <th scope="col" class="py-2.5 px-3">Stock</th>
+                      <th scope="col" class="py-2.5 px-3 text-right">
+                        Computed
+                      </th>
+                      <th scope="col" class="py-2.5 px-3 text-right">
+                        Entered
+                      </th>
+                      <th scope="col" class="py-2.5 px-3 text-right">Delta</th>
+                      <th scope="col" class="py-2.5 px-3">Notes</th>
+                      <th scope="col" class="py-2.5 px-4 text-right">Note</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-border/50">
+                    @for (row of filteredReconRows(); track row.transactionId) {
+                      <tr class="hover:bg-surface-hover/40 transition-colors">
+                        <td class="py-2.5 px-4 font-mono text-text-secondary">
+                          {{ row.transactionDate }}
+                        </td>
+                        <td class="py-2.5 px-3 font-mono text-white">
+                          {{ row.transactionId }}
+                        </td>
+                        <td class="py-2.5 px-3 font-semibold text-white">
+                          {{ row.stockCode || '—' }}
+                        </td>
+                        <td
+                          class="py-2.5 px-3 text-right font-mono font-semibold text-accent"
+                        >
+                          ₹{{ row.computed | number: '1.2-2' }}
+                        </td>
+                        <td class="py-2.5 px-3 text-right font-mono text-white">
+                          @if (
+                            row.entered !== null && row.entered !== undefined
+                          ) {
+                            ₹{{ row.entered | number: '1.2-2' }}
+                          } @else {
+                            <span class="text-text-muted">—</span>
+                          }
+                        </td>
+                        <td
+                          class="py-2.5 px-3 text-right font-mono font-semibold"
+                          [ngClass]="
+                            (row.delta || 0) === 0
+                              ? 'text-accent'
+                              : 'text-danger'
+                          "
+                        >
+                          @if (row.delta !== null && row.delta !== undefined) {
+                            ₹{{ row.delta | number: '1.2-2' }}
+                          } @else {
+                            <span class="text-text-muted">—</span>
+                          }
+                        </td>
+                        <td class="py-2.5 px-3 text-text-muted italic">
+                          {{ row.note || 'Exact Match' }}
+                        </td>
+                        <td class="py-2.5 px-4 text-right">
+                          <ui-button
+                            variant="ghost"
+                            size="sm"
+                            (click)="openContractNote(row.transactionId)"
+                          >
+                            View
+                          </ui-button>
+                        </td>
+                      </tr>
+                    }
+                    @if (filteredReconRows().length === 0) {
+                      <tr>
+                        <td
+                          colspan="8"
+                          class="py-6 text-center text-text-muted"
+                        >
+                          No reconciliation rows match the selected filter.
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          } @else if (!reconLoading() && !reconError()) {
+            <ui-empty-state
+              icon="CheckCircle2"
+              title="Reconciliation ready"
+              message="Click Refresh to compare engine-computed charges against your recorded tradebook charges."
+              size="sm"
+            ></ui-empty-state>
+          }
+        </div>
+      </app-expansion-panel>
+
+      <!-- PANEL 4: MY DEMAT ACCOUNTS & AMC -->
+      <app-expansion-panel
+        [title]="'Linked Demat Accounts'"
+        [subtitle]="'Manage depository accounts across brokers and track recurring maintenance fee schedules'"
+        [titleIcon]="'Briefcase'"
+        [iconBgClass]="'bg-gradient-to-br from-blue-accent to-blue-accent-hover'"
+        [(isExpanded)]="dematExpanded"
+      >
+        <div class="space-y-4">
+          <div
+            class="flex items-center justify-between pb-2 border-b border-divider"
+          >
+            <span class="text-xs text-text-secondary">
+              Depository Participant (DP) Accounts
+            </span>
+            <ui-button
+              variant="primary"
+              size="sm"
+              (click)="openAddDematModal()"
+            >
+              <lucide-icon name="Plus" class="w-3.5 h-3.5 mr-1"></lucide-icon>
+              Link Demat Account
+            </ui-button>
+          </div>
+
+          @if (dematAccounts().length === 0 && !dematLoading()) {
+            <ui-empty-state
+              icon="Briefcase"
+              title="No Demat accounts linked yet"
+              message="Link your broker Demat BOID to track periodic Annual Maintenance Charges (AMC) and billing cycles."
+              size="sm"
+            ></ui-empty-state>
+          } @else {
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               @for (acc of dematAccounts(); track acc.dematAccountId) {
                 <div
@@ -941,7 +1339,7 @@
                     <div>
                       <span class="text-2xs text-text-muted block">Holder</span>
                       <span class="text-white font-medium">
-                        {{ acc.accountHolder }}
+                        {{ acc.accountHolder || '—' }}
                       </span>
                     </div>
                     <div>
@@ -955,7 +1353,7 @@
                     <div>
                       <span class="text-2xs text-text-muted block">Opened</span>
                       <span class="text-text-secondary font-mono">
-                        {{ acc.openedOn }}
+                        {{ acc.openedOn || '—' }}
                       </span>
                     </div>
                     <div>
@@ -966,6 +1364,16 @@
                         {{ acc.lastBilledThrough || 'Never' }}
                       </span>
                     </div>
+                    @if (acc.planCode) {
+                      <div class="col-span-2">
+                        <span class="text-2xs text-text-muted block">
+                          Plan Code
+                        </span>
+                        <span class="text-text-secondary font-mono">
+                          {{ acc.planCode }}
+                        </span>
+                      </div>
+                    }
                   </div>
 
                   @if ((acc.billingEvents?.length || 0) > 0) {
@@ -995,114 +1403,86 @@
                 </div>
               }
             </div>
-          </div>
-        </app-expansion-panel>
-      </div>
-    }
+          }
+        </div>
+      </app-expansion-panel>
 
-    <!-- ============================================================== -->
-    <!-- OPERATIONS & ADMIN CONSOLE (SUPER_USER ONLY)                    -->
-    <!-- ============================================================== -->
-    @if (isSuperUser() && viewMode() === 'admin') {
-      <div class="space-y-6">
-        <!-- PANEL 4: RATE CARDS & STATUTORY CATALOGUE -->
-        <app-expansion-panel
-          [title]="'Broker Rate Cards & Taxonomy'"
-          [subtitle]="'Inspect and manage broker fee schedules, unverified rates, drift audits, and charge catalogue'"
-          [titleIcon]="'Database'"
-          [iconBgClass]="'bg-gradient-to-br from-purple-accent to-accent'"
-          [(isExpanded)]="rateCardsExpanded"
-        >
-          <div class="space-y-4">
-            <!-- Top Action Header -->
-            <div
-              class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-purple-accent/10 border border-purple-accent/30 rounded-xl"
-            >
-              <div>
-                <span class="text-xs font-semibold text-white">
-                  Rate Card Governance
-                </span>
-                <p class="text-2xs text-text-secondary">
-                  Brokers revise transaction fees quarterly. Seed standard rates
-                  or inspect unverified schedules.
-                </p>
-              </div>
-              <ui-button
-                variant="primary"
-                size="sm"
-                (click)="triggerSeed()"
-                [loading]="isSeeding()"
-              >
-                <lucide-icon
-                  name="RotateCw"
-                  class="w-3.5 h-3.5 mr-1.5"
-                ></lucide-icon>
-                Seed Reference Pricing
-              </ui-button>
-            </div>
-
-            <!-- Sub Navigation Tabs -->
-            <div class="flex items-center gap-2 border-b border-divider pb-2">
+      <!-- PANEL 5: BROKER RATE CARDS & FEE CATALOGUE (READ-ONLY REFERENCE) -->
+      <app-expansion-panel
+        [title]="'Broker Rate Cards & Fee Catalogue'"
+        [subtitle]="'Read-only reference of active broker fee schedules and statutory charge definitions used to price your trades'"
+        [titleIcon]="'Database'"
+        [iconBgClass]="'bg-gradient-to-br from-surface-hover to-surface'"
+        [isExpanded]="referenceExpanded()"
+        (isExpandedChange)="onReferenceExpandedChange($event)"
+      >
+        <div class="space-y-4">
+          <div
+            class="flex flex-wrap items-center justify-between gap-3 border-b border-divider pb-2"
+          >
+            <div class="flex items-center gap-2">
               <button
                 type="button"
-                (click)="rateCardSubTab.set('cards')"
+                (click)="referenceSubTab.set('cards')"
                 [ngClass]="
-                  rateCardSubTab() === 'cards'
+                  referenceSubTab() === 'cards'
                     ? 'border-b-2 border-accent text-accent font-semibold'
                     : 'text-text-secondary hover:text-white'
                 "
                 class="px-3 py-1.5 text-xs transition-colors"
               >
-                Active Schedules
+                Broker Rate Cards
               </button>
               <button
                 type="button"
-                (click)="rateCardSubTab.set('unverified')"
+                (click)="referenceSubTab.set('catalogue')"
                 [ngClass]="
-                  rateCardSubTab() === 'unverified'
+                  referenceSubTab() === 'catalogue'
                     ? 'border-b-2 border-accent text-accent font-semibold'
                     : 'text-text-secondary hover:text-white'
                 "
-                class="px-3 py-1.5 text-xs transition-colors flex items-center gap-1.5"
+                class="px-3 py-1.5 text-xs transition-colors"
               >
-                <span>Unverified Rates</span>
-                <span
-                  class="px-1.5 py-0.2 rounded-full text-2xs bg-warning text-black font-bold"
+                Fee Catalogue ({{ catalogueEntries().length }})
+              </button>
+            </div>
+
+            @if (referenceSubTab() === 'cards') {
+              <div class="flex items-center gap-2">
+                <label
+                  for="ref-broker-select"
+                  class="text-xs text-text-muted whitespace-nowrap"
                 >
-                  {{ unverifiedCards().length }}
-                </span>
-              </button>
-              <button
-                type="button"
-                (click)="rateCardSubTab.set('drift')"
-                [ngClass]="
-                  rateCardSubTab() === 'drift'
-                    ? 'border-b-2 border-accent text-accent font-semibold'
-                    : 'text-text-secondary hover:text-white'
-                "
-                class="px-3 py-1.5 text-xs transition-colors"
-              >
-                Drift Audit
-              </button>
-              <button
-                type="button"
-                (click)="rateCardSubTab.set('catalogue')"
-                [ngClass]="
-                  rateCardSubTab() === 'catalogue'
-                    ? 'border-b-2 border-accent text-accent font-semibold'
-                    : 'text-text-secondary hover:text-white'
-                "
-                class="px-3 py-1.5 text-xs transition-colors"
-              >
-                Charge Catalogue
-              </button>
-            </div>
+                  Broker:
+                </label>
+                <div class="w-36">
+                  <ui-select
+                    id="ref-broker-select"
+                    [options]="brokerOptions"
+                    [ngModel]="referenceBroker()"
+                    (ngModelChange)="onReferenceBrokerChange($event)"
+                  />
+                </div>
+              </div>
+            } @else {
+              <input
+                id="ref-catalogue-search"
+                type="text"
+                aria-label="Filter charge catalogue"
+                [ngModel]="catalogueSearch()"
+                (ngModelChange)="catalogueSearch.set($event)"
+                placeholder="Filter charge codes..."
+                class="bg-surface border border-border rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-accent w-52"
+              />
+            }
+          </div>
 
-            <!-- Schedules Table -->
-            @if (rateCardSubTab() === 'cards') {
-              <div
-                class="border border-border rounded-xl bg-surface-alt overflow-hidden"
-              >
+          <!-- Read-Only Rate Cards Table -->
+          @if (referenceSubTab() === 'cards') {
+            <div
+              class="border border-border rounded-xl bg-surface-alt overflow-hidden"
+            >
+              <div class="overflow-x-auto">
                 <table class="w-full text-left text-xs border-collapse">
                   <thead>
                     <tr
@@ -1111,11 +1491,9 @@
                       <th scope="col" class="py-2.5 px-4">Schedule Code</th>
                       <th scope="col" class="py-2.5 px-3">Asset</th>
                       <th scope="col" class="py-2.5 px-3">Segment</th>
-                      <th scope="col" class="py-2.5 px-3">Start Date</th>
+                      <th scope="col" class="py-2.5 px-3">Effective From</th>
                       <th scope="col" class="py-2.5 px-3">Status</th>
-                      <th scope="col" class="py-2.5 px-4 text-right">
-                        Actions
-                      </th>
+                      <th scope="col" class="py-2.5 px-4 text-right">Rules</th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-border/50">
@@ -1127,10 +1505,10 @@
                           {{ c.scheduleCode }}
                         </td>
                         <td class="py-2.5 px-3 text-text-secondary">
-                          {{ c.assetType }}
+                          {{ c.assetType || 'ALL' }}
                         </td>
                         <td class="py-2.5 px-3 text-text-secondary">
-                          {{ c.segment }}
+                          {{ c.segment || 'ALL' }}
                         </td>
                         <td class="py-2.5 px-3 font-mono text-text-secondary">
                           {{ c.startDate }}
@@ -1140,110 +1518,42 @@
                             [tone]="c.endDate ? 'neutral' : 'success'"
                             styleVariant="soft"
                           >
-                            {{ c.endDate ? 'Retired' : 'Active' }}
+                            {{ c.endDate ? 'Ended ' + c.endDate : 'Active' }}
                           </ui-badge>
                         </td>
-                        <td class="py-2.5 px-4 text-right space-x-2">
+                        <td class="py-2.5 px-4 text-right">
                           <ui-button
                             variant="ghost"
                             size="sm"
                             (click)="viewScheduleRules(c)"
                           >
-                            Rules
+                            View Rules
                           </ui-button>
-                          @if (!c.endDate) {
-                            <ui-button
-                              variant="danger"
-                              size="sm"
-                              (click)="retireSchedule(c.scheduleCode)"
-                            >
-                              Close
-                            </ui-button>
-                          }
+                        </td>
+                      </tr>
+                    }
+                    @if (rateCards().length === 0 && !rateCardsLoading()) {
+                      <tr>
+                        <td
+                          colspan="6"
+                          class="py-6 text-center text-text-muted"
+                        >
+                          No rate cards found for {{ referenceBroker() }}.
                         </td>
                       </tr>
                     }
                   </tbody>
                 </table>
               </div>
-            }
+            </div>
+          }
 
-            <!-- Unverified Table -->
-            @if (rateCardSubTab() === 'unverified') {
-              <div
-                class="p-4 bg-surface-alt border border-border rounded-xl space-y-3"
-              >
-                <span class="text-xs font-semibold text-warning">
-                  Schedules Older than 90 Days Requiring Rate Re-Verification
-                </span>
-                <div class="space-y-2">
-                  @for (unv of unverifiedCards(); track unv.scheduleCode) {
-                    <div
-                      class="p-2.5 bg-surface border border-border rounded flex items-center justify-between text-xs"
-                    >
-                      <div>
-                        <span class="font-mono font-semibold text-white">
-                          {{ unv.scheduleCode }}
-                        </span>
-                        <span class="text-text-muted ml-2">
-                          ({{ unv.brokerName }})
-                        </span>
-                      </div>
-                      <ui-badge tone="warning" styleVariant="soft">
-                        Needs Review
-                      </ui-badge>
-                    </div>
-                  }
-                </div>
-              </div>
-            }
-
-            <!-- Drift Audit -->
-            @if (rateCardSubTab() === 'drift') {
-              <div
-                class="p-4 bg-surface-alt border border-border rounded-xl space-y-3"
-              >
-                <span class="text-xs font-semibold text-white">
-                  Database vs Reference Shipped Files Drift
-                </span>
-                @if (driftItems().length === 0) {
-                  <p class="text-xs text-text-muted">
-                    No drift detected between shipped rate cards and database
-                    records.
-                  </p>
-                } @else {
-                  <div class="space-y-2">
-                    @for (d of driftItems(); track d.scheduleCode) {
-                      <div
-                        class="p-2.5 bg-surface border border-border rounded flex items-center justify-between gap-3 text-xs"
-                      >
-                        <div>
-                          <span class="font-mono font-semibold text-white">
-                            {{ d.scheduleCode }}
-                          </span>
-                          <span class="text-2xs text-text-muted ml-2 font-mono">
-                            ({{ d.fileName }})
-                          </span>
-                          <div class="text-2xs text-text-muted mt-0.5">
-                            Differing fields:
-                            {{ d.differingFields.join(', ') }}
-                          </div>
-                        </div>
-                        <ui-badge tone="warning" styleVariant="soft">
-                          Drift Detected
-                        </ui-badge>
-                      </div>
-                    }
-                  </div>
-                }
-              </div>
-            }
-
-            <!-- Catalogue -->
-            @if (rateCardSubTab() === 'catalogue') {
-              <div
-                class="border border-border rounded-xl bg-surface-alt overflow-hidden"
-              >
+          <!-- Read-Only Charge Catalogue Table -->
+          @if (referenceSubTab() === 'catalogue') {
+            <div
+              class="border border-border rounded-xl bg-surface-alt overflow-hidden"
+            >
+              <div class="overflow-x-auto">
                 <table class="w-full text-left text-xs border-collapse">
                   <thead>
                     <tr
@@ -1253,12 +1563,11 @@
                       <th scope="col" class="py-2.5 px-3">Name</th>
                       <th scope="col" class="py-2.5 px-3">Category</th>
                       <th scope="col" class="py-2.5 px-3">Description</th>
-                      <th scope="col" class="py-2.5 px-3">Status</th>
                       <th scope="col" class="py-2.5 px-4">Statutory Act</th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-border/50">
-                    @for (e of catalogueEntries(); track e.code) {
+                    @for (e of filteredCatalogueEntries(); track e.code) {
                       <tr class="hover:bg-surface-hover/40 transition-colors">
                         <td
                           class="py-2.5 px-4 font-mono font-semibold text-white"
@@ -1274,16 +1583,6 @@
                         <td class="py-2.5 px-3 text-text-secondary">
                           {{ e.description || '—' }}
                         </td>
-                        <td class="py-2.5 px-3">
-                          <ui-badge
-                            [tone]="
-                              e.status === 'ACTIVE' ? 'success' : 'neutral'
-                            "
-                            styleVariant="soft"
-                          >
-                            {{ e.status || 'ACTIVE' }}
-                          </ui-badge>
-                        </td>
                         <td class="py-2.5 px-4 text-text-muted italic">
                           {{ e.statutoryReference || '—' }}
                         </td>
@@ -1292,264 +1591,17 @@
                   </tbody>
                 </table>
               </div>
-            }
-          </div>
-        </app-expansion-panel>
-
-        <!-- PANEL 5: DEMAT AMC BILLING CONSOLE -->
-        <app-expansion-panel
-          [title]="'Demat AMC Periodic Billing Operations'"
-          [subtitle]="'Preview overdue demat accounts and execute automated maintenance billing runs'"
-          [titleIcon]="'Clock'"
-          [iconBgClass]="'bg-warning/20 text-warning'"
-          [(isExpanded)]="amcExpanded"
-        >
-          <div class="space-y-4">
-            <div
-              class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 bg-surface-alt border border-border rounded-xl"
-            >
-              <div>
-                <label
-                  for="amc-frequency"
-                  class="block text-2xs font-semibold text-text-secondary uppercase mb-1"
-                >
-                  Billing Frequency
-                </label>
-                <ui-select
-                  id="amc-frequency"
-                  [options]="amcFrequencyOptions"
-                  [(ngModel)]="amcFrequency"
-                />
-              </div>
-
-              <div>
-                <label
-                  for="amc-billed-through"
-                  class="block text-2xs font-semibold text-text-secondary uppercase mb-1"
-                >
-                  Target Billing Date
-                </label>
-                <ui-date-picker
-                  id="amc-billed-through"
-                  size="sm"
-                  [(ngModel)]="amcBilledThrough"
-                />
-              </div>
-
-              <div class="flex items-end gap-2">
-                <ui-button
-                  variant="secondary"
-                  size="sm"
-                  (click)="previewAmcDue()"
-                  [loading]="amcPreviewLoading()"
-                  class="flex-1"
-                >
-                  Preview Due
-                </ui-button>
-                <ui-button
-                  variant="danger"
-                  size="sm"
-                  (click)="imposeAmcBilling()"
-                  [loading]="isImposingAmc()"
-                  class="flex-1"
-                >
-                  Impose Charges
-                </ui-button>
-              </div>
             </div>
-
-            @if (amcDueAccounts().length > 0) {
-              <div
-                class="border border-border rounded-xl bg-surface-alt overflow-hidden"
-              >
-                <table class="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr
-                      class="border-b border-divider text-text-muted bg-surface/60"
-                    >
-                      <th scope="col" class="py-2.5 px-4">Demat Account ID</th>
-                      <th scope="col" class="py-2.5 px-3">User</th>
-                      <th scope="col" class="py-2.5 px-3">Broker</th>
-                      <th scope="col" class="py-2.5 px-3">Frequency</th>
-                      <th scope="col" class="py-2.5 px-4">Billed Through</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-border/50">
-                    @for (acc of amcDueAccounts(); track acc.dematAccountId) {
-                      <tr>
-                        <td
-                          class="py-2.5 px-4 font-mono font-semibold text-white"
-                        >
-                          {{ acc.dematAccountId }}
-                        </td>
-                        <td class="py-2.5 px-3 text-text-secondary">
-                          {{ acc.email }}
-                        </td>
-                        <td class="py-2.5 px-3 text-white">
-                          {{ acc.brokerName }}
-                        </td>
-                        <td class="py-2.5 px-3 text-text-secondary">
-                          {{ acc.amcFrequency }}
-                        </td>
-                        <td class="py-2.5 px-4 font-mono text-accent">
-                          {{ acc.lastBilledThrough || 'Never' }}
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
-          </div>
-        </app-expansion-panel>
-
-        <!-- PANEL 6: SHADOW MODE AUDIT RECONCILIATION -->
-        <app-expansion-panel
-          [title]="'Shadow Mode & Audit Reconciliation'"
-          [subtitle]="'Audit engine precision by comparing calculated charges against user-entered contract notes'"
-          [titleIcon]="'RotateCw'"
-          [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover'"
-          [(isExpanded)]="reconExpanded"
-        >
-          <div class="space-y-4">
-            <div
-              class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-surface-alt rounded-lg border border-border"
-            >
-              <div class="flex items-center gap-2 flex-1">
-                <label for="recon-email" class="text-xs text-text-muted">
-                  Target User:
-                </label>
-                <input
-                  id="recon-email"
-                  type="email"
-                  [(ngModel)]="reconEmail"
-                  placeholder="user@domain.com"
-                  class="bg-surface border border-border rounded px-2.5 py-1 text-xs text-white max-w-xs w-full"
-                />
-                <ui-button
-                  variant="secondary"
-                  size="sm"
-                  (click)="loadReconciliation()"
-                  [loading]="reconLoading()"
-                >
-                  Run Audit
-                </ui-button>
-              </div>
-
-              <div class="flex items-center gap-2">
-                <button
-                  type="button"
-                  (click)="reconFilter.set('ALL')"
-                  [ngClass]="
-                    reconFilter() === 'ALL'
-                      ? 'bg-accent text-white'
-                      : 'bg-surface text-text-secondary'
-                  "
-                  class="px-2.5 py-1 rounded text-xs font-medium"
-                >
-                  All
-                </button>
-                <button
-                  type="button"
-                  (click)="reconFilter.set('DISCREPANCIES')"
-                  [ngClass]="
-                    reconFilter() === 'DISCREPANCIES'
-                      ? 'bg-accent text-white'
-                      : 'bg-surface text-text-secondary'
-                  "
-                  class="px-2.5 py-1 rounded text-xs font-medium"
-                >
-                  Deltas Only
-                </button>
-                <button
-                  type="button"
-                  (click)="reconFilter.set('UNRESOLVED')"
-                  [ngClass]="
-                    reconFilter() === 'UNRESOLVED'
-                      ? 'bg-accent text-white'
-                      : 'bg-surface text-text-secondary'
-                  "
-                  class="px-2.5 py-1 rounded text-xs font-medium"
-                >
-                  Gaps
-                </button>
-              </div>
-            </div>
-
-            <!-- Reconciliation Table -->
-            <div
-              class="border border-border rounded-xl bg-surface-alt overflow-hidden"
-            >
-              <table class="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr
-                    class="border-b border-divider text-text-muted bg-surface/60"
-                  >
-                    <th scope="col" class="py-2.5 px-4">Date</th>
-                    <th scope="col" class="py-2.5 px-3">Txn ID</th>
-                    <th scope="col" class="py-2.5 px-3">Stock</th>
-                    <th scope="col" class="py-2.5 px-3 text-right">
-                      Engine Computed
-                    </th>
-                    <th scope="col" class="py-2.5 px-3 text-right">
-                      User Entered
-                    </th>
-                    <th scope="col" class="py-2.5 px-3 text-right">Delta</th>
-                    <th scope="col" class="py-2.5 px-4">Notes</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-border/50">
-                  @for (row of filteredReconRows(); track row.transactionId) {
-                    <tr class="hover:bg-surface-hover/40 transition-colors">
-                      <td class="py-2.5 px-4 font-mono text-text-secondary">
-                        {{ row.transactionDate }}
-                      </td>
-                      <td class="py-2.5 px-3 font-mono text-white">
-                        {{ row.transactionId }}
-                      </td>
-                      <td class="py-2.5 px-3 font-semibold text-white">
-                        {{ row.stockCode || '—' }}
-                      </td>
-                      <td
-                        class="py-2.5 px-3 text-right font-mono font-semibold text-accent"
-                      >
-                        ₹{{ row.computed | number: '1.2-2' }}
-                      </td>
-                      <td class="py-2.5 px-3 text-right font-mono text-white">
-                        @if (
-                          row.entered !== null && row.entered !== undefined
-                        ) {
-                          ₹{{ row.entered | number: '1.2-2' }}
-                        } @else {
-                          <span class="text-text-muted">—</span>
-                        }
-                      </td>
-                      <td
-                        class="py-2.5 px-3 text-right font-mono font-semibold"
-                        [ngClass]="
-                          (row.delta || 0) === 0 ? 'text-accent' : 'text-danger'
-                        "
-                      >
-                        ₹{{ row.delta || 0 | number: '1.2-2' }}
-                      </td>
-                      <td class="py-2.5 px-4 text-text-muted italic">
-                        {{ row.note || 'Exact Match' }}
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </app-expansion-panel>
-      </div>
-    }
+          }
+        </div>
+      </app-expansion-panel>
+    </div>
   </main>
 
   <app-footer></app-footer>
 
   <!-- ============================================================== -->
-  <!-- MODALS (Contract Note & Link Demat Account)                    -->
+  <!-- MODAL 1: CONTRACT NOTE                                          -->
   <!-- ============================================================== -->
   @if (isContractNoteModalOpen()) {
     <div
@@ -1575,9 +1627,15 @@
               ></lucide-icon>
               Contract Note: {{ selectedTxnId() }}
             </h3>
-            <span class="text-2xs text-text-muted font-mono">
-              Schedule: {{ selectedContractNote()?.scheduleCode }}
-            </span>
+            <div class="text-2xs text-text-muted font-mono mt-0.5">
+              Schedule: {{ selectedContractNote()?.scheduleCode || '—' }}
+              @if (selectedContractNote()?.statutoryScheduleCode) {
+                <span>
+                  · Statutory:
+                  {{ selectedContractNote()?.statutoryScheduleCode }}
+                </span>
+              }
+            </div>
           </div>
           <button
             type="button"
@@ -1588,6 +1646,23 @@
             <lucide-icon name="X" class="w-5 h-5"></lucide-icon>
           </button>
         </div>
+
+        @if (
+          selectedContractNote()?.resolution &&
+          selectedContractNote()?.resolution !== 'RESOLVED'
+        ) {
+          <div
+            role="status"
+            class="p-2.5 rounded-lg border border-warning/40 bg-warning/10 text-xs text-warning"
+          >
+            <strong class="font-mono">
+              {{ selectedContractNote()?.resolution }}:
+            </strong>
+            <span class="text-text-secondary ml-1">
+              {{ resolutionDescription(selectedContractNote()?.resolution) }}
+            </span>
+          </div>
+        }
 
         <div
           class="grid grid-cols-2 gap-3 p-3 bg-surface-alt rounded-lg border border-border text-xs"
@@ -1634,7 +1709,15 @@
             @for (l of selectedContractNote()?.lines || []; track l.code) {
               <tr>
                 <td class="py-2 px-3 text-white font-medium">
-                  {{ l.displayName }}
+                  <div>{{ l.displayName }}</div>
+                  @if (l.rate) {
+                    <div class="text-2xs text-text-muted font-mono">
+                      {{ l.rate }}%
+                      @if (l.baseAmount) {
+                        on ₹{{ l.baseAmount | number: '1.2-2' }}
+                      }
+                    </div>
+                  }
                 </td>
                 <td class="py-2 px-2 text-text-secondary font-mono">
                   {{ l.category }}
@@ -1662,6 +1745,9 @@
     </div>
   }
 
+  <!-- ============================================================== -->
+  <!-- MODAL 2: LINK DEMAT ACCOUNT                                     -->
+  <!-- ============================================================== -->
   @if (isAddDematModalOpen()) {
     <div
       class="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4"
@@ -1705,7 +1791,8 @@
             <input
               id="new-demat-id"
               type="text"
-              [(ngModel)]="newDematId"
+              [ngModel]="newDematId()"
+              (ngModelChange)="newDematId.set($event)"
               placeholder="1208160012345678"
               class="w-full bg-surface border border-border rounded px-3 py-2 text-white font-mono"
             />
@@ -1720,7 +1807,8 @@
             <ui-select
               id="new-demat-broker"
               [options]="brokerOptions"
-              [(ngModel)]="newDematBroker"
+              [ngModel]="newDematBroker()"
+              (ngModelChange)="newDematBroker.set($event)"
             />
           </div>
           <div>
@@ -1760,10 +1848,27 @@
             } @else {
               <ui-select
                 id="new-demat-holder"
-                [options]="newDematHolderOptions"
-                [(ngModel)]="newDematHolderId"
+                [options]="newDematHolderOptions()"
+                [ngModel]="newDematHolderId()"
+                (ngModelChange)="newDematHolderId.set($event)"
               />
             }
+          </div>
+          <div>
+            <label
+              for="new-demat-plan-code"
+              class="block text-text-secondary mb-1"
+            >
+              Plan Code (Optional)
+            </label>
+            <input
+              id="new-demat-plan-code"
+              type="text"
+              [ngModel]="newDematPlanCode()"
+              (ngModelChange)="newDematPlanCode.set($event)"
+              placeholder="e.g. BSDA, STANDARD (leave blank for default)"
+              class="w-full bg-surface border border-border rounded px-3 py-2 text-white font-mono"
+            />
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
@@ -1775,7 +1880,8 @@
               </label>
               <ui-date-picker
                 id="new-demat-opened-on"
-                [(ngModel)]="newDematOpenedOn"
+                [ngModel]="newDematOpenedOn()"
+                (ngModelChange)="newDematOpenedOn.set($event)"
               />
             </div>
             <div>
@@ -1788,7 +1894,8 @@
               <ui-select
                 id="new-demat-frequency"
                 [options]="newDematFrequencyOptions"
-                [(ngModel)]="newDematFrequency"
+                [ngModel]="newDematFrequency()"
+                (ngModelChange)="newDematFrequency.set($event)"
               />
             </div>
           </div>
@@ -1813,6 +1920,9 @@
     </div>
   }
 
+  <!-- ============================================================== -->
+  <!-- MODAL 3: READ-ONLY SCHEDULE RULES                               -->
+  <!-- ============================================================== -->
   @if (isViewRulesModalOpen()) {
     <div
       class="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4"
@@ -1821,17 +1931,24 @@
         role="dialog"
         aria-modal="true"
         aria-labelledby="view-rules-modal-title"
-        class="bg-surface border border-border rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-modal animate-fade-in max-h-[90vh] overflow-y-auto"
+        class="bg-surface border border-border rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-modal animate-fade-in max-h-[90vh] overflow-y-auto"
       >
         <div
           class="flex items-center justify-between pb-2 border-b border-divider"
         >
-          <h3
-            id="view-rules-modal-title"
-            class="text-base font-bold text-white font-mono"
-          >
-            Rules: {{ selectedScheduleForView()?.scheduleCode }}
-          </h3>
+          <div>
+            <h3
+              id="view-rules-modal-title"
+              class="text-base font-bold text-white font-mono"
+            >
+              Rules: {{ selectedScheduleForView()?.scheduleCode }}
+            </h3>
+            @if (selectedScheduleForView()?.verifiedOn) {
+              <p class="text-2xs text-text-muted mt-0.5">
+                Verified on {{ selectedScheduleForView()?.verifiedOn }}
+              </p>
+            }
+          </div>
           <button
             type="button"
             aria-label="Close schedule rules modal"
@@ -1842,37 +1959,50 @@
           </button>
         </div>
 
-        <table class="w-full text-left text-xs border-collapse">
-          <thead>
-            <tr class="border-b border-divider text-text-muted">
-              <th scope="col" class="py-2 px-3">Rule</th>
-              <th scope="col" class="py-2 px-3">Basis</th>
-              <th scope="col" class="py-2 px-3">Rate / Flat</th>
-              <th scope="col" class="py-2 px-3">Taxable</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-border/50">
-            @for (r of selectedScheduleForView()?.rules || []; track r.code) {
-              <tr>
-                <td class="py-2 px-3 font-semibold text-white">{{ r.code }}</td>
-                <td class="py-2 px-3 text-text-secondary font-mono">
-                  {{ r.basis }}
-                </td>
-                <td class="py-2 px-3 text-accent font-mono">
-                  {{ r.rate ? r.rate + '%' : '₹' + r.flatAmount }}
-                </td>
-                <td class="py-2 px-3">
-                  <ui-badge
-                    [tone]="r.taxable ? 'info' : 'neutral'"
-                    styleVariant="soft"
-                  >
-                    {{ r.taxable ? 'Yes' : 'No' }}
-                  </ui-badge>
-                </td>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-divider text-text-muted">
+                <th scope="col" class="py-2 px-3">Rule</th>
+                <th scope="col" class="py-2 px-3">Basis</th>
+                <th scope="col" class="py-2 px-3">Rate / Flat</th>
+                <th scope="col" class="py-2 px-3">Taxable</th>
               </tr>
-            }
-          </tbody>
-        </table>
+            </thead>
+            <tbody class="divide-y divide-border/50">
+              @for (r of selectedScheduleForView()?.rules || []; track r.code) {
+                <tr>
+                  <td class="py-2 px-3 font-semibold text-white">
+                    <div>{{ r.displayName || r.code }}</div>
+                    <div class="text-2xs text-text-muted font-mono">
+                      {{ r.code }}
+                    </div>
+                  </td>
+                  <td class="py-2 px-3 text-text-secondary font-mono">
+                    {{ r.basis }}
+                  </td>
+                  <td class="py-2 px-3 text-accent font-mono">
+                    {{
+                      r.rate !== undefined && r.rate !== null
+                        ? r.rate + '%'
+                        : r.flatAmount !== undefined && r.flatAmount !== null
+                          ? '₹' + r.flatAmount
+                          : '—'
+                    }}
+                  </td>
+                  <td class="py-2 px-3">
+                    <ui-badge
+                      [tone]="r.taxable ? 'info' : 'neutral'"
+                      styleVariant="soft"
+                    >
+                      {{ r.taxable ? 'Yes' : 'No' }}
+                    </ui-badge>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
 
         <div class="pt-3 border-t border-divider flex justify-end">
           <ui-button

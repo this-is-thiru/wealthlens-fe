@@ -1,16 +1,30 @@
+export type BrokerName = 'ZERODHA' | 'UPSTOX' | 'FYERS';
+
 export type AssetType =
   | 'EQUITY'
   | 'MUTUAL_FUND'
-  | 'GOLD'
   | 'BOND'
-  | 'REAL_ESTATE';
+  | 'GOLD_BOND'
+  | 'FD'
+  | 'INSURANCE'
+  | 'LAND_OR_BUILDING';
+
 export type TradeSegment =
   | 'DELIVERY'
   | 'INTRADAY'
   | 'FUTURES'
   | 'OPTIONS'
   | 'NA';
+
 export type ExchangeName = 'NSE' | 'BSE';
+
+export type AmountBasis =
+  | 'TURNOVER'
+  | 'NOTIONAL'
+  | 'PREMIUM'
+  | 'INTRINSIC'
+  | 'PRINCIPAL';
+
 export type ChargeEvent =
   | 'BUY'
   | 'SELL'
@@ -19,6 +33,7 @@ export type ChargeEvent =
   | 'CALL_AND_TRADE'
   | 'AUTO_SQUARE_OFF'
   | 'PLEDGE';
+
 export type ChargeCategory =
   | 'BROKERAGE'
   | 'STATUTORY'
@@ -28,6 +43,7 @@ export type ChargeCategory =
   | 'TAX'
   | 'SUBSCRIPTION'
   | 'FUND';
+
 export type ChargeResolution =
   | 'RESOLVED'
   | 'NO_MATCHING_RULES'
@@ -36,8 +52,34 @@ export type ChargeResolution =
   | 'NO_STATUTORY_SCHEDULE'
   | 'RULE_NOT_PRICED'
   | 'CORPORATE_ACTION_EXEMPT';
+
 export type AmcChargeFrequency = 'QUARTERLY' | 'ANNUALLY';
 export type EntityStatus = 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
+
+export const CHARGE_RESOLUTION_DESCRIPTIONS: Record<ChargeResolution, string> =
+  {
+    RESOLVED: 'All applicable broker and statutory charges were assessed.',
+    NO_MATCHING_RULES:
+      'A rate card matched, but no active rule applied to this trade side or eligibility.',
+    NO_SCHEDULE:
+      'No broker rate card covers this broker, asset class, segment, and trade date.',
+    NO_INSTRUMENT_PROFILE:
+      'Broker charges were assessed, but the scheme has no instrument charge profile (e.g. exit load).',
+    NO_STATUTORY_SCHEDULE:
+      'Broker charges were assessed, but no statutory rate card covers STT, stamp duty, or GST for this date.',
+    RULE_NOT_PRICED:
+      'A rule could not be priced because a required trade fact or slab band was missing.',
+    CORPORATE_ACTION_EXEMPT:
+      'Corporate action transaction is exempt from brokerage, tax, and statutory duty.',
+  };
+
+export function isUnresolvedResolution(resolution?: ChargeResolution): boolean {
+  return (
+    !!resolution &&
+    resolution !== 'RESOLVED' &&
+    resolution !== 'CORPORATE_ACTION_EXEMPT'
+  );
+}
 
 export interface LotSlice {
   quantity: number;
@@ -47,7 +89,7 @@ export interface LotSlice {
 
 export interface ChargeSimulationRequest {
   accountHolderId?: string;
-  brokerName: string;
+  brokerName: BrokerName | string;
   assetType: AssetType;
   segment?: TradeSegment;
   exchange?: ExchangeName;
@@ -59,7 +101,10 @@ export interface ChargeSimulationRequest {
   transactionDate: string;
   lotSize?: number;
   planCode?: string;
+  corporateActionType?: string;
+  baseAmounts?: Partial<Record<AmountBasis, number>>;
   lots?: LotSlice[];
+  attributes?: Record<string, unknown>;
 }
 
 export interface ChargeLine {
@@ -72,6 +117,7 @@ export interface ChargeLine {
   rate?: number;
   baseAmount?: number;
   taxable: boolean;
+  /** Optional display note (not emitted by backend `ChargeLine`, kept for backwards compatibility with mocks). */
   notes?: string;
 }
 
@@ -99,7 +145,7 @@ export interface UserCharge {
   email: string;
   accountHolderId?: string;
   accountHolder?: string;
-  brokerName: string;
+  brokerName: BrokerName | string;
   assetType: AssetType;
   segment?: TradeSegment;
   exchange?: string;
@@ -126,7 +172,7 @@ export interface ChargeReconciliationRow {
   transactionId: string;
   stockCode?: string;
   transactionDate: string;
-  brokerName: string;
+  brokerName: BrokerName | string;
   assetType: AssetType;
   event: ChargeEvent;
   resolution: ChargeResolution;
@@ -161,7 +207,7 @@ export interface BillingEvent {
  */
 export interface ChargeAccountRequest {
   accountHolderId: string;
-  brokerName: string;
+  brokerName: BrokerName | string;
   dematAccountId: string;
   planCode?: string;
   openedOn?: string;
@@ -173,7 +219,7 @@ export interface ChargeAccount {
   email: string;
   accountHolderId?: string;
   accountHolder?: string;
-  brokerName: string;
+  brokerName: BrokerName | string;
   dematAccountId: string;
   planCode?: string;
   openedOn?: string;
@@ -195,13 +241,25 @@ export interface ChargeRule {
   displayName: string;
   category: ChargeCategory;
   basis: string;
+  source?: string;
+  side?: string;
   events: ChargeEvent[];
+  amountBasis?: AmountBasis;
   rate?: number;
   flatAmount?: number;
   perUnitAmount?: number;
   slabs?: ChargeSlab[];
+  slabBandBasis?: string;
+  baseCodes?: string[];
+  formula?: string;
+  eligibility?: string;
   minAmount?: number;
   maxAmount?: number;
+  aggregator?: string;
+  dedupeScope?: string;
+  rounding?: string;
+  perLot?: boolean;
+  appliesToCorporateActions?: boolean;
   taxable: boolean;
   active: boolean;
   order: number;
@@ -213,20 +271,22 @@ export interface ChargeRule {
  */
 export interface ChargeScheduleRequest {
   scheduleCode: string;
-  brokerName: string;
+  brokerName: BrokerName | string;
   assetType?: AssetType;
   segment?: TradeSegment;
-  exchange?: ExchangeName;
+  exchange?: ExchangeName | string;
   planCode?: string;
   startDate: string;
   endDate?: string;
+  status?: EntityStatus;
+  requiresInstrumentProfile?: boolean;
   verifiedOn?: string;
   sourceUrl?: string;
   rules: ChargeRule[];
 }
 
 export interface ChargeSchedule extends ChargeScheduleRequest {
-  status?: EntityStatus | string;
+  status?: EntityStatus;
   requiresInstrumentProfile?: boolean;
 }
 

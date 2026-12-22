@@ -253,6 +253,7 @@ export class BrokerChargesService {
         instrumentsCreated: [],
         instrumentsSkipped: [],
         drift: [],
+        instrumentDrift: [],
       });
     }
     return this.http.post<ChargeSeedReport>(
@@ -298,7 +299,7 @@ export class BrokerChargesService {
     );
   }
 
-  publishSchedule(schedule: ChargeSchedule): Observable<ChargeSchedule> {
+  publishSchedule(schedule: ChargeScheduleRequest): Observable<ChargeSchedule> {
     const payload: ChargeScheduleRequest = {
       scheduleCode: schedule.scheduleCode,
       brokerName: schedule.brokerName,
@@ -309,12 +310,16 @@ export class BrokerChargesService {
       ...(schedule.exchange ? { exchange: schedule.exchange } : {}),
       ...(schedule.planCode ? { planCode: schedule.planCode } : {}),
       ...(schedule.endDate ? { endDate: schedule.endDate } : {}),
+      ...(schedule.status ? { status: schedule.status } : {}),
+      ...(schedule.requiresInstrumentProfile !== undefined
+        ? { requiresInstrumentProfile: schedule.requiresInstrumentProfile }
+        : {}),
       ...(schedule.verifiedOn ? { verifiedOn: schedule.verifiedOn } : {}),
       ...(schedule.sourceUrl ? { sourceUrl: schedule.sourceUrl } : {}),
     };
 
     if (this.isDemoSession()) {
-      return of(schedule);
+      return of(payload);
     }
 
     return this.http.post<ChargeSchedule>(
