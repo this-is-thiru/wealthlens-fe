@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, Input, inject } from '@angular/core';
+import { Component, DestroyRef, Input, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -23,76 +23,7 @@ import {
     <div
       class="rounded-xl border border-danger/40 bg-danger/5 p-4 sm:p-5 space-y-4"
     >
-      @if (!receipt) {
-        <div class="space-y-1.5">
-          <div class="flex items-center gap-2">
-            <lucide-icon
-              name="AlertTriangle"
-              class="w-4 h-4 text-danger shrink-0"
-              aria-hidden="true"
-            ></lucide-icon>
-            <h3 class="text-sm font-semibold text-white">
-              Request full account erasure (DPDP s.12(3))
-            </h3>
-          </div>
-          <p class="text-xs text-text-secondary leading-relaxed max-w-2xl">
-            Requesting account erasure
-            <strong class="text-white">immediately locks your account</strong>
-            so you can no longer sign in. Your personal data is held for the
-            statutory 1-year DPDP retention period (Rules r.8(3)) and then
-            permanently erased. This action is irreversible and cannot be
-            undone.
-          </p>
-        </div>
-
-        <div class="space-y-2 max-w-md">
-          <label
-            for="erasure-confirm-email"
-            class="block text-xs font-medium text-text-secondary"
-          >
-            Type
-            <span class="font-mono text-white">
-              {{ email || 'your email' }}
-            </span>
-            to enable account erasure
-          </label>
-          <input
-            id="erasure-confirm-email"
-            type="email"
-            autocomplete="off"
-            [(ngModel)]="confirmationEmail"
-            (ngModelChange)="errorMessage = null"
-            [placeholder]="email || 'Enter your signed-in email'"
-            class="w-full px-3 py-2 text-sm rounded-lg bg-surface-hover border border-border text-white placeholder-text-disabled focus:ring-1 focus:ring-danger focus:outline-none"
-          />
-        </div>
-
-        @if (errorMessage) {
-          <div
-            class="rounded-lg border border-danger/30 bg-danger/10 p-3 text-xs text-danger flex items-start gap-2"
-            role="alert"
-          >
-            <lucide-icon
-              name="AlertCircle"
-              class="w-4 h-4 shrink-0 mt-0.5"
-              aria-hidden="true"
-            ></lucide-icon>
-            <span>{{ errorMessage }}</span>
-          </div>
-        }
-
-        <div class="flex flex-wrap items-center gap-3">
-          <ui-button
-            variant="danger"
-            [loading]="isSubmitting"
-            [disabled]="!canSubmit"
-            (click)="requestErasure()"
-          >
-            <lucide-icon name="Trash2" class="w-4 h-4"></lucide-icon>
-            Request Account Erasure
-          </ui-button>
-        </div>
-      } @else {
+      @if (receipt(); as receipt) {
         <!-- 202 Accepted: Display complete receipt BEFORE signing out -->
         <div
           class="rounded-xl border border-accent/40 bg-surface-alt p-4 sm:p-5 space-y-4"
@@ -157,10 +88,10 @@ import {
           <div class="flex flex-wrap items-center gap-3">
             <ui-button variant="secondary" (click)="copyReceipt()">
               <lucide-icon
-                [name]="copied ? 'Check' : 'FileText'"
+                [name]="copied() ? 'Check' : 'FileText'"
                 class="w-4 h-4"
               ></lucide-icon>
-              {{ copied ? 'Receipt Copied' : 'Copy Receipt' }}
+              {{ copied() ? 'Receipt Copied' : 'Copy Receipt' }}
             </ui-button>
 
             <ui-button variant="primary" (click)="completeSignOut()">
@@ -168,6 +99,75 @@ import {
               I have saved my receipt — Sign out
             </ui-button>
           </div>
+        </div>
+      } @else {
+        <div class="space-y-1.5">
+          <div class="flex items-center gap-2">
+            <lucide-icon
+              name="AlertTriangle"
+              class="w-4 h-4 text-danger shrink-0"
+              aria-hidden="true"
+            ></lucide-icon>
+            <h3 class="text-sm font-semibold text-white">
+              Request full account erasure (DPDP s.12(3))
+            </h3>
+          </div>
+          <p class="text-xs text-text-secondary leading-relaxed max-w-2xl">
+            Requesting account erasure
+            <strong class="text-white">immediately locks your account</strong>
+            so you can no longer sign in. Your personal data is held for the
+            statutory 1-year DPDP retention period (Rules r.8(3)) and then
+            permanently erased. This action is irreversible and cannot be
+            undone.
+          </p>
+        </div>
+
+        <div class="space-y-2 max-w-md">
+          <label
+            for="erasure-confirm-email"
+            class="block text-xs font-medium text-text-secondary"
+          >
+            Type
+            <span class="font-mono text-white">
+              {{ email || 'your email' }}
+            </span>
+            to enable account erasure
+          </label>
+          <input
+            id="erasure-confirm-email"
+            type="email"
+            autocomplete="off"
+            [(ngModel)]="confirmationEmail"
+            (ngModelChange)="errorMessage.set(null)"
+            [placeholder]="email || 'Enter your signed-in email'"
+            class="w-full px-3 py-2 text-sm rounded-lg bg-surface-hover border border-border text-white placeholder-text-disabled focus:ring-1 focus:ring-danger focus:outline-none"
+          />
+        </div>
+
+        @if (errorMessage(); as errorMessage) {
+          <div
+            class="rounded-lg border border-danger/30 bg-danger/10 p-3 text-xs text-danger flex items-start gap-2"
+            role="alert"
+          >
+            <lucide-icon
+              name="AlertCircle"
+              class="w-4 h-4 shrink-0 mt-0.5"
+              aria-hidden="true"
+            ></lucide-icon>
+            <span>{{ errorMessage }}</span>
+          </div>
+        }
+
+        <div class="flex flex-wrap items-center gap-3">
+          <ui-button
+            variant="danger"
+            [loading]="isSubmitting()"
+            [disabled]="!canSubmit"
+            (click)="requestErasure()"
+          >
+            <lucide-icon name="Trash2" class="w-4 h-4"></lucide-icon>
+            Request Account Erasure
+          </ui-button>
         </div>
       }
     </div>
@@ -184,10 +184,10 @@ export class AccountErasurePanelComponent {
   @Input() timeZone = DEFAULT_BUSINESS_TIME_ZONE;
 
   confirmationEmail = '';
-  isSubmitting = false;
-  errorMessage: string | null = null;
-  receipt: AccountErasureReceipt | null = null;
-  copied = false;
+  readonly isSubmitting = signal(false);
+  readonly errorMessage = signal<string | null>(null);
+  readonly receipt = signal<AccountErasureReceipt | null>(null);
+  readonly copied = signal(false);
 
   get isEmailConfirmed(): boolean {
     const expected = this.email.trim().toLowerCase();
@@ -197,7 +197,9 @@ export class AccountErasurePanelComponent {
 
   get canSubmit(): boolean {
     return (
-      this.isEmailConfirmed && !this.isSubmitting && !this.authService.isDemo()
+      this.isEmailConfirmed &&
+      !this.isSubmitting() &&
+      !this.authService.isDemo()
     );
   }
 
@@ -217,47 +219,50 @@ export class AccountErasurePanelComponent {
       return;
     }
 
-    this.isSubmitting = true;
-    this.errorMessage = null;
+    this.isSubmitting.set(true);
+    this.errorMessage.set(null);
 
     this.privacyService
       .requestAccountErasure()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
-          this.receipt = res;
-          this.isSubmitting = false;
+          this.receipt.set(res);
+          this.isSubmitting.set(false);
         },
         error: (err) => {
           // Preserve active session untouched on error
-          this.errorMessage = extractErrorMessage(
-            err,
-            'Account erasure request failed. Your session has not been changed.',
+          this.errorMessage.set(
+            extractErrorMessage(
+              err,
+              'Account erasure request failed. Your session has not been changed.',
+            ),
           );
-          this.isSubmitting = false;
+          this.isSubmitting.set(false);
         },
       });
   }
 
   async copyReceipt(): Promise<void> {
-    if (!this.receipt) {
+    const receipt = this.receipt();
+    if (!receipt) {
       return;
     }
     const text = [
       'WealthLens Account Erasure Receipt (DPDP Act s.12(3))',
-      `Email: ${this.receipt.email}`,
-      `Requested At: ${this.formatDate(this.receipt.requestedAt)} (${this.receipt.requestedAt} UTC)`,
-      `Permanent Erasure From: ${this.formatDate(this.receipt.erasedFrom)} (${this.receipt.erasedFrom} UTC)`,
-      `Contact: ${this.receipt.contact}`,
+      `Email: ${receipt.email}`,
+      `Requested At: ${this.formatDate(receipt.requestedAt)} (${receipt.requestedAt} UTC)`,
+      `Permanent Erasure From: ${this.formatDate(receipt.erasedFrom)} (${receipt.erasedFrom} UTC)`,
+      `Contact: ${receipt.contact}`,
     ].join('\n');
 
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(text);
-        this.copied = true;
+        this.copied.set(true);
       }
     } catch {
-      this.copied = false;
+      this.copied.set(false);
     }
   }
 

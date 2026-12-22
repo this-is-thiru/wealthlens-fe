@@ -175,8 +175,11 @@ describe('AdminChargesPanelComponent', () => {
 
   it('validates and publishes a new rate card after danger confirmation', async () => {
     component.openPublishModal();
-    component.publishForm.scheduleCode = 'ZERODHA-EQ-DEL-2026-07-01';
-    component.publishForm.startDate = '2026-07-01';
+    component.publishForm.update((form) => ({
+      ...form,
+      scheduleCode: 'ZERODHA-EQ-DEL-2026-07-01',
+      startDate: '2026-07-01',
+    }));
     await component.submitPublishSchedule();
 
     expect(confirmDialogMock.confirm).toHaveBeenCalledWith(

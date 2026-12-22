@@ -28,10 +28,10 @@
 
       <div class="flex items-baseline gap-2">
         <span class="text-2xl font-bold text-white font-mono">
-          {{ actions.length }}
+          {{ actions().length }}
         </span>
         <span class="text-sm text-text-secondary">
-          {{ actions.length === 1 ? 'action' : 'actions' }} registered
+          {{ actions().length === 1 ? 'action' : 'actions' }} registered
         </span>
       </div>
 
@@ -115,8 +115,8 @@
       <ui-badge [tone]="filteredActions.length ? 'accent' : 'neutral'">
         {{
           hasFilters
-            ? filteredActions.length + ' of ' + actions.length
-            : actions.length
+            ? filteredActions.length + ' of ' + actions().length
+            : actions().length
         }}
       </ui-badge>
     </h4>
@@ -159,11 +159,11 @@
         variant="secondary"
         size="sm"
         (click)="refresh()"
-        [disabled]="isLoading"
+        [disabled]="isLoading()"
       >
         <lucide-icon
           name="rotate-cw"
-          [class.animate-spin]="isLoading"
+          [class.animate-spin]="isLoading()"
           class="w-3.5 h-3.5"
         ></lucide-icon>
         Refresh
@@ -171,7 +171,7 @@
     </div>
   </div>
 
-  @if (loadError) {
+  @if (loadError(); as loadError) {
     <ui-alert tone="danger" title="Couldn't load corporate actions">
       {{ loadError }}
       <button
@@ -182,7 +182,7 @@
         Try again
       </button>
     </ui-alert>
-  } @else if (isLoading && actions.length === 0) {
+  } @else if (isLoading() && actions().length === 0) {
     <div
       class="rounded-xl border border-border divide-y divide-divider"
       aria-busy="true"
@@ -339,14 +339,14 @@
             </td>
 
             <td class="px-4 py-3 text-center">
-              @if (editingPriorityId === actionKey(action)) {
+              @if (editingPriorityId() === actionKey(action)) {
                 <div class="inline-flex items-center gap-1">
                   <input
                     type="number"
                     [(ngModel)]="editPriorityValue"
                     (keydown.enter)="savePriority(action)"
                     (keydown.escape)="cancelEditPriority()"
-                    [disabled]="isSavingPriority"
+                    [disabled]="isSavingPriority()"
                     aria-label="Priority"
                     min="0"
                     max="999"
@@ -355,7 +355,7 @@
                   <button
                     type="button"
                     (click)="savePriority(action)"
-                    [disabled]="isSavingPriority"
+                    [disabled]="isSavingPriority()"
                     class="p-1 rounded-md text-success hover:bg-success/10 disabled:opacity-50 transition-colors"
                     aria-label="Save priority"
                   >
@@ -364,7 +364,7 @@
                   <button
                     type="button"
                     (click)="cancelEditPriority()"
-                    [disabled]="isSavingPriority"
+                    [disabled]="isSavingPriority()"
                     class="p-1 rounded-md text-text-muted hover:text-white hover:bg-surface-hover disabled:opacity-50 transition-colors"
                     aria-label="Cancel"
                   >
@@ -420,13 +420,13 @@
                     variant="icon"
                     size="sm"
                     (click)="deleteAction(action)"
-                    [loading]="deletingId === actionKey(action)"
-                    [disabled]="!!deletingId"
+                    [loading]="deletingId() === actionKey(action)"
+                    [disabled]="!!deletingId()"
                     appTooltip="Delete"
                     appTooltipVariant="danger"
                     ariaLabel="Delete corporate action"
                   >
-                    @if (deletingId !== actionKey(action)) {
+                    @if (deletingId() !== actionKey(action)) {
                       <lucide-icon
                         name="trash"
                         class="w-3.5 h-3.5"
@@ -508,7 +508,7 @@
           <ui-badge [tone]="getBadgeTone(a.type)">
             {{ typeLabel(a.type) }}
           </ui-badge>
-          @if (isDetailLoading) {
+          @if (isDetailLoading()) {
             <lucide-icon
               name="rotate-cw"
               class="w-3.5 h-3.5 text-text-muted animate-spin"
@@ -574,7 +574,7 @@
 
   @if (selectedAction; as a) {
     <div class="space-y-5">
-      @if (detailIsPartial) {
+      @if (detailIsPartial()) {
         <ui-alert tone="warning" title="Showing saved values">
           The latest details couldn't be loaded, so this shows what's in the
           list.
@@ -688,12 +688,12 @@
             variant="primary"
             size="sm"
             (click)="executeSingleAction(a)"
-            [loading]="isExecutingAction"
+            [loading]="isExecutingAction()"
           >
-            @if (!isExecutingAction) {
+            @if (!isExecutingAction()) {
               <lucide-icon name="zap" class="w-3.5 h-3.5"></lucide-icon>
             }
-            {{ isExecutingAction ? 'Applying…' : 'Apply now' }}
+            {{ isExecutingAction() ? 'Applying…' : 'Apply now' }}
           </ui-button>
         </div>
       }
@@ -815,10 +815,10 @@
         size="sm"
         class="mr-auto"
         (click)="deleteAction(selectedAction)"
-        [loading]="deletingId === actionKey(selectedAction)"
-        [disabled]="isExecutingAction"
+        [loading]="deletingId() === actionKey(selectedAction)"
+        [disabled]="isExecutingAction()"
       >
-        @if (deletingId !== actionKey(selectedAction)) {
+        @if (deletingId() !== actionKey(selectedAction)) {
           <lucide-icon name="trash" class="w-3.5 h-3.5"></lucide-icon>
         }
         Delete

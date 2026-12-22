@@ -1,5 +1,4 @@
 import {
-  ChangeDetectorRef,
   Component,
   EventEmitter,
   Input,
@@ -7,6 +6,7 @@ import {
   OnInit,
   Output,
   inject,
+  signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -87,7 +87,6 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
   private readonly authService = inject(AuthService);
   private readonly notificationService = inject(NotificationService);
   private readonly startStateService = inject(BrokerImportStartStateService);
-  private readonly cdr = inject(ChangeDetectorRef);
   private readonly subscriptions = new Subscription();
 
   readonly brokerOptions: readonly BrokerName[] = ALLOWED_BROKERS;
@@ -97,35 +96,40 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
 
   // Step 1 — Broker & Account Holder (starts unselected to prevent wrong-broker uploads)
   brokerName: BrokerName | null = null;
-  brokerAccountHolderId = '';
+  readonly brokerAccountHolderId = signal('');
   accountHolders: AccountHolderResponse[] = [];
-  accountHoldersError: string | null = null;
+  readonly accountHoldersError = signal<string | null>(null);
   brokerExchangeName: FyersExchange = 'NSE';
-  step1Confirmed = false;
+  readonly step1Confirmed = signal(false);
 
   // Collapsible one-time Import Start Date
-  showImportStartPanel = false;
-  returnToUploadAfterStartSave = false;
+  readonly showImportStartPanel = signal(false);
+  readonly returnToUploadAfterStartSave = signal(false);
   brokerImportStartDate = '';
-  isSavingImportStart = false;
-  importStartResult: { tone: AlertTone; message: string } | null = null;
+  readonly isSavingImportStart = signal(false);
+  readonly importStartResult = signal<{
+    tone: AlertTone;
+    message: string;
+  } | null>(null);
 
   // Step 2 — File & Live Preview
   brokerFile: File | null = null;
-  brokerFileError: string | null = null;
-  isParsingPreview = false;
-  preview: ParsedBrokerTradebookPreview | null = null;
+  readonly brokerFileError = signal<string | null>(null);
+  readonly isParsingPreview = signal(false);
+  readonly preview = signal<ParsedBrokerTradebookPreview | null>(null);
   previewSearch = '';
   /** `W-540e` — non-blocking Excel-resave warnings for FYERS; upload stays enabled regardless. */
-  fyersResaveWarnings: FyersResaveWarning[] = [];
+  readonly fyersResaveWarnings = signal<FyersResaveWarning[]>([]);
   ipoCreditRows: { symbol: string; creditDate: string }[] = [];
 
   // Step 3 — Import
-  isBrokerImporting = false;
-  brokerUploadPhase: 'idle' | 'uploading' | 'processing' = 'idle';
-  brokerProgress = 0;
-  brokerResult: UploadResultState | null = null;
-  hasCompletedImportForCurrentFile = false;
+  readonly isBrokerImporting = signal(false);
+  readonly brokerUploadPhase = signal<'idle' | 'uploading' | 'processing'>(
+    'idle',
+  );
+  readonly brokerProgress = signal(0);
+  readonly brokerResult = signal<UploadResultState | null>(null);
+  readonly hasCompletedImportForCurrentFile = signal(false);
 
   ngOnInit(): void {
     this.loadAccountHolders();
@@ -155,9 +159,10 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
   }
 
   get isMissingStartDateError(): boolean {
+    const result = this.brokerResult();
     return (
-      this.brokerResult?.tone === 'error' &&
-      this.isMissingImportStartMessage(this.brokerResult.message)
+      result?.tone === 'error' &&
+      this.isMissingImportStartMessage(result.message)
     );
   }
 
@@ -173,20 +178,20 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
     return this.startStateService.isConfigured(
       this.authService.getUserEmail(),
       this.brokerName,
-      this.brokerAccountHolderId,
+      this.brokerAccountHolderId(),
     );
   }
 
   get canSwitchToSuggestedBroker(): boolean {
-    const suggested = this.preview?.suggestedBroker;
+    const suggested = this.preview()?.suggestedBroker;
     if (!suggested || !this.brokerFile) return false;
     return !validateBrokerFile(this.brokerFile, suggested);
   }
 
   get selectedBrokerHolderLabel(): string {
-    if (!this.brokerAccountHolderId) return 'Self';
+    if (!this.brokerAccountHolderId()) return 'Self';
     const match = this.accountHolders.find(
-      (h) => h.id === this.brokerAccountHolderId,
+      (h) => h.id === this.brokerAccountHolderId(),
     );
     return match ? match.name : 'Self';
   }
@@ -202,10 +207,11 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
   }
 
   get filteredPreviewRows(): Record<string, string>[] {
-    if (!this.preview) return [];
+    const preview = this.preview();
+    if (!preview) return [];
     const q = this.previewSearch.trim().toLowerCase();
-    if (!q) return this.preview.rows;
-    return this.preview.rows.filter((row) =>
+    if (!q) return preview.rows;
+    return preview.rows.filter((row) =>
       Object.values(row).some((val) => val.toLowerCase().includes(q)),
     );
   }
@@ -216,10 +222,10 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
 
   get canSubmitBrokerImport(): boolean {
     if (
-      !this.step1Confirmed ||
-      this.hasCompletedImportForCurrentFile ||
-      this.isBrokerImporting ||
-      this.isParsingPreview ||
+      !this.step1Confirmed() ||
+      this.hasCompletedImportForCurrentFile() ||
+      this.isBrokerImporting() ||
+      this.isParsingPreview() ||
       this.hasUploadBlockers
     ) {
       return false;
@@ -232,14 +238,14 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
   get canSaveImportStart(): boolean {
     return (
       Boolean(this.brokerName) &&
-      !this.isSavingImportStart &&
+      !this.isSavingImportStart() &&
       Boolean(this.brokerImportStartDate)
     );
   }
 
   get brokerResultTone(): AlertTone {
-    if (this.brokerResult?.tone === 'error') return 'danger';
-    if (this.brokerResult?.tone === 'warn') return 'warning';
+    if (this.brokerResult()?.tone === 'error') return 'danger';
+    if (this.brokerResult()?.tone === 'warn') return 'warning';
     return 'success';
   }
 
@@ -275,21 +281,20 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
     const sub = this.accountHolderService.getAccountHolders().subscribe({
       next: (holders) => {
         this.accountHolders = holders ?? [];
-        this.accountHoldersError = null;
-        if (!this.brokerAccountHolderId) {
+        this.accountHoldersError.set(null);
+        if (!this.brokerAccountHolderId()) {
           const ownHolder = this.accountHolders.find((h) => h.own);
-          this.brokerAccountHolderId = ownHolder
-            ? ownHolder.id
-            : (this.accountHolders[0]?.id ?? '');
+          this.brokerAccountHolderId.set(
+            ownHolder ? ownHolder.id : (this.accountHolders[0]?.id ?? ''),
+          );
         }
-        this.cdr.markForCheck();
       },
       error: () => {
         this.accountHolders = [];
-        this.brokerAccountHolderId = '';
-        this.accountHoldersError =
-          'Could not load additional account holders. Importing will default to Self.';
-        this.cdr.markForCheck();
+        this.brokerAccountHolderId.set('');
+        this.accountHoldersError.set(
+          'Could not load additional account holders. Importing will default to Self.',
+        );
       },
     });
     this.subscriptions.add(sub);
@@ -298,57 +303,54 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
   onBrokerChange(broker: BrokerName): void {
     if (this.brokerName === broker) return;
     this.brokerName = broker;
-    this.brokerResult = null;
-    this.importStartResult = null;
-    this.showImportStartPanel = false;
-    this.returnToUploadAfterStartSave = false;
-    this.hasCompletedImportForCurrentFile = false;
+    this.brokerResult.set(null);
+    this.importStartResult.set(null);
+    this.showImportStartPanel.set(false);
+    this.returnToUploadAfterStartSave.set(false);
+    this.hasCompletedImportForCurrentFile.set(false);
     if (this.brokerFile) {
       const validationError = validateBrokerFile(this.brokerFile, broker);
       if (validationError) {
         this.clearBrokerFile();
       } else {
         void this.parsePreview(this.brokerFile, broker);
-        this.fyersResaveWarnings =
-          broker === 'FYERS' ? this.fyersResaveWarnings : [];
+        this.fyersResaveWarnings.set(
+          broker === 'FYERS' ? this.fyersResaveWarnings() : [],
+        );
         if (broker === 'FYERS') {
           void this.checkFyersResaveSignatures(this.brokerFile);
         }
       }
     }
-    this.cdr.markForCheck();
   }
 
   onAccountHolderChange(holderId: string): void {
-    this.brokerAccountHolderId = holderId;
-    this.showImportStartPanel = false;
-    this.returnToUploadAfterStartSave = false;
-    this.importStartResult = null;
-    this.cdr.markForCheck();
+    this.brokerAccountHolderId.set(holderId);
+    this.showImportStartPanel.set(false);
+    this.returnToUploadAfterStartSave.set(false);
+    this.importStartResult.set(null);
   }
 
   switchToSuggestedBroker(): void {
-    const suggested = this.preview?.suggestedBroker;
+    const suggested = this.preview()?.suggestedBroker;
     if (!suggested || !this.canSwitchToSuggestedBroker) return;
     this.onBrokerChange(suggested);
   }
 
   confirmStep1(): void {
     if (!this.canConfirmStep1) return;
-    this.step1Confirmed = true;
-    this.showImportStartPanel = false;
-    this.cdr.markForCheck();
+    this.step1Confirmed.set(true);
+    this.showImportStartPanel.set(false);
   }
 
   editStep1(openStartDate = false): void {
-    if (this.isBrokerImporting) return;
-    this.step1Confirmed = false;
+    if (this.isBrokerImporting()) return;
+    this.step1Confirmed.set(false);
     if (openStartDate) {
-      this.showImportStartPanel = true;
-      this.returnToUploadAfterStartSave = Boolean(this.brokerFile);
-      this.brokerResult = null;
+      this.showImportStartPanel.set(true);
+      this.returnToUploadAfterStartSave.set(Boolean(this.brokerFile));
+      this.brokerResult.set(null);
     }
-    this.cdr.markForCheck();
   }
 
   importAnotherFile(): void {
@@ -361,7 +363,7 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
 
   handleBrokerDrop(e: DragEvent): void {
     e.preventDefault();
-    if (!this.step1Confirmed || !this.brokerName) return;
+    if (!this.step1Confirmed() || !this.brokerName) return;
     if (e.dataTransfer?.files.length) {
       this.onBrokerFilePicked(e.dataTransfer.files[0]);
     }
@@ -377,16 +379,16 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
 
     const validationError = validateBrokerFile(file, this.brokerName);
     if (validationError) {
-      this.brokerFileError = validationError;
+      this.brokerFileError.set(validationError);
       this.notify(validationError, 'error');
       return;
     }
 
-    this.brokerFileError = null;
-    this.brokerResult = null;
-    this.hasCompletedImportForCurrentFile = false;
+    this.brokerFileError.set(null);
+    this.brokerResult.set(null);
+    this.hasCompletedImportForCurrentFile.set(false);
     this.previewSearch = '';
-    this.fyersResaveWarnings = [];
+    this.fyersResaveWarnings.set([]);
     this.brokerFile = file;
     this.fileSelectedChange.emit(true);
     this.blockersRefreshRequested.emit();
@@ -394,67 +396,63 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
     if (this.brokerName === 'FYERS') {
       void this.checkFyersResaveSignatures(file);
     }
-    this.cdr.markForCheck();
   }
 
   private async checkFyersResaveSignatures(file: File): Promise<void> {
     try {
       const text = await file.text();
       if (this.brokerFile !== file || this.brokerName !== 'FYERS') return;
-      this.fyersResaveWarnings = detectFyersResaveSignatures(text);
+      this.fyersResaveWarnings.set(detectFyersResaveSignatures(text));
     } catch {
       // Best-effort advisory only; parsePreview already surfaces real parse failures.
-    } finally {
-      this.cdr.markForCheck();
     }
   }
 
   async parsePreview(file: File, broker: BrokerName): Promise<void> {
-    this.isParsingPreview = true;
-    this.preview = null;
-    this.cdr.markForCheck();
+    this.isParsingPreview.set(true);
+    this.preview.set(null);
     try {
       const parsed = await parseBrokerTradebookFile(file, broker);
       // Guard against stale async parse if user cleared or switched file
       if (this.brokerFile === file && this.brokerName === broker) {
-        this.preview = parsed;
+        this.preview.set(parsed);
       }
     } catch {
       if (this.brokerFile === file) {
-        this.brokerFileError =
-          'Could not parse the selected file for preview. Verify it is a valid tradebook.';
+        this.brokerFileError.set(
+          'Could not parse the selected file for preview. Verify it is a valid tradebook.',
+        );
       }
     } finally {
-      this.isParsingPreview = false;
-      this.cdr.markForCheck();
+      this.isParsingPreview.set(false);
     }
   }
 
   clearBrokerFile(): void {
-    this.brokerUploadPhase = 'idle';
+    this.brokerUploadPhase.set('idle');
     this.brokerFile = null;
-    this.brokerFileError = null;
-    this.preview = null;
+    this.brokerFileError.set(null);
+    this.preview.set(null);
     this.previewSearch = '';
-    this.fyersResaveWarnings = [];
+    this.fyersResaveWarnings.set([]);
     this.ipoCreditRows = [];
-    this.brokerProgress = 0;
-    this.isBrokerImporting = false;
-    this.brokerResult = null;
-    this.hasCompletedImportForCurrentFile = false;
+    this.brokerProgress.set(0);
+    this.isBrokerImporting.set(false);
+    this.brokerResult.set(null);
+    this.hasCompletedImportForCurrentFile.set(false);
     this.fileSelectedChange.emit(false);
   }
 
   dismissBrokerFileError(): void {
-    this.brokerFileError = null;
+    this.brokerFileError.set(null);
   }
 
   dismissBrokerResult(): void {
-    this.brokerResult = null;
+    this.brokerResult.set(null);
   }
 
   dismissFyersResaveWarnings(): void {
-    this.fyersResaveWarnings = [];
+    this.fyersResaveWarnings.set([]);
   }
 
   addIpoCreditRow(): void {
@@ -481,9 +479,9 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
   }
 
   toggleImportStartPanel(): void {
-    this.showImportStartPanel = !this.showImportStartPanel;
-    if (!this.showImportStartPanel) {
-      this.returnToUploadAfterStartSave = false;
+    this.showImportStartPanel.set(!this.showImportStartPanel());
+    if (!this.showImportStartPanel()) {
+      this.returnToUploadAfterStartSave.set(false);
     }
   }
 
@@ -498,58 +496,55 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.isSavingImportStart = true;
-    this.importStartResult = null;
-    this.cdr.markForCheck();
+    this.isSavingImportStart.set(true);
+    this.importStartResult.set(null);
 
     const sub = this.transactionService
       .setBrokerImportStart(email, {
         brokerName: this.brokerName,
-        accountHolderId: this.brokerAccountHolderId || null,
+        accountHolderId: this.brokerAccountHolderId() || null,
         startsOn: this.brokerImportStartDate,
       })
       .subscribe({
         next: (message) => {
-          this.isSavingImportStart = false;
+          this.isSavingImportStart.set(false);
           this.startStateService.markConfigured(
             email,
             this.brokerName,
-            this.brokerAccountHolderId,
+            this.brokerAccountHolderId(),
             this.brokerImportStartDate,
           );
-          this.showImportStartPanel = false;
-          this.importStartResult = null;
-          this.brokerResult = null;
+          this.showImportStartPanel.set(false);
+          this.importStartResult.set(null);
+          this.brokerResult.set(null);
           this.notify(message || 'Broker import start date saved.', 'success');
-          if (this.returnToUploadAfterStartSave && this.brokerFile) {
-            this.returnToUploadAfterStartSave = false;
-            this.step1Confirmed = true;
+          if (this.returnToUploadAfterStartSave() && this.brokerFile) {
+            this.returnToUploadAfterStartSave.set(false);
+            this.step1Confirmed.set(true);
           }
-          this.cdr.markForCheck();
         },
         error: (err) => {
-          this.isSavingImportStart = false;
+          this.isSavingImportStart.set(false);
           const classified = this.transactionService.classifyUploadError(err);
           if (/already\s+(set|configured|exists)/i.test(classified.message)) {
             this.startStateService.markConfigured(
               email,
               this.brokerName,
-              this.brokerAccountHolderId,
+              this.brokerAccountHolderId(),
             );
-            this.showImportStartPanel = false;
-            this.importStartResult = null;
-            if (this.returnToUploadAfterStartSave && this.brokerFile) {
-              this.returnToUploadAfterStartSave = false;
-              this.step1Confirmed = true;
+            this.showImportStartPanel.set(false);
+            this.importStartResult.set(null);
+            if (this.returnToUploadAfterStartSave() && this.brokerFile) {
+              this.returnToUploadAfterStartSave.set(false);
+              this.step1Confirmed.set(true);
             }
           } else {
-            this.importStartResult = {
+            this.importStartResult.set({
               tone: 'danger',
               message: classified.message,
-            };
+            });
           }
           this.notify(classified.message, 'error');
-          this.cdr.markForCheck();
         },
       });
     this.subscriptions.add(sub);
@@ -568,16 +563,16 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.isBrokerImporting = true;
-    this.brokerUploadPhase = 'uploading';
-    this.brokerProgress = 0;
-    this.brokerResult = null;
+    this.isBrokerImporting.set(true);
+    this.brokerUploadPhase.set('uploading');
+    this.brokerProgress.set(0);
+    this.brokerResult.set(null);
 
     const sub = this.transactionService
       .importBrokerTradebook(email, {
         file: this.brokerFile,
         brokerName: this.brokerName,
-        accountHolderId: this.brokerAccountHolderId || null,
+        accountHolderId: this.brokerAccountHolderId() || null,
         exchangeName:
           this.brokerName === 'FYERS' ? this.brokerExchangeName : undefined,
         ipoCreditDates: this.buildIpoCreditDates(),
@@ -586,69 +581,66 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
         next: (event: HttpEvent<string>) => {
           if (event.type === HttpEventType.UploadProgress && event.total) {
             if (event.loaded >= event.total) {
-              this.brokerUploadPhase = 'processing';
-              this.brokerProgress = 0;
+              this.brokerUploadPhase.set('processing');
+              this.brokerProgress.set(0);
             } else {
-              this.brokerUploadPhase = 'uploading';
-              this.brokerProgress = Math.min(
-                99,
-                Math.round((100 * event.loaded) / event.total),
+              this.brokerUploadPhase.set('uploading');
+              this.brokerProgress.set(
+                Math.min(99, Math.round((100 * event.loaded) / event.total)),
               );
             }
           } else if (event.type === HttpEventType.Response) {
-            this.brokerProgress = 0;
-            this.brokerUploadPhase = 'idle';
-            this.isBrokerImporting = false;
+            this.brokerProgress.set(0);
+            this.brokerUploadPhase.set('idle');
+            this.isBrokerImporting.set(false);
             const result = this.transactionService.interpretUploadResponse(
               event.body,
             );
-            this.brokerResult = result;
+            this.brokerResult.set(result);
             this.notify(result.message, result.tone, result.title);
             if (result.tone !== 'error') {
-              this.hasCompletedImportForCurrentFile = true;
+              this.hasCompletedImportForCurrentFile.set(true);
               this.startStateService.markConfigured(
                 email,
                 this.brokerName,
-                this.brokerAccountHolderId,
+                this.brokerAccountHolderId(),
               );
               this.importComplete.emit();
               this.blockersRefreshRequested.emit();
             }
           }
-          this.cdr.markForCheck();
         },
         error: (err) => {
-          this.isBrokerImporting = false;
-          this.brokerUploadPhase = 'idle';
-          this.brokerProgress = 0;
+          this.isBrokerImporting.set(false);
+          this.brokerUploadPhase.set('idle');
+          this.brokerProgress.set(0);
           const classified = this.transactionService.classifyUploadError(err);
           if (this.isMissingImportStartMessage(classified.message)) {
             this.startStateService.clearEntry(
               email,
               this.brokerName,
-              this.brokerAccountHolderId,
+              this.brokerAccountHolderId(),
             );
-            this.brokerResult = null;
-            this.importStartResult = null;
-            this.step1Confirmed = false;
-            this.showImportStartPanel = true;
-            this.returnToUploadAfterStartSave = Boolean(this.brokerFile);
+            this.brokerResult.set(null);
+            this.importStartResult.set(null);
+            this.step1Confirmed.set(false);
+            this.showImportStartPanel.set(true);
+            this.returnToUploadAfterStartSave.set(Boolean(this.brokerFile));
             this.notify(
               `Set an Import Start Date for ${this.step1Summary} first to continue importing.`,
               'warn',
               'Import start date required',
             );
           } else {
-            this.brokerResult = {
+            this.brokerResult.set({
               tone: 'error',
               title: classified.title,
               message: classified.message,
               details: [],
-            };
+            });
             this.notify(classified.message, 'error');
           }
           this.blockersRefreshRequested.emit();
-          this.cdr.markForCheck();
         },
       });
     this.subscriptions.add(sub);

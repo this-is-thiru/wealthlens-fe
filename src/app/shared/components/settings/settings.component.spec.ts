@@ -98,8 +98,8 @@ describe('SettingsComponent', () => {
 
   it('should create, load business time zone, and avoid hard-coded header hex', () => {
     expect(component).toBeTruthy();
-    expect(component.businessTimeZone).toBe('Asia/Kolkata');
-    expect(component.timeZoneFallback).toBe(false);
+    expect(component.businessTimeZone()).toBe('Asia/Kolkata');
+    expect(component.timeZoneFallback()).toBe(false);
 
     const html = (fixture.nativeElement as HTMLElement).innerHTML;
     expect(html).not.toContain('#0F0F0F');
@@ -107,8 +107,8 @@ describe('SettingsComponent', () => {
   });
 
   it('calls AuthService.changePassword(old, new), clears session, notifies user, and opens Sign-In modal (D1)', () => {
-    component.oldPassword = 'oldPassword1';
-    component.newPassword = 'newPassword2';
+    component.oldPassword.set('oldPassword1');
+    component.newPassword.set('newPassword2');
 
     component.changePassword();
 
@@ -135,15 +135,15 @@ describe('SettingsComponent', () => {
   it('switches between all 3 tabs and blocks mutations defensively in Demo mode', async () => {
     component.setActiveTab('privacy');
     fixture.detectChanges();
-    expect(component.activeTab).toBe('privacy');
+    expect(component.activeTab()).toBe('privacy');
 
     component.setActiveTab('danger');
     fixture.detectChanges();
-    expect(component.activeTab).toBe('danger');
+    expect(component.activeTab()).toBe('danger');
 
     authSpy.isDemo.mockReturnValue(true);
-    component.oldPassword = 'old';
-    component.newPassword = 'new';
+    component.oldPassword.set('old');
+    component.newPassword.set('new');
     component.changePassword();
     await component.resetPortfolio();
     expect(authSpy.changePassword).not.toHaveBeenCalled();

@@ -1,5 +1,4 @@
 import {
-  ChangeDetectorRef,
   Component,
   EventEmitter,
   Input,
@@ -7,6 +6,7 @@ import {
   OnInit,
   Output,
   inject,
+  signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Subscription } from 'rxjs';
@@ -36,14 +36,13 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
 
   private readonly pendingTradeService = inject(PendingTradeService);
   private readonly authService = inject(AuthService);
-  private readonly cdr = inject(ChangeDetectorRef);
   private readonly subscriptions = new Subscription();
 
-  pendingTradeCount = 0;
+  readonly pendingTradeCount = signal(0);
   hasSelectedFile = false;
 
   get hasUploadBlockers(): boolean {
-    return this.pendingTradeCount > 0;
+    return this.pendingTradeCount() > 0;
   }
 
   ngOnInit(): void {
@@ -56,7 +55,6 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
 
   onFileSelectedChange(selected: boolean): void {
     this.hasSelectedFile = selected;
-    this.cdr.markForCheck();
   }
 
   onBrokerImportComplete(): void {
@@ -69,12 +67,10 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
     if (!email) return;
     const sub = this.pendingTradeService.getOpenPendingCount(email).subscribe({
       next: (count) => {
-        this.pendingTradeCount = count ?? 0;
-        this.cdr.markForCheck();
+        this.pendingTradeCount.set(count ?? 0);
       },
       error: () => {
-        this.pendingTradeCount = 0;
-        this.cdr.markForCheck();
+        this.pendingTradeCount.set(0);
       },
     });
     this.subscriptions.add(sub);

@@ -93,10 +93,10 @@ describe('BrokerTradebookUploadComponent', () => {
 
   it('starts with no broker selected, defaults account holder to Self, and locks Step 2 until Step 1 is confirmed', () => {
     expect(component.brokerName).toBeNull();
-    expect(component.step1Confirmed).toBe(false);
+    expect(component.step1Confirmed()).toBe(false);
     expect(component.canConfirmStep1).toBe(false);
     expect(component.canSubmitBrokerImport).toBe(false);
-    expect(component.brokerAccountHolderId).toBe('holder-own');
+    expect(component.brokerAccountHolderId()).toBe('holder-own');
     expect(component.accountHolderOptions).toEqual([
       { label: 'Self', value: 'holder-own' },
       { label: 'Priya', value: 'holder-spouse' },
@@ -107,17 +107,17 @@ describe('BrokerTradebookUploadComponent', () => {
     expect(component.step1Summary).toBe('ZERODHA · Self');
 
     component.confirmStep1();
-    expect(component.step1Confirmed).toBe(true);
+    expect(component.step1Confirmed()).toBe(true);
 
     component.editStep1(true);
-    expect(component.step1Confirmed).toBe(false);
-    expect(component.showImportStartPanel).toBe(true);
+    expect(component.step1Confirmed()).toBe(false);
+    expect(component.showImportStartPanel()).toBe(true);
   });
 
   it('parses a Fyers CSV tradebook preview, filters preview rows, submits selected accountHolderId, and locks duplicate re-submit', async () => {
     component.onBrokerChange('FYERS');
     component.brokerExchangeName = 'BSE';
-    component.brokerAccountHolderId = 'holder-spouse';
+    component.brokerAccountHolderId.set('holder-spouse');
     component.confirmStep1();
 
     const csvContent = [
@@ -130,8 +130,8 @@ describe('BrokerTradebookUploadComponent', () => {
 
     component.brokerFile = file;
     await component.parsePreview(file, 'FYERS');
-    expect(component.preview?.totalRows).toBe(2);
-    expect(component.preview?.detectedHeaderMatched).toBe(true);
+    expect(component.preview()?.totalRows).toBe(2);
+    expect(component.preview()?.detectedHeaderMatched).toBe(true);
 
     component.previewSearch = 'INFY';
     expect(component.visiblePreviewRows).toHaveLength(1);
@@ -150,13 +150,13 @@ describe('BrokerTradebookUploadComponent', () => {
       }),
     );
     expect(emitted).toHaveBeenCalledTimes(1);
-    expect(component.hasCompletedImportForCurrentFile).toBe(true);
+    expect(component.hasCompletedImportForCurrentFile()).toBe(true);
     expect(component.canSubmitBrokerImport).toBe(false);
 
     component.importAnotherFile();
     expect(component.brokerFile).toBeNull();
-    expect(component.hasCompletedImportForCurrentFile).toBe(false);
-    expect(component.step1Confirmed).toBe(true);
+    expect(component.hasCompletedImportForCurrentFile()).toBe(false);
+    expect(component.step1Confirmed()).toBe(true);
   });
 
   it('falls back to Self (null accountHolderId) and stays usable when getAccountHolders() fails', () => {
@@ -164,8 +164,8 @@ describe('BrokerTradebookUploadComponent', () => {
       throwError(() => new HttpErrorResponse({ status: 500 })),
     );
     component.ngOnInit();
-    expect(component.accountHoldersError).toContain('Self');
-    expect(component.brokerAccountHolderId).toBe('');
+    expect(component.accountHoldersError()).toContain('Self');
+    expect(component.brokerAccountHolderId()).toBe('');
     expect(component.accountHolderOptions).toEqual([
       { label: 'Self', value: '' },
     ]);
@@ -231,7 +231,7 @@ describe('BrokerTradebookUploadComponent', () => {
       component.onBrokerFilePicked(file);
       await fyersCheck(component).checkFyersResaveSignatures(file);
 
-      const codes = component.fyersResaveWarnings.map((w) => w.code);
+      const codes = component.fyersResaveWarnings().map((w) => w.code);
       expect(codes).toContain('CRLF_LINE_ENDINGS');
       expect(codes).toContain('MISSING_AMPM');
       expect(codes).toContain('MISSING_DECIMALS');
@@ -243,7 +243,7 @@ describe('BrokerTradebookUploadComponent', () => {
       component.onBrokerFilePicked(file);
       await fyersCheck(component).checkFyersResaveSignatures(file);
 
-      expect(component.fyersResaveWarnings.length).toBeGreaterThan(0);
+      expect(component.fyersResaveWarnings().length).toBeGreaterThan(0);
       expect(component.canSubmitBrokerImport).toBe(true);
     });
 
@@ -251,10 +251,10 @@ describe('BrokerTradebookUploadComponent', () => {
       const file = new File([resavedCsv], 'fyers.csv', { type: 'text/csv' });
       component.onBrokerFilePicked(file);
       await fyersCheck(component).checkFyersResaveSignatures(file);
-      expect(component.fyersResaveWarnings.length).toBeGreaterThan(0);
+      expect(component.fyersResaveWarnings().length).toBeGreaterThan(0);
 
       component.dismissFyersResaveWarnings();
-      expect(component.fyersResaveWarnings).toEqual([]);
+      expect(component.fyersResaveWarnings()).toEqual([]);
     });
 
     it('clears the advisory when a new file is picked, and reports none for a clean file', async () => {
@@ -263,7 +263,7 @@ describe('BrokerTradebookUploadComponent', () => {
       });
       component.onBrokerFilePicked(resaved);
       await fyersCheck(component).checkFyersResaveSignatures(resaved);
-      expect(component.fyersResaveWarnings.length).toBeGreaterThan(0);
+      expect(component.fyersResaveWarnings().length).toBeGreaterThan(0);
 
       const cleanCsv = [
         header,
@@ -271,19 +271,19 @@ describe('BrokerTradebookUploadComponent', () => {
       ].join('\n');
       const clean = new File([cleanCsv], 'fyers.csv', { type: 'text/csv' });
       component.onBrokerFilePicked(clean);
-      expect(component.fyersResaveWarnings).toEqual([]);
+      expect(component.fyersResaveWarnings()).toEqual([]);
       await fyersCheck(component).checkFyersResaveSignatures(clean);
-      expect(component.fyersResaveWarnings).toEqual([]);
+      expect(component.fyersResaveWarnings()).toEqual([]);
     });
 
     it('clears the advisory when switching away from FYERS', async () => {
       const file = new File([resavedCsv], 'fyers.csv', { type: 'text/csv' });
       component.onBrokerFilePicked(file);
       await fyersCheck(component).checkFyersResaveSignatures(file);
-      expect(component.fyersResaveWarnings.length).toBeGreaterThan(0);
+      expect(component.fyersResaveWarnings().length).toBeGreaterThan(0);
 
       component.onBrokerChange('ZERODHA');
-      expect(component.fyersResaveWarnings).toEqual([]);
+      expect(component.fyersResaveWarnings()).toEqual([]);
     });
   });
 
@@ -315,10 +315,10 @@ describe('BrokerTradebookUploadComponent', () => {
     component.brokerFile = new File(['csv'], 'fyers.csv', { type: 'text/csv' });
     component.startBrokerImport();
 
-    expect(component.brokerResult?.tone).toBe('warn');
-    expect(component.brokerResult?.title).toBe('Already imported');
+    expect(component.brokerResult()?.tone).toBe('warn');
+    expect(component.brokerResult()?.title).toBe('Already imported');
     expect(component.brokerResultTone).toBe('warning');
-    expect(component.hasCompletedImportForCurrentFile).toBe(true);
+    expect(component.hasCompletedImportForCurrentFile()).toBe(true);
     expect(notifService.addNotification).toHaveBeenCalledWith(
       'Already imported',
       duplicateSummary,
@@ -346,19 +346,19 @@ describe('BrokerTradebookUploadComponent', () => {
     component.startBrokerImport();
 
     // Automatically guided straight into Step 1 Start Date form
-    expect(component.step1Confirmed).toBe(false);
-    expect(component.showImportStartPanel).toBe(true);
-    expect(component.returnToUploadAfterStartSave).toBe(true);
+    expect(component.step1Confirmed()).toBe(false);
+    expect(component.showImportStartPanel()).toBe(true);
+    expect(component.returnToUploadAfterStartSave()).toBe(true);
     expect(component.brokerFile).toBe(fyersFile);
-    expect(component.hasCompletedImportForCurrentFile).toBe(false);
+    expect(component.hasCompletedImportForCurrentFile()).toBe(false);
 
     // Saving start date automatically returns to Step 2 with file preserved
     component.brokerImportStartDate = '2025-04-01';
     component.saveBrokerImportStart();
     expect(component.hasConfiguredStartDate).toBe(true);
-    expect(component.showImportStartPanel).toBe(false);
-    expect(component.returnToUploadAfterStartSave).toBe(false);
-    expect(component.step1Confirmed).toBe(true);
+    expect(component.showImportStartPanel()).toBe(false);
+    expect(component.returnToUploadAfterStartSave()).toBe(false);
+    expect(component.step1Confirmed()).toBe(true);
     expect(component.brokerFile).toBe(fyersFile);
   });
 
@@ -368,12 +368,12 @@ describe('BrokerTradebookUploadComponent', () => {
     const textBeforeError =
       (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(textBeforeError).not.toContain('Set Import Start Date');
-    expect(component.showImportStartPanel).toBe(false);
+    expect(component.showImportStartPanel()).toBe(false);
 
     // Triggered from error alert shortcut
     component.editStep1(true);
     fixture.detectChanges();
-    expect(component.showImportStartPanel).toBe(true);
+    expect(component.showImportStartPanel()).toBe(true);
     expect((fixture.nativeElement as HTMLElement).textContent ?? '').toContain(
       'Save Start Date',
     );
@@ -385,12 +385,12 @@ describe('BrokerTradebookUploadComponent', () => {
     const textBeforeError =
       (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(textBeforeError).not.toContain('Set Import Start Date');
-    expect(component.showImportStartPanel).toBe(false);
+    expect(component.showImportStartPanel()).toBe(false);
 
     // Triggered from error alert shortcut
     component.editStep1(true);
     fixture.detectChanges();
-    expect(component.showImportStartPanel).toBe(true);
+    expect(component.showImportStartPanel()).toBe(true);
     expect((fixture.nativeElement as HTMLElement).textContent ?? '').toContain(
       'Save Start Date',
     );
@@ -401,16 +401,16 @@ describe('BrokerTradebookUploadComponent', () => {
     expect(component.hasConfiguredStartDate).toBe(false);
 
     // PUT 200 marks configured and closes panel
-    component.showImportStartPanel = true;
+    component.showImportStartPanel.set(true);
     component.brokerImportStartDate = '2025-04-01';
     component.saveBrokerImportStart();
     expect(component.hasConfiguredStartDate).toBe(true);
-    expect(component.showImportStartPanel).toBe(false);
+    expect(component.showImportStartPanel()).toBe(false);
 
     // Switching holder re-evaluates configured state and resets panel
-    component.showImportStartPanel = true;
+    component.showImportStartPanel.set(true);
     component.onAccountHolderChange('holder-spouse');
-    expect(component.showImportStartPanel).toBe(false);
+    expect(component.showImportStartPanel()).toBe(false);
     expect(component.hasConfiguredStartDate).toBe(false);
 
     // PUT 400 "already set" also marks configured
@@ -460,7 +460,7 @@ describe('BrokerTradebookUploadComponent', () => {
     component.confirmStep1();
     const xlsxFile = new File(['xlsx'], 'tradebook.xlsx');
     component.brokerFile = xlsxFile;
-    component.preview = {
+    component.preview.set({
       headers: ['Symbol'],
       rows: [],
       totalRows: 0,
@@ -470,7 +470,7 @@ describe('BrokerTradebookUploadComponent', () => {
       detectedHeaderMatched: false,
       suggestedBroker: 'ZERODHA',
       warning: 'Mismatch',
-    };
+    });
     const parseSpy = vi
       .spyOn(component, 'parsePreview')
       .mockResolvedValue(undefined);
@@ -489,16 +489,16 @@ describe('BrokerTradebookUploadComponent', () => {
     component.brokerFile = new File(['csv'], 'fyers.csv');
 
     component.startBrokerImport();
-    expect(component.isBrokerImporting).toBe(true);
-    expect(component.brokerUploadPhase).toBe('uploading');
+    expect(component.isBrokerImporting()).toBe(true);
+    expect(component.brokerUploadPhase()).toBe('uploading');
 
     events$.next({
       type: HttpEventType.UploadProgress,
       loaded: 50,
       total: 100,
     });
-    expect(component.brokerUploadPhase).toBe('uploading');
-    expect(component.brokerProgress).toBe(50);
+    expect(component.brokerUploadPhase()).toBe('uploading');
+    expect(component.brokerProgress()).toBe(50);
 
     // Bytes uploaded (100/100), still waiting for backend response -> processing phase, never 100%
     events$.next({
@@ -506,9 +506,9 @@ describe('BrokerTradebookUploadComponent', () => {
       loaded: 100,
       total: 100,
     });
-    expect(component.isBrokerImporting).toBe(true);
-    expect(component.brokerUploadPhase).toBe('processing');
-    expect(component.brokerProgress).toBe(0);
+    expect(component.isBrokerImporting()).toBe(true);
+    expect(component.brokerUploadPhase()).toBe('processing');
+    expect(component.brokerProgress()).toBe(0);
 
     events$.next(
       new HttpResponse({
@@ -516,8 +516,8 @@ describe('BrokerTradebookUploadComponent', () => {
         body: 'From fyers.csv: 5 recorded, 0 already recorded',
       }),
     );
-    expect(component.isBrokerImporting).toBe(false);
-    expect(component.brokerUploadPhase).toBe('idle');
-    expect(component.brokerProgress).toBe(0);
+    expect(component.isBrokerImporting()).toBe(false);
+    expect(component.brokerUploadPhase()).toBe('idle');
+    expect(component.brokerProgress()).toBe(0);
   });
 });

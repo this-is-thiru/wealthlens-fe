@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, throwError, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PortfolioAnalyticsApiService } from '../../services/portfolio-analytics-api.service';
 import { XirrCalculatorPanelComponent } from './xirr-calculator-panel.component';
@@ -100,9 +100,35 @@ describe('XirrCalculatorPanelComponent', () => {
     component.resetToRealizedOnly();
     fixture.detectChanges();
 
-    expect(component.errorMessage).toContain('XIRR service unavailable');
+    expect(component.errorMessage()).toContain('XIRR service unavailable');
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]'),
     ).toBeTruthy();
+  });
+
+  it('renders the XIRR result as soon as the API responds, with no further interaction', async () => {
+    const result$ = new Subject<unknown>();
+    calculateXirrSpy.mockReturnValue(result$);
+    const fresh = TestBed.createComponent(XirrCalculatorPanelComponent);
+    fresh.componentInstance.holdings = component.holdings;
+    fresh.detectChanges();
+    expect((fresh.nativeElement as HTMLElement).textContent).not.toContain(
+      '21.30%',
+    );
+
+    result$.next({
+      xirr: 0.213,
+      xirrPercentage: 21.3,
+      calculationDate: '2026-12-06',
+      cashFlowsCount: 4,
+      converged: true,
+      includesOpenPositions: false,
+      message: null,
+    });
+    await fresh.whenStable();
+
+    expect((fresh.nativeElement as HTMLElement).textContent).toContain(
+      '21.30%',
+    );
   });
 });

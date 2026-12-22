@@ -98,8 +98,8 @@ describe('TradeAmendmentsPanelComponent', () => {
     component.amendmentApplied.subscribe(emitted);
 
     component.kind = 'VOID';
-    component.transactionId = 'tx-1';
-    component.reason = 'Duplicate trade';
+    component.transactionId.set('tx-1');
+    component.reason.set('Duplicate trade');
     expect(component.canSubmit).toBe(true);
 
     await component.submit();
@@ -110,7 +110,7 @@ describe('TradeAmendmentsPanelComponent', () => {
       reason: 'Duplicate trade',
     });
     expect(emitted).toHaveBeenCalledTimes(1);
-    expect(component.outcome?.tone).toBe('success');
+    expect(component.outcome()?.tone).toBe('success');
   });
 
   it('loads non-voided recorded trades into the searchable picker and auto-fills transactionId', () => {
@@ -120,11 +120,11 @@ describe('TradeAmendmentsPanelComponent', () => {
     expect(component.filteredRecordedTrades.length).toBe(1);
 
     component.selectRecordedTrade(component.filteredRecordedTrades[0]);
-    expect(component.transactionId).toBe('tx-1');
-    expect(component.selectedTrade?.stockCode).toBe('SUZLON');
+    expect(component.transactionId()).toBe('tx-1');
+    expect(component.selectedTrade()?.stockCode).toBe('SUZLON');
 
     component.clearSelectedTrade();
-    expect(component.transactionId).toBe('');
-    expect(component.selectedTrade).toBeNull();
+    expect(component.transactionId()).toBe('');
+    expect(component.selectedTrade()).toBeNull();
   });
 });

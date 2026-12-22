@@ -123,7 +123,8 @@
               <ui-select
                 id="ps-holder"
                 [options]="holderOptions"
-                [(ngModel)]="accountHolderId"
+                [ngModel]="accountHolderId()"
+                (ngModelChange)="accountHolderId.set($event)"
               />
             </div>
           </div>

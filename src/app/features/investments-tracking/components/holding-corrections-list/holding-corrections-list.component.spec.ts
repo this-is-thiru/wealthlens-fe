@@ -32,8 +32,8 @@ describe('HoldingCorrectionsListComponent', () => {
   it('loads the first page of holding corrections on init', () => {
     fixture.detectChanges();
     expect(serviceMock.getHoldingCorrections).toHaveBeenCalledWith(0, 20);
-    expect(component.corrections).toEqual([]);
-    expect(component.loadError).toBeNull();
+    expect(component.corrections()).toEqual([]);
+    expect(component.loadError()).toBeNull();
   });
 
   it('shows the corrections returned by the service', () => {
@@ -59,9 +59,9 @@ describe('HoldingCorrectionsListComponent', () => {
 
     fixture.detectChanges();
 
-    expect(component.corrections.length).toBe(1);
-    expect(component.quantityDelta(component.corrections[0])).toBe(2);
-    expect(component.realisedGainDelta(component.corrections[0])).toBe(50);
+    expect(component.corrections().length).toBe(1);
+    expect(component.quantityDelta(component.corrections()[0])).toBe(2);
+    expect(component.realisedGainDelta(component.corrections()[0])).toBe(50);
   });
 
   it('surfaces a load error without throwing', () => {
@@ -71,8 +71,8 @@ describe('HoldingCorrectionsListComponent', () => {
 
     fixture.detectChanges();
 
-    expect(component.loadError).toContain('Holding corrections');
-    expect(component.loading).toBe(false);
+    expect(component.loadError()).toContain('Holding corrections');
+    expect(component.loading()).toBe(false);
   });
 
   it('refresh() reloads the current page', () => {

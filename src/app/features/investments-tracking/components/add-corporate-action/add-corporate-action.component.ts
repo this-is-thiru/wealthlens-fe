@@ -4,8 +4,8 @@ import {
   OnDestroy,
   Output,
   EventEmitter,
-  ChangeDetectorRef,
   inject,
+  signal,
 } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { finalize } from 'rxjs/operators';
@@ -51,15 +51,14 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
   @Output() viewActions = new EventEmitter<void>();
 
   private corporateActionService = inject(CorporateActionService);
-  private cdr = inject(ChangeDetectorRef);
   private notificationService = inject(NotificationService);
   private readonly subscriptions = new Subscription();
 
-  isLoading = false;
-  existingActions: CorporateActionDto[] = [];
-  successMessage: string | null = null;
-  validationError: string | null = null;
-  errorTitle = 'Check the form';
+  readonly isLoading = signal(false);
+  readonly existingActions = signal<CorporateActionDto[]>([]);
+  readonly successMessage = signal<string | null>(null);
+  readonly validationError = signal<string | null>(null);
+  readonly errorTitle = signal('Check the form');
 
   // Form Fields
   stockCode = '';
@@ -130,7 +129,7 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
   get conflictWarning(): string | null {
     if (!this.stockCode || !this.recordDate) return null;
     const code = this.stockCode.trim().toUpperCase();
-    const match = this.existingActions.find(
+    const match = this.existingActions().find(
       (a) =>
         a.stockCode?.toUpperCase() === code && a.recordDate === this.recordDate,
     );
@@ -207,11 +206,10 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
   loadExistingActions(): void {
     const sub = this.corporateActionService.getAllCorporateActions().subscribe({
       next: (data) => {
-        this.existingActions = data || [];
-        this.cdr.markForCheck();
+        this.existingActions.set(data || []);
       },
       error: () => {
-        this.cdr.markForCheck();
+        // Duplicate detection is advisory; the form still works without existing actions.
       },
     });
     this.subscriptions.add(sub);
@@ -219,7 +217,7 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
 
   onTypeChange(val: CorporateActionType): void {
     this.type = val;
-    this.validationError = null;
+    this.validationError.set(null);
     // A demerger always needs its resulting company, so start with that row open
     if (val === 'DEMERGER' && this.demergerStocks.length === 0) {
       this.demergerStocks = [{ stockCode: '', stockName: '' }];
@@ -230,7 +228,7 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
   onStockCodeChange(val: string): void {
     const previous = this.stockCode;
     this.stockCode = (val || '').toUpperCase();
-    this.validationError = null;
+    this.validationError.set(null);
     if (!this.mainStockCode || this.mainStockCode === previous) {
       this.mainStockCode = this.stockCode;
     }
@@ -239,7 +237,7 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
   onStockNameChange(val: string): void {
     const previous = this.stockName;
     this.stockName = val || '';
-    this.validationError = null;
+    this.validationError.set(null);
     if (!this.mainStockName || this.mainStockName === previous) {
       this.mainStockName = this.stockName;
     }
@@ -247,7 +245,7 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
 
   onExDateChange(val: string): void {
     this.exDate = val;
-    this.validationError = null;
+    this.validationError.set(null);
     if (!this.recordDate) {
       this.recordDate = val;
     }
@@ -278,7 +276,7 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
     }
     this.recordDate = this.exDate;
     this.allotmentDate = this.exDate;
-    this.validationError = null;
+    this.validationError.set(null);
   }
 
   private isWholeRatio(value: string): boolean {
@@ -310,9 +308,9 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
   }
 
   submitForm(): void {
-    if (this.isLoading) return;
-    this.validationError = null;
-    this.successMessage = null;
+    if (this.isLoading()) return;
+    this.validationError.set(null);
+    this.successMessage.set(null);
 
     const stockCode = this.stockCode.trim().toUpperCase();
     if (!stockCode) {
@@ -360,7 +358,7 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
     }
 
     // Pre-flight duplicate check against known registry actions
-    const existingSameStockAndDate = this.existingActions.filter(
+    const existingSameStockAndDate = this.existingActions().filter(
       (a) =>
         a.stockCode?.toUpperCase() === stockCode && a.recordDate === recDate,
     );
@@ -579,21 +577,21 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
       };
     }
 
-    this.isLoading = true;
+    this.isLoading.set(true);
     const sub = this.corporateActionService
       .addCorporateAction(payload)
       .pipe(
         finalize(() => {
-          this.isLoading = false;
-          this.cdr.markForCheck();
+          this.isLoading.set(false);
         }),
       )
       .subscribe({
         next: () => {
-          this.successMessage = `${this.typeLabel(payload.type)} for ${payload.stockCode} (record date ${recDate}) is now in the registry.`;
+          const successMessage = `${this.typeLabel(payload.type)} for ${payload.stockCode} (record date ${recDate}) is now in the registry.`;
+          this.successMessage.set(successMessage);
           this.notificationService.addNotification(
             'Corporate action added',
-            this.successMessage,
+            successMessage,
             'success',
           );
           this.actionAdded.emit();
@@ -601,10 +599,12 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
           this.resetForm(false);
         },
         error: (err) => {
-          this.errorTitle = 'Corporate action not saved';
-          this.validationError = describeHttpError(
-            err,
-            'Check the details and make sure the type and priority are unique, then try again.',
+          this.errorTitle.set('Corporate action not saved');
+          this.validationError.set(
+            describeHttpError(
+              err,
+              'Check the details and make sure the type and priority are unique, then try again.',
+            ),
           );
         },
       });
@@ -612,8 +612,8 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
   }
 
   private showValidationError(message: string): void {
-    this.errorTitle = 'Check the form';
-    this.validationError = message;
+    this.errorTitle.set('Check the form');
+    this.validationError.set(message);
   }
 
   resetForm(clearSuccess = true): void {
@@ -641,9 +641,9 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
     this.mainStockCode = '';
     this.mainStockName = '';
     this.demergerStocks = [];
-    this.validationError = null;
+    this.validationError.set(null);
     if (clearSuccess) {
-      this.successMessage = null;
+      this.successMessage.set(null);
     }
   }
 }

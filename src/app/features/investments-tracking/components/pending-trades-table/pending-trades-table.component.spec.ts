@@ -96,7 +96,7 @@ describe('PendingTradesTableComponent', () => {
       0,
       20,
     );
-    expect(component.trades.length).toBe(1);
+    expect(component.trades().length).toBe(1);
     expect(emitSpy).toHaveBeenCalledWith(1);
   });
 
@@ -107,8 +107,8 @@ describe('PendingTradesTableComponent', () => {
 
     fixture.detectChanges();
 
-    expect(component.loadError).toContain('Pending trades');
-    expect(component.loading).toBe(false);
+    expect(component.loadError()).toContain('Pending trades');
+    expect(component.loading()).toBe(false);
   });
 
   it('resolving a row with RECORD calls resolve without confirmation', async () => {
@@ -133,7 +133,7 @@ describe('PendingTradesTableComponent', () => {
     expect(serviceMock.resolve).toHaveBeenCalledWith('user@example.com', t.id, {
       resolution: 'RECORD',
     });
-    expect(component.resolveOutcome?.tone).toBe('success');
+    expect(component.resolveOutcome()?.tone).toBe('success');
   });
 
   it('resolving a row as NOT_A_TRADE requires confirmation and skips the call when cancelled', async () => {
@@ -159,7 +159,7 @@ describe('PendingTradesTableComponent', () => {
     component.release();
 
     expect(serviceMock.release).toHaveBeenCalledWith('user@example.com');
-    expect(component.releaseResult?.recorded).toEqual(['a']);
+    expect(component.releaseResult()?.recorded).toEqual(['a']);
     expect(emitSpy).toHaveBeenCalled();
   });
 

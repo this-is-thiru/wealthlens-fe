@@ -112,9 +112,9 @@
       variant="primary"
       [fullWidth]="true"
       [disabled]="
-        loginForm.invalid || isLoading || rateLimitSecondsRemaining > 0
+        loginForm.invalid || isLoading() || rateLimitSecondsRemaining > 0
       "
-      [loading]="isLoading"
+      [loading]="isLoading()"
     >
       @if (rateLimitSecondsRemaining > 0) {
         Try again in {{ rateLimitSecondsRemaining }}s

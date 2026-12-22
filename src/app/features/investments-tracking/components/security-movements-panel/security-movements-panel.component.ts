@@ -1,12 +1,12 @@
 import { CommonModule, DecimalPipe } from '@angular/common';
 import {
-  ChangeDetectorRef,
   Component,
   EventEmitter,
   OnDestroy,
   OnInit,
   Output,
   inject,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
@@ -84,10 +84,9 @@ export class SecurityMovementsPanelComponent implements OnInit, OnDestroy {
   private readonly holderService = inject(AccountHolderService);
   private readonly authService = inject(AuthService);
   private readonly confirmDialog = inject(ConfirmDialogService);
-  private readonly cdr = inject(ChangeDetectorRef);
   private readonly subscriptions = new Subscription();
 
-  voidingId: string | null = null;
+  readonly voidingId = signal<string | null>(null);
 
   readonly reasonOptions = REASON_OPTIONS;
   readonly filterReasonOptions: SelectOption<MovementReasonCode | ''>[] = [
@@ -106,13 +105,15 @@ export class SecurityMovementsPanelComponent implements OnInit, OnDestroy {
   ];
 
   accountHolders: AccountHolderResponse[] = [];
-  holderOptions: SelectOption<string>[] = [{ label: 'Self', value: '' }];
-  filterHolderOptions: SelectOption<string>[] = [
+  readonly holderOptions = signal<SelectOption<string>[]>([
+    { label: 'Self', value: '' },
+  ]);
+  readonly filterHolderOptions = signal<SelectOption<string>[]>([
     { label: 'All holders', value: '' },
-  ];
-  counterpartyOptions: SelectOption<string>[] = [
+  ]);
+  readonly counterpartyOptions = signal<SelectOption<string>[]>([
     { label: 'None / External', value: '' },
-  ];
+  ]);
 
   // Form state
   reasonCode: MovementReasonCode = 'IPO_CREDIT';
@@ -133,13 +134,17 @@ export class SecurityMovementsPanelComponent implements OnInit, OnDestroy {
   counterpartyHolderId = '';
   notes = '';
 
-  submitting = false;
-  outcome: { tone: AlertTone; title: string; message: string } | null = null;
+  readonly submitting = signal(false);
+  readonly outcome = signal<{
+    tone: AlertTone;
+    title: string;
+    message: string;
+  } | null>(null);
 
   // List state
-  movements: SecurityMovementResponse[] = [];
-  loading = false;
-  loadError: string | null = null;
+  readonly movements = signal<SecurityMovementResponse[]>([]);
+  readonly loading = signal(false);
+  readonly loadError = signal<string | null>(null);
   filterReason: MovementReasonCode | '' = '';
   filterStock = '';
   filterBroker: BrokerName | '' = '';
@@ -167,7 +172,7 @@ export class SecurityMovementsPanelComponent implements OnInit, OnDestroy {
   }
 
   get canSubmit(): boolean {
-    if (this.isDemo || this.submitting) return false;
+    if (this.isDemo || this.submitting()) return false;
     return (
       this.stockCode.trim().length > 0 &&
       this.quantity !== null &&
@@ -181,31 +186,32 @@ export class SecurityMovementsPanelComponent implements OnInit, OnDestroy {
     const sub = this.holderService.getAccountHolders().subscribe({
       next: (list) => {
         this.accountHolders = list ?? [];
-        this.holderOptions = [
+        this.holderOptions.set([
           { label: 'Self', value: '' },
           ...this.accountHolders
             .filter((h) => !h.own)
             .map((h) => ({ label: h.name, value: h.id })),
-        ];
-        this.filterHolderOptions = [
+        ]);
+        this.filterHolderOptions.set([
           { label: 'All holders', value: '' },
           ...this.accountHolders.map((h) => ({ label: h.name, value: h.id })),
-        ];
-        this.counterpartyOptions = [
+        ]);
+        this.counterpartyOptions.set([
           { label: 'None / External', value: '' },
           ...this.accountHolders.map((h) => ({ label: h.name, value: h.id })),
-        ];
-        this.cdr.markForCheck();
+        ]);
       },
-      error: () => this.cdr.markForCheck(),
+      error: () => {
+        // Holder filters are optional; keep the default options on failure.
+      },
     });
     this.subscriptions.add(sub);
   }
 
   refresh(): void {
     if (this.isDemo) return;
-    this.loading = true;
-    this.loadError = null;
+    this.loading.set(true);
+    this.loadError.set(null);
     const sub = this.service
       .list({
         reasonCode: this.filterReason,
@@ -215,18 +221,16 @@ export class SecurityMovementsPanelComponent implements OnInit, OnDestroy {
       })
       .pipe(
         finalize(() => {
-          this.loading = false;
-          this.cdr.markForCheck();
+          this.loading.set(false);
         }),
       )
       .subscribe({
         next: (rows) => {
-          this.movements = rows ?? [];
+          this.movements.set(rows ?? []);
         },
         error: (err) => {
-          this.loadError = extractErrorMessage(
-            err,
-            'Could not load security movements.',
+          this.loadError.set(
+            extractErrorMessage(err, 'Could not load security movements.'),
           );
         },
       });
@@ -256,36 +260,35 @@ export class SecurityMovementsPanelComponent implements OnInit, OnDestroy {
       counterpartyHolderId: this.counterpartyHolderId || null,
     };
 
-    this.submitting = true;
-    this.outcome = null;
+    this.submitting.set(true);
+    this.outcome.set(null);
     const sub = this.service
       .record(payload)
       .pipe(
         finalize(() => {
-          this.submitting = false;
-          this.cdr.markForCheck();
+          this.submitting.set(false);
         }),
       )
       .subscribe({
         next: (res) => {
-          this.outcome = {
+          this.outcome.set({
             tone: 'success',
             title: 'Movement recorded',
             message: `${res.reasonCode} (${res.direction}) recorded for ${res.stockCode} — qty ${res.quantity}.`,
-          };
+          });
           this.resetForm();
           this.refresh();
           this.movementRecorded.emit();
         },
         error: (err) => {
-          this.outcome = {
+          this.outcome.set({
             tone: 'danger',
             title: 'Could not record movement',
             message: extractErrorMessage(
               err,
               'Failed to record security movement.',
             ),
-          };
+          });
         },
       });
     this.subscriptions.add(sub);
@@ -307,7 +310,7 @@ export class SecurityMovementsPanelComponent implements OnInit, OnDestroy {
   }
 
   async voidMovement(movement: SecurityMovementResponse): Promise<void> {
-    if (this.isDemo || this.voidingId || movement.voided) return;
+    if (this.isDemo || this.voidingId() || movement.voided) return;
     const confirmed = await this.confirmDialog.confirm({
       title: 'Void security movement?',
       message: `Void ${movement.reasonCode} (${movement.direction}) of ${movement.quantity} ${movement.stockCode} on ${movement.movementDate}?`,
@@ -316,35 +319,34 @@ export class SecurityMovementsPanelComponent implements OnInit, OnDestroy {
     });
     if (!confirmed) return;
 
-    this.voidingId = movement.id;
-    this.outcome = null;
+    this.voidingId.set(movement.id);
+    this.outcome.set(null);
     const sub = this.service
       .voidMovement(movement.id)
       .pipe(
         finalize(() => {
-          this.voidingId = null;
-          this.cdr.markForCheck();
+          this.voidingId.set(null);
         }),
       )
       .subscribe({
         next: () => {
-          this.outcome = {
+          this.outcome.set({
             tone: 'success',
             title: 'Movement voided',
             message: `Security movement for ${movement.stockCode} was voided.`,
-          };
+          });
           this.refresh();
           this.movementRecorded.emit();
         },
         error: (err) => {
-          this.outcome = {
+          this.outcome.set({
             tone: 'danger',
             title: 'Could not void movement',
             message: extractErrorMessage(
               err,
               'Failed to void security movement.',
             ),
-          };
+          });
         },
       });
     this.subscriptions.add(sub);

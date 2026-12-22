@@ -1,12 +1,12 @@
 import { CommonModule } from '@angular/common';
 import {
-  ChangeDetectorRef,
   Component,
   EventEmitter,
   OnDestroy,
   OnInit,
   Output,
   inject,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
@@ -96,7 +96,6 @@ export class StagedCorporateActionsPanelComponent implements OnInit, OnDestroy {
 
   private readonly service = inject(StagedCorporateActionService);
   private readonly confirmDialog = inject(ConfirmDialogService);
-  private readonly cdr = inject(ChangeDetectorRef);
   private readonly subscriptions = new Subscription();
 
   readonly exchangeOptions = EXCHANGE_OPTIONS;
@@ -107,23 +106,25 @@ export class StagedCorporateActionsPanelComponent implements OnInit, OnDestroy {
   // CSV Import state
   selectedExchange: StagedCorporateActionExchange = 'NSE';
   heldOnly = true;
-  selectedFile: File | null = null;
-  importing = false;
-  importResult: StagedCorporateActionImportResult | null = null;
+  readonly selectedFile = signal<File | null>(null);
+  readonly importing = signal(false);
+  readonly importResult = signal<StagedCorporateActionImportResult | null>(
+    null,
+  );
 
   // Queue state
   statusFilter: StagedCorporateActionStatus | '' = 'PENDING_REVIEW';
-  page = 0;
+  readonly page = signal(0);
   readonly pageSize = 20;
-  totalElements = 0;
-  totalPages = 0;
-  loading = false;
-  rows: StagedCorporateActionResponse[] = [];
+  readonly totalElements = signal(0);
+  readonly totalPages = signal(0);
+  readonly loading = signal(false);
+  readonly rows = signal<StagedCorporateActionResponse[]>([]);
 
   // Active review / promote / reject state
   activeRow: StagedCorporateActionResponse | null = null;
   reviewMode: 'promote' | 'reject' | null = null;
-  processingId: string | null = null;
+  readonly processingId = signal<string | null>(null);
 
   // Editable promote fields
   promoteStockCode = '';
@@ -145,7 +146,11 @@ export class StagedCorporateActionsPanelComponent implements OnInit, OnDestroy {
   // Reject field
   rejectNote = '';
 
-  feedback: { tone: AlertTone; title: string; message: string } | null = null;
+  readonly feedback = signal<{
+    tone: AlertTone;
+    title: string;
+    message: string;
+  } | null>(null);
 
   ngOnInit(): void {
     this.loadQueue();
@@ -161,99 +166,103 @@ export class StagedCorporateActionsPanelComponent implements OnInit, OnDestroy {
 
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.selectedFile =
-      input.files && input.files.length > 0 ? input.files[0] : null;
+    this.selectedFile.set(
+      input.files && input.files.length > 0 ? input.files[0] : null,
+    );
   }
 
   importCsv(): void {
-    if (this.importing || !this.selectedFile) return;
-    this.feedback = null;
-    this.importResult = null;
-    this.importing = true;
+    const file = this.selectedFile();
+    if (this.importing() || !file) return;
+    this.feedback.set(null);
+    this.importResult.set(null);
+    this.importing.set(true);
 
     const sub = this.service
-      .importCsv(this.selectedExchange, this.selectedFile, this.heldOnly)
+      .importCsv(this.selectedExchange, file, this.heldOnly)
       .pipe(
         finalize(() => {
-          this.importing = false;
-          this.cdr.markForCheck();
+          this.importing.set(false);
         }),
       )
       .subscribe({
         next: (result) => {
-          this.importResult = result;
-          this.selectedFile = null;
-          this.feedback = {
+          this.importResult.set(result);
+          this.selectedFile.set(null);
+          this.feedback.set({
             tone: 'success',
             title: 'Exchange CSV imported',
             message: `${result.staged} row(s) staged for review.`,
-          };
-          this.page = 0;
+          });
+          this.page.set(0);
           this.loadQueue();
         },
         error: (err) => {
-          this.feedback = {
+          this.feedback.set({
             tone: 'danger',
             title: 'Import failed',
             message: extractErrorMessage(
               err,
               'Could not import exchange corporate actions CSV.',
             ),
-          };
+          });
         },
       });
     this.subscriptions.add(sub);
   }
 
   onFilterChange(): void {
-    this.page = 0;
+    this.page.set(0);
     this.closeReview();
     this.loadQueue();
   }
 
   goToPage(nextPage: number): void {
-    if (nextPage < 0 || nextPage >= this.totalPages) return;
-    this.page = nextPage;
+    if (nextPage < 0 || nextPage >= this.totalPages()) return;
+    this.page.set(nextPage);
     this.closeReview();
     this.loadQueue();
   }
 
   loadQueue(): void {
-    this.loading = true;
+    this.loading.set(true);
     const sub = this.service
-      .list(this.statusFilter, this.page, this.pageSize)
+      .list(this.statusFilter, this.page(), this.pageSize)
       .pipe(
         finalize(() => {
-          this.loading = false;
-          this.cdr.markForCheck();
+          this.loading.set(false);
         }),
       )
       .subscribe({
         next: (res) => {
-          this.rows = res?.content ?? [];
-          this.totalElements =
-            res?.page?.totalElements ?? res?.totalElements ?? this.rows.length;
-          this.totalPages =
+          this.rows.set(res?.content ?? []);
+          this.totalElements.set(
+            res?.page?.totalElements ??
+              res?.totalElements ??
+              this.rows().length,
+          );
+          this.totalPages.set(
             res?.page?.totalPages ??
-            res?.totalPages ??
-            (this.totalElements > 0 ? 1 : 0);
+              res?.totalPages ??
+              (this.totalElements() > 0 ? 1 : 0),
+          );
         },
         error: (err) => {
-          this.feedback = {
+          this.feedback.set({
             tone: 'danger',
             title: 'Could not load staged queue',
             message: extractErrorMessage(
               err,
               'Unable to load staged corporate actions.',
             ),
-          };
+          });
         },
       });
     this.subscriptions.add(sub);
   }
 
   openPromote(row: StagedCorporateActionResponse): void {
-    this.feedback = null;
+    this.feedback.set(null);
     this.activeRow = row;
     this.reviewMode = 'promote';
 
@@ -293,7 +302,7 @@ export class StagedCorporateActionsPanelComponent implements OnInit, OnDestroy {
   }
 
   openReject(row: StagedCorporateActionResponse): void {
-    this.feedback = null;
+    this.feedback.set(null);
     this.activeRow = row;
     this.reviewMode = 'reject';
     this.rejectNote = '';
@@ -307,23 +316,23 @@ export class StagedCorporateActionsPanelComponent implements OnInit, OnDestroy {
   }
 
   submitPromote(): void {
-    if (!this.activeRow || this.processingId) return;
+    if (!this.activeRow || this.processingId()) return;
     const stockCode = this.promoteStockCode.trim().toUpperCase();
     if (!stockCode) {
-      this.feedback = {
+      this.feedback.set({
         tone: 'danger',
         title: 'Check the promotion form',
         message: 'Stock code is required.',
-      };
+      });
       return;
     }
     const recordDate = this.promoteRecordDate || this.promoteExDate;
     if (!recordDate) {
-      this.feedback = {
+      this.feedback.set({
         tone: 'danger',
         title: 'Check the promotion form',
         message: 'Record date or ex-date is required.',
-      };
+      });
       return;
     }
 
@@ -360,49 +369,48 @@ export class StagedCorporateActionsPanelComponent implements OnInit, OnDestroy {
     };
 
     const rowId = this.activeRow.id;
-    this.processingId = rowId;
+    this.processingId.set(rowId);
     const sub = this.service
       .promote(rowId, payload)
       .pipe(
         finalize(() => {
-          this.processingId = null;
-          this.cdr.markForCheck();
+          this.processingId.set(null);
         }),
       )
       .subscribe({
         next: (updated) => {
-          this.feedback = {
+          this.feedback.set({
             tone: 'success',
             title: 'Staged action promoted',
             message: `${updated.stockCode} (${this.promoteType}) has been promoted to the global corporate actions registry.`,
-          };
+          });
           this.closeReview();
           this.loadQueue();
           this.actionPromoted.emit();
         },
         error: (err) => {
-          this.feedback = {
+          this.feedback.set({
             tone: 'danger',
             title: 'Promotion failed',
             message: extractErrorMessage(
               err,
               'Could not promote staged corporate action.',
             ),
-          };
+          });
         },
       });
     this.subscriptions.add(sub);
   }
 
   async submitReject(): Promise<void> {
-    if (!this.activeRow || this.processingId) return;
+    if (!this.activeRow || this.processingId()) return;
     const note = this.rejectNote.trim();
     if (!note) {
-      this.feedback = {
+      this.feedback.set({
         tone: 'danger',
         title: 'Review note required',
         message: 'Enter a brief reason before rejecting this staged action.',
-      };
+      });
       return;
     }
 
@@ -416,34 +424,33 @@ export class StagedCorporateActionsPanelComponent implements OnInit, OnDestroy {
     });
     if (!confirmed) return;
 
-    this.processingId = row.id;
+    this.processingId.set(row.id);
     const reqSub = this.service
       .reject(row.id, { reviewNote: note })
       .pipe(
         finalize(() => {
-          this.processingId = null;
-          this.cdr.markForCheck();
+          this.processingId.set(null);
         }),
       )
       .subscribe({
         next: (updated) => {
-          this.feedback = {
+          this.feedback.set({
             tone: 'success',
             title: 'Staged action rejected',
             message: `${updated.stockCode} was marked as rejected.`,
-          };
+          });
           this.closeReview();
           this.loadQueue();
         },
         error: (err) => {
-          this.feedback = {
+          this.feedback.set({
             tone: 'danger',
             title: 'Rejection failed',
             message: extractErrorMessage(
               err,
               'Could not reject staged corporate action.',
             ),
-          };
+          });
         },
       });
     this.subscriptions.add(reqSub);

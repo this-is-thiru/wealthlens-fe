@@ -77,16 +77,17 @@ export class TaxFilingComponent implements OnInit {
   readonly moneyToNumber = moneyToNumber;
 
   // 2 clean sticky tabs: Tax Overview (Profiles -> Capital Gains -> Held Assets) & ITR Workspace
-  activeTab: TaxTab = 'overview';
+  readonly activeTab = signal<TaxTab>('overview');
   readonly tabItems = [
     { label: 'Tax Overview', value: 'overview', icon: 'FileText' },
     { label: 'ITR Workspace', value: 'workspace', icon: 'Calculator' },
   ];
 
   // Expandable states inside Tab 1 (logical order: Setup -> Capital Gains -> Held Assets)
-  profilesExpanded = false;
-  capitalGainsExpanded = true;
-  heldAssetsExpanded = false;
+  // Signals so async writes (e.g. auto-expanding Profiles when the API returns none) render immediately.
+  readonly profilesExpanded = signal(false);
+  readonly capitalGainsExpanded = signal(true);
+  readonly heldAssetsExpanded = signal(false);
 
   // Backend Taxpayer Profiles & Server-Computed Capital Gains (/api/v1/me/tax/*)
   readonly profiles = signal<TaxpayerProfileResponse[]>([]);
@@ -216,13 +217,13 @@ export class TaxFilingComponent implements OnInit {
 
   setActiveTab(tab: string): void {
     if (tab === 'overview' || tab === 'workspace') {
-      this.activeTab = tab;
+      this.activeTab.set(tab);
     }
   }
 
   openProfilesSetup(): void {
-    this.activeTab = 'overview';
-    this.profilesExpanded = true;
+    this.activeTab.set('overview');
+    this.profilesExpanded.set(true);
   }
 
   refresh(): void {
@@ -251,7 +252,7 @@ export class TaxFilingComponent implements OnInit {
           } else if (list.length === 0) {
             this.selectedProfileId.set('');
             this.serverCapitalGains.set(null);
-            this.profilesExpanded = true;
+            this.profilesExpanded.set(true);
           } else if (current) {
             this.loadServerCapitalGains();
           }

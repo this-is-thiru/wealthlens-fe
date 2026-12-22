@@ -109,15 +109,15 @@ describe('PortfolioStocksComponent', () => {
 
     component.ngOnInit();
 
-    expect(component.holdings).toHaveLength(2);
-    expect(component.heldTradesHeaderCount).toBe(3);
+    expect(component.holdings()).toHaveLength(2);
+    expect(component.heldTradesHeaderCount()).toBe(3);
     expect(component.totalInvestedSummary).toBe(1500);
     expect(component.totalChargesSummary).toBe(7);
 
     // Search matches stock name, code, broker, holder, and asset type
     component.searchQuery = 'apple';
     component.applyFilters();
-    expect(component.filteredHoldings.map((h) => h.stockCode)).toEqual([
+    expect(component.filteredHoldings().map((h) => h.stockCode)).toEqual([
       'AAPL',
     ]);
     component.searchQuery = '';
@@ -162,7 +162,7 @@ describe('PortfolioStocksComponent', () => {
         },
       ],
     );
-    expect(component.filteredHoldings.map((h) => h.stockCode)).toEqual([
+    expect(component.filteredHoldings().map((h) => h.stockCode)).toEqual([
       'AAPL',
     ]);
   });
@@ -211,7 +211,9 @@ describe('PortfolioStocksComponent', () => {
       heldTradesCount: 0,
     });
 
-    expect(component.filteredHoldings.map((h) => h.stockCode)).toEqual(['TCS']);
+    expect(component.filteredHoldings().map((h) => h.stockCode)).toEqual([
+      'TCS',
+    ]);
   });
 
   it('calls server-side POST /stocks/search when date range is provided and validates inverted range', () => {
@@ -247,7 +249,7 @@ describe('PortfolioStocksComponent', () => {
     expect(
       mockTransactionService.searchStocksByDateRangeWithMeta,
     ).toHaveBeenCalledWith('user@example.com', '2025-04-01', '2026-03-31');
-    expect(component.filteredHoldings.map((h) => h.stockCode)).toEqual([
+    expect(component.filteredHoldings().map((h) => h.stockCode)).toEqual([
       'INFY',
     ]);
   });
@@ -273,7 +275,7 @@ describe('PortfolioStocksComponent', () => {
       brokerName: 'UPSTOX',
     };
     component.userEmail = 'user@example.com';
-    component.holdings = [zerodhaRow, upstoxRow];
+    component.holdings.set([zerodhaRow, upstoxRow]);
     component.expandedRows = { [zerodhaRow.rowKey]: true };
     mockTransactionService.getTransactionsByStock.mockReturnValue(
       of([
@@ -306,14 +308,14 @@ describe('PortfolioStocksComponent', () => {
     );
 
     component.onRowExpand({ data: zerodhaRow });
-    expect(component.stockTransactions[zerodhaRow.rowKey]).toHaveLength(1);
-    expect(component.stockTransactions[zerodhaRow.rowKey][0].brokerName).toBe(
+    expect(component.stockTransactions()[zerodhaRow.rowKey]).toHaveLength(1);
+    expect(component.stockTransactions()[zerodhaRow.rowKey][0].brokerName).toBe(
       'ZERODHA',
     );
-    expect(component.stockTransactions[upstoxRow.rowKey]).toBeUndefined();
+    expect(component.stockTransactions()[upstoxRow.rowKey]).toBeUndefined();
 
     component.refresh();
-    expect(component.stockTransactions).toEqual({});
+    expect(component.stockTransactions()).toEqual({});
     expect(component.expandedRows).toEqual({});
   });
 
@@ -347,7 +349,7 @@ describe('PortfolioStocksComponent', () => {
         },
       ],
     );
-    expect(component.exporting).toBe(false);
+    expect(component.exporting()).toBe(false);
 
     createObjectUrlSpy.mockRestore();
     revokeObjectUrlSpy.mockRestore();
@@ -367,7 +369,7 @@ describe('PortfolioStocksComponent', () => {
 
     component.loadHoldings();
 
-    expect(component.loadError).toBe('Holdings service unavailable');
-    expect(component.loading).toBe(false);
+    expect(component.loadError()).toBe('Holdings service unavailable');
+    expect(component.loading()).toBe(false);
   });
 });

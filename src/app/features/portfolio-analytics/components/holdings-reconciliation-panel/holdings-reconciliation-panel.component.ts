@@ -1,5 +1,5 @@
 import { CommonModule, DecimalPipe } from '@angular/common';
-import { Component, DestroyRef, Input, inject } from '@angular/core';
+import { Component, DestroyRef, Input, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
@@ -152,7 +152,7 @@ const ALLOWED_EXTENSIONS = ['.xlsx', '.xls', '.csv'];
             </div>
           }
 
-          @if (errorMessage) {
+          @if (errorMessage(); as errorMessage) {
             <div
               class="rounded-lg border border-danger/30 bg-danger/10 p-3 flex flex-wrap items-center justify-between gap-3"
               role="alert"
@@ -168,7 +168,7 @@ const ALLOWED_EXTENSIONS = ['.xlsx', '.xls', '.csv'];
               <ui-button
                 variant="secondary"
                 size="sm"
-                [disabled]="loading"
+                [disabled]="loading()"
                 (click)="submit()"
               >
                 Retry
@@ -180,10 +180,10 @@ const ALLOWED_EXTENSIONS = ['.xlsx', '.xls', '.csv'];
             <ui-button
               variant="primary"
               size="sm"
-              [disabled]="loading"
+              [disabled]="loading()"
               (click)="submit()"
             >
-              @if (loading) {
+              @if (loading()) {
                 <lucide-icon
                   name="RotateCw"
                   class="w-3.5 h-3.5 animate-spin"
@@ -200,7 +200,7 @@ const ALLOWED_EXTENSIONS = ['.xlsx', '.xls', '.csv'];
             <ui-button
               variant="secondary"
               size="sm"
-              [disabled]="loading"
+              [disabled]="loading()"
               (click)="reset()"
             >
               Clear
@@ -209,7 +209,7 @@ const ALLOWED_EXTENSIONS = ['.xlsx', '.xls', '.csv'];
         </section>
 
         <!-- Results -->
-        @if (result) {
+        @if (result(); as result) {
           <section
             class="border border-border rounded-xl bg-surface-alt p-4 sm:p-5 space-y-4"
             aria-labelledby="recon-results-heading"
@@ -280,10 +280,10 @@ const ALLOWED_EXTENSIONS = ['.xlsx', '.xls', '.csv'];
               @for (pill of statusPills; track pill.value) {
                 <button
                   type="button"
-                  (click)="statusFilter = pill.value"
+                  (click)="statusFilter.set(pill.value)"
                   class="px-3 py-1 rounded-full text-xs font-semibold border transition-colors"
                   [ngClass]="
-                    statusFilter === pill.value
+                    statusFilter() === pill.value
                       ? 'bg-accent/15 text-accent border-accent/40'
                       : 'bg-surface text-text-secondary border-border hover:text-white'
                   "
@@ -489,32 +489,35 @@ export class HoldingsReconciliationPanelComponent {
   accountHolder = '';
   selectedFile: File | null = null;
 
-  loading = false;
+  readonly loading = signal(false);
   validationError: string | null = null;
-  errorMessage: string | null = null;
-  result: HoldingsReconciliation | null = null;
-  statusFilter: StatusFilter = 'ALL';
+  readonly errorMessage = signal<string | null>(null);
+  readonly result = signal<HoldingsReconciliation | null>(null);
+  readonly statusFilter = signal<StatusFilter>('ALL');
 
   get isAppBehindStatement(): boolean {
-    if (!this.result?.recordedThrough || !this.result?.statementDate) {
+    const result = this.result();
+    if (!result?.recordedThrough || !result?.statementDate) {
       return false;
     }
-    return this.result.recordedThrough < this.result.statementDate;
+    return result.recordedThrough < result.statementDate;
   }
 
   get filteredLines(): ReconciliationLine[] {
-    if (!this.result) {
+    const result = this.result();
+    if (!result) {
       return [];
     }
-    if (this.statusFilter === 'ALL') {
-      return this.result.lines;
+    const filter = this.statusFilter();
+    if (filter === 'ALL') {
+      return result.lines;
     }
-    return this.result.lines.filter((l) => l.status === this.statusFilter);
+    return result.lines.filter((l) => l.status === filter);
   }
 
   onFileSelected(event: Event): void {
     this.validationError = null;
-    this.errorMessage = null;
+    this.errorMessage.set(null);
     const input = event.target as HTMLInputElement | null;
     const file = input?.files?.[0] ?? null;
     if (!file) {
@@ -546,7 +549,7 @@ export class HoldingsReconciliationPanelComponent {
 
   submit(): void {
     this.validationError = null;
-    this.errorMessage = null;
+    this.errorMessage.set(null);
 
     if (!this.accountHolder.trim()) {
       this.validationError =
@@ -559,7 +562,7 @@ export class HoldingsReconciliationPanelComponent {
       return;
     }
 
-    this.loading = true;
+    this.loading.set(true);
     this.api
       .reconcileHoldings(
         this.brokerName,
@@ -569,16 +572,18 @@ export class HoldingsReconciliationPanelComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
-          this.result = res;
-          this.statusFilter = 'ALL';
-          this.loading = false;
+          this.result.set(res);
+          this.statusFilter.set('ALL');
+          this.loading.set(false);
         },
         error: (err) => {
-          this.errorMessage = extractErrorMessage(
-            err,
-            'Failed to reconcile holdings statement. Please verify the file and try again.',
+          this.errorMessage.set(
+            extractErrorMessage(
+              err,
+              'Failed to reconcile holdings statement. Please verify the file and try again.',
+            ),
           );
-          this.loading = false;
+          this.loading.set(false);
         },
       });
   }
@@ -587,19 +592,20 @@ export class HoldingsReconciliationPanelComponent {
     this.accountHolder = '';
     this.selectedFile = null;
     this.validationError = null;
-    this.errorMessage = null;
-    this.result = null;
-    this.statusFilter = 'ALL';
+    this.errorMessage.set(null);
+    this.result.set(null);
+    this.statusFilter.set('ALL');
   }
 
   countFor(filter: StatusFilter): number {
-    if (!this.result) {
+    const result = this.result();
+    if (!result) {
       return 0;
     }
     if (filter === 'ALL') {
-      return this.result.lines.length;
+      return result.lines.length;
     }
-    return this.result.lines.filter((l) => l.status === filter).length;
+    return result.lines.filter((l) => l.status === filter).length;
   }
 
   badgeTone(

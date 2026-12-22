@@ -1,10 +1,4 @@
-import {
-  ChangeDetectorRef,
-  Component,
-  DestroyRef,
-  OnInit,
-  inject,
-} from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -143,19 +137,18 @@ export class PortfolioAnalyticsComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly notificationService = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly cdr = inject(ChangeDetectorRef);
 
   // ----- raw data -----
-  portfolioTransactions: TransactionsResponse[] = [];
-  apiHoldings: HoldingRow[] = [];
-  knownAccountHolders: string[] = [];
-  heldTradesCount = 0;
+  readonly portfolioTransactions = signal<TransactionsResponse[]>([]);
+  readonly apiHoldings = signal<HoldingRow[]>([]);
+  readonly knownAccountHolders = signal<string[]>([]);
+  readonly heldTradesCount = signal(0);
 
   // ----- authoritative server analytics -----
   portfolioSummary: PortfolioSummaryResponse | null = null;
-  serverAssetAllocation: AssetAllocationResponse[] = [];
-  performanceMetrics: PerformanceMetricsResponse | null = null;
-  analyticsError: string | null = null;
+  readonly serverAssetAllocation = signal<AssetAllocationResponse[]>([]);
+  readonly performanceMetrics = signal<PerformanceMetricsResponse | null>(null);
+  readonly analyticsError = signal<string | null>(null);
 
   // ----- derived -----
   filteredRows: TransactionsResponse[] = [];
@@ -177,9 +170,9 @@ export class PortfolioAnalyticsComponent implements OnInit {
 
   // ----- tab & export state -----
   activeTab: AnalyticsTab = 'overview';
-  exportingEntity: 'assets' | 'transactions' | null = null;
-  exportError: string | null = null;
-  lastFailedExport: 'assets' | 'transactions' | null = null;
+  readonly exportingEntity = signal<'assets' | 'transactions' | null>(null);
+  readonly exportError = signal<string | null>(null);
+  readonly lastFailedExport = signal<'assets' | 'transactions' | null>(null);
 
   // HHI diversification state
   hhiScore = 0;
@@ -245,8 +238,8 @@ export class PortfolioAnalyticsComponent implements OnInit {
   };
 
   // ----- loading / error / demo isolation -----
-  loading = true;
-  loadError: string | null = null;
+  readonly loading = signal(true);
+  readonly loadError = signal<string | null>(null);
   isDemo = false;
   userEmail = '';
 
@@ -310,9 +303,9 @@ export class PortfolioAnalyticsComponent implements OnInit {
   refresh(): void {
     this.userEmail = this.authService.getUserEmail() ?? '';
     this.isDemo = this.authService.isDemo();
-    this.loading = true;
-    this.loadError = null;
-    this.analyticsError = null;
+    this.loading.set(true);
+    this.loadError.set(null);
+    this.analyticsError.set(null);
 
     let coreError: string | null = null;
     let analyticsErr: string | null = null;
@@ -380,41 +373,44 @@ export class PortfolioAnalyticsComponent implements OnInit {
     })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((res) => {
-        this.loadError = coreError;
-        this.analyticsError = analyticsErr;
+        this.loadError.set(coreError);
+        this.analyticsError.set(analyticsErr);
 
-        this.portfolioTransactions = res.transactions ?? [];
+        this.portfolioTransactions.set(res.transactions ?? []);
         const rawHoldings = res.holdingsMeta?.holdings ?? [];
-        this.heldTradesCount = res.holdingsMeta?.heldTradesCount ?? 0;
-        this.apiHoldings = rawHoldings.map((d) => this.toHoldingRow(d));
-        this.knownAccountHolders = Array.from(
-          new Set(
-            rawHoldings
-              .map((h) =>
-                ((h as { accountHolder?: string }).accountHolder ?? '').trim(),
-              )
-              .filter((v) => v.length > 0),
-          ),
-        ).sort((a, b) => a.localeCompare(b));
+        this.heldTradesCount.set(res.holdingsMeta?.heldTradesCount ?? 0);
+        this.apiHoldings.set(rawHoldings.map((d) => this.toHoldingRow(d)));
+        this.knownAccountHolders.set(
+          Array.from(
+            new Set(
+              rawHoldings
+                .map((h) =>
+                  (
+                    (h as { accountHolder?: string }).accountHolder ?? ''
+                  ).trim(),
+                )
+                .filter((v) => v.length > 0),
+            ),
+          ).sort((a, b) => a.localeCompare(b)),
+        );
 
         this.portfolioSummary = res.summary;
-        this.serverAssetAllocation = res.allocation ?? [];
-        this.performanceMetrics = res.performance;
+        this.serverAssetAllocation.set(res.allocation ?? []);
+        this.performanceMetrics.set(res.performance);
 
         this.enrichApiHoldings();
         this.applyFilters();
-        this.loading = false;
-        this.cdr.detectChanges();
+        this.loading.set(false);
       });
   }
 
   exportData(entity: 'assets' | 'transactions'): void {
-    if (this.isDemo || this.exportingEntity) {
+    if (this.isDemo || this.exportingEntity()) {
       return;
     }
-    this.exportingEntity = entity;
-    this.exportError = null;
-    this.lastFailedExport = null;
+    this.exportingEntity.set(entity);
+    this.exportError.set(null);
+    this.lastFailedExport.set(null);
 
     this.analyticsApi
       .exportPortfolio(entity)
@@ -422,7 +418,7 @@ export class PortfolioAnalyticsComponent implements OnInit {
       .subscribe({
         next: ({ blob, filename }) => {
           this.triggerBrowserDownload(blob, filename);
-          this.exportingEntity = null;
+          this.exportingEntity.set(null);
           this.notificationService.addNotification(
             'Export ready',
             `Downloaded ${filename}`,
@@ -435,9 +431,9 @@ export class PortfolioAnalyticsComponent implements OnInit {
             err,
             'Failed to export Excel report. Please try again.',
           );
-          this.exportError = message;
-          this.lastFailedExport = entity;
-          this.exportingEntity = null;
+          this.exportError.set(message);
+          this.lastFailedExport.set(entity);
+          this.exportingEntity.set(null);
           this.notificationService.addNotification(
             'Export failed',
             message,
@@ -473,13 +469,13 @@ export class PortfolioAnalyticsComponent implements OnInit {
     if (perf.stockName && perf.stockName.trim().length > 0) {
       return perf.stockName;
     }
-    const fromHolding = this.apiHoldings.find(
+    const fromHolding = this.apiHoldings().find(
       (h) => h.stockCode === perf.stockCode,
     );
     if (fromHolding?.stockName) {
       return fromHolding.stockName;
     }
-    const fromTxn = this.portfolioTransactions.find(
+    const fromTxn = this.portfolioTransactions().find(
       (t) => t.stockCode === perf.stockCode,
     );
     return fromTxn?.stockName || perf.stockCode;
@@ -512,42 +508,48 @@ export class PortfolioAnalyticsComponent implements OnInit {
   }
 
   private enrichApiHoldings(): void {
-    if (!this.apiHoldings.length) return;
+    const holdings = this.apiHoldings();
+    if (!holdings.length) return;
 
-    const totalAllInvested = this.apiHoldings.reduce(
+    const totalAllInvested = holdings.reduce(
       (sum, h) => sum + (h.totalInvested || 0),
       0,
     );
-    if (totalAllInvested > 0) {
-      for (const h of this.apiHoldings) {
-        h.sharePercent = (h.totalInvested / totalAllInvested) * 100;
-      }
-    }
-    this.apiHoldings.sort((a, b) => b.totalInvested - a.totalInvested);
 
-    if (!this.portfolioTransactions.length) return;
+    const transactions = this.portfolioTransactions();
     const txnMap = new Map<string, TransactionsResponse[]>();
-    for (const t of this.portfolioTransactions) {
+    for (const t of transactions) {
       const key = t.stockCode || t.stockName || 'unknown';
       if (!txnMap.has(key)) txnMap.set(key, []);
       txnMap.get(key)!.push(t);
     }
-    for (const h of this.apiHoldings) {
-      const key = h.stockCode || h.stockName || 'unknown';
-      const stockTxns = txnMap.get(key) || [];
-      let firstDate = '';
-      let lastDate = '';
-      for (const t of stockTxns) {
-        if (t.transactionDate) {
-          if (!firstDate || t.transactionDate < firstDate)
-            firstDate = t.transactionDate;
-          if (!lastDate || t.transactionDate > lastDate)
-            lastDate = t.transactionDate;
+
+    // Build enriched copies and publish them in one signal write.
+    const enriched = holdings
+      .map((h) => {
+        const next = { ...h };
+        if (totalAllInvested > 0) {
+          next.sharePercent = (h.totalInvested / totalAllInvested) * 100;
         }
-      }
-      h.firstDate = firstDate || 'N/A';
-      h.lastDate = lastDate || 'N/A';
-    }
+        if (transactions.length) {
+          const key = h.stockCode || h.stockName || 'unknown';
+          let firstDate = '';
+          let lastDate = '';
+          for (const t of txnMap.get(key) || []) {
+            if (t.transactionDate) {
+              if (!firstDate || t.transactionDate < firstDate)
+                firstDate = t.transactionDate;
+              if (!lastDate || t.transactionDate > lastDate)
+                lastDate = t.transactionDate;
+            }
+          }
+          next.firstDate = firstDate || 'N/A';
+          next.lastDate = lastDate || 'N/A';
+        }
+        return next;
+      })
+      .sort((a, b) => b.totalInvested - a.totalInvested);
+    this.apiHoldings.set(enriched);
   }
 
   // ============================================================
@@ -591,7 +593,7 @@ export class PortfolioAnalyticsComponent implements OnInit {
 
   applyFilters(): void {
     const { from, to } = this.getDateRange();
-    this.filteredRows = this.portfolioTransactions.filter((r) =>
+    this.filteredRows = this.portfolioTransactions().filter((r) =>
       this.inDateRange(r.transactionDate, from, to),
     );
     this.recompute();
@@ -616,7 +618,7 @@ export class PortfolioAnalyticsComponent implements OnInit {
     );
 
     // Holdings + biggest position
-    this.holdings = [...this.apiHoldings];
+    this.holdings = [...this.apiHoldings()];
     this.biggestPosition =
       this.holdings.length > 0
         ? {
@@ -767,14 +769,14 @@ export class PortfolioAnalyticsComponent implements OnInit {
   private buildAssetAllocChart(): void {
     if (
       this.selectedPreset === 'all' &&
-      this.serverAssetAllocation.length > 0
+      this.serverAssetAllocation().length > 0
     ) {
       this.assetAllocData = {
-        labels: this.serverAssetAllocation.map((s) => s.assetType),
+        labels: this.serverAssetAllocation().map((s) => s.assetType),
         datasets: [
           {
-            data: this.serverAssetAllocation.map((s) => s.investedValue),
-            backgroundColor: this.serverAssetAllocation.map(
+            data: this.serverAssetAllocation().map((s) => s.investedValue),
+            backgroundColor: this.serverAssetAllocation().map(
               (_, i) => PALETTE[i % PALETTE.length],
             ),
             borderColor: '#191919',

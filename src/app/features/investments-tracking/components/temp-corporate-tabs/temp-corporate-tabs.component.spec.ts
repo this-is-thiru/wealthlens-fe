@@ -51,25 +51,25 @@ describe('TempCorporateTabsComponent', () => {
 
   it('should create and default to the Pending Trades tab', () => {
     expect(component).toBeTruthy();
-    expect(component.activeTab).toBe('pending');
+    expect(component.activeTab()).toBe('pending');
   });
 
   it('should include 4 user-facing task tabs for non-SUPER_USER', () => {
     component.ngOnInit();
 
-    expect(component.tabs.map((t) => t.value)).toEqual([
+    expect(component.tabs().map((t) => t.value)).toEqual([
       'pending',
       'list-actions',
       'amendments',
       'movements',
     ]);
-    expect(component.tabs.find((t) => t.value === 'pending')?.badge).toBe(2);
+    expect(component.tabs().find((t) => t.value === 'pending')?.badge).toBe(2);
   });
 
   it('should keep Add Action moved to Admin Portal even for SUPER_USER and emit dataChanged on resolution', () => {
     mockAuthService.isSuperUserRole.mockReturnValue(true);
     component.ngOnInit();
-    expect(component.tabs.map((t) => t.value)).toEqual([
+    expect(component.tabs().map((t) => t.value)).toEqual([
       'pending',
       'list-actions',
       'amendments',

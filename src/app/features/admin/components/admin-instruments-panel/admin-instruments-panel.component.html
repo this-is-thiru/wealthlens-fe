@@ -55,12 +55,12 @@
         </ui-button>
       </div>
 
-      @if (holdingsError()) {
+      @if (holdingsError(); as holdingsError) {
         <div
           role="alert"
           class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm text-danger"
         >
-          <span>{{ holdingsError() }}</span>
+          <span>{{ holdingsError }}</span>
           @if (holdingsKind(); as kind) {
             <ui-button
               variant="secondary"
@@ -165,11 +165,11 @@
             <ui-select
               id="alias-kind"
               [options]="aliasKindOptions"
-              [(ngModel)]="aliasForm.kind"
+              [(ngModel)]="aliasForm().kind"
             />
           </div>
 
-          @if (aliasForm.kind !== 'ISIN') {
+          @if (aliasForm().kind !== 'ISIN') {
             <div>
               <label
                 for="alias-broker"
@@ -180,7 +180,7 @@
               <ui-select
                 id="alias-broker"
                 [options]="brokerOptions"
-                [(ngModel)]="aliasForm.brokerName"
+                [(ngModel)]="aliasForm().brokerName"
               />
             </div>
           }
@@ -195,7 +195,7 @@
             <input
               id="alias-value"
               type="text"
-              [(ngModel)]="aliasForm.value"
+              [(ngModel)]="aliasForm().value"
               placeholder="INE009A01021"
               class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
             />
@@ -211,13 +211,13 @@
             <input
               id="alias-stock-code"
               type="text"
-              [(ngModel)]="aliasForm.stockCode"
+              [(ngModel)]="aliasForm().stockCode"
               placeholder="INFY"
               class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
             />
           </div>
 
-          @if (aliasForm.kind === 'ISIN') {
+          @if (aliasForm().kind === 'ISIN') {
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label
@@ -228,7 +228,7 @@
                 </label>
                 <ui-date-picker
                   id="alias-valid-from"
-                  [(ngModel)]="aliasForm.validFrom"
+                  [(ngModel)]="aliasForm().validFrom"
                 />
               </div>
               <div>
@@ -240,18 +240,18 @@
                 </label>
                 <ui-date-picker
                   id="alias-valid-to"
-                  [(ngModel)]="aliasForm.validTo"
+                  [(ngModel)]="aliasForm().validTo"
                 />
               </div>
             </div>
           }
 
-          @if (aliasSubmitError()) {
+          @if (aliasSubmitError(); as aliasSubmitError) {
             <div
               role="alert"
               class="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
             >
-              {{ aliasSubmitError() }}
+              {{ aliasSubmitError }}
             </div>
           }
 
@@ -299,12 +299,12 @@
           </ui-button>
         </div>
 
-        @if (aliasError()) {
+        @if (aliasError(); as aliasError) {
           <div
             role="alert"
             class="flex items-center justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
           >
-            <span>{{ aliasError() }}</span>
+            <span>{{ aliasError }}</span>
             <ui-button
               variant="secondary"
               size="sm"
@@ -402,12 +402,12 @@
                               />
                             </div>
                           </div>
-                          @if (validityError()) {
+                          @if (validityError(); as validityError) {
                             <div
                               role="alert"
                               class="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger"
                             >
-                              {{ validityError() }}
+                              {{ validityError }}
                             </div>
                           }
                           <div class="flex justify-end gap-2">
@@ -494,7 +494,7 @@
             <input
               id="bond-stock-code"
               type="text"
-              [(ngModel)]="bondForm.stockCode"
+              [(ngModel)]="bondForm().stockCode"
               placeholder="IN0020200070"
               class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
             />
@@ -508,7 +508,7 @@
               <input
                 id="bond-listed"
                 type="checkbox"
-                [(ngModel)]="bondForm.listed"
+                [(ngModel)]="bondForm().listed"
                 class="rounded border-border"
               />
               <span>Listed on a recognized stock exchange</span>
@@ -521,19 +521,19 @@
               <input
                 id="bond-market-linked"
                 type="checkbox"
-                [(ngModel)]="bondForm.marketLinked"
+                [(ngModel)]="bondForm().marketLinked"
                 class="rounded border-border"
               />
               <span>Market-linked debenture (MLD)</span>
             </label>
           </div>
 
-          @if (bondSubmitError()) {
+          @if (bondSubmitError(); as bondSubmitError) {
             <div
               role="alert"
               class="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
             >
-              {{ bondSubmitError() }}
+              {{ bondSubmitError }}
             </div>
           }
 
@@ -581,12 +581,12 @@
           </ui-button>
         </div>
 
-        @if (bondError()) {
+        @if (bondError(); as bondError) {
           <div
             role="alert"
             class="flex items-center justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
           >
-            <span>{{ bondError() }}</span>
+            <span>{{ bondError }}</span>
             <ui-button
               variant="secondary"
               size="sm"
@@ -695,7 +695,7 @@
               <input
                 id="fund-stock-code"
                 type="text"
-                [(ngModel)]="fundForm.stockCode"
+                [(ngModel)]="fundForm().stockCode"
                 placeholder="PARAG_FLEXI"
                 class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
               />
@@ -711,7 +711,7 @@
               <input
                 id="fund-tax-year"
                 type="text"
-                [(ngModel)]="fundForm.taxYear"
+                [(ngModel)]="fundForm().taxYear"
                 placeholder="2025-2026"
                 class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
               />
@@ -732,7 +732,7 @@
                 min="0"
                 max="10000"
                 step="1"
-                [(ngModel)]="fundForm.listedEquityBasisPoints"
+                [(ngModel)]="fundForm().listedEquityBasisPoints"
                 class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
               />
             </div>
@@ -750,7 +750,7 @@
                 min="0"
                 max="10000"
                 step="1"
-                [(ngModel)]="fundForm.debtAndMoneyMarketBasisPoints"
+                [(ngModel)]="fundForm().debtAndMoneyMarketBasisPoints"
                 class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
               />
             </div>
@@ -768,7 +768,7 @@
                 min="0"
                 max="10000"
                 step="1"
-                [(ngModel)]="fundForm.exchangeTradedFundUnitsBasisPoints"
+                [(ngModel)]="fundForm().exchangeTradedFundUnitsBasisPoints"
                 class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
               />
             </div>
@@ -786,7 +786,7 @@
                 min="0"
                 max="10000"
                 step="1"
-                [(ngModel)]="fundForm.exchangeTradedFundEquityBasisPoints"
+                [(ngModel)]="fundForm().exchangeTradedFundEquityBasisPoints"
                 class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
               />
             </div>
@@ -805,17 +805,17 @@
               min="0"
               max="10000"
               step="1"
-              [(ngModel)]="fundForm.debtFundUnitsBasisPoints"
+              [(ngModel)]="fundForm().debtFundUnitsBasisPoints"
               class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
             />
           </div>
 
-          @if (fundSubmitError()) {
+          @if (fundSubmitError(); as fundSubmitError) {
             <div
               role="alert"
               class="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
             >
-              {{ fundSubmitError() }}
+              {{ fundSubmitError }}
             </div>
           }
 
@@ -863,12 +863,12 @@
           </ui-button>
         </div>
 
-        @if (fundError()) {
+        @if (fundError(); as fundError) {
           <div
             role="alert"
             class="flex items-center justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
           >
-            <span>{{ fundError() }}</span>
+            <span>{{ fundError }}</span>
             <ui-button
               variant="secondary"
               size="sm"
@@ -985,7 +985,7 @@
             <input
               id="fold-source-code"
               type="text"
-              [(ngModel)]="foldForm.stockCode"
+              [(ngModel)]="foldForm().stockCode"
               placeholder="INFY_OLD"
               class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
             />
@@ -1001,7 +1001,7 @@
             <input
               id="fold-target-code"
               type="text"
-              [(ngModel)]="foldForm.toStockCode"
+              [(ngModel)]="foldForm().toStockCode"
               placeholder="INFY"
               class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
             />
@@ -1017,18 +1017,18 @@
             <input
               id="fold-target-name"
               type="text"
-              [(ngModel)]="foldForm.toStockName"
+              [(ngModel)]="foldForm().toStockName"
               placeholder="Infosys Limited"
               class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
             />
           </div>
 
-          @if (foldError()) {
+          @if (foldError(); as foldError) {
             <div
               role="alert"
               class="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
             >
-              {{ foldError() }}
+              {{ foldError }}
             </div>
           }
 

@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, throwError, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '@services/auth.service';
 import { NotificationService } from '@services/notification.service';
@@ -92,21 +92,21 @@ describe('PrivacyRightsPanelComponent', () => {
   });
 
   it('validates blank grievances and prepends created GrievanceReceipt on submit', () => {
-    component.grievanceText = '   ';
+    component.grievanceText.set('   ');
     component.submitGrievance();
     expect(component.grievanceValidationError).toContain('Please enter');
     expect(privacySvcSpy.raiseGrievance).not.toHaveBeenCalled();
 
-    component.grievanceText = 'Correction needed';
+    component.grievanceText.set('Correction needed');
     component.submitGrievance();
     fixture.detectChanges();
 
     expect(privacySvcSpy.raiseGrievance).toHaveBeenCalledWith({
       text: 'Correction needed',
     });
-    expect(component.grievances).toHaveLength(1);
-    expect(component.grievances[0].id).toBe('grv-42');
-    expect(component.grievanceText).toBe('');
+    expect(component.grievances()).toHaveLength(1);
+    expect(component.grievances()[0].id).toBe('grv-42');
+    expect(component.grievanceText()).toBe('');
     expect(notificationSpy.addNotification).toHaveBeenCalledWith(
       'Grievance submitted',
       'Reference grv-42 recorded.',
@@ -142,7 +142,7 @@ describe('PrivacyRightsPanelComponent', () => {
     );
     component.loadBreachNotices();
     fixture.detectChanges();
-    expect(component.breachesError).toContain('Service unavailable');
+    expect(component.breachesError()).toContain('Service unavailable');
   });
 
   it('renders a safe external printable /privacy link opening in a new tab', () => {
@@ -153,5 +153,33 @@ describe('PrivacyRightsPanelComponent', () => {
     expect(link?.getAttribute('target')).toBe('_blank');
     expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
     expect(link?.getAttribute('aria-label')).toContain('opens in a new tab');
+  });
+
+  it('renders grievances as soon as the API responds, with no further interaction', async () => {
+    const grievances$ = new Subject<unknown[]>();
+    privacySvcSpy.getGrievances.mockReturnValue(grievances$);
+    const fresh = TestBed.createComponent(PrivacyRightsPanelComponent);
+    fresh.detectChanges();
+    expect((fresh.nativeElement as HTMLElement).textContent).toContain(
+      'Loading your grievances',
+    );
+
+    grievances$.next([
+      {
+        id: 'grv-7',
+        email: 'investor@wealthlens.com',
+        text: 'Please correct my PAN',
+        receivedAt: '2026-12-06T07:00:00',
+        respondBy: '2026-12-20T07:00:00',
+        answer: null,
+        contact: 'privacy@wealthlens.com',
+      },
+    ]);
+    await fresh.whenStable();
+
+    const text = (fresh.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Ref: grv-7');
+    expect(text).toContain('Please correct my PAN');
+    expect(text).not.toContain('Loading your grievances');
   });
 });

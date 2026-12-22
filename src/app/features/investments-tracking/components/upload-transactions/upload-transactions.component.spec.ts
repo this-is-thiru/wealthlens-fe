@@ -54,7 +54,7 @@ describe('UploadTransactionsComponent (Broker Tradebook shell)', () => {
     mockPendingTradeService.getOpenPendingCount.mockReturnValueOnce(of(2));
 
     component.checkPreUploadBlockers();
-    expect(component.pendingTradeCount).toBe(2);
+    expect(component.pendingTradeCount()).toBe(2);
     expect(component.hasUploadBlockers).toBe(true);
   });
 

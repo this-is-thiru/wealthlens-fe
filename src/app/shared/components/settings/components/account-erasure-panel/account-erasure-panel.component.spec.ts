@@ -81,7 +81,7 @@ describe('AccountErasurePanelComponent', () => {
     fixture.detectChanges();
 
     expect(privacySvcSpy.requestAccountErasure).toHaveBeenCalledTimes(1);
-    expect(component.receipt).toEqual(mockReceipt);
+    expect(component.receipt()).toEqual(mockReceipt);
     // Session MUST NOT be cleared before the user saves the receipt
     expect(authSpy.clearSessionAfterPasswordChange).not.toHaveBeenCalled();
     expect(routerSpy.navigate).not.toHaveBeenCalled();
@@ -102,7 +102,7 @@ describe('AccountErasurePanelComponent', () => {
     expect(writeTextSpy).toHaveBeenCalledWith(
       expect.stringContaining('investor@wealthlens.com'),
     );
-    expect(component.copied).toBe(true);
+    expect(component.copied()).toBe(true);
 
     // Explicit sign-out
     component.completeSignOut();
@@ -118,8 +118,8 @@ describe('AccountErasurePanelComponent', () => {
     await component.requestErasure();
     fixture.detectChanges();
 
-    expect(component.receipt).toBeNull();
-    expect(component.errorMessage).toContain('Erasure temporarily blocked');
+    expect(component.receipt()).toBeNull();
+    expect(component.errorMessage()).toContain('Erasure temporarily blocked');
     expect(authSpy.clearSessionAfterPasswordChange).not.toHaveBeenCalled();
     expect(routerSpy.navigate).not.toHaveBeenCalled();
   });

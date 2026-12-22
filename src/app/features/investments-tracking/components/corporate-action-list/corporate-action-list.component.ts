@@ -5,9 +5,9 @@ import {
   OnDestroy,
   Output,
   EventEmitter,
-  ChangeDetectorRef,
   HostListener,
   inject,
+  signal,
 } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { finalize } from 'rxjs/operators';
@@ -68,35 +68,34 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
   @Output() actionExecuted = new EventEmitter<void>();
 
   private corporateActionService = inject(CorporateActionService);
-  private cdr = inject(ChangeDetectorRef);
   private notificationService = inject(NotificationService);
   private confirmDialog = inject(ConfirmDialogService);
   public authService = inject(AuthService);
   private readonly subscriptions = new Subscription();
 
-  actions: any[] = [];
+  readonly actions = signal<any[]>([]);
   filteredActions: any[] = [];
-  isLoading = false;
-  loadError: string | null = null;
+  readonly isLoading = signal(false);
+  readonly loadError = signal<string | null>(null);
 
   // Detail modal state
   selectedAction: any = null;
   selectedEffect: ActionEffect | null = null;
   selectedTimeline: TimelineStep[] = [];
   showDetailModal = false;
-  isDetailLoading = false;
-  detailIsPartial = false;
-  isExecutingAction = false;
+  readonly isDetailLoading = signal(false);
+  readonly detailIsPartial = signal(false);
+  readonly isExecutingAction = signal(false);
   readonly exampleShares = EXAMPLE_SHARES;
   readonly exampleCost = EXAMPLE_COST;
   private detailRequest?: Subscription;
 
   // Inline priority editing state
-  editingPriorityId: string | null = null;
+  readonly editingPriorityId = signal<string | null>(null);
   editPriorityValue: number = 0;
-  isSavingPriority = false;
+  readonly isSavingPriority = signal(false);
 
-  deletingId: string | null = null;
+  readonly deletingId = signal<string | null>(null);
 
   searchQuery = '';
   filterType = 'ALL';
@@ -124,22 +123,22 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
   ];
 
   get bonusCount(): number {
-    return this.actions.filter((a) => a.type === 'BONUS').length;
+    return this.actions().filter((a) => a.type === 'BONUS').length;
   }
   get splitCount(): number {
-    return this.actions.filter(
+    return this.actions().filter(
       (a) => a.type === 'STOCK_SPLIT' || a.type === 'SPLIT',
     ).length;
   }
   get demergerCount(): number {
-    return this.actions.filter((a) => a.type === 'DEMERGER').length;
+    return this.actions().filter((a) => a.type === 'DEMERGER').length;
   }
   get dividendCount(): number {
-    return this.actions.filter((a) => a.type === 'DIVIDEND').length;
+    return this.actions().filter((a) => a.type === 'DIVIDEND').length;
   }
   get otherCount(): number {
     return (
-      this.actions.length -
+      this.actions().length -
       (this.bonusCount +
         this.splitCount +
         this.demergerCount +
@@ -236,7 +235,7 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
 
   applyFilters(): void {
     const q = (this.searchQuery || '').toLowerCase().trim();
-    this.filteredActions = this.actions.filter((action) => {
+    this.filteredActions = this.actions().filter((action) => {
       if (q) {
         const stockName = action.stockName || '';
         const stockCode = action.stockCode || '';
@@ -267,42 +266,43 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
   }
 
   loadActions(): void {
-    this.isLoading = true;
-    this.loadError = null;
+    this.isLoading.set(true);
+    this.loadError.set(null);
     this.corporateActionService
       .getAllCorporateActions()
       .pipe(
         finalize(() => {
-          this.isLoading = false;
-          this.cdr.markForCheck();
+          this.isLoading.set(false);
         }),
       )
       .subscribe({
         next: (data) => {
-          this.actions = data || [];
+          this.actions.set(data || []);
           this.applyFilters();
         },
         error: (err) => {
-          this.loadError = describeHttpError(
-            err,
-            'Corporate actions could not be loaded. Please try again.',
+          this.loadError.set(
+            describeHttpError(
+              err,
+              'Corporate actions could not be loaded. Please try again.',
+            ),
           );
         },
       });
   }
 
   startEditPriority(action: any): void {
-    this.editingPriorityId = this.actionKey(action);
+    this.editingPriorityId.set(this.actionKey(action));
     this.editPriorityValue = action.priority ?? 0;
   }
 
   cancelEditPriority(): void {
-    this.editingPriorityId = null;
+    this.editingPriorityId.set(null);
   }
 
   savePriority(action: any): void {
     const actionId = this.actionKey(action);
-    if (!actionId || this.isSavingPriority) return;
+    if (!actionId || this.isSavingPriority()) return;
 
     const priority = Number(this.editPriorityValue);
     if (!Number.isInteger(priority) || priority < 0 || priority > 999) {
@@ -314,23 +314,22 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
       return;
     }
     if (priority === (action.priority ?? 0)) {
-      this.editingPriorityId = null;
+      this.editingPriorityId.set(null);
       return;
     }
 
-    this.isSavingPriority = true;
+    this.isSavingPriority.set(true);
     this.corporateActionService
       .updateCorporateActionPriority(actionId, priority)
       .pipe(
         finalize(() => {
-          this.isSavingPriority = false;
-          this.cdr.markForCheck();
+          this.isSavingPriority.set(false);
         }),
       )
       .subscribe({
         next: () => {
           action.priority = priority;
-          this.editingPriorityId = null;
+          this.editingPriorityId.set(null);
           this.notificationService.addNotification(
             'Priority updated',
             `${action.stockName || action.stockCode} will now run at priority ${priority}.`,
@@ -355,17 +354,16 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
     const id = this.actionKey(action);
     if (!id) return;
     this.showDetailModal = true;
-    this.detailIsPartial = false;
+    this.detailIsPartial.set(false);
     this.setSelected({ ...action });
 
     this.detailRequest?.unsubscribe();
-    this.isDetailLoading = true;
+    this.isDetailLoading.set(true);
     this.detailRequest = this.corporateActionService
       .getCorporateActionById(id)
       .pipe(
         finalize(() => {
-          this.isDetailLoading = false;
-          this.cdr.markForCheck();
+          this.isDetailLoading.set(false);
         }),
       )
       .subscribe({
@@ -373,10 +371,10 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
           if (data) {
             this.setSelected({ ...action, ...data });
           } else {
-            this.detailIsPartial = true;
+            this.detailIsPartial.set(true);
           }
         },
-        error: () => (this.detailIsPartial = true),
+        error: () => this.detailIsPartial.set(true),
       });
   }
 
@@ -457,7 +455,7 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
   }
 
   async executeSingleAction(action: any): Promise<void> {
-    if (!this.canManageActions || !action || this.isExecutingAction) return;
+    if (!this.canManageActions || !action || this.isExecutingAction()) return;
     const stockDisplayName = action.stockName || action.stockCode;
     const ok = await this.confirmDialog.confirm({
       title: 'Apply corporate action?',
@@ -469,14 +467,12 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
     });
     if (!ok) return;
 
-    this.isExecutingAction = true;
-    this.cdr.markForCheck();
+    this.isExecutingAction.set(true);
     this.corporateActionService
       .performSingleCorporateAction(action)
       .pipe(
         finalize(() => {
-          this.isExecutingAction = false;
-          this.cdr.markForCheck();
+          this.isExecutingAction.set(false);
         }),
       )
       .subscribe({
@@ -514,7 +510,7 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
     }
 
     const actionId = this.actionKey(action);
-    if (!actionId || this.deletingId) return;
+    if (!actionId || this.deletingId()) return;
     const stockDisplayName = action.stockName || action.stockCode;
 
     const ok = await this.confirmDialog.confirm({
@@ -525,14 +521,12 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
     });
     if (!ok) return;
 
-    this.deletingId = actionId;
-    this.cdr.markForCheck();
+    this.deletingId.set(actionId);
     this.corporateActionService
       .deleteCorporateAction(actionId)
       .pipe(
         finalize(() => {
-          this.deletingId = null;
-          this.cdr.markForCheck();
+          this.deletingId.set(null);
         }),
       )
       .subscribe({
@@ -566,11 +560,11 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
   closeModal(): void {
     this.detailRequest?.unsubscribe();
     this.showDetailModal = false;
-    this.isDetailLoading = false;
+    this.isDetailLoading.set(false);
     this.selectedAction = null;
     this.selectedEffect = null;
     this.selectedTimeline = [];
-    this.detailIsPartial = false;
+    this.detailIsPartial.set(false);
   }
 
   refresh(): void {

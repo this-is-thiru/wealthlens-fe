@@ -12,12 +12,12 @@
       </p>
     </div>
 
-    @if (outcome; as res) {
+    @if (outcome(); as res) {
       <ui-alert
         [tone]="res.tone"
         [title]="res.title"
         [dismissible]="true"
-        (dismissed)="outcome = null"
+        (dismissed)="outcome.set(null)"
       >
         {{ res.message }}
       </ui-alert>
@@ -84,7 +84,7 @@
           </label>
           <ui-select
             id="ct-holder"
-            [options]="holderOptions"
+            [options]="holderOptions()"
             [(ngModel)]="accountHolderId"
             ariaLabel="Account holder"
           />
@@ -108,7 +108,8 @@
           <input
             id="ct-stock-code"
             type="text"
-            [(ngModel)]="stockCode"
+            [ngModel]="stockCode()"
+            (ngModelChange)="stockCode.set($event)"
             placeholder="e.g. INFY"
             class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none uppercase"
           />
@@ -126,7 +127,8 @@
             type="number"
             step="any"
             min="0"
-            [(ngModel)]="quantity"
+            [ngModel]="quantity()"
+            (ngModelChange)="quantity.set($event)"
             placeholder="e.g. 25"
             class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
           />
@@ -139,7 +141,11 @@
           >
             Transfer Date *
           </label>
-          <ui-date-picker id="ct-date" [(ngModel)]="transferDate" />
+          <ui-date-picker
+            id="ct-date"
+            [ngModel]="transferDate()"
+            (ngModelChange)="transferDate.set($event)"
+          />
         </div>
 
         <div>
@@ -154,7 +160,8 @@
             type="number"
             step="any"
             min="0"
-            [(ngModel)]="dpCharge"
+            [ngModel]="dpCharge()"
+            (ngModelChange)="dpCharge.set($event)"
             placeholder="0.00"
             class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
           />
@@ -172,7 +179,8 @@
           <input
             id="ct-source-lots"
             type="text"
-            [(ngModel)]="sourceLotIdsText"
+            [ngModel]="sourceLotIdsText()"
+            (ngModelChange)="sourceLotIdsText.set($event)"
             placeholder="Leave blank for automatic FIFO lot selection"
             class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none font-mono"
           />
@@ -188,7 +196,8 @@
           <input
             id="ct-notes"
             type="text"
-            [(ngModel)]="notes"
+            [ngModel]="notes()"
+            (ngModelChange)="notes.set($event)"
             placeholder="CDSL Easiest / DIS slip reference"
             class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
           />
@@ -200,7 +209,7 @@
           variant="primary"
           size="sm"
           type="button"
-          [loading]="submitting"
+          [loading]="submitting()"
           [disabled]="!canSubmit"
           (click)="submit()"
         >
@@ -214,7 +223,7 @@
   <div class="space-y-3">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h4 class="text-xs font-semibold uppercase tracking-wider text-white">
-        Recorded Transfers ({{ transfers.length }})
+        Recorded Transfers ({{ transfers().length }})
       </h4>
       <div class="flex flex-wrap items-center gap-2">
         <label for="ct-filter-stock" class="sr-only">Filter by stock</label>
@@ -242,7 +251,7 @@
           variant="secondary"
           size="sm"
           type="button"
-          [loading]="loading"
+          [loading]="loading()"
           (click)="refresh()"
         >
           Refresh
@@ -250,11 +259,11 @@
       </div>
     </div>
 
-    @if (loadError) {
+    @if (loadError(); as loadError) {
       <ui-alert tone="danger" title="Could not load custody transfers">
         {{ loadError }}
       </ui-alert>
-    } @else if (!loading && transfers.length === 0) {
+    } @else if (!loading() && transfers().length === 0) {
       <div
         class="bg-surface-alt border border-divider rounded-xl py-8 px-4 text-center"
       >
@@ -264,11 +273,11 @@
           description="Record inter-broker share transfers above to keep original lot dates and cost bases intact."
         />
       </div>
-    } @else if (transfers.length > 0) {
+    } @else if (transfers().length > 0) {
       <div
         class="border border-divider rounded-xl bg-background overflow-hidden divide-y divide-divider"
       >
-        @for (t of transfers; track t.id) {
+        @for (t of transfers(); track t.id) {
           <div class="px-4 py-3 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="space-y-0.5">
@@ -311,8 +320,8 @@
                     variant="danger"
                     size="sm"
                     type="button"
-                    [loading]="undoingId === t.id"
-                    [disabled]="!!undoingId"
+                    [loading]="undoingId() === t.id"
+                    [disabled]="!!undoingId()"
                     (click)="undoTransfer(t)"
                   >
                     Undo

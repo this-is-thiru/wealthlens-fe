@@ -5,8 +5,8 @@ import {
   EventEmitter,
   OnInit,
   OnDestroy,
-  ChangeDetectorRef,
   inject,
+  signal,
 } from '@angular/core';
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -102,23 +102,24 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
 
   private readonly transactionService = inject(TransactionService);
   private readonly notificationService = inject(NotificationService);
-  private readonly cdr = inject(ChangeDetectorRef);
   private readonly subscriptions = new Subscription();
   private readonly searchInput$ = new Subject<void>();
   private readonly filterRequest$ = new Subject<FilterRequest>();
 
-  holdings: PortfolioStockRow[] = [];
-  filteredHoldings: PortfolioStockRow[] = [];
-  loading = false;
-  exporting = false;
-  loadError: string | null = null;
+  readonly holdings = signal<PortfolioStockRow[]>([]);
+  readonly filteredHoldings = signal<PortfolioStockRow[]>([]);
+  readonly loading = signal(false);
+  readonly exporting = signal(false);
+  readonly loadError = signal<string | null>(null);
   filterError: string | null = null;
   /** Count from backend `X-Held-Trades` response header; non-blocking warning when > 0 (`P3`, `Q3`). */
-  heldTradesHeaderCount = 0;
+  readonly heldTradesHeaderCount = signal(0);
 
   expandedRows: Record<string, boolean> = {};
-  stockTransactions: Record<string, TransactionsResponse[]> = {};
-  loadingStockTransactions: Record<string, boolean> = {};
+  readonly stockTransactions = signal<Record<string, TransactionsResponse[]>>(
+    {},
+  );
+  readonly loadingStockTransactions = signal<Record<string, boolean>>({});
   expandedTxnTypeFilter: Record<string, '' | 'BUY' | 'SELL'> = {};
 
   searchQuery = '';
@@ -127,9 +128,9 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
   filterHolder: string | null = null;
   filterStartDate = '';
   filterEndDate = '';
-  availableAssetTypes: string[] = [];
-  availableBrokers: string[] = [];
-  availableHolders: string[] = [];
+  readonly availableAssetTypes = signal<string[]>([]);
+  readonly availableBrokers = signal<string[]>([]);
+  readonly availableHolders = signal<string[]>([]);
 
   get hasActiveFilters(): boolean {
     return Boolean(
@@ -157,11 +158,11 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
   }
 
   get totalInvestedSummary(): number {
-    return this.filteredHoldings.reduce((sum, h) => sum + h.totalInvested, 0);
+    return this.filteredHoldings().reduce((sum, h) => sum + h.totalInvested, 0);
   }
 
   get totalChargesSummary(): number {
-    return this.filteredHoldings.reduce((sum, h) => sum + h.totalCharges, 0);
+    return this.filteredHoldings().reduce((sum, h) => sum + h.totalCharges, 0);
   }
 
   formatAssetType(assetType: string | null | undefined): string {
@@ -170,7 +171,7 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
   }
 
   getFilteredTransactions(rowKey: string): TransactionsResponse[] {
-    const txns = this.stockTransactions[rowKey] || [];
+    const txns = this.stockTransactions()[rowKey] || [];
     const typeFilter = this.expandedTxnTypeFilter[rowKey] || '';
     if (!typeFilter) return txns;
     return txns.filter((t) => t.transactionType === typeFilter);
@@ -244,9 +245,8 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
             req.source$.pipe(
               map((res) => ({ ...res, aggregateLots: req.aggregateLots })),
               catchError((err) => {
-                this.loading = false;
-                this.loadError = extractErrorMessage(err, req.errorFallback);
-                this.cdr.detectChanges();
+                this.loading.set(false);
+                this.loadError.set(extractErrorMessage(err, req.errorFallback));
                 return of(null);
               }),
             ),
@@ -254,14 +254,13 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
         )
         .subscribe((result) => {
           if (!result) return;
-          this.heldTradesHeaderCount = result.heldTradesCount;
+          this.heldTradesHeaderCount.set(result.heldTradesCount);
           const mapped = this.mapHoldingsRows(
             result.holdings,
             result.aggregateLots,
           );
-          this.filteredHoldings = this.applyClientRefinement(mapped);
-          this.loading = false;
-          this.cdr.detectChanges();
+          this.filteredHoldings.set(this.applyClientRefinement(mapped));
+          this.loading.set(false);
         }),
     );
   }
@@ -273,8 +272,8 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
 
   /** Clear drill-down transaction cache & expanded state so refreshed holdings never show stale trades. */
   refresh(): void {
-    this.stockTransactions = {};
-    this.loadingStockTransactions = {};
+    this.stockTransactions.set({});
+    this.loadingStockTransactions.set({});
     this.expandedRows = {};
     this.expandedTxnTypeFilter = {};
     this.loadHoldings();
@@ -284,7 +283,7 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
     this.setupStreams();
 
     if (!this.userEmail) {
-      this.filteredHoldings = this.applyClientRefinement(this.holdings);
+      this.filteredHoldings.set(this.applyClientRefinement(this.holdings()));
       return;
     }
 
@@ -302,8 +301,8 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
     this.filterError = null;
 
     if (startDate && endDate) {
-      this.loading = true;
-      this.loadError = null;
+      this.loading.set(true);
+      this.loadError.set(null);
       this.filterRequest$.next({
         source$: this.transactionService.searchStocksByDateRangeWithMeta(
           this.userEmail,
@@ -318,14 +317,13 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
 
     const queryFilters = this.buildServerQueryFilters();
     if (queryFilters.length === 0) {
-      this.loadError = null;
-      this.filteredHoldings = this.applyClientRefinement(this.holdings);
-      this.cdr.detectChanges();
+      this.loadError.set(null);
+      this.filteredHoldings.set(this.applyClientRefinement(this.holdings()));
       return;
     }
 
-    this.loading = true;
-    this.loadError = null;
+    this.loading.set(true);
+    this.loadError.set(null);
     this.filterRequest$.next({
       source$: this.transactionService.searchAssetsWithMeta(
         this.userEmail,
@@ -343,13 +341,13 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
     this.filterHolder = null;
     this.filterStartDate = '';
     this.filterEndDate = '';
-    this.loadError = null;
+    this.loadError.set(null);
     this.filterError = null;
     this.loadHoldings();
   }
 
   exportHoldings(): void {
-    if (!this.userEmail || this.exporting) return;
+    if (!this.userEmail || this.exporting()) return;
     if (this.isDemoUser) {
       this.notificationService.addNotification(
         'Demo mode',
@@ -359,28 +357,26 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.exporting = true;
+    this.exporting.set(true);
     const sub = this.transactionService
       .exportPortfolioStocks(this.userEmail, this.buildServerQueryFilters())
       .subscribe({
         next: ({ blob, filename }) => {
-          this.exporting = false;
+          this.exporting.set(false);
           this.triggerDownload(blob, filename);
           this.notificationService.addNotification(
             'Export ready',
             `Downloaded ${filename}.`,
             'success',
           );
-          this.cdr.detectChanges();
         },
         error: (err) => {
-          this.exporting = false;
+          this.exporting.set(false);
           this.notificationService.addNotification(
             'Export failed',
             extractErrorMessage(err, 'Could not export portfolio holdings.'),
             'error',
           );
-          this.cdr.detectChanges();
         },
       });
     this.subscriptions.add(sub);
@@ -416,7 +412,7 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
       });
     }
     if (this.filterHolder) {
-      const matched = this.holdings.find(
+      const matched = this.holdings().find(
         (h) => h.accountHolder === this.filterHolder && h.accountHolderId,
       );
       if (matched?.accountHolderId) {
@@ -548,54 +544,66 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
 
   loadHoldings(): void {
     if (!this.userEmail) return;
-    this.loading = true;
-    this.loadError = null;
+    this.loading.set(true);
+    this.loadError.set(null);
 
     const sub = this.transactionService
       .getAllHoldingsWithMeta(this.userEmail)
       .subscribe({
         next: ({ holdings, heldTradesCount }) => {
-          this.heldTradesHeaderCount = heldTradesCount;
-          this.holdings = this.mapHoldingsRows(holdings, false);
+          this.heldTradesHeaderCount.set(heldTradesCount);
+          this.holdings.set(this.mapHoldingsRows(holdings, false));
 
-          this.availableAssetTypes = Array.from(
-            new Set(this.holdings.map((h) => h.assetType).filter(Boolean)),
-          ).sort((a, b) => a.localeCompare(b));
+          this.availableAssetTypes.set(
+            Array.from(
+              new Set(
+                this.holdings()
+                  .map((h) => h.assetType)
+                  .filter(Boolean),
+              ),
+            ).sort((a, b) => a.localeCompare(b)),
+          );
 
-          this.availableBrokers = Array.from(
-            new Set(
-              this.holdings
-                .map((h) => h.brokerName)
-                .filter((b): b is string => Boolean(b)),
-            ),
-          ).sort((a, b) => a.localeCompare(b));
+          this.availableBrokers.set(
+            Array.from(
+              new Set(
+                this.holdings()
+                  .map((h) => h.brokerName)
+                  .filter((b): b is string => Boolean(b)),
+              ),
+            ).sort((a, b) => a.localeCompare(b)),
+          );
 
-          this.availableHolders = Array.from(
-            new Set(
-              this.holdings
-                .map((h) => h.accountHolder)
-                .filter((holder): holder is string => Boolean(holder)),
-            ),
-          ).sort((a, b) => a.localeCompare(b));
+          this.availableHolders.set(
+            Array.from(
+              new Set(
+                this.holdings()
+                  .map((h) => h.accountHolder)
+                  .filter((holder): holder is string => Boolean(holder)),
+              ),
+            ).sort((a, b) => a.localeCompare(b)),
+          );
 
-          this.filteredHoldings = this.applyClientRefinement(this.holdings);
-          this.holdingsLoaded.emit(this.holdings.length);
+          this.filteredHoldings.set(
+            this.applyClientRefinement(this.holdings()),
+          );
+          this.holdingsLoaded.emit(this.holdings().length);
 
-          this.loading = false;
-          this.cdr.detectChanges();
+          this.loading.set(false);
         },
         error: (err) => {
-          this.loading = false;
-          this.loadError = extractErrorMessage(
-            err,
-            'Failed to load portfolio stocks. Please try again.',
+          this.loading.set(false);
+          this.loadError.set(
+            extractErrorMessage(
+              err,
+              'Failed to load portfolio stocks. Please try again.',
+            ),
           );
           this.notificationService.addNotification(
             'Error',
-            this.loadError,
+            this.loadError() ?? '',
             'error',
           );
-          this.cdr.detectChanges();
         },
       });
     this.subscriptions.add(sub);
@@ -604,26 +612,26 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
   onRowExpand(event: { data?: PortfolioStockRow }): void {
     const stock = event.data;
     if (!stock?.stockCode || !stock.rowKey) return;
-    if (this.stockTransactions[stock.rowKey]) return;
+    if (this.stockTransactions()[stock.rowKey]) return;
 
     const key = stock.rowKey;
-    this.loadingStockTransactions[key] = true;
+    this.loadingStockTransactions.update((m) => ({ ...m, [key]: true }));
     const sub = this.transactionService
       .getTransactionsByStock(this.userEmail, stock.stockCode)
       .subscribe({
         next: (data) => {
           const brokerLower = stock.brokerName.toLowerCase();
-          this.stockTransactions[key] = brokerLower
+          const txns = brokerLower
             ? data.filter(
                 (t) => (t.brokerName || '').toLowerCase() === brokerLower,
               )
             : data;
-          this.loadingStockTransactions[key] = false;
-          this.cdr.detectChanges();
+          this.stockTransactions.update((m) => ({ ...m, [key]: txns }));
+          this.loadingStockTransactions.update((m) => ({ ...m, [key]: false }));
         },
         error: (err) => {
-          this.loadingStockTransactions[key] = false;
-          this.stockTransactions[key] = [];
+          this.loadingStockTransactions.update((m) => ({ ...m, [key]: false }));
+          this.stockTransactions.update((m) => ({ ...m, [key]: [] }));
           this.notificationService.addNotification(
             'Error',
             extractErrorMessage(
@@ -632,7 +640,6 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
             ),
             'error',
           );
-          this.cdr.detectChanges();
         },
       });
     this.subscriptions.add(sub);

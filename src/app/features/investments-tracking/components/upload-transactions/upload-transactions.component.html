@@ -1,9 +1,9 @@
 @if (embedded) {
   <div class="space-y-6">
-    @if (pendingTradeCount > 0) {
+    @if (pendingTradeCount() > 0) {
       <ui-alert tone="warning" title="Resolve pending trades first">
-        You have {{ pendingTradeCount }} pending trade{{
-          pendingTradeCount === 1 ? '' : 's'
+        You have {{ pendingTradeCount() }} pending trade{{
+          pendingTradeCount() === 1 ? '' : 's'
         }}
         waiting for a decision. Broker imports are blocked until they are
         resolved from the Pending Trades tab below.
@@ -38,10 +38,10 @@
     class="animate-fade-in-up stagger-2"
   >
     <div class="space-y-6">
-      @if (pendingTradeCount > 0) {
+      @if (pendingTradeCount() > 0) {
         <ui-alert tone="warning" title="Resolve pending trades first">
-          You have {{ pendingTradeCount }} pending trade{{
-            pendingTradeCount === 1 ? '' : 's'
+          You have {{ pendingTradeCount() }} pending trade{{
+            pendingTradeCount() === 1 ? '' : 's'
           }}
           waiting for a decision. Broker imports are blocked until they are
           resolved from the Pending Trades tab below.

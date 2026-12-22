@@ -317,7 +317,7 @@ export class PropertySalesPanelComponent implements OnInit {
   propertyName = '';
   acquisitionMode: PropertyAcquisitionMode = 'PURCHASE';
   propertyKind: PropertyKind | '' = 'OTHER_LAND_OR_BUILDING';
-  accountHolderId = '';
+  readonly accountHolderId = signal('');
 
   // Section 2: Purchase / Acquisition
   acquiredOn = '';
@@ -383,8 +383,8 @@ export class PropertySalesPanelComponent implements OnInit {
         next: (list) => {
           this.holders.set(list);
           const own = list.find((h) => h.own);
-          if (own && !this.accountHolderId) {
-            this.accountHolderId = own.id;
+          if (own && !this.accountHolderId()) {
+            this.accountHolderId.set(own.id);
           }
         },
         error: () => this.holders.set([]),
@@ -772,8 +772,8 @@ export class PropertySalesPanelComponent implements OnInit {
         ? { taxedOnReceiptRupees: Number(this.taxedOnReceiptRupees) }
         : {}),
       ...(this.propertyKind ? { propertyKind: this.propertyKind } : {}),
-      ...(this.accountHolderId
-        ? { accountHolderId: this.accountHolderId }
+      ...(this.accountHolderId()
+        ? { accountHolderId: this.accountHolderId() }
         : {}),
     };
 
@@ -1003,7 +1003,7 @@ export class PropertySalesPanelComponent implements OnInit {
     this.propertyName = '';
     this.acquisitionMode = 'PURCHASE';
     this.propertyKind = 'OTHER_LAND_OR_BUILDING';
-    this.accountHolderId = '';
+    this.accountHolderId.set('');
     this.acquiredOn = '';
     this.transferredOn = '';
     this.costRupees = 0;

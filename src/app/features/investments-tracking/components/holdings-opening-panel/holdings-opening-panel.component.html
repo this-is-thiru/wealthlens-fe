@@ -72,7 +72,8 @@
                   <ui-select
                     id="ho-holder"
                     [options]="holderOptions"
-                    [(ngModel)]="accountHolderId"
+                    [ngModel]="accountHolderId()"
+                    (ngModelChange)="accountHolderId.set($event)"
                   />
                 </div>
               </div>
@@ -623,7 +624,8 @@
             <ui-select
               id="cov-holder"
               [options]="holderOptions"
-              [(ngModel)]="accountHolderId"
+              [ngModel]="accountHolderId()"
+              (ngModelChange)="accountHolderId.set($event)"
             />
           </div>
           <ui-button

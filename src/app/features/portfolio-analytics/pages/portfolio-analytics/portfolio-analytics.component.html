@@ -39,14 +39,14 @@
             ></lucide-icon>
             <span>
               {{ filteredRows.length }} rows visible ·
-              {{ portfolioTransactions.length }} total
+              {{ portfolioTransactions().length }} total
             </span>
           </div>
 
           <ui-button
             variant="secondary"
             size="sm"
-            [disabled]="isDemo || exportingEntity !== null"
+            [disabled]="isDemo || exportingEntity() !== null"
             [appTooltip]="
               isDemo
                 ? 'Sign in with a personal account to export holdings'
@@ -55,19 +55,21 @@
             (click)="exportData('assets')"
           >
             <lucide-icon
-              [name]="exportingEntity === 'assets' ? 'RotateCw' : 'Download'"
+              [name]="exportingEntity() === 'assets' ? 'RotateCw' : 'Download'"
               class="w-3.5 h-3.5"
-              [ngClass]="{ 'animate-spin': exportingEntity === 'assets' }"
+              [ngClass]="{ 'animate-spin': exportingEntity() === 'assets' }"
             ></lucide-icon>
             {{
-              exportingEntity === 'assets' ? 'Exporting...' : 'Export Holdings'
+              exportingEntity() === 'assets'
+                ? 'Exporting...'
+                : 'Export Holdings'
             }}
           </ui-button>
 
           <ui-button
             variant="secondary"
             size="sm"
-            [disabled]="isDemo || exportingEntity !== null"
+            [disabled]="isDemo || exportingEntity() !== null"
             [appTooltip]="
               isDemo
                 ? 'Sign in with a personal account to export transactions'
@@ -77,13 +79,15 @@
           >
             <lucide-icon
               [name]="
-                exportingEntity === 'transactions' ? 'RotateCw' : 'Download'
+                exportingEntity() === 'transactions' ? 'RotateCw' : 'Download'
               "
               class="w-3.5 h-3.5"
-              [ngClass]="{ 'animate-spin': exportingEntity === 'transactions' }"
+              [ngClass]="{
+                'animate-spin': exportingEntity() === 'transactions',
+              }"
             ></lucide-icon>
             {{
-              exportingEntity === 'transactions'
+              exportingEntity() === 'transactions'
                 ? 'Exporting...'
                 : 'Export Transactions'
             }}
@@ -121,13 +125,13 @@
     @if (isDemo) {
       <ui-sample-data-notice
         context="portfolio numbers"
-        [retrying]="loading"
+        [retrying]="loading()"
         (retry)="refresh()"
       />
     }
 
     <!-- REAL-USER ERROR BANNER -->
-    @if (loadError && !isDemo) {
+    @if (loadError() && !isDemo) {
       <div
         class="rounded-xl border border-danger/30 bg-danger/10 p-4 flex flex-wrap items-center justify-between gap-3"
         role="alert"
@@ -140,7 +144,7 @@
           ></lucide-icon>
           <div>
             <p class="font-semibold">Unable to load portfolio data</p>
-            <p class="text-xs text-text-secondary mt-0.5">{{ loadError }}</p>
+            <p class="text-xs text-text-secondary mt-0.5">{{ loadError() }}</p>
           </div>
         </div>
         <ui-button variant="secondary" size="sm" (click)="refresh()">
@@ -151,7 +155,7 @@
     }
 
     <!-- EXPORT ERROR BANNER -->
-    @if (exportError) {
+    @if (exportError(); as exportError) {
       <div
         class="rounded-xl border border-danger/30 bg-danger/10 p-3.5 flex flex-wrap items-center justify-between gap-3"
         role="alert"
@@ -164,7 +168,7 @@
           ></lucide-icon>
           <span>{{ exportError }}</span>
         </div>
-        @if (lastFailedExport) {
+        @if (lastFailedExport(); as lastFailedExport) {
           <ui-button
             variant="secondary"
             size="sm"
@@ -177,7 +181,7 @@
     }
 
     <!-- X-HELD-TRADES WARNING BANNER -->
-    @if (heldTradesCount > 0) {
+    @if (heldTradesCount() > 0) {
       <div
         class="rounded-xl border border-warning/30 bg-warning/10 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-warning"
         role="status"
@@ -189,7 +193,7 @@
             aria-hidden="true"
           ></lucide-icon>
           <span>
-            {{ heldTradesCount }} trade(s) are currently held awaiting
+            {{ heldTradesCount() }} trade(s) are currently held awaiting
             corporate-action answers and are excluded from holdings and
             analytics.
           </span>
@@ -203,7 +207,7 @@
       </div>
     }
 
-    @if (loading) {
+    @if (loading()) {
       <div class="space-y-6">
         <div
           class="flex items-center justify-between p-4 bg-surface/40 border border-border rounded-xl"
@@ -399,12 +403,12 @@
             icon="alert-circle"
             title="No transaction history in this range"
             [message]="
-              portfolioTransactions.length === 0
+              portfolioTransactions().length === 0
                 ? 'Upload transactions to see charts, top movers, and your current holdings.'
                 : 'Try widening the date range or resetting filters.'
             "
           >
-            @if (portfolioTransactions.length > 0 && hasActiveFilters()) {
+            @if (portfolioTransactions().length > 0 && hasActiveFilters()) {
               <ui-button variant="primary" size="sm" (click)="resetFilters()">
                 <lucide-icon name="X" class="w-3.5 h-3.5"></lucide-icon>
                 Reset filters
@@ -418,12 +422,12 @@
         <!-- ====================================================== -->
         @if (activeTab === 'overview') {
           <div class="space-y-6 animate-fade-in">
-            @if (analyticsError && !loadError) {
+            @if (analyticsError() && !loadError()) {
               <div
                 class="rounded-xl border border-warning/30 bg-warning/10 p-3 flex flex-wrap items-center justify-between gap-2 text-xs text-warning"
                 role="status"
               >
-                <span>{{ analyticsError }}</span>
+                <span>{{ analyticsError() }}</span>
                 <ui-button variant="secondary" size="sm" (click)="refresh()">
                   Retry
                 </ui-button>
@@ -607,7 +611,7 @@
             </section>
 
             <!-- Server Performance Metrics Card -->
-            @if (performanceMetrics) {
+            @if (performanceMetrics(); as performanceMetrics) {
               <section
                 class="border border-border rounded-xl bg-surface-alt p-4 sm:p-5 space-y-4"
                 aria-labelledby="perf-metrics-heading"
@@ -798,7 +802,7 @@
 
             <!-- XIRR Calculator Panel (Realized-only default + optional open prices) -->
             <app-xirr-calculator-panel
-              [holdings]="apiHoldings"
+              [holdings]="apiHoldings()"
               [isDemo]="isDemo"
             />
 
@@ -960,7 +964,7 @@
                     <span class="text-2xs text-text-muted">
                       {{
                         selectedPreset === 'all' &&
-                        serverAssetAllocation.length > 0
+                        serverAssetAllocation().length > 0
                           ? 'open holdings (server)'
                           : 'cost basis by asset type'
                       }}
@@ -1941,7 +1945,7 @@
         <!-- ====================================================== -->
         @if (activeTab === 'reconcile') {
           <app-holdings-reconciliation-panel
-            [accountHolderSuggestions]="knownAccountHolders"
+            [accountHolderSuggestions]="knownAccountHolders()"
             [isDemo]="isDemo"
           />
         }

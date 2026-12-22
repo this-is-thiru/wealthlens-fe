@@ -132,7 +132,7 @@ describe('SignUpComponent (DPDP consent & API v1 alignment)', () => {
       acceptPrivacyNotice: true,
     });
 
-    expect(component.privacyNoticeError).toBe(true);
+    expect(component.privacyNoticeError()).toBe(true);
     expect(component.privacyNoticeVersion).toBeNull();
     expect(component.canSubmit).toBe(false);
   });
@@ -167,7 +167,7 @@ describe('SignUpComponent (DPDP consent & API v1 alignment)', () => {
     expect(component.registrationForm.get('acceptPrivacyNotice')?.value).toBe(
       false,
     );
-    expect(component.noticeUpdatedMessage).toBeTruthy();
+    expect(component.noticeUpdatedMessage()).toBeTruthy();
   });
 
   it('starts a live 429 countdown, disables canSubmit until 0s, and clears timer on destroy', () => {

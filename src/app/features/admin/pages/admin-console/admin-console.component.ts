@@ -476,10 +476,10 @@ export class AdminConsoleComponent implements OnInit {
   adminAmendEmail = '';
   adminAmendTxId = '';
   adminAmendKind: AmendmentKind = 'VOID';
-  adminAmendReason = '';
-  adminAmendQuantity: number | null = null;
-  adminAmendPrice: number | null = null;
-  adminAmendDate = '';
+  readonly adminAmendReason = signal('');
+  readonly adminAmendQuantity = signal<number | null>(null);
+  readonly adminAmendPrice = signal<number | null>(null);
+  readonly adminAmendDate = signal('');
   adminAmendSubmitting = signal(false);
   adminAmendError = signal<string | null>(null);
   adminAmendReceipt = signal<TradeAmendmentResponse | null>(null);
@@ -491,7 +491,7 @@ export class AdminConsoleComponent implements OnInit {
       ''
     ).trim();
     const txId = this.adminAmendTxId.trim();
-    const reason = this.adminAmendReason.trim();
+    const reason = this.adminAmendReason().trim();
 
     if (!email || !email.includes('@')) {
       this.adminAmendError.set('Enter a valid target user email address.');
@@ -511,13 +511,13 @@ export class AdminConsoleComponent implements OnInit {
       reason,
     };
     if (this.adminAmendKind === 'AMEND') {
-      if (this.adminAmendQuantity != null) {
-        req.quantity = Number(this.adminAmendQuantity);
+      if (this.adminAmendQuantity() != null) {
+        req.quantity = Number(this.adminAmendQuantity());
       }
-      if (this.adminAmendPrice != null) {
-        req.price = Number(this.adminAmendPrice);
+      if (this.adminAmendPrice() != null) {
+        req.price = Number(this.adminAmendPrice());
       }
-      const date = this.adminAmendDate.trim();
+      const date = this.adminAmendDate().trim();
       if (date) {
         req.transactionDate = date;
       }
@@ -556,10 +556,10 @@ export class AdminConsoleComponent implements OnInit {
         next: (res) => {
           this.adminAmendReceipt.set(res);
           this.adminAmendSubmitting.set(false);
-          this.adminAmendReason = '';
-          this.adminAmendQuantity = null;
-          this.adminAmendPrice = null;
-          this.adminAmendDate = '';
+          this.adminAmendReason.set('');
+          this.adminAmendQuantity.set(null);
+          this.adminAmendPrice.set(null);
+          this.adminAmendDate.set('');
         },
         error: (err: unknown) => {
           this.adminAmendError.set(

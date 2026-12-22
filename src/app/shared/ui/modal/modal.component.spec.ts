@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -12,35 +12,35 @@ import { ModalComponent } from './modal.component';
   standalone: true,
   imports: [ModalComponent],
   template: `
-    <button id="outer-trigger" type="button" (click)="openFirst = true">
+    <button id="outer-trigger" type="button" (click)="openFirst.set(true)">
       Open first
     </button>
 
     <ui-modal
-      [open]="openFirst"
+      [open]="openFirst()"
       title="First Modal"
       [dismissible]="true"
-      (closed)="openFirst = false"
+      (closed)="openFirst.set(false)"
     >
       <input id="first-input" type="text" />
-      <button id="nested-trigger" type="button" (click)="openSecond = true">
+      <button id="nested-trigger" type="button" (click)="openSecond.set(true)">
         Open second
       </button>
     </ui-modal>
 
     <ui-modal
-      [open]="openSecond"
+      [open]="openSecond()"
       title="Second Modal"
       [dismissible]="true"
-      (closed)="openSecond = false"
+      (closed)="openSecond.set(false)"
     >
       <button id="second-action" type="button">Second Action</button>
     </ui-modal>
   `,
 })
 class StackedModalHostComponent {
-  openFirst = false;
-  openSecond = false;
+  readonly openFirst = signal(false);
+  readonly openSecond = signal(false);
 }
 
 describe('ModalComponent', () => {
@@ -101,7 +101,7 @@ describe('ModalComponent', () => {
     expect(document.activeElement).toBe(outerTrigger);
 
     // Open first modal
-    hostFixture.componentInstance.openFirst = true;
+    hostFixture.componentInstance.openFirst.set(true);
     hostFixture.detectChanges();
     await Promise.resolve();
 
@@ -112,7 +112,7 @@ describe('ModalComponent', () => {
     expect(document.activeElement).toBe(nestedTrigger);
 
     // Open second stacked modal from nestedTrigger
-    hostFixture.componentInstance.openSecond = true;
+    hostFixture.componentInstance.openSecond.set(true);
     hostFixture.detectChanges();
     await Promise.resolve();
 
@@ -147,12 +147,12 @@ describe('ModalComponent', () => {
     expect(document.activeElement).toBe(secondActionBtn);
 
     // Close second modal -> focus restores to nestedTrigger inside first modal
-    hostFixture.componentInstance.openSecond = false;
+    hostFixture.componentInstance.openSecond.set(false);
     hostFixture.detectChanges();
     expect(document.activeElement).toBe(nestedTrigger);
 
     // Close first modal -> focus restores to outerTrigger
-    hostFixture.componentInstance.openFirst = false;
+    hostFixture.componentInstance.openFirst.set(false);
     hostFixture.detectChanges();
     expect(document.activeElement).toBe(outerTrigger);
 

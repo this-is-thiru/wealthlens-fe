@@ -7,17 +7,17 @@
   class="animate-fade-in-up stagger-2"
 >
   <div class="space-y-4">
-    @if (heldTradesHeaderCount > 0) {
+    @if (heldTradesHeaderCount() > 0) {
       <ui-alert tone="warning" title="Holdings may be incomplete">
-        You have {{ heldTradesHeaderCount }} open held trade{{
-          heldTradesHeaderCount === 1 ? '' : 's'
+        You have {{ heldTradesHeaderCount() }} open held trade{{
+          heldTradesHeaderCount() === 1 ? '' : 's'
         }}
         waiting for your answer. Resolve them in the Pending Trades tab above so
         your holdings reflect every trade.
       </ui-alert>
     }
 
-    @if (loadError) {
+    @if (loadError(); as loadError) {
       <ui-alert tone="danger" title="Could not load portfolio stocks">
         <div
           class="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
@@ -31,7 +31,7 @@
     }
 
     <!-- Summary Totals Strip & Export -->
-    @if (!loading && filteredHoldings.length > 0) {
+    @if (!loading() && filteredHoldings().length > 0) {
       <div
         class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-[1fr_1fr_1fr_auto] gap-3 items-center rounded-xl border border-divider bg-surface-alt p-3.5"
       >
@@ -40,8 +40,8 @@
             Holdings
           </span>
           <span class="text-sm font-bold text-text-primary tabular-nums">
-            {{ filteredHoldings.length }}
-            {{ filteredHoldings.length === 1 ? 'position' : 'positions' }}
+            {{ filteredHoldings().length }}
+            {{ filteredHoldings().length === 1 ? 'position' : 'positions' }}
           </span>
         </div>
         <div>
@@ -65,8 +65,8 @@
             variant="secondary"
             size="sm"
             type="button"
-            [disabled]="exporting || isDemoUser"
-            [loading]="exporting"
+            [disabled]="exporting() || isDemoUser"
+            [loading]="exporting()"
             (click)="exportHoldings()"
           >
             <lucide-icon
@@ -123,7 +123,7 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full lg:w-auto">
           <p-select
-            [options]="availableAssetTypes"
+            [options]="availableAssetTypes()"
             [(ngModel)]="filterAssetType"
             (ngModelChange)="applyFilters()"
             placeholder="Asset type"
@@ -133,7 +133,7 @@
           ></p-select>
 
           <p-select
-            [options]="availableBrokers"
+            [options]="availableBrokers()"
             [(ngModel)]="filterBroker"
             (ngModelChange)="applyFilters()"
             placeholder="Broker"
@@ -143,7 +143,7 @@
           ></p-select>
 
           <p-select
-            [options]="availableHolders"
+            [options]="availableHolders()"
             [(ngModel)]="filterHolder"
             (ngModelChange)="applyFilters()"
             placeholder="Holder"
@@ -184,7 +184,7 @@
             variant="primary"
             size="sm"
             type="button"
-            [disabled]="loading"
+            [disabled]="loading()"
             (click)="applyFilters()"
           >
             Apply dates
@@ -209,13 +209,13 @@
             variant="secondary"
             size="sm"
             (click)="refresh()"
-            [disabled]="loading"
+            [disabled]="loading()"
             [fullWidth]="true"
             class="flex-1 sm:flex-initial"
           >
             <lucide-icon
               name="RotateCw"
-              [class.animate-spin]="loading"
+              [class.animate-spin]="loading()"
               class="w-3.5 h-3.5"
             ></lucide-icon>
             Refresh
@@ -224,7 +224,7 @@
       </div>
     </div>
 
-    @if (loading) {
+    @if (loading()) {
       <div
         class="rounded-xl border border-border divide-y divide-divider"
         aria-busy="true"
@@ -258,7 +258,7 @@
     } @else {
       <div class="overflow-x-auto rounded-xl border border-border">
         <p-table
-          [value]="filteredHoldings"
+          [value]="filteredHoldings()"
           [paginator]="true"
           [rows]="10"
           [rowsPerPageOptions]="[5, 10, 20]"
@@ -501,7 +501,7 @@
                   </div>
 
                   <!-- Loading Skeleton State -->
-                  @if (loadingStockTransactions[h.rowKey]) {
+                  @if (loadingStockTransactions()[h.rowKey]) {
                     <div class="space-y-4 animate-pulse">
                       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         @for (s of [1, 2, 3]; track s) {
@@ -522,7 +522,7 @@
                         }
                       </div>
                     </div>
-                  } @else if (stockTransactions[h.rowKey]?.length) {
+                  } @else if (stockTransactions()[h.rowKey]?.length) {
                     <!-- Stats Summary Cards -->
                     @let summary = getTransactionSummary(h.rowKey);
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
@@ -784,7 +784,7 @@
           <ng-template pTemplate="emptymessage">
             <tr>
               <td colspan="10" class="py-12 px-4 text-center">
-                @if (hasActiveFilters && holdings.length > 0) {
+                @if (hasActiveFilters && holdings().length > 0) {
                   <ui-empty-state
                     icon="search"
                     title="No matching holdings"

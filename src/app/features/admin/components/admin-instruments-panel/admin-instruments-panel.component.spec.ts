@@ -109,14 +109,14 @@ describe('AdminInstrumentsPanelComponent', () => {
     component.onSubTabChange('aliases');
     expect(instrumentsServiceMock.getAliases).toHaveBeenCalledWith(0, 10);
 
-    component.aliasForm = {
+    component.aliasForm.set({
       kind: 'ISIN',
       brokerName: 'ZERODHA',
       value: 'INE009A01021',
       stockCode: 'INFY',
       validFrom: '2024-01-01',
       validTo: '',
-    };
+    });
 
     confirmDialogMock.confirm.mockResolvedValueOnce(false);
     await component.registerAlias();
@@ -165,20 +165,20 @@ describe('AdminInstrumentsPanelComponent', () => {
 
   it('rejects self-fold, requires Danger confirmation, and displays 11-table fold receipt', async () => {
     component.onSubTabChange('fold');
-    component.foldForm = {
+    component.foldForm.set({
       stockCode: 'INFY',
       toStockCode: 'INFY',
       toStockName: 'Infosys',
-    };
+    });
     await component.foldStockCode();
     expect(instrumentsServiceMock.foldStockCode).not.toHaveBeenCalled();
     expect(component.foldError()).toContain('itself');
 
-    component.foldForm = {
+    component.foldForm.set({
       stockCode: 'INFY_OLD',
       toStockCode: 'INFY',
       toStockName: 'Infosys Limited',
-    };
+    });
     confirmDialogMock.confirm.mockResolvedValueOnce(false);
     await component.foldStockCode();
     expect(instrumentsServiceMock.foldStockCode).not.toHaveBeenCalled();
@@ -197,7 +197,7 @@ describe('AdminInstrumentsPanelComponent', () => {
 
   it('validates consecutive taxYear and 0-10000 integer basis points before registering fund shares', async () => {
     component.onSubTabChange('funds');
-    component.fundForm = {
+    component.fundForm.set({
       stockCode: 'PARAG_FLEXI',
       taxYear: '2025-2027',
       listedEquityBasisPoints: 6500,
@@ -205,13 +205,13 @@ describe('AdminInstrumentsPanelComponent', () => {
       exchangeTradedFundUnitsBasisPoints: 0,
       exchangeTradedFundEquityBasisPoints: 0,
       debtFundUnitsBasisPoints: 0,
-    };
+    });
 
     await component.registerFundShares();
     expect(instrumentsServiceMock.registerFundShares).not.toHaveBeenCalled();
     expect(component.fundSubmitError()).toContain('YYYY-YYYY');
 
-    component.fundForm.taxYear = '2025-2026';
+    component.fundForm().taxYear = '2025-2026';
     await component.registerFundShares();
     expect(instrumentsServiceMock.registerFundShares).toHaveBeenCalledWith({
       funds: [
@@ -230,11 +230,11 @@ describe('AdminInstrumentsPanelComponent', () => {
 
   it('registers bond facts after confirmation', async () => {
     component.onSubTabChange('bonds');
-    component.bondForm = {
+    component.bondForm.set({
       stockCode: 'BOND1',
       listed: true,
       marketLinked: false,
-    };
+    });
     await component.registerBondFacts();
     expect(instrumentsServiceMock.registerBondFacts).toHaveBeenCalledWith({
       bonds: [{ stockCode: 'BOND1', listed: true, marketLinked: false }],

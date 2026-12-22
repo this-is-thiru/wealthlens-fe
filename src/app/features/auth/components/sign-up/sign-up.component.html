@@ -20,7 +20,7 @@
       </ui-alert>
     }
 
-    @if (noticeUpdatedMessage) {
+    @if (noticeUpdatedMessage(); as noticeUpdatedMessage) {
       <ui-alert tone="info" title="Privacy Notice updated">
         <p class="text-xs">{{ noticeUpdatedMessage }}</p>
       </ui-alert>
@@ -180,9 +180,9 @@
 
     <!-- DPDP Privacy Notice Consent -->
     <div class="p-3 bg-surface-alt border border-border rounded-lg space-y-2">
-      @if (isLoadingPrivacyNotice) {
+      @if (isLoadingPrivacyNotice()) {
         <p class="text-xs text-text-muted">Loading privacy notice...</p>
-      } @else if (privacyNoticeError) {
+      } @else if (privacyNoticeError()) {
         <ui-alert tone="danger" title="Privacy notice unavailable">
           <p class="text-xs">
             Could not load the Privacy Notice. Registration is temporarily
@@ -239,7 +239,7 @@
       variant="primary"
       [fullWidth]="true"
       [disabled]="!canSubmit"
-      [loading]="isLoading"
+      [loading]="isLoading()"
     >
       @if (rateLimitSecondsRemaining > 0) {
         Try again in {{ rateLimitSecondsRemaining }}s
@@ -264,9 +264,9 @@
 
 <app-privacy-notice-modal
   [open]="isPrivacyModalOpen"
-  [notice]="privacyNotice"
-  [loading]="isLoadingPrivacyNotice"
-  [error]="privacyNoticeError"
+  [notice]="privacyNotice()"
+  [loading]="isLoadingPrivacyNotice()"
+  [error]="privacyNoticeError()"
   (closed)="closePrivacyNotice()"
   (retry)="loadPrivacyNotice(true)"
 />

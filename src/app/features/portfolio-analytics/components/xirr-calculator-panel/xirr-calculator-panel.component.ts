@@ -1,5 +1,12 @@
 import { CommonModule, DecimalPipe } from '@angular/common';
-import { Component, DestroyRef, Input, OnInit, inject } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  Input,
+  OnInit,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
@@ -43,7 +50,7 @@ import { HoldingRow } from '../../services/portfolio-analytics.service';
             >
               XIRR Return
             </h3>
-            @if (result) {
+            @if (result(); as result) {
               <ui-badge
                 [tone]="result.includesOpenPositions ? 'accent' : 'info'"
               >
@@ -87,7 +94,7 @@ import { HoldingRow } from '../../services/portfolio-analytics.service';
         </div>
       </div>
 
-      @if (loading) {
+      @if (loading()) {
         <div
           class="flex items-center gap-2 text-xs text-text-secondary py-2"
           role="status"
@@ -100,7 +107,7 @@ import { HoldingRow } from '../../services/portfolio-analytics.service';
           ></lucide-icon>
           Calculating XIRR...
         </div>
-      } @else if (errorMessage) {
+      } @else if (errorMessage(); as errorMessage) {
         <div
           class="rounded-lg border border-danger/30 bg-danger/10 p-3 flex flex-wrap items-center justify-between gap-3"
           role="alert"
@@ -117,7 +124,7 @@ import { HoldingRow } from '../../services/portfolio-analytics.service';
             Retry
           </ui-button>
         </div>
-      } @else if (result) {
+      } @else if (result(); as result) {
         <div class="flex flex-wrap items-baseline gap-x-6 gap-y-2">
           <div
             class="text-2xl font-extrabold tracking-tight tabular-nums"
@@ -168,7 +175,7 @@ import { HoldingRow } from '../../services/portfolio-analytics.service';
               <ui-button
                 variant="secondary"
                 size="sm"
-                [disabled]="loading"
+                [disabled]="loading()"
                 (click)="resetToRealizedOnly()"
               >
                 Reset to Realized-only
@@ -176,7 +183,7 @@ import { HoldingRow } from '../../services/portfolio-analytics.service';
               <ui-button
                 variant="primary"
                 size="sm"
-                [disabled]="loading"
+                [disabled]="loading()"
                 (click)="calculateWithPrices()"
               >
                 Calculate XIRR
@@ -258,10 +265,10 @@ export class XirrCalculatorPanelComponent implements OnInit {
   @Input() holdings: HoldingRow[] = [];
   @Input() isDemo = false;
 
-  loading = false;
-  errorMessage: string | null = null;
+  readonly loading = signal(false);
+  readonly errorMessage = signal<string | null>(null);
   validationError: string | null = null;
-  result: XirrResponse | null = null;
+  readonly result = signal<XirrResponse | null>(null);
   showPriceEditor = false;
   priceInputs: Record<string, string> = {};
 
@@ -327,23 +334,25 @@ export class XirrCalculatorPanelComponent implements OnInit {
 
   private fetchXirr(currentPrices: MarketPriceEntry[]): void {
     this.lastRequestPrices = currentPrices;
-    this.loading = true;
-    this.errorMessage = null;
+    this.loading.set(true);
+    this.errorMessage.set(null);
 
     this.api
       .calculateXirr({ currentPrices })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
-          this.result = res;
-          this.loading = false;
+          this.result.set(res);
+          this.loading.set(false);
         },
         error: (err) => {
-          this.errorMessage = extractErrorMessage(
-            err,
-            'Failed to calculate XIRR. Please try again.',
+          this.errorMessage.set(
+            extractErrorMessage(
+              err,
+              'Failed to calculate XIRR. Please try again.',
+            ),
           );
-          this.loading = false;
+          this.loading.set(false);
         },
       });
   }

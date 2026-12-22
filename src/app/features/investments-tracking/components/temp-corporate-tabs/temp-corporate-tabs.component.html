@@ -9,12 +9,12 @@
   <div class="space-y-6">
     <ui-tabs
       ariaLabel="Transactions and corporate actions"
-      [items]="tabs"
-      [value]="activeTab"
+      [items]="tabs()"
+      [value]="activeTab()"
       (valueChange)="onTabChange($any($event))"
     />
 
-    @if (activeTab === 'pending') {
+    @if (activeTab() === 'pending') {
       <app-pending-trades-table
         [userEmail]="userEmail"
         (tradeResolved)="onTradeResolved()"
@@ -24,7 +24,7 @@
       ></app-pending-trades-table>
     }
 
-    @if (activeTab === 'list-actions') {
+    @if (activeTab() === 'list-actions') {
       <div class="space-y-6">
         <app-corporate-action-perform-form
           [userEmail]="userEmail"
@@ -39,7 +39,7 @@
       </div>
     }
 
-    @if (activeTab === 'amendments') {
+    @if (activeTab() === 'amendments') {
       <div class="space-y-5">
         <div
           class="inline-flex items-center gap-1 p-1 rounded-xl bg-surface-alt border border-border"
@@ -87,7 +87,7 @@
       </div>
     }
 
-    @if (activeTab === 'movements') {
+    @if (activeTab() === 'movements') {
       <div class="space-y-5">
         <div
           class="inline-flex items-center gap-1 p-1 rounded-xl bg-surface-alt border border-border"
