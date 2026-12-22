@@ -1,10 +1,8 @@
 <app-expansion-panel
-  [title]="'Property Sales (Land & Building Capital Gains)'"
-  [subtitle]="'Record land or building sales separately from broker trades for capital-gains tax computation.'"
+  [title]="'Property Sales'"
+  [subtitle]="'Land and building sales for capital-gains tax'"
   [titleIcon]="'Home'"
-  [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg text-white shadow-md'"
   [isExpanded]="expanded"
-  class="animate-fade-in-up stagger-2"
 >
   <div class="space-y-5">
     <div class="flex items-center justify-end gap-2">
@@ -77,7 +75,7 @@
                 id="ps-name"
                 type="text"
                 placeholder="e.g. Whitefield Plot"
-                class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
+                class="w-full h-[40px] rounded-lg border bg-surface-input px-3 py-2 text-sm text-text-primary"
                 [class.border-danger]="fieldError('propertyName')"
                 [class.border-border]="!fieldError('propertyName')"
                 [attr.aria-invalid]="fieldError('propertyName') ? 'true' : null"
@@ -168,7 +166,7 @@
                   id="ps-cost"
                   type="number"
                   min="1"
-                  class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
+                  class="w-full h-[40px] rounded-lg border bg-surface-input px-3 py-2 text-sm text-text-primary"
                   [class.border-danger]="fieldError('costRupees')"
                   [class.border-border]="!fieldError('costRupees')"
                   [attr.aria-invalid]="fieldError('costRupees') ? 'true' : null"
@@ -199,7 +197,7 @@
                     id="ps-acq-sd"
                     type="number"
                     min="0"
-                    class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                    class="w-full h-[40px] rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary"
                     [(ngModel)]="acqStampDuty"
                   />
                   @if (fieldError('acqStampDuty'); as err) {
@@ -217,7 +215,7 @@
                     id="ps-acq-reg"
                     type="number"
                     min="0"
-                    class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                    class="w-full h-[40px] rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary"
                     [(ngModel)]="acqRegistration"
                   />
                   @if (fieldError('acqRegistration'); as err) {
@@ -235,7 +233,7 @@
                     id="ps-acq-brk"
                     type="number"
                     min="0"
-                    class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                    class="w-full h-[40px] rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary"
                     [(ngModel)]="acqBrokerage"
                   />
                   @if (fieldError('acqBrokerage'); as err) {
@@ -253,7 +251,7 @@
                     id="ps-acq-leg"
                     type="number"
                     min="0"
-                    class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                    class="w-full h-[40px] rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary"
                     [(ngModel)]="acqLegalFee"
                   />
                   @if (fieldError('acqLegalFee'); as err) {
@@ -309,7 +307,7 @@
                     id="ps-prev-cost"
                     type="number"
                     min="1"
-                    class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
+                    class="w-full h-[40px] rounded-lg border bg-surface-input px-3 py-2 text-sm text-text-primary"
                     [class.border-danger]="fieldError('prevCostRupees')"
                     [class.border-border]="!fieldError('prevCostRupees')"
                     [(ngModel)]="prevCostRupees"
@@ -329,7 +327,7 @@
                     id="ps-prev-fmv"
                     type="number"
                     min="1"
-                    class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
+                    class="w-full h-[40px] rounded-lg border bg-surface-input px-3 py-2 text-sm text-text-primary"
                     [class.border-danger]="fieldError('prevFmvRupees')"
                     [class.border-border]="!fieldError('prevFmvRupees')"
                     [(ngModel)]="prevFmvRupees"
@@ -359,7 +357,7 @@
                       id="ps-prev-sd"
                       type="number"
                       min="0"
-                      class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                      class="w-full h-[40px] rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary"
                       [(ngModel)]="prevAcqStampDuty"
                     />
                   </div>
@@ -374,7 +372,7 @@
                       id="ps-prev-reg"
                       type="number"
                       min="0"
-                      class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                      class="w-full h-[40px] rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary"
                       [(ngModel)]="prevAcqRegistration"
                     />
                   </div>
@@ -389,7 +387,7 @@
                       id="ps-prev-brk"
                       type="number"
                       min="0"
-                      class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                      class="w-full h-[40px] rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary"
                       [(ngModel)]="prevAcqBrokerage"
                     />
                   </div>
@@ -404,7 +402,7 @@
                       id="ps-prev-leg"
                       type="number"
                       min="0"
-                      class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                      class="w-full h-[40px] rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary"
                       [(ngModel)]="prevAcqLegalFee"
                     />
                   </div>
@@ -467,7 +465,7 @@
                         [id]="'ps-prev-imp-cost-' + $index"
                         type="number"
                         min="1"
-                        class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                        class="w-full h-[40px] rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary"
                         [(ngModel)]="imp.costRupees"
                       />
                       @if (
@@ -529,7 +527,7 @@
                 id="ps-cons"
                 type="number"
                 min="1"
-                class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
+                class="w-full h-[40px] rounded-lg border bg-surface-input px-3 py-2 text-sm text-text-primary"
                 [class.border-danger]="fieldError('considerationRupees')"
                 [class.border-border]="!fieldError('considerationRupees')"
                 [(ngModel)]="considerationRupees"
@@ -549,7 +547,7 @@
                 id="ps-sdv"
                 type="number"
                 min="1"
-                class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
+                class="w-full h-[40px] rounded-lg border bg-surface-input px-3 py-2 text-sm text-text-primary"
                 [class.border-danger]="fieldError('stampDutyValueRupees')"
                 [class.border-border]="!fieldError('stampDutyValueRupees')"
                 [(ngModel)]="stampDutyValueRupees"
@@ -576,7 +574,7 @@
                   id="ps-trf-sd"
                   type="number"
                   min="0"
-                  class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                  class="w-full h-[40px] rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary"
                   [(ngModel)]="trfStampDuty"
                 />
                 @if (fieldError('trfStampDuty'); as err) {
@@ -594,7 +592,7 @@
                   id="ps-trf-reg"
                   type="number"
                   min="0"
-                  class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                  class="w-full h-[40px] rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary"
                   [(ngModel)]="trfRegistration"
                 />
                 @if (fieldError('trfRegistration'); as err) {
@@ -612,7 +610,7 @@
                   id="ps-trf-brk"
                   type="number"
                   min="0"
-                  class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                  class="w-full h-[40px] rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary"
                   [(ngModel)]="trfBrokerage"
                 />
                 @if (fieldError('trfBrokerage'); as err) {
@@ -630,7 +628,7 @@
                   id="ps-trf-leg"
                   type="number"
                   min="0"
-                  class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                  class="w-full h-[40px] rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary"
                   [(ngModel)]="trfLegalFee"
                 />
                 @if (fieldError('trfLegalFee'); as err) {
@@ -724,7 +722,7 @@
                       [id]="'ps-imp-cost-' + $index"
                       type="number"
                       min="1"
-                      class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                      class="w-full h-[40px] rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary"
                       [(ngModel)]="imp.costRupees"
                     />
                     @if (
@@ -762,7 +760,7 @@
                   type="number"
                   min="1"
                   placeholder="Only if taxed as income on receipt"
-                  class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
+                  class="w-full h-[40px] rounded-lg border bg-surface-input px-3 py-2 text-sm text-text-primary"
                   [class.border-danger]="fieldError('taxedOnReceiptRupees')"
                   [class.border-border]="!fieldError('taxedOnReceiptRupees')"
                   [(ngModel)]="taxedOnReceiptRupees"
@@ -821,7 +819,7 @@
                       id="ps-val-fmv"
                       type="number"
                       min="1"
-                      class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
+                      class="w-full h-[40px] rounded-lg border bg-surface-input px-3 py-2 text-sm text-text-primary"
                       [class.border-danger]="fieldError('valuationFmvRupees')"
                       [class.border-border]="!fieldError('valuationFmvRupees')"
                       [(ngModel)]="valuationFmvRupees"
@@ -841,7 +839,7 @@
                       id="ps-val-sdv"
                       type="number"
                       min="1"
-                      class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
+                      class="w-full h-[40px] rounded-lg border bg-surface-input px-3 py-2 text-sm text-text-primary"
                       [class.border-danger]="fieldError('valuationSdvRupees')"
                       [class.border-border]="!fieldError('valuationSdvRupees')"
                       [(ngModel)]="valuationSdvRupees"
@@ -902,7 +900,7 @@
                         id="ps-agr-sdv"
                         type="number"
                         min="1"
-                        class="w-full rounded-lg border bg-background px-3 py-1.5 text-sm text-text-primary"
+                        class="w-full h-[40px] rounded-lg border bg-surface-input px-3 py-2 text-sm text-text-primary"
                         [class.border-danger]="fieldError('agreementSdvRupees')"
                         [class.border-border]="
                           !fieldError('agreementSdvRupees')
@@ -975,7 +973,7 @@
                             [id]="'ps-pay-amt-' + $index"
                             type="number"
                             min="1"
-                            class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary"
+                            class="w-full h-[40px] rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary"
                             [(ngModel)]="pay.rupees"
                           />
                           @if (

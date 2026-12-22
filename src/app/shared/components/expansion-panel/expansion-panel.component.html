@@ -1,35 +1,34 @@
 <section
-  class="border border-divider w-full rounded-xl bg-background overflow-hidden animate-fade-in-up"
+  class="border border-border w-full rounded-xl bg-surface-alt overflow-hidden"
 >
   <!-- Header -->
   <div
-    class="flex items-center justify-between p-3.5 sm:p-4 bg-gradient-to-r from-surface to-surface-alt border-b border-divider cursor-pointer gap-2"
+    class="flex items-center justify-between px-4 py-3.5 bg-surface border-b border-divider cursor-pointer gap-3 hover:bg-surface-hover/50 transition-colors"
     (click)="toggleExpansion()"
   >
-    <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-      <!-- Icon -->
-      <div
-        [class]="iconBgClass"
-        class="p-2 rounded-lg text-white flex items-center justify-center shrink-0"
-      >
-        @if (titleIcon) {
+    <div class="flex items-center gap-3 min-w-0 flex-1">
+      <!-- Consistent Brand Emerald Icon Tile -->
+      @if (titleIcon) {
+        <div
+          class="w-8 h-8 rounded-lg bg-accent/10 border border-accent/20 text-accent flex items-center justify-center shrink-0"
+        >
           <lucide-icon
             [name]="titleIcon"
-            class="h-4 w-4 sm:h-5 sm:w-5 text-white"
+            class="h-4 w-4 text-accent"
           ></lucide-icon>
-        }
-      </div>
+        </div>
+      }
 
       <!-- Title + Subtitle -->
       <div class="min-w-0 flex-1">
         <h3
-          class="text-sm sm:text-lg font-semibold text-white leading-tight truncate sm:whitespace-normal"
+          class="text-sm sm:text-base font-semibold text-white leading-tight tracking-tight truncate sm:whitespace-normal"
         >
           {{ title }}
         </h3>
         @if (subtitle) {
           <p
-            class="text-xs sm:text-sm text-text-secondary mt-0.5 line-clamp-1 sm:line-clamp-none"
+            class="text-xs text-text-muted mt-0.5 line-clamp-1 sm:line-clamp-none"
           >
             {{ subtitle }}
           </p>
@@ -40,15 +39,15 @@
     <!-- Expand/Collapse Button -->
     <button
       type="button"
-      class="shrink-0 flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 bg-surface text-white rounded-lg transition-all border border-border-hover hover:border-text-disabled"
+      class="shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 bg-surface-hover/70 text-text-secondary hover:text-white rounded-lg transition-colors border border-border hover:border-border-hover text-xs font-medium"
       (click)="$event.stopPropagation(); toggleExpansion()"
     >
-      <span class="hidden sm:inline text-sm">
+      <span class="hidden sm:inline">
         {{ isExpanded ? 'Collapse' : 'Expand' }}
       </span>
       <lucide-icon
         name="chevron-down"
-        class="h-4 w-4 transition-transform duration-300"
+        class="h-3.5 w-3.5 transition-transform duration-200"
         [class.rotate-180]="isExpanded"
       ></lucide-icon>
     </button>
@@ -56,12 +55,12 @@
 
   <!-- Collapsible Body (grid-template-rows avoids arbitrary max-height clipping) -->
   <div
-    class="grid transition-[grid-template-rows,opacity] duration-300 ease-in-out"
+    class="grid transition-[grid-template-rows,opacity] duration-200 ease-out"
     [style.gridTemplateRows]="isExpanded ? '1fr' : '0fr'"
     [style.opacity]="isExpanded ? 1 : 0"
   >
     <div class="overflow-hidden">
-      <div class="p-4 sm:p-6">
+      <div class="p-4 sm:p-5 bg-background">
         <ng-content></ng-content>
       </div>
     </div>

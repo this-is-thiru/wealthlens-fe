@@ -1,43 +1,37 @@
 <div class="min-h-screen bg-background text-white">
   <!-- ============================================================== -->
-  <!-- HEADER STRIP                                                   -->
+  <!-- COMPACT WORKSPACE HEADER                                       -->
   <!-- ============================================================== -->
-  <section
-    class="relative bg-background overflow-hidden border-b border-divider"
-  >
-    <div class="absolute inset-0 opacity-30 pointer-events-none">
-      <div
-        class="relative bg-gradient-to-br from-surface-alt via-background to-background w-full h-full"
-      ></div>
-    </div>
-
+  <section class="wl-page-header border-b border-divider">
     <div
-      class="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-8 md:py-10 relative z-10"
+      class="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-5"
     >
-      <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
-        <div
-          class="inline-flex items-center gap-2 bg-purple-accent/10 border border-purple-accent/20 rounded-full px-3 py-1.5"
-        >
-          <lucide-icon
-            name="BarChart3"
-            class="w-4 h-4 text-purple-accent"
-            aria-hidden="true"
-          ></lucide-icon>
-          <span
-            class="text-xs text-purple-accent font-semibold uppercase tracking-wider"
-          >
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 class="text-2xl font-semibold tracking-tight text-white">
             Portfolio Analytics
-          </span>
+            @if (isDemo) {
+              <span
+                class="align-middle ml-2 text-2xs font-semibold uppercase tracking-wider text-warning bg-warning/10 border border-warning/40 rounded-full px-2.5 py-0.5"
+              >
+                Sample data
+              </span>
+            }
+          </h1>
+          <p class="text-xs sm:text-sm text-text-muted mt-1">
+            Performance, asset allocation, XIRR, realized gains, and broker
+            reconciliation.
+          </p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <div class="flex items-center gap-2 text-xs text-text-muted mr-2">
+          <div class="flex items-center gap-1.5 text-xs text-text-muted mr-2">
             <lucide-icon
               name="Database"
               class="w-3.5 h-3.5"
               aria-hidden="true"
             ></lucide-icon>
-            <span>
+            <span class="tabular-nums">
               {{ filteredRows.length }} rows visible ·
               {{ portfolioTransactions.length }} total
             </span>
@@ -90,27 +84,6 @@
           </ui-button>
         </div>
       </div>
-
-      <h1 class="text-3xl md:text-4xl text-white mb-2 font-semibold">
-        Portfolio performance &amp;
-        <span
-          class="text-transparent bg-clip-text bg-gradient-to-r from-purple-accent to-blue-accent"
-        >
-          insights
-        </span>
-        @if (isDemo) {
-          <span
-            class="align-middle ml-2 text-xs font-semibold uppercase tracking-wider text-warning bg-warning/10 border border-warning/40 rounded-full px-2.5 py-1"
-          >
-            Sample data
-          </span>
-        }
-      </h1>
-      <p class="text-sm text-text-secondary max-w-2xl">
-        Authoritative portfolio summary, asset allocation, trading performance,
-        XIRR, realized capital gains, and read-only broker holdings
-        reconciliation.
-      </p>
     </div>
   </section>
 

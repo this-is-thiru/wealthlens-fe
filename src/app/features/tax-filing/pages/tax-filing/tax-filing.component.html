@@ -1,54 +1,24 @@
 <div class="w-full min-h-screen flex flex-col bg-background">
   <!-- ============================================================== -->
-  <!-- HEADER STRIP                                                   -->
+  <!-- COMPACT WORKSPACE HEADER                                       -->
   <!-- ============================================================== -->
-  <section
-    class="relative bg-background overflow-hidden border-b border-divider"
-  >
-    <div class="absolute inset-0 opacity-30 pointer-events-none">
-      <div
-        class="relative bg-gradient-to-br from-surface-alt via-background to-background w-full h-full"
-      ></div>
-    </div>
-
+  <section class="wl-page-header border-b border-divider">
     <div
-      class="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-10 md:py-14 relative z-10"
+      class="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-5"
     >
-      <div
-        class="inline-flex items-center gap-2 bg-accent/10 border border-accent/20 rounded-full px-3 py-1.5 mb-4"
-      >
-        <lucide-icon
-          name="FileText"
-          class="w-4 h-4 text-accent"
-          aria-hidden="true"
-        ></lucide-icon>
-        <span
-          class="text-xs text-accent font-semibold uppercase tracking-wider"
-        >
-          Tax Filing
-        </span>
-      </div>
-
-      <h1 class="text-3xl md:text-4xl text-white mb-2 font-semibold">
-        Capital gains &amp; tax
-        <span
-          class="text-transparent bg-clip-text bg-gradient-to-r from-accent to-accent-hover"
-        >
-          summary
-        </span>
+      <h1 class="text-2xl font-semibold tracking-tight text-white">
+        Tax Filing
         @if (isDemo()) {
           <span
-            class="align-middle ml-2 text-xs font-semibold uppercase tracking-wider text-warning bg-warning/10 border border-warning/40 rounded-full px-2.5 py-1"
+            class="align-middle ml-2 text-2xs font-semibold uppercase tracking-wider text-warning bg-warning/10 border border-warning/40 rounded-full px-2.5 py-0.5"
           >
             Demo data
           </span>
         }
       </h1>
-      <p
-        class="text-sm text-text-secondary max-w-2xl flex items-center flex-wrap gap-1"
-      >
-        Server-computed capital gains, taxpayer profiles, held assets by term,
-        and FIFO realized-gain estimates across your transactions.
+      <p class="text-xs sm:text-sm text-text-muted mt-1">
+        Capital gains summary, ITR workspace, tax profile, and FIFO realized
+        gains.
       </p>
     </div>
   </section>
@@ -57,7 +27,7 @@
   <!-- MAIN BODY                                                      -->
   <!-- ============================================================== -->
   <main
-    class="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-8 flex-1 space-y-6"
+    class="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-6 flex-1 space-y-6"
   >
     <!-- 3-TAB NAVIGATION (Q3) -->
     <ui-tabs

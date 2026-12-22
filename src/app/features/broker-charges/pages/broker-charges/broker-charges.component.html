@@ -1,44 +1,17 @@
 <div class="w-full min-h-screen flex flex-col bg-background text-white">
   <!-- ============================================================== -->
-  <!-- HEADER STRIP (WealthLens Unified Pattern)                        -->
+  <!-- COMPACT WORKSPACE HEADER                                         -->
   <!-- ============================================================== -->
-  <section
-    class="relative bg-background overflow-hidden border-b border-divider"
-  >
-    <div class="absolute inset-0 opacity-30 pointer-events-none">
-      <div
-        class="relative bg-gradient-to-br from-surface-alt via-background to-background w-full h-full"
-      ></div>
-    </div>
-
+  <section class="bg-background border-b border-divider">
     <div
-      class="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-10 md:py-14 relative z-10"
+      class="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-5"
     >
-      <div
-        class="inline-flex items-center gap-2 bg-accent/10 border border-accent/20 rounded-full px-3 py-1.5 mb-4"
-      >
-        <lucide-icon
-          name="CreditCard"
-          class="w-4 h-4 text-accent"
-        ></lucide-icon>
-        <span
-          class="text-xs text-accent font-semibold uppercase tracking-wider"
-        >
-          Trading Friction &amp; Taxes
-        </span>
-      </div>
-
-      <h1 class="text-3xl md:text-4xl text-white mb-2 font-semibold">
-        Broker charges &amp;
-        <span
-          class="text-transparent bg-clip-text bg-gradient-to-r from-accent to-accent-hover"
-        >
-          contract notes
-        </span>
+      <h1 class="text-2xl font-semibold tracking-tight text-white">
+        Broker Charges
       </h1>
-      <p class="text-sm text-text-secondary max-w-2xl">
-        Automated trade fee calculation, official contract notes, statutory levy
-        breakdown, and Demat AMC tracking.
+      <p class="text-xs sm:text-sm text-text-muted mt-1">
+        Trade fee calculations, contract notes, statutory levies, and Demat AMC
+        tracking.
       </p>
     </div>
   </section>
@@ -47,7 +20,7 @@
   <!-- MAIN BODY                                                        -->
   <!-- ============================================================== -->
   <main
-    class="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-8 flex-1 space-y-8"
+    class="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-6 flex-1 space-y-6"
   >
     <!-- Toast Notification Popup -->
     @if (toastMessage()) {

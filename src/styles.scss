@@ -4,14 +4,14 @@
 @import 'primeicons/primeicons';
 
 @theme {
-  --color-background: #191919;
-  --color-surface: #232323;
-  --color-surface-alt: #1c1c1c;
-  --color-surface-hover: #2e2e2e;
-  --color-surface-input: #2a2a2a;
-  --color-border: #3a3a3a;
-  --color-border-hover: #525252;
-  --color-divider: #2a2a2a;
+  --color-background: #141414;
+  --color-surface: #1d1d1d;
+  --color-surface-alt: #181818;
+  --color-surface-hover: #262626;
+  --color-surface-input: #222222;
+  --color-border: #2e2e2e;
+  --color-border-hover: #454545;
+  --color-divider: #232323;
   --color-overlay: rgba(0, 0, 0, 0.8);
 
   --color-text-primary: #ffffff;
@@ -121,6 +121,30 @@ body {
   /* clip, not hidden: hidden turns body into a scroll container and breaks position: sticky */
   overflow-x: clip;
   width: 100%;
+}
+
+/* Subtle top ambient glow for workspace page headers */
+.wl-page-header {
+  background:
+    radial-gradient(
+      ellipse 70% 100% at 15% 0%,
+      rgba(16, 163, 127, 0.08) 0%,
+      transparent 70%
+    ),
+    var(--color-background);
+}
+
+/* Uniform height rhythm for native form inputs adjacent to ui-select / ui-date-picker */
+input.w-full:not([type='checkbox']):not([type='radio']):not([type='file']):not(
+    [type='range']
+  ):not(.ui-date-picker-input) {
+  min-height: 40px;
+}
+
+input.w-full.text-xs:not([type='checkbox']):not([type='radio']):not(
+    [type='file']
+  ):not([type='range']):not(.ui-date-picker-input) {
+  min-height: 34px;
 }
 
 html {
@@ -470,36 +494,37 @@ html {
 
 /* --- PrimeNG Select (Dropdown) Global Styling for Premium Dark Theme --- */
 .p-select {
-  background-color: #232323 !important;
-  border: 1px solid #3a3a3a !important;
-  border-radius: 0.75rem !important; /* rounded-xl */
+  background-color: var(--color-surface) !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: var(--radius-lg) !important;
   color: #ffffff !important;
+  min-height: 40px !important;
   transition: all 0.2s ease-in-out !important;
   display: flex !important;
   align-items: center !important;
 }
 
 .p-select:not(.p-disabled).p-focus {
-  border-color: #10a37f !important;
-  box-shadow: 0 0 0 1px #10a37f !important;
+  border-color: var(--color-accent) !important;
+  box-shadow: 0 0 0 1px var(--color-accent) !important;
 }
 
 .p-select-label {
   color: #ffffff !important;
   font-size: 0.875rem !important;
-  padding: 0.625rem 1rem !important;
+  padding: 0.5rem 0.875rem !important;
 }
 
 .p-select-dropdown {
   color: #b3b3b3 !important;
-  padding-right: 1rem !important;
+  padding-right: 0.875rem !important;
   padding-left: 0.5rem !important;
 }
 
 .p-select-overlay {
-  background-color: #232323 !important;
-  border: 1px solid #3a3a3a !important;
-  border-radius: 0.75rem !important;
+  background-color: var(--color-surface) !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: var(--radius-lg) !important;
   box-shadow:
     0 10px 25px -5px rgba(0, 0, 0, 0.7),
     0 8px 10px -6px rgba(0, 0, 0, 0.7) !important;

@@ -5,13 +5,16 @@
 
 .ui-input {
   width: 100%;
+  min-height: 40px;
   background: var(--color-surface-input);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   padding: 0.5rem 0.75rem;
   font-size: 0.875rem;
   color: var(--color-text-primary);
-  transition: border-color var(--transition-duration-fast) ease, box-shadow var(--transition-duration-fast) ease;
+  transition:
+    border-color var(--transition-duration-fast) ease,
+    box-shadow var(--transition-duration-fast) ease;
 }
 
 .ui-input::placeholder {

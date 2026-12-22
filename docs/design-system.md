@@ -16,8 +16,8 @@
 ## 2. Theme tokens (`@theme` in `src/styles.scss`)
 | Group | Tokens |
 |---|---|
-| Surfaces | `--color-background #191919`, `--color-surface #232323`, `--color-surface-alt #1C1C1C`, `--color-surface-hover #2E2E2E`, `--color-surface-input #2A2A2A`, `--color-overlay rgba(0,0,0,.8)` |
-| Borders | `--color-border #3A3A3A`, `--color-border-hover #525252`, `--color-divider #2A2A2A` |
+| Surfaces | `--color-background #141414`, `--color-surface #1D1D1D`, `--color-surface-alt #181818`, `--color-surface-hover #262626`, `--color-surface-input #222222`, `--color-overlay rgba(0,0,0,.8)` |
+| Borders | `--color-border #2E2E2E`, `--color-border-hover #454545`, `--color-divider #232323` |
 | Text | `--color-text-primary #FFF`, `-secondary #B3B3B3`, `-muted #8A8A8A` (WCAG AA), `-disabled #666` |
 | Accents | `--color-accent #10A37F` (+`-hover #1AA97D`), `--color-blue-accent #3B82F6` (+`-hover #2563EB`), `--color-purple-accent #8B5CF6` |
 | Status | `--color-success #22C55E`, `--color-warning #FACC15`, `--color-danger #EF4444` |

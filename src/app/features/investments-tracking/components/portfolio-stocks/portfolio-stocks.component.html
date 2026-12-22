@@ -1,10 +1,8 @@
 <app-expansion-panel
   [title]="'Portfolio Stocks'"
-  [subtitle]="'Active holdings grouped by stock, broker, and holder'"
+  [subtitle]="'Holdings across your brokers'"
   [titleIcon]="'Briefcase'"
-  [iconBgClass]="'bg-gradient-to-br from-purple-accent to-purple-accent/80 p-2 rounded-lg text-white'"
   [isExpanded]="true"
-  class="animate-fade-in-up stagger-2"
 >
   <div class="space-y-4">
     @if (heldTradesHeaderCount > 0) {
@@ -107,7 +105,7 @@
             [(ngModel)]="searchQuery"
             (ngModelChange)="onSearchInput()"
             placeholder="Search stock, code, broker, holder, asset type..."
-            class="w-full pl-9 pr-8 py-2 text-sm rounded-lg bg-surface-hover border border-border text-white placeholder-text-disabled focus:ring-1 focus:ring-purple-accent focus:outline-none"
+            class="w-full h-[40px] pl-9 pr-8 py-2 text-sm rounded-lg bg-surface-hover border border-border text-white placeholder-text-disabled focus:ring-1 focus:ring-accent focus:outline-none"
           />
           @if (searchQuery) {
             <button
@@ -372,7 +370,9 @@
                 >
                   {{ h.stockName }}
                 </div>
-                <div class="text-2xs text-text-muted">{{ h.stockCode }}</div>
+                <div class="text-2xs text-text-muted">
+                  {{ h.stockCode }}
+                </div>
               </td>
               <td class="px-4 py-3 text-text-secondary text-xs">
                 {{ h.brokerName || '—' }}
