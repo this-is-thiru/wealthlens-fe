@@ -22,6 +22,7 @@ import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { AlertComponent } from '@shared/ui/alert/alert.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
+import { RadioCardComponent } from '@shared/ui/radio-card/radio-card.component';
 import {
   SelectComponent,
   SelectOption,
@@ -70,6 +71,7 @@ export type WorkspaceSectionTab =
     AlertComponent,
     ButtonComponent,
     CardComponent,
+    RadioCardComponent,
     SelectComponent,
     EmptyStateComponent,
     SampleDataNoticeComponent,
@@ -90,6 +92,9 @@ export class ItrWorkspacePanelComponent implements OnChanges {
 
   @Input() profiles: TaxpayerProfileResponse[] = [];
   @Input() loadingProfiles = false;
+  @Input() embedded = false;
+  @Input() externalProfileId: string | null = null;
+  @Input() externalTaxYear: number | null = null;
   @Output() navigateToProfiles = new EventEmitter<void>();
   @Output() profileErased = new EventEmitter<string>();
 
@@ -99,6 +104,7 @@ export class ItrWorkspacePanelComponent implements OnChanges {
   readonly isDemo = this.authService.isDemo;
 
   readonly activeSection = signal<WorkspaceSectionTab>('drafts');
+  readonly importSubMode = signal<'salary' | 'documents'>('salary');
   readonly sectionTabs: {
     id: WorkspaceSectionTab;
     label: string;
@@ -111,10 +117,35 @@ export class ItrWorkspacePanelComponent implements OnChanges {
     { id: 'diagnostics', label: 'Diagnostics & Planning', icon: 'Sliders' },
   ];
 
+  readonly isImportStep = computed(
+    () =>
+      this.activeSection() === 'salary-import' ||
+      this.activeSection() === 'documents',
+  );
+
+  selectWorkflowStep(
+    step: 'drafts' | 'references' | 'imports' | 'diagnostics',
+  ): void {
+    if (step === 'imports') {
+      this.activeSection.set(
+        this.importSubMode() === 'documents' ? 'documents' : 'salary-import',
+      );
+    } else {
+      this.activeSection.set(step);
+    }
+  }
+
+  setImportSubMode(mode: 'salary' | 'documents'): void {
+    this.importSubMode.set(mode);
+    this.activeSection.set(
+      mode === 'documents' ? 'documents' : 'salary-import',
+    );
+  }
+
   readonly availableTaxYears: SelectOption<number>[] = [
-    { value: 2026, label: 'FY 2026–27 (2026)' },
-    { value: 2025, label: 'FY 2025–26 (2025)' },
-    { value: 2024, label: 'FY 2024–25 (2024)' },
+    { value: 2026, label: 'TY 2026–27' },
+    { value: 2025, label: 'TY 2025–26' },
+    { value: 2024, label: 'TY 2024–25' },
   ];
 
   readonly actedOnRegimeOptions: SelectOption<string>[] = [
@@ -142,6 +173,11 @@ export class ItrWorkspacePanelComponent implements OnChanges {
   readonly loadingWorkspace = signal<boolean>(false);
   readonly loadingDraft = signal<boolean>(false);
   readonly workspaceError = signal<string | null>(null);
+
+  // Progressive disclosure toggles (keep workspace clean by default)
+  readonly showRawJsonEditor = signal<boolean>(false);
+  readonly showRevisionHistory = signal<boolean>(false);
+  readonly showDangerZone = signal<boolean>(false);
 
   // Create draft inline form
   readonly showCreateForm = signal<boolean>(false);
@@ -186,16 +222,35 @@ export class ItrWorkspacePanelComponent implements OnChanges {
   });
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['profiles']) {
+    let shouldReload = false;
+
+    if (changes['externalTaxYear'] && this.externalTaxYear !== null) {
+      if (this.selectedTaxYear() !== this.externalTaxYear) {
+        this.selectedTaxYear.set(this.externalTaxYear);
+        shouldReload = true;
+      }
+    }
+
+    if (changes['externalProfileId'] && this.externalProfileId) {
+      if (this.selectedProfileId() !== this.externalProfileId) {
+        this.selectedProfileId.set(this.externalProfileId);
+        shouldReload = true;
+      }
+    } else if (changes['profiles']) {
       const currentId = this.selectedProfileId();
       const exists = this.profiles.some((p) => p.id === currentId);
       if (!exists && this.profiles.length > 0) {
         this.selectedProfileId.set(this.profiles[0].id);
-        this.loadWorkspaceAndDrafts();
+        shouldReload = true;
       } else if (this.profiles.length === 0) {
         this.selectedProfileId.set('');
         this.resetWorkspaceState();
+        return;
       }
+    }
+
+    if (shouldReload && this.selectedProfileId()) {
+      this.loadWorkspaceAndDrafts();
     }
   }
 

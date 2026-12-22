@@ -73,12 +73,12 @@
         </div>
 
         <div
-          class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs"
+          class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-start text-xs"
         >
           <div>
             <label
               for="tax-profile-name"
-              class="block text-text-secondary font-medium mb-1"
+              class="block text-text-secondary font-medium mb-1.5"
             >
               Profile Name *
             </label>
@@ -89,14 +89,14 @@
               [ngModel]="name()"
               (ngModelChange)="name.set($event); formError.set(null)"
               placeholder="e.g. Thiru, Family HUF"
-              class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white focus:outline-none focus:border-accent"
+              class="w-full bg-surface-input border border-border rounded-xl px-3 text-white focus:outline-none focus:border-accent"
             />
           </div>
 
           <div>
             <label
               for="tax-profile-pan"
-              class="block text-text-secondary font-medium mb-1"
+              class="block text-text-secondary font-medium mb-1.5"
             >
               PAN (10 characters) *
             </label>
@@ -108,7 +108,7 @@
               [ngModel]="pan()"
               (ngModelChange)="pan.set($event); formError.set(null)"
               placeholder="ABCDE1234F"
-              class="w-full bg-surface border border-border rounded-lg px-3 py-2 text-white font-mono uppercase focus:outline-none focus:border-accent"
+              class="w-full bg-surface-input border border-border rounded-xl px-3 text-white font-mono uppercase focus:outline-none focus:border-accent"
             />
             @if (editingProfileId()) {
               <p class="text-2xs text-text-muted mt-1">
@@ -120,7 +120,7 @@
           <div>
             <label
               for="tax-profile-kind"
-              class="block text-text-secondary font-medium mb-1"
+              class="block text-text-secondary font-medium mb-1.5"
             >
               Assessee Kind *
             </label>
@@ -136,7 +136,7 @@
           <div>
             <label
               for="tax-profile-dob"
-              class="block text-text-secondary font-medium mb-1"
+              class="block text-text-secondary font-medium mb-1.5"
             >
               Date of Birth {{ kind() === 'INDIVIDUAL' ? '*' : '(optional)' }}
             </label>
@@ -151,7 +151,7 @@
           <div>
             <label
               for="tax-profile-residency"
-              class="block text-text-secondary font-medium mb-1"
+              class="block text-text-secondary font-medium mb-1.5"
             >
               Residential Status *
             </label>
@@ -167,7 +167,7 @@
           <div>
             <label
               for="tax-profile-disability"
-              class="block text-text-secondary font-medium mb-1"
+              class="block text-text-secondary font-medium mb-1.5"
             >
               Disability Status (optional)
             </label>
@@ -183,7 +183,7 @@
           <div>
             <label
               for="tax-profile-holder"
-              class="block text-text-secondary font-medium mb-1"
+              class="block text-text-secondary font-medium mb-1.5"
             >
               Linked Account Holder (optional)
             </label>

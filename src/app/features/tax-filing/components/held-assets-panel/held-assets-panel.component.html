@@ -1,10 +1,18 @@
-<app-expansion-panel
-  [title]="'Held Assets by Term'"
-  [subtitle]="'Server-classified open lots (Short-Term vs Long-Term) with official Excel export'"
-  [titleIcon]="'Layers'"
-  [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg text-white'"
-  [isExpanded]="true"
->
+@if (embedded()) {
+  <ng-container *ngTemplateOutlet="heldAssetsContent"></ng-container>
+} @else {
+  <app-expansion-panel
+    [title]="'Held Assets by Term'"
+    [subtitle]="'Server-classified open lots (Short-Term vs Long-Term) with official Excel export'"
+    [titleIcon]="'Layers'"
+    [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg text-white'"
+    [isExpanded]="true"
+  >
+    <ng-container *ngTemplateOutlet="heldAssetsContent"></ng-container>
+  </app-expansion-panel>
+}
+
+<ng-template #heldAssetsContent>
   <div class="space-y-5">
     @if (profiles().length === 0) {
       <div
@@ -41,32 +49,58 @@
         </div>
       }
 
-      <!-- Filter Bar -->
+      <!-- Compact Filter Toolbar -->
       <div
-        class="p-4 rounded-xl bg-surface-alt border border-border grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end text-xs"
+        class="tax-toolbar p-3.5 rounded-xl bg-surface-alt border border-border flex flex-wrap items-end gap-3 text-xs"
       >
-        <div>
+        @if (!embedded()) {
+          <div class="w-full sm:w-52">
+            <label
+              for="held-assets-profile"
+              class="block text-text-secondary font-medium mb-1.5"
+            >
+              Taxpayer Profile
+            </label>
+            <ui-select
+              id="held-assets-profile"
+              name="profileId"
+              [options]="profileOptions"
+              [ngModel]="selectedProfileId()"
+              (ngModelChange)="selectedProfileId.set($event); loadHeldAssets()"
+            />
+          </div>
+        }
+
+        <div class="flex-1 min-w-[180px] sm:max-w-xs">
           <label
-            for="held-assets-profile"
-            class="block text-text-secondary font-medium mb-1"
+            for="held-assets-search"
+            class="block text-text-secondary font-medium mb-1.5"
           >
-            Taxpayer Profile
+            Search
           </label>
-          <ui-select
-            id="held-assets-profile"
-            name="profileId"
-            [options]="profileOptions"
-            [ngModel]="selectedProfileId()"
-            (ngModelChange)="selectedProfileId.set($event); loadHeldAssets()"
-          />
+          <div class="relative">
+            <lucide-icon
+              name="Search"
+              class="w-3.5 h-3.5 text-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            ></lucide-icon>
+            <input
+              id="held-assets-search"
+              type="text"
+              [ngModel]="searchQuery()"
+              (ngModelChange)="searchQuery.set($event)"
+              placeholder="Symbol, broker, holder..."
+              class="w-full bg-surface-input border border-border rounded-xl pl-8 pr-3 text-white placeholder:text-text-muted focus:outline-none focus:border-accent"
+            />
+          </div>
         </div>
 
-        <div>
+        <div class="w-full sm:w-40">
           <label
             for="held-assets-asof"
-            class="block text-text-secondary font-medium mb-1"
+            class="block text-text-secondary font-medium mb-1.5"
           >
-            As Of Date (optional)
+            As Of Date
           </label>
           <ui-date-picker
             id="held-assets-asof"
@@ -76,10 +110,10 @@
           />
         </div>
 
-        <div>
+        <div class="w-full sm:w-36">
           <label
             for="held-assets-term"
-            class="block text-text-secondary font-medium mb-1"
+            class="block text-text-secondary font-medium mb-1.5"
           >
             Holding Term
           </label>
@@ -92,7 +126,17 @@
           />
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2 ml-auto">
+          <ui-button
+            variant="ghost"
+            size="sm"
+            type="button"
+            (click)="resetFilters()"
+            [disabled]="!hasActiveFilters()"
+          >
+            <lucide-icon name="X" class="w-3.5 h-3.5"></lucide-icon>
+            Clear Filters
+          </ui-button>
           <ui-button
             variant="secondary"
             size="sm"
@@ -173,7 +217,7 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-border/50">
-                @for (t of view.totals; track t.stockCode) {
+                @for (t of filteredTotals(); track t.stockCode) {
                   <tr class="hover:bg-surface-hover/40 transition-colors">
                     <td class="py-2.5 px-4 font-mono font-semibold text-white">
                       {{ t.stockCode }}
@@ -195,10 +239,14 @@
                     </td>
                   </tr>
                 }
-                @if (view.totals.length === 0) {
+                @if (filteredTotals().length === 0) {
                   <tr>
                     <td colspan="4" class="py-6 text-center text-text-muted">
-                      No open holdings found for this profile.
+                      {{
+                        searchQuery().trim()
+                          ? 'No open holdings match your search.'
+                          : 'No open holdings found for this profile.'
+                      }}
                     </td>
                   </tr>
                 }
@@ -215,7 +263,7 @@
             class="px-4 py-2.5 border-b border-divider flex items-center justify-between text-xs"
           >
             <span class="font-semibold text-white uppercase tracking-wider">
-              Held Lots Detail ({{ view.lots.length }})
+              Held Lots Detail ({{ filteredLots().length }})
             </span>
           </div>
           <div class="overflow-x-auto">
@@ -236,7 +284,7 @@
               </thead>
               <tbody class="divide-y divide-border/50">
                 @for (
-                  lot of view.lots;
+                  lot of filteredLots();
                   track lot.stockCode + '-' + lot.acquiredOn + '-' + $index
                 ) {
                   <tr class="hover:bg-surface-hover/40 transition-colors">
@@ -278,10 +326,10 @@
                     </td>
                   </tr>
                 }
-                @if (view.lots.length === 0) {
+                @if (filteredLots().length === 0) {
                   <tr>
                     <td colspan="8" class="py-6 text-center text-text-muted">
-                      No lots match the selected term filter.
+                      No lots match the current filters.
                     </td>
                   </tr>
                 }
@@ -292,4 +340,4 @@
       }
     }
   </div>
-</app-expansion-panel>
+</ng-template>

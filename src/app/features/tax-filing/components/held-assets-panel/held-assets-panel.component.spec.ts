@@ -118,4 +118,32 @@ describe('HeldAssetsPanelComponent', () => {
     expect(taxServiceMock.downloadHeldAssetsWorkbook).not.toHaveBeenCalled();
     expect(notificationMock.addNotification).toHaveBeenCalled();
   });
+
+  it('filters totals and lots by search query and resets filters cleanly', () => {
+    fixture.componentRef.setInput('profiles', sampleProfiles);
+    fixture.detectChanges();
+    taxServiceMock.getHeldAssets.mockClear();
+
+    component.searchQuery.set('zerodha');
+    expect(component.hasActiveFilters()).toBe(true);
+    expect(component.filteredLots().length).toBe(1);
+    expect(component.filteredTotals().length).toBe(0);
+
+    // Search-only reset should not fire an unnecessary server call
+    component.resetFilters();
+    expect(component.hasActiveFilters()).toBe(false);
+    expect(taxServiceMock.getHeldAssets).not.toHaveBeenCalled();
+
+    // Resetting server-backed filters (asOfDate / term) reloads held assets
+    component.selectedTerm.set('LONG_TERM');
+    component.asOfDate.set('2026-03-31');
+    component.resetFilters();
+    expect(component.selectedTerm()).toBe('ALL');
+    expect(component.asOfDate()).toBe('');
+    expect(taxServiceMock.getHeldAssets).toHaveBeenCalledWith(
+      'p-1',
+      undefined,
+      undefined,
+    );
+  });
 });

@@ -106,11 +106,6 @@
       "count": 2
     }
   },
-  "src/app/features/tax-filing/pages/tax-filing/tax-filing.component.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
   "src/app/shared/components/expansion-panel/expansion-panel.component.html": {
     "@angular-eslint/template/click-events-have-key-events": {
       "count": 1

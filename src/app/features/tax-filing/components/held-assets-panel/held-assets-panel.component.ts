@@ -1,6 +1,7 @@
 import {
   Component,
   DestroyRef,
+  computed,
   effect,
   inject,
   input,
@@ -8,7 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DecimalPipe } from '@angular/common';
+import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { AuthService } from '@core/services/auth.service';
@@ -34,6 +35,7 @@ import { TaxFilingService } from '../../services/tax-filing.service';
   standalone: true,
   imports: [
     DecimalPipe,
+    NgTemplateOutlet,
     FormsModule,
     LucideIconsModule,
     ExpansionPanelComponent,
@@ -63,6 +65,8 @@ export class HeldAssetsPanelComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly profiles = input<TaxpayerProfileResponse[]>([]);
+  readonly embedded = input<boolean>(false);
+  readonly externalProfileId = input<string | null>(null);
   readonly openProfiles = output<void>();
 
   readonly isDemo = this.authService.isDemo;
@@ -70,14 +74,50 @@ export class HeldAssetsPanelComponent {
   readonly selectedProfileId = signal<string>('');
   readonly asOfDate = signal<string>('');
   readonly selectedTerm = signal<'ALL' | HeldAssetTerm>('ALL');
+  readonly searchQuery = signal<string>('');
 
   readonly loading = signal<boolean>(false);
   readonly downloading = signal<boolean>(false);
   readonly error = signal<string | null>(null);
   readonly data = signal<HeldAssetsView | null>(null);
 
+  readonly hasActiveFilters = computed(
+    () =>
+      Boolean(this.asOfDate().trim()) ||
+      this.selectedTerm() !== 'ALL' ||
+      Boolean(this.searchQuery().trim()),
+  );
+
+  readonly filteredTotals = computed(() => {
+    const totals = this.data()?.totals ?? [];
+    const q = this.searchQuery().trim().toLowerCase();
+    if (!q) return totals;
+    return totals.filter((t) => t.stockCode.toLowerCase().includes(q));
+  });
+
+  readonly filteredLots = computed(() => {
+    const lots = this.data()?.lots ?? [];
+    const q = this.searchQuery().trim().toLowerCase();
+    if (!q) return lots;
+    return lots.filter(
+      (lot) =>
+        lot.stockCode.toLowerCase().includes(q) ||
+        (lot.broker || '').toLowerCase().includes(q) ||
+        (lot.accountHolder || '').toLowerCase().includes(q),
+    );
+  });
+
   constructor() {
     effect(() => {
+      const extId = this.externalProfileId();
+      if (extId) {
+        if (this.selectedProfileId() !== extId) {
+          this.selectedProfileId.set(extId);
+          this.loadHeldAssets();
+        }
+        return;
+      }
+
       const list = this.profiles();
       const current = this.selectedProfileId();
       if (list.length > 0 && !list.some((p) => p.id === current)) {
@@ -88,6 +128,17 @@ export class HeldAssetsPanelComponent {
         this.data.set(null);
       }
     });
+  }
+
+  resetFilters(): void {
+    const serverFilterChanged =
+      Boolean(this.asOfDate().trim()) || this.selectedTerm() !== 'ALL';
+    this.asOfDate.set('');
+    this.selectedTerm.set('ALL');
+    this.searchQuery.set('');
+    if (serverFilterChanged) {
+      this.loadHeldAssets();
+    }
   }
 
   loadHeldAssets(): void {
