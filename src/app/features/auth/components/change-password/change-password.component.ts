@@ -1,11 +1,10 @@
 import {
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
   EventEmitter,
   OnInit,
   Output,
-  inject,
+  signal,
 } from '@angular/core';
 import { finalize } from 'rxjs/operators';
 import {
@@ -63,12 +62,10 @@ export class ChangePasswordComponent implements OnInit {
   @Output() close = new EventEmitter<void>();
 
   changePasswordForm!: FormGroup;
-  isLoading = false;
+  readonly isLoading = signal(false);
   hideOldPassword = true;
   hideNewPassword = true;
   hideConfirmPassword = true;
-
-  private cdr = inject(ChangeDetectorRef);
 
   constructor(
     private fb: FormBuilder,
@@ -111,7 +108,7 @@ export class ChangePasswordComponent implements OnInit {
   }
 
   onSubmit(): void {
-    if (this.isLoading) return;
+    if (this.isLoading()) return;
     if (
       this.changePasswordForm.invalid ||
       this.passwordMismatch ||
@@ -135,15 +132,13 @@ export class ChangePasswordComponent implements OnInit {
       return;
     }
 
-    this.isLoading = true;
-    this.cdr.markForCheck();
+    this.isLoading.set(true);
 
     this.authService
       .changePassword(oldPassword, newPassword)
       .pipe(
         finalize(() => {
-          this.isLoading = false;
-          this.cdr.markForCheck();
+          this.isLoading.set(false);
         }),
       )
       .subscribe({

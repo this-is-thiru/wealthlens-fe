@@ -1,12 +1,12 @@
 import { CommonModule, DecimalPipe } from '@angular/common';
 import {
-  ChangeDetectorRef,
   Component,
   EventEmitter,
   OnDestroy,
   OnInit,
   Output,
   inject,
+  signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
@@ -67,39 +67,44 @@ export class CustodyTransfersPanelComponent implements OnInit, OnDestroy {
   private readonly holderService = inject(AccountHolderService);
   private readonly authService = inject(AuthService);
   private readonly confirmDialog = inject(ConfirmDialogService);
-  private readonly cdr = inject(ChangeDetectorRef);
   private readonly subscriptions = new Subscription();
 
   readonly brokerOptions: SelectOption<BrokerName>[] = ALLOWED_BROKERS.map(
     (b) => ({ label: b, value: b }),
   );
   readonly assetTypeOptions = ASSET_TYPE_OPTIONS;
-  holderOptions: SelectOption<string>[] = [{ label: 'Self', value: '' }];
+  readonly holderOptions = signal<SelectOption<string>[]>([
+    { label: 'Self', value: '' },
+  ]);
 
   // Form state
   accountHolderId = '';
   fromBroker: BrokerName = 'ZERODHA';
   toBroker: BrokerName = 'FYERS';
   assetType: AssetType = 'EQUITY';
-  stockCode = '';
+  readonly stockCode = signal('');
   isin = '';
-  quantity: number | null = null;
-  transferDate = '';
-  dpCharge: number | null = null;
-  notes = '';
-  sourceLotIdsText = '';
+  readonly quantity = signal<number | null>(null);
+  readonly transferDate = signal('');
+  readonly dpCharge = signal<number | null>(null);
+  readonly notes = signal('');
+  readonly sourceLotIdsText = signal('');
 
-  submitting = false;
-  undoingId: string | null = null;
-  outcome: { tone: AlertTone; title: string; message: string } | null = null;
+  readonly submitting = signal(false);
+  readonly undoingId = signal<string | null>(null);
+  readonly outcome = signal<{
+    tone: AlertTone;
+    title: string;
+    message: string;
+  } | null>(null);
 
   // List state
-  transfers: CustodyTransferResponse[] = [];
+  readonly transfers = signal<CustodyTransferResponse[]>([]);
   expandedTransferId: string | null = null;
   includeVoided = false;
   filterStock = '';
-  loading = false;
-  loadError: string | null = null;
+  readonly loading = signal(false);
+  readonly loadError = signal<string | null>(null);
 
   ngOnInit(): void {
     this.loadAccountHolders();
@@ -115,13 +120,13 @@ export class CustodyTransfersPanelComponent implements OnInit, OnDestroy {
   }
 
   get canSubmit(): boolean {
-    if (this.isDemo || this.submitting) return false;
+    if (this.isDemo || this.submitting()) return false;
     return (
       this.fromBroker !== this.toBroker &&
-      this.stockCode.trim().length > 0 &&
-      this.quantity !== null &&
-      Number(this.quantity) > 0 &&
-      this.transferDate.trim().length > 0
+      this.stockCode().trim().length > 0 &&
+      this.quantity() !== null &&
+      Number(this.quantity()) > 0 &&
+      this.transferDate().trim().length > 0
     );
   }
 
@@ -129,23 +134,24 @@ export class CustodyTransfersPanelComponent implements OnInit, OnDestroy {
     if (this.isDemo) return;
     const sub = this.holderService.getAccountHolders().subscribe({
       next: (list) => {
-        this.holderOptions = [
+        this.holderOptions.set([
           { label: 'Self', value: '' },
           ...(list ?? [])
             .filter((h) => !h.own)
             .map((h) => ({ label: h.name, value: h.id })),
-        ];
-        this.cdr.markForCheck();
+        ]);
       },
-      error: () => this.cdr.markForCheck(),
+      error: () => {
+        // Holder options are optional; keep the default "Self" option on failure.
+      },
     });
     this.subscriptions.add(sub);
   }
 
   refresh(): void {
     if (this.isDemo) return;
-    this.loading = true;
-    this.loadError = null;
+    this.loading.set(true);
+    this.loadError.set(null);
     const sub = this.service
       .list({
         stockCode: this.filterStock,
@@ -153,18 +159,16 @@ export class CustodyTransfersPanelComponent implements OnInit, OnDestroy {
       })
       .pipe(
         finalize(() => {
-          this.loading = false;
-          this.cdr.markForCheck();
+          this.loading.set(false);
         }),
       )
       .subscribe({
         next: (rows) => {
-          this.transfers = rows ?? [];
+          this.transfers.set(rows ?? []);
         },
         error: (err) => {
-          this.loadError = extractErrorMessage(
-            err,
-            'Could not load custody transfers.',
+          this.loadError.set(
+            extractErrorMessage(err, 'Could not load custody transfers.'),
           );
         },
       });
@@ -173,7 +177,7 @@ export class CustodyTransfersPanelComponent implements OnInit, OnDestroy {
 
   submit(): void {
     if (!this.canSubmit) return;
-    const lotIds = this.sourceLotIdsText
+    const lotIds = this.sourceLotIdsText()
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
@@ -183,51 +187,50 @@ export class CustodyTransfersPanelComponent implements OnInit, OnDestroy {
       fromBroker: this.fromBroker,
       toBroker: this.toBroker,
       assetType: this.assetType,
-      stockCode: this.stockCode.trim().toUpperCase(),
+      stockCode: this.stockCode().trim().toUpperCase(),
       isin: this.isin.trim().toUpperCase() || null,
-      quantity: Number(this.quantity),
-      transferDate: this.transferDate.trim(),
-      dpCharge: this.dpCharge !== null ? Number(this.dpCharge) : null,
-      notes: this.notes.trim() || null,
+      quantity: Number(this.quantity()),
+      transferDate: this.transferDate().trim(),
+      dpCharge: this.dpCharge() !== null ? Number(this.dpCharge()) : null,
+      notes: this.notes().trim() || null,
       sourceLotIds: lotIds.length > 0 ? lotIds : null,
     };
 
-    this.submitting = true;
-    this.outcome = null;
+    this.submitting.set(true);
+    this.outcome.set(null);
     const sub = this.service
       .record(payload)
       .pipe(
         finalize(() => {
-          this.submitting = false;
-          this.cdr.markForCheck();
+          this.submitting.set(false);
         }),
       )
       .subscribe({
         next: (res) => {
-          this.outcome = {
+          this.outcome.set({
             tone: 'success',
             title: 'Custody transfer recorded',
             message: `Moved ${res.quantity} ${res.stockCode} from ${res.fromBroker} to ${res.toBroker} (${res.lots?.length ?? 0} lot link(s)).`,
-          };
-          this.stockCode = '';
+          });
+          this.stockCode.set('');
           this.isin = '';
-          this.quantity = null;
-          this.transferDate = '';
-          this.dpCharge = null;
-          this.notes = '';
-          this.sourceLotIdsText = '';
+          this.quantity.set(null);
+          this.transferDate.set('');
+          this.dpCharge.set(null);
+          this.notes.set('');
+          this.sourceLotIdsText.set('');
           this.refresh();
           this.transferChanged.emit();
         },
         error: (err) => {
-          this.outcome = {
+          this.outcome.set({
             tone: 'danger',
             title: 'Transfer failed',
             message: extractErrorMessage(
               err,
               'Could not record custody transfer.',
             ),
-          };
+          });
         },
       });
     this.subscriptions.add(sub);
@@ -238,7 +241,7 @@ export class CustodyTransfersPanelComponent implements OnInit, OnDestroy {
   }
 
   async undoTransfer(transfer: CustodyTransferResponse): Promise<void> {
-    if (this.isDemo || this.undoingId || transfer.voided) return;
+    if (this.isDemo || this.undoingId() || transfer.voided) return;
     const ok = await this.confirmDialog.confirm({
       title: 'Undo custody transfer?',
       message: `This will void the transfer of ${transfer.quantity} ${transfer.stockCode} (${transfer.fromBroker} → ${transfer.toBroker}) and restore source lots.`,
@@ -247,35 +250,34 @@ export class CustodyTransfersPanelComponent implements OnInit, OnDestroy {
     });
     if (!ok) return;
 
-    this.undoingId = transfer.id;
-    this.outcome = null;
+    this.undoingId.set(transfer.id);
+    this.outcome.set(null);
     const sub = this.service
       .undo(transfer.id)
       .pipe(
         finalize(() => {
-          this.undoingId = null;
-          this.cdr.markForCheck();
+          this.undoingId.set(null);
         }),
       )
       .subscribe({
         next: () => {
-          this.outcome = {
+          this.outcome.set({
             tone: 'success',
             title: 'Transfer undone',
             message: `Custody transfer for ${transfer.stockCode} was voided.`,
-          };
+          });
           this.refresh();
           this.transferChanged.emit();
         },
         error: (err) => {
-          this.outcome = {
+          this.outcome.set({
             tone: 'danger',
             title: 'Could not undo transfer',
             message: extractErrorMessage(
               err,
               'Failed to undo custody transfer.',
             ),
-          };
+          });
         },
       });
     this.subscriptions.add(sub);

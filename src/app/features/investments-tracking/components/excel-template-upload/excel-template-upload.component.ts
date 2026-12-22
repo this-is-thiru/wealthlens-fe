@@ -1,11 +1,11 @@
 import {
-  ChangeDetectorRef,
   Component,
   EventEmitter,
   Input,
   OnDestroy,
   Output,
   inject,
+  signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -59,39 +59,38 @@ export class ExcelTemplateUploadComponent implements OnDestroy {
   private readonly transactionService = inject(TransactionService);
   private readonly authService = inject(AuthService);
   private readonly notificationService = inject(NotificationService);
-  private readonly cdr = inject(ChangeDetectorRef);
   private readonly subscriptions = new Subscription();
 
   readonly baseQuarters: readonly UploadQuarter[] = ['Q1', 'Q2', 'Q3', 'Q4'];
 
   file: File | null = null;
-  fileError: string | null = null;
+  readonly fileError = signal<string | null>(null);
   quarter: UploadQuarter = 'Q1';
-  isUploading = false;
+  readonly isUploading = signal(false);
   uploadProgress = 0;
-  isDownloadingTemplate = false;
-  uploadResult: UploadResultState | null = null;
+  readonly isDownloadingTemplate = signal(false);
+  readonly uploadResult = signal<UploadResultState | null>(null);
 
   workbook: XLSX.WorkBook | null = null;
-  previewHeaders: string[] = [];
-  previewRows: Record<string, unknown>[] = [];
-  rowIssues: string[] = [];
+  readonly previewHeaders = signal<string[]>([]);
+  readonly previewRows = signal<Record<string, unknown>[]>([]);
+  readonly rowIssues = signal<string[]>([]);
   textDateRows = 0;
 
   private progressResetTimer: ReturnType<typeof setTimeout> | null = null;
 
   get canSubmitUpload(): boolean {
     return (
-      !this.isUploading &&
+      !this.isUploading() &&
       !this.hasUploadBlockers &&
       Boolean(this.file) &&
-      this.rowIssues.length === 0
+      this.rowIssues().length === 0
     );
   }
 
   get uploadResultTone(): AlertTone {
-    if (this.uploadResult?.tone === 'error') return 'danger';
-    if (this.uploadResult?.tone === 'warn') return 'warning';
+    if (this.uploadResult()?.tone === 'error') return 'danger';
+    if (this.uploadResult()?.tone === 'warn') return 'warning';
     return 'success';
   }
 
@@ -108,8 +107,8 @@ export class ExcelTemplateUploadComponent implements OnDestroy {
   }
 
   handleDownloadTemplate(): void {
-    if (this.isDownloadingTemplate) return;
-    this.isDownloadingTemplate = true;
+    if (this.isDownloadingTemplate()) return;
+    this.isDownloadingTemplate.set(true);
     const sub = this.transactionService.downloadTemplate().subscribe({
       next: ({ blob, filename }) => {
         const url = window.URL.createObjectURL(blob);
@@ -118,13 +117,11 @@ export class ExcelTemplateUploadComponent implements OnDestroy {
         link.download = filename;
         link.click();
         window.URL.revokeObjectURL(url);
-        this.isDownloadingTemplate = false;
-        this.cdr.markForCheck();
+        this.isDownloadingTemplate.set(false);
       },
       error: () => {
-        this.isDownloadingTemplate = false;
+        this.isDownloadingTemplate.set(false);
         this.notify('Could not download the Excel template.', 'error');
-        this.cdr.markForCheck();
       },
     });
     this.subscriptions.add(sub);
@@ -139,13 +136,13 @@ export class ExcelTemplateUploadComponent implements OnDestroy {
 
     const validationError = validateTemplateFile(picked);
     if (validationError) {
-      this.fileError = validationError;
+      this.fileError.set(validationError);
       this.notify(validationError, 'error');
       return;
     }
 
-    this.fileError = null;
-    this.uploadResult = null;
+    this.fileError.set(null);
+    this.uploadResult.set(null);
     this.file = picked;
     void this.parseWorkbook(picked);
     this.blockersRefreshRequested.emit();
@@ -157,12 +154,11 @@ export class ExcelTemplateUploadComponent implements OnDestroy {
       this.workbook = XLSX.read(buffer, { type: 'array' });
       this.loadQuarterSheet();
     } catch {
-      this.fileError = 'Could not read the selected Excel file.';
-      this.previewHeaders = [];
-      this.previewRows = [];
-      this.rowIssues = [];
+      this.fileError.set('Could not read the selected Excel file.');
+      this.previewHeaders.set([]);
+      this.previewRows.set([]);
+      this.rowIssues.set([]);
     }
-    this.cdr.markForCheck();
   }
 
   onQuarterChange(q: UploadQuarter): void {
@@ -177,22 +173,21 @@ export class ExcelTemplateUploadComponent implements OnDestroy {
     const parsed = parseTemplateSheet(
       sheetName ? this.workbook.Sheets[sheetName] : undefined,
     );
-    this.previewHeaders = parsed.headers;
-    this.previewRows = parsed.rows;
-    this.rowIssues = parsed.rowIssues;
+    this.previewHeaders.set(parsed.headers);
+    this.previewRows.set(parsed.rows);
+    this.rowIssues.set(parsed.rowIssues);
     this.textDateRows = parsed.textDateRows;
-    this.cdr.markForCheck();
   }
 
   clearFile(): void {
     this.file = null;
-    this.fileError = null;
+    this.fileError.set(null);
     this.workbook = null;
-    this.previewHeaders = [];
-    this.previewRows = [];
-    this.rowIssues = [];
+    this.previewHeaders.set([]);
+    this.previewRows.set([]);
+    this.rowIssues.set([]);
     this.textDateRows = 0;
-    this.uploadResult = null;
+    this.uploadResult.set(null);
     this.uploadProgress = 0;
   }
 
@@ -204,9 +199,9 @@ export class ExcelTemplateUploadComponent implements OnDestroy {
       return;
     }
 
-    this.isUploading = true;
+    this.isUploading.set(true);
     this.uploadProgress = 0;
-    this.uploadResult = null;
+    this.uploadResult.set(null);
 
     const sub = this.transactionService
       .uploadTransactions(email, this.file, this.quarter)
@@ -219,32 +214,30 @@ export class ExcelTemplateUploadComponent implements OnDestroy {
                 : Math.min(99, Math.round((100 * event.loaded) / event.total));
           } else if (event.type === HttpEventType.Response) {
             this.uploadProgress = 0;
-            this.isUploading = false;
+            this.isUploading.set(false);
             const result = this.transactionService.interpretUploadResponse(
               event.body,
             );
-            this.uploadResult = result;
+            this.uploadResult.set(result);
             this.notify(result.message, result.tone);
             if (result.tone !== 'error') {
               this.uploadComplete.emit();
               this.blockersRefreshRequested.emit();
             }
           }
-          this.cdr.markForCheck();
         },
         error: (err) => {
-          this.isUploading = false;
+          this.isUploading.set(false);
           this.uploadProgress = 0;
           const classified = this.transactionService.classifyUploadError(err);
-          this.uploadResult = {
+          this.uploadResult.set({
             tone: 'error',
             title: classified.title,
             message: classified.message,
             details: [],
-          };
+          });
           this.notify(classified.message, 'error');
           this.blockersRefreshRequested.emit();
-          this.cdr.markForCheck();
         },
       });
     this.subscriptions.add(sub);

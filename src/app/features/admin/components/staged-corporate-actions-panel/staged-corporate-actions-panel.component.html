@@ -65,8 +65,8 @@
         <ui-button
           variant="primary"
           size="sm"
-          [loading]="importing"
-          [disabled]="!selectedFile"
+          [loading]="importing()"
+          [disabled]="!selectedFile()"
           (click)="importCsv()"
         >
           <lucide-icon name="upload" class="w-3.5 h-3.5"></lucide-icon>
@@ -75,7 +75,7 @@
       </div>
     </div>
 
-    @if (importResult) {
+    @if (importResult(); as importResult) {
       <div
         class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-border"
       >
@@ -125,14 +125,14 @@
     }
   </div>
 
-  @if (feedback) {
+  @if (feedback(); as feedbackValue) {
     <ui-alert
-      [tone]="feedback.tone"
-      [title]="feedback.title"
+      [tone]="feedbackValue.tone"
+      [title]="feedbackValue.title"
       [dismissible]="true"
-      (dismissed)="feedback = null"
+      (dismissed)="feedback.set(null)"
     >
-      {{ feedback.message }}
+      {{ feedbackValue.message }}
     </ui-alert>
   }
 
@@ -393,7 +393,7 @@
           type="submit"
           variant="primary"
           size="sm"
-          [loading]="processingId === activeRow.id"
+          [loading]="processingId() === activeRow.id"
         >
           <lucide-icon name="check" class="w-3.5 h-3.5"></lucide-icon>
           Promote to Registry
@@ -445,7 +445,7 @@
         <ui-button
           variant="danger"
           size="sm"
-          [loading]="processingId === activeRow.id"
+          [loading]="processingId() === activeRow.id"
           (click)="submitReject()"
         >
           <lucide-icon name="x" class="w-3.5 h-3.5"></lucide-icon>
@@ -462,7 +462,7 @@
     >
       <div class="flex items-center gap-2">
         <h3 class="text-sm font-semibold text-white">Staged Queue</h3>
-        <ui-badge tone="neutral">{{ totalElements }}</ui-badge>
+        <ui-badge tone="neutral">{{ totalElements() }}</ui-badge>
       </div>
 
       <div class="flex items-center gap-2">
@@ -479,7 +479,7 @@
         <ui-button
           variant="secondary"
           size="sm"
-          [loading]="loading"
+          [loading]="loading()"
           (click)="loadQueue()"
         >
           <lucide-icon name="refresh-cw" class="w-3.5 h-3.5"></lucide-icon>
@@ -488,7 +488,7 @@
       </div>
     </div>
 
-    @if (!loading && rows.length === 0) {
+    @if (!loading() && rows().length === 0) {
       <ui-empty-state
         icon="inbox"
         title="No staged corporate actions"
@@ -513,7 +513,7 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-border">
-            @for (row of rows; track row.id) {
+            @for (row of rows(); track row.id) {
               <tr class="hover:bg-surface/40">
                 <td class="py-2.5 px-3 font-mono text-text-secondary">
                   {{ row.sourceExchange }}
@@ -584,25 +584,25 @@
         </table>
       </div>
 
-      @if (totalPages > 1) {
+      @if (totalPages() > 1) {
         <div
           class="flex items-center justify-between text-xs text-text-secondary"
         >
-          <span>Page {{ page + 1 }} of {{ totalPages }}</span>
+          <span>Page {{ page() + 1 }} of {{ totalPages() }}</span>
           <div class="flex items-center gap-2">
             <ui-button
               variant="secondary"
               size="sm"
-              [disabled]="page <= 0 || loading"
-              (click)="goToPage(page - 1)"
+              [disabled]="page() <= 0 || loading()"
+              (click)="goToPage(page() - 1)"
             >
               Previous
             </ui-button>
             <ui-button
               variant="secondary"
               size="sm"
-              [disabled]="page + 1 >= totalPages || loading"
-              (click)="goToPage(page + 1)"
+              [disabled]="page() + 1 >= totalPages() || loading()"
+              (click)="goToPage(page() + 1)"
             >
               Next
             </ui-button>

@@ -276,7 +276,7 @@ describe('AdminConsoleComponent', () => {
     component.adminAmendEmail = 'investor@example.com';
     component.adminAmendTxId = 'tx-99';
     component.adminAmendKind = 'VOID';
-    component.adminAmendReason = 'Duplicate import';
+    component.adminAmendReason.set('Duplicate import');
     holdingRebuildMock.amendUserTrade.mockReturnValue(
       of({
         id: 'am-1',
@@ -306,7 +306,7 @@ describe('AdminConsoleComponent', () => {
     component.adminAmendEmail = 'investor@example.com';
     component.adminAmendTxId = 'tx-99';
     component.adminAmendKind = 'AMEND';
-    component.adminAmendReason = 'Fix price';
+    component.adminAmendReason.set('Fix price');
 
     await component.submitAdminTradeAmendment();
 
@@ -318,7 +318,7 @@ describe('AdminConsoleComponent', () => {
     component.adminAmendEmail = 'investor@example.com';
     component.adminAmendTxId = 'tx-99';
     component.adminAmendKind = 'VOID';
-    component.adminAmendReason = 'Duplicate';
+    component.adminAmendReason.set('Duplicate');
     confirmDialogMock.confirm.mockResolvedValueOnce(false);
 
     await component.submitAdminTradeAmendment();

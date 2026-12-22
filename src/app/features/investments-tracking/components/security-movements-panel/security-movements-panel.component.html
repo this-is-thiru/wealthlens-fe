@@ -12,12 +12,12 @@
       </p>
     </div>
 
-    @if (outcome; as res) {
+    @if (outcome(); as res) {
       <ui-alert
         [tone]="res.tone"
         [title]="res.title"
         [dismissible]="true"
-        (dismissed)="outcome = null"
+        (dismissed)="outcome.set(null)"
       >
         {{ res.message }}
       </ui-alert>
@@ -83,7 +83,7 @@
           </label>
           <ui-select
             id="sm-holder"
-            [options]="holderOptions"
+            [options]="holderOptions()"
             [(ngModel)]="accountHolderId"
             ariaLabel="Account holder"
           />
@@ -249,7 +249,7 @@
               </label>
               <ui-select
                 id="sm-counterparty"
-                [options]="counterpartyOptions"
+                [options]="counterpartyOptions()"
                 [(ngModel)]="counterpartyHolderId"
                 ariaLabel="Counterparty account holder"
               />
@@ -297,7 +297,7 @@
           variant="primary"
           size="sm"
           type="button"
-          [loading]="submitting"
+          [loading]="submitting()"
           [disabled]="!canSubmit"
           (click)="submit()"
         >
@@ -311,7 +311,7 @@
   <div class="space-y-3">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h4 class="text-xs font-semibold uppercase tracking-wider text-white">
-        Recorded Movements ({{ movements.length }})
+        Recorded Movements ({{ movements().length }})
       </h4>
       <div class="flex flex-wrap items-center gap-2">
         <label for="sm-filter-stock" class="sr-only">Filter by stock</label>
@@ -341,7 +341,7 @@
         <div class="w-36">
           <ui-select
             id="sm-filter-holder"
-            [options]="filterHolderOptions"
+            [options]="filterHolderOptions()"
             [(ngModel)]="filterAccountHolderId"
             ariaLabel="Filter by account holder"
           />
@@ -350,7 +350,7 @@
           variant="secondary"
           size="sm"
           type="button"
-          [loading]="loading"
+          [loading]="loading()"
           (click)="refresh()"
         >
           Refresh
@@ -358,11 +358,11 @@
       </div>
     </div>
 
-    @if (loadError) {
+    @if (loadError(); as loadError) {
       <ui-alert tone="danger" title="Could not load movements">
         {{ loadError }}
       </ui-alert>
-    } @else if (!loading && movements.length === 0) {
+    } @else if (!loading() && movements().length === 0) {
       <div
         class="bg-surface-alt border border-divider rounded-xl py-8 px-4 text-center"
       >
@@ -372,11 +372,11 @@
           description="Record IPO allotments, ESOP exercises, gifts, or family transfers above."
         />
       </div>
-    } @else if (movements.length > 0) {
+    } @else if (movements().length > 0) {
       <div
         class="border border-divider rounded-xl bg-background overflow-hidden divide-y divide-divider"
       >
-        @for (m of movements; track m.id) {
+        @for (m of movements(); track m.id) {
           <div
             class="px-4 py-3 flex flex-wrap items-center justify-between gap-2"
           >
@@ -417,8 +417,8 @@
                   variant="danger"
                   size="sm"
                   type="button"
-                  [loading]="voidingId === m.id"
-                  [disabled]="voidingId !== null"
+                  [loading]="voidingId() === m.id"
+                  [disabled]="voidingId() !== null"
                   (click)="voidMovement(m)"
                 >
                   Void

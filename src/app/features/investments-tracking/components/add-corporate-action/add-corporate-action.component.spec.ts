@@ -123,7 +123,7 @@ describe('AddCorporateActionComponent', () => {
     expect(
       mockCorporateActionService.addCorporateAction,
     ).not.toHaveBeenCalled();
-    expect(component.validationError).toContain('new:old');
+    expect(component.validationError()).toContain('new:old');
 
     component.onTypeChange('DEMERGER');
     component.demergerRatio = '1:10';
@@ -135,7 +135,7 @@ describe('AddCorporateActionComponent', () => {
     expect(
       mockCorporateActionService.addCorporateAction,
     ).not.toHaveBeenCalled();
-    expect(component.validationError).toContain('100');
+    expect(component.validationError()).toContain('100');
   });
 
   it('should reject a malformed ratio', () => {
@@ -150,7 +150,7 @@ describe('AddCorporateActionComponent', () => {
     expect(
       mockCorporateActionService.addCorporateAction,
     ).not.toHaveBeenCalled();
-    expect(component.validationError).toContain('ratio');
+    expect(component.validationError()).toContain('ratio');
   });
 
   it('should reject a record date before the ex-date', () => {

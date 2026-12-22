@@ -87,14 +87,21 @@ export class AdminInstrumentsPanelComponent {
   holdingsError = signal<string | null>(null);
 
   // --- 2. Aliases ---
-  aliasForm = {
+  readonly aliasForm = signal<{
+    kind: InstrumentAliasKind;
+    brokerName: BrokerName;
+    value: string;
+    stockCode: string;
+    validFrom: string;
+    validTo: string;
+  }>({
     kind: 'ISIN' as InstrumentAliasKind,
     brokerName: 'ZERODHA' as BrokerName,
     value: '',
     stockCode: '',
     validFrom: '',
     validTo: '',
-  };
+  });
   aliasRows = signal<InstrumentAliasResponse[]>([]);
   aliasPage = signal(0);
   aliasTotalPages = signal(0);
@@ -112,11 +119,15 @@ export class AdminInstrumentsPanelComponent {
   validityError = signal<string | null>(null);
 
   // --- 5. Stock Code Fold ---
-  foldForm = {
+  readonly foldForm = signal<{
+    stockCode: string;
+    toStockCode: string;
+    toStockName: string;
+  }>({
     stockCode: '',
     toStockCode: '',
     toStockName: '',
-  };
+  });
   foldSubmitting = signal(false);
   foldError = signal<string | null>(null);
   foldResult = signal<{
@@ -126,11 +137,15 @@ export class AdminInstrumentsPanelComponent {
   } | null>(null);
 
   // --- 3. Bond Facts ---
-  bondForm = {
+  readonly bondForm = signal<{
+    stockCode: string;
+    listed: boolean;
+    marketLinked: boolean;
+  }>({
     stockCode: '',
     listed: true,
     marketLinked: false,
-  };
+  });
   bondRows = signal<InstrumentBondFactsResponse[]>([]);
   bondPage = signal(0);
   bondTotalPages = signal(0);
@@ -142,7 +157,15 @@ export class AdminInstrumentsPanelComponent {
   private bondsLoadedOnce = false;
 
   // --- 4. Fund Shares ---
-  fundForm = {
+  readonly fundForm = signal<{
+    stockCode: string;
+    taxYear: string;
+    listedEquityBasisPoints: number | null;
+    debtAndMoneyMarketBasisPoints: number | null;
+    exchangeTradedFundUnitsBasisPoints: number | null;
+    exchangeTradedFundEquityBasisPoints: number | null;
+    debtFundUnitsBasisPoints: number | null;
+  }>({
     stockCode: '',
     taxYear: '2025-2026',
     listedEquityBasisPoints: 0 as number | null,
@@ -150,7 +173,7 @@ export class AdminInstrumentsPanelComponent {
     exchangeTradedFundUnitsBasisPoints: 0 as number | null,
     exchangeTradedFundEquityBasisPoints: 0 as number | null,
     debtFundUnitsBasisPoints: 0 as number | null,
-  };
+  });
   fundRows = signal<InstrumentFundSharesResponse[]>([]);
   fundPage = signal(0);
   fundTotalPages = signal(0);
@@ -242,11 +265,11 @@ export class AdminInstrumentsPanelComponent {
   }
 
   async registerAlias(): Promise<void> {
-    const value = this.aliasForm.value.trim();
-    const stockCode = this.aliasForm.stockCode.trim();
-    const kind = this.aliasForm.kind;
+    const value = this.aliasForm().value.trim();
+    const stockCode = this.aliasForm().stockCode.trim();
+    const kind = this.aliasForm().kind;
     const brokerName: BrokerName | null =
-      kind === 'ISIN' ? null : this.aliasForm.brokerName;
+      kind === 'ISIN' ? null : this.aliasForm().brokerName;
 
     if (!value || !stockCode) {
       this.aliasSubmitError.set('Alias value and stock code are required.');
@@ -260,9 +283,9 @@ export class AdminInstrumentsPanelComponent {
     }
 
     const validFrom =
-      kind === 'ISIN' ? this.aliasForm.validFrom.trim() || null : null;
+      kind === 'ISIN' ? this.aliasForm().validFrom.trim() || null : null;
     const validTo =
-      kind === 'ISIN' ? this.aliasForm.validTo.trim() || null : null;
+      kind === 'ISIN' ? this.aliasForm().validTo.trim() || null : null;
     if (kind === 'ISIN' && !isValidDateRange(validFrom, validTo)) {
       this.aliasSubmitError.set('Valid From date cannot be after Valid To.');
       return;
@@ -293,10 +316,13 @@ export class AdminInstrumentsPanelComponent {
       .subscribe({
         next: (report) => {
           this.aliasReport.set(report);
-          this.aliasForm.value = '';
-          this.aliasForm.stockCode = '';
-          this.aliasForm.validFrom = '';
-          this.aliasForm.validTo = '';
+          this.aliasForm.update((form) => ({
+            ...form,
+            value: '',
+            stockCode: '',
+            validFrom: '',
+            validTo: '',
+          }));
           this.aliasSubmitting.set(false);
           this.loadAliases(0);
         },
@@ -354,9 +380,9 @@ export class AdminInstrumentsPanelComponent {
   // ==================== 5. Stock Code Fold ====================
 
   async foldStockCode(): Promise<void> {
-    const stockCode = this.foldForm.stockCode.trim();
-    const toStockCode = this.foldForm.toStockCode.trim();
-    const toStockName = this.foldForm.toStockName.trim();
+    const stockCode = this.foldForm().stockCode.trim();
+    const toStockCode = this.foldForm().toStockCode.trim();
+    const toStockName = this.foldForm().toStockName.trim();
 
     if (!stockCode || !toStockCode || !toStockName) {
       this.foldError.set(
@@ -393,7 +419,11 @@ export class AdminInstrumentsPanelComponent {
             toCode: toStockCode,
             counts,
           });
-          this.foldForm = { stockCode: '', toStockCode: '', toStockName: '' };
+          this.foldForm.set({
+            stockCode: '',
+            toStockCode: '',
+            toStockName: '',
+          });
           this.foldSubmitting.set(false);
         },
         error: (err: unknown) => {
@@ -432,7 +462,7 @@ export class AdminInstrumentsPanelComponent {
   }
 
   async registerBondFacts(): Promise<void> {
-    const stockCode = this.bondForm.stockCode.trim();
+    const stockCode = this.bondForm().stockCode.trim();
     if (!stockCode) {
       this.bondSubmitError.set('Stock code is required.');
       return;
@@ -440,7 +470,7 @@ export class AdminInstrumentsPanelComponent {
 
     const confirmed = await this.confirmDialog.confirm({
       title: 'Register Bond Facts',
-      message: `Register bond facts for ${stockCode} (listed=${this.bondForm.listed}, marketLinked=${this.bondForm.marketLinked})?`,
+      message: `Register bond facts for ${stockCode} (listed=${this.bondForm().listed}, marketLinked=${this.bondForm().marketLinked})?`,
       tone: 'accent',
       confirmLabel: 'Register Bond',
       cancelLabel: 'Cancel',
@@ -455,8 +485,8 @@ export class AdminInstrumentsPanelComponent {
         bonds: [
           {
             stockCode,
-            listed: this.bondForm.listed,
-            marketLinked: this.bondForm.marketLinked,
+            listed: this.bondForm().listed,
+            marketLinked: this.bondForm().marketLinked,
           },
         ],
       })
@@ -464,7 +494,7 @@ export class AdminInstrumentsPanelComponent {
       .subscribe({
         next: (report) => {
           this.bondReport.set(report);
-          this.bondForm.stockCode = '';
+          this.bondForm.update((form) => ({ ...form, stockCode: '' }));
           this.bondSubmitting.set(false);
           this.loadBondFacts(0);
         },
@@ -504,14 +534,14 @@ export class AdminInstrumentsPanelComponent {
   }
 
   async registerFundShares(): Promise<void> {
-    const stockCode = this.fundForm.stockCode.trim();
-    const taxYear = this.fundForm.taxYear.trim();
+    const stockCode = this.fundForm().stockCode.trim();
+    const taxYear = this.fundForm().taxYear.trim();
     const bpFields = [
-      Number(this.fundForm.listedEquityBasisPoints ?? -1),
-      Number(this.fundForm.debtAndMoneyMarketBasisPoints ?? -1),
-      Number(this.fundForm.exchangeTradedFundUnitsBasisPoints ?? -1),
-      Number(this.fundForm.exchangeTradedFundEquityBasisPoints ?? -1),
-      Number(this.fundForm.debtFundUnitsBasisPoints ?? -1),
+      Number(this.fundForm().listedEquityBasisPoints ?? -1),
+      Number(this.fundForm().debtAndMoneyMarketBasisPoints ?? -1),
+      Number(this.fundForm().exchangeTradedFundUnitsBasisPoints ?? -1),
+      Number(this.fundForm().exchangeTradedFundEquityBasisPoints ?? -1),
+      Number(this.fundForm().debtFundUnitsBasisPoints ?? -1),
     ];
 
     if (!stockCode) {
@@ -561,7 +591,7 @@ export class AdminInstrumentsPanelComponent {
       .subscribe({
         next: (report) => {
           this.fundReport.set(report);
-          this.fundForm.stockCode = '';
+          this.fundForm.update((form) => ({ ...form, stockCode: '' }));
           this.fundSubmitting.set(false);
           this.loadFundShares(0);
         },

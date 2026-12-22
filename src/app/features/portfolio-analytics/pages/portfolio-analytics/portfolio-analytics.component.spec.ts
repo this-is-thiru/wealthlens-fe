@@ -153,11 +153,11 @@ describe('PortfolioAnalyticsComponent', () => {
     expect(component.totalInvested).toBe(15000);
     expect(component.realizedPnl).toBe(3200);
     expect(component.currentPortfolioValue).toBeNull();
-    expect(component.heldTradesCount).toBe(2);
-    expect(component.knownAccountHolders).toEqual(['Self']);
+    expect(component.heldTradesCount()).toBe(2);
+    expect(component.knownAccountHolders()).toEqual(['Self']);
     expect(
       component.resolveStockName(
-        component.performanceMetrics?.bestPerformingStock ?? null,
+        component.performanceMetrics()?.bestPerformingStock ?? null,
       ),
     ).toBe('Infosys Ltd');
 
@@ -174,8 +174,8 @@ describe('PortfolioAnalyticsComponent', () => {
     fixture.detectChanges();
 
     expect(component.isDemo).toBe(false);
-    expect(component.loadError).toContain('Backend unavailable');
-    expect(component.apiHoldings).toEqual([]);
+    expect(component.loadError()).toContain('Backend unavailable');
+    expect(component.apiHoldings()).toEqual([]);
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Unable to load portfolio data');
     expect(text).not.toContain('QUANT SMALL CAP');

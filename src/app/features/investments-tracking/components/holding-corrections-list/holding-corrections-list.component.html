@@ -5,7 +5,7 @@
       <div class="flex items-center gap-2">
         <lucide-icon name="history" class="h-4 w-4 text-accent"></lucide-icon>
         <h3 class="text-sm font-semibold text-white uppercase tracking-wider">
-          Holding Corrections ({{ totalElements }})
+          Holding Corrections ({{ totalElements() }})
         </h3>
       </div>
       <p class="text-xs text-text-secondary">
@@ -17,8 +17,8 @@
     <ui-button
       variant="secondary"
       size="sm"
-      [loading]="loading"
-      [disabled]="loading"
+      [loading]="loading()"
+      [disabled]="loading()"
       (click)="refresh()"
     >
       <lucide-icon name="rotate-cw" class="h-3.5 w-3.5"></lucide-icon>
@@ -27,7 +27,7 @@
   </div>
 
   <!-- Load error banner -->
-  @if (loadError) {
+  @if (loadError(); as loadError) {
     <ui-alert tone="danger" title="Could not load holding corrections">
       <div
         class="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
@@ -41,7 +41,7 @@
   }
 
   <!-- Loading state -->
-  @if (loading && corrections.length === 0) {
+  @if (loading() && corrections().length === 0) {
     <div
       class="flex items-center justify-center gap-2.5 py-12 bg-surface-alt border border-divider rounded-xl text-sm text-text-secondary"
     >
@@ -50,7 +50,7 @@
       ></div>
       <span>Loading holding corrections...</span>
     </div>
-  } @else if (!loadError && corrections.length === 0) {
+  } @else if (!loadError() && corrections().length === 0) {
     <div
       class="bg-surface-alt border border-divider rounded-xl py-10 px-4 text-center"
     >
@@ -60,11 +60,11 @@
         description="Holding Rebuild hasn't applied any lot corrections for this account."
       />
     </div>
-  } @else if (corrections.length > 0) {
+  } @else if (corrections().length > 0) {
     <div
       class="border border-divider rounded-xl bg-background overflow-hidden divide-y divide-divider"
     >
-      @for (correction of corrections; track trackById($index, correction)) {
+      @for (correction of corrections(); track trackById($index, correction)) {
         <div class="px-4 py-3">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="min-w-0">
@@ -116,27 +116,27 @@
     </div>
 
     <!-- Server pagination footer -->
-    @if (totalPages > 1) {
+    @if (totalPages() > 1) {
       <div
         class="px-4 py-3 bg-surface border-t border-divider flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-text-secondary"
       >
         <span>
-          Page {{ page + 1 }} of {{ totalPages }} ({{ totalElements }})
+          Page {{ page() + 1 }} of {{ totalPages() }} ({{ totalElements() }})
         </span>
         <div class="flex items-center gap-2">
           <ui-button
             variant="secondary"
             size="sm"
-            [disabled]="loading || page <= 0"
-            (click)="loadPage(page - 1)"
+            [disabled]="loading() || page() <= 0"
+            (click)="loadPage(page() - 1)"
           >
             Previous
           </ui-button>
           <ui-button
             variant="secondary"
             size="sm"
-            [disabled]="loading || page + 1 >= totalPages"
-            (click)="loadPage(page + 1)"
+            [disabled]="loading() || page() + 1 >= totalPages()"
+            (click)="loadPage(page() + 1)"
           >
             Next
           </ui-button>

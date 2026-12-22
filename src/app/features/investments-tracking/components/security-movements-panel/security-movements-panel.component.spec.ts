@@ -95,7 +95,7 @@ describe('SecurityMovementsPanelComponent', () => {
       }),
     );
     expect(emitted).toHaveBeenCalledTimes(1);
-    expect(component.outcome?.tone).toBe('success');
+    expect(component.outcome()?.tone).toBe('success');
   });
 
   it('requires danger confirmation before voiding a movement (W-574)', async () => {

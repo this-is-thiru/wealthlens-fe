@@ -159,7 +159,21 @@ export class AdminChargesPanelComponent implements OnInit {
   publishLoading = signal(false);
   publishError = signal<string | null>(null);
   publishSuccess = signal<string | null>(null);
-  publishForm = {
+  readonly publishForm = signal<{
+    scheduleCode: string;
+    brokerName: BrokerName;
+    assetType: AssetType | '';
+    segment: TradeSegment | '';
+    exchange: ExchangeName | '';
+    planCode: string;
+    startDate: string;
+    endDate: string;
+    verifiedOn: string;
+    sourceUrl: string;
+    status: EntityStatus;
+    requiresInstrumentProfile: boolean;
+    rulesJson: string;
+  }>({
     scheduleCode: '',
     brokerName: 'ZERODHA' as BrokerName,
     assetType: 'EQUITY' as AssetType | '',
@@ -173,7 +187,7 @@ export class AdminChargesPanelComponent implements OnInit {
     status: 'ACTIVE' as EntityStatus,
     requiresInstrumentProfile: false,
     rulesJson: DEFAULT_PUBLISH_RULES_JSON,
-  };
+  });
 
   // --- Tab 2: Drift Governance ---
   driftList = signal<ChargeScheduleDrift[]>([]);
@@ -408,7 +422,10 @@ export class AdminChargesPanelComponent implements OnInit {
   openPublishModal(): void {
     this.publishError.set(null);
     this.publishSuccess.set(null);
-    this.publishForm.brokerName = this.selectedBroker();
+    this.publishForm.update((form) => ({
+      ...form,
+      brokerName: this.selectedBroker(),
+    }));
     this.isPublishModalOpen.set(true);
   }
 
@@ -418,8 +435,9 @@ export class AdminChargesPanelComponent implements OnInit {
   }
 
   async submitPublishSchedule(): Promise<void> {
-    const code = this.publishForm.scheduleCode.trim();
-    const startDate = this.publishForm.startDate.trim();
+    const form = this.publishForm();
+    const code = form.scheduleCode.trim();
+    const startDate = form.startDate.trim();
     if (!code) {
       this.publishError.set('Schedule code is required.');
       return;
@@ -431,7 +449,7 @@ export class AdminChargesPanelComponent implements OnInit {
 
     let parsedRules: ChargeRule[];
     try {
-      const raw = JSON.parse(this.publishForm.rulesJson);
+      const raw = JSON.parse(form.rulesJson);
       if (!Array.isArray(raw) || raw.length === 0) {
         this.publishError.set('Rules must be a non-empty JSON array.');
         return;
@@ -446,7 +464,7 @@ export class AdminChargesPanelComponent implements OnInit {
 
     const confirmed = await this.confirmDialog.confirm({
       title: `Publish Rate Card "${code}"?`,
-      message: `Publish "${code}" for ${this.publishForm.brokerName} starting ${startDate}. Any incumbent schedule for the same scope will be superseded.`,
+      message: `Publish "${code}" for ${form.brokerName} starting ${startDate}. Any incumbent schedule for the same scope will be superseded.`,
       tone: 'danger',
       confirmLabel: 'Publish Schedule',
       cancelLabel: 'Cancel',
@@ -455,32 +473,18 @@ export class AdminChargesPanelComponent implements OnInit {
 
     const payload: ChargeScheduleRequest = {
       scheduleCode: code,
-      brokerName: this.publishForm.brokerName,
+      brokerName: form.brokerName,
       startDate,
       rules: parsedRules,
-      status: this.publishForm.status,
-      requiresInstrumentProfile: this.publishForm.requiresInstrumentProfile,
-      ...(this.publishForm.assetType
-        ? { assetType: this.publishForm.assetType }
-        : {}),
-      ...(this.publishForm.segment
-        ? { segment: this.publishForm.segment }
-        : {}),
-      ...(this.publishForm.exchange
-        ? { exchange: this.publishForm.exchange }
-        : {}),
-      ...(this.publishForm.planCode.trim()
-        ? { planCode: this.publishForm.planCode.trim() }
-        : {}),
-      ...(this.publishForm.endDate.trim()
-        ? { endDate: this.publishForm.endDate.trim() }
-        : {}),
-      ...(this.publishForm.verifiedOn.trim()
-        ? { verifiedOn: this.publishForm.verifiedOn.trim() }
-        : {}),
-      ...(this.publishForm.sourceUrl.trim()
-        ? { sourceUrl: this.publishForm.sourceUrl.trim() }
-        : {}),
+      status: form.status,
+      requiresInstrumentProfile: form.requiresInstrumentProfile,
+      ...(form.assetType ? { assetType: form.assetType } : {}),
+      ...(form.segment ? { segment: form.segment } : {}),
+      ...(form.exchange ? { exchange: form.exchange } : {}),
+      ...(form.planCode.trim() ? { planCode: form.planCode.trim() } : {}),
+      ...(form.endDate.trim() ? { endDate: form.endDate.trim() } : {}),
+      ...(form.verifiedOn.trim() ? { verifiedOn: form.verifiedOn.trim() } : {}),
+      ...(form.sourceUrl.trim() ? { sourceUrl: form.sourceUrl.trim() } : {}),
     };
 
     this.publishLoading.set(true);
@@ -495,7 +499,7 @@ export class AdminChargesPanelComponent implements OnInit {
           this.publishSuccess.set(
             `Published rate card ${created.scheduleCode} successfully.`,
           );
-          this.publishForm.scheduleCode = '';
+          this.publishForm.update((form) => ({ ...form, scheduleCode: '' }));
           this.closePublishModal();
           this.selectedBroker.set(payload.brokerName as BrokerName);
           this.loadRateCardsAndTaxonomy();

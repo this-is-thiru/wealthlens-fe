@@ -4,8 +4,8 @@ import {
   Output,
   EventEmitter,
   OnDestroy,
-  ChangeDetectorRef,
   inject,
+  signal,
 } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { finalize } from 'rxjs/operators';
@@ -60,16 +60,15 @@ export class CorporateActionPerformFormComponent implements OnDestroy {
 
   private readonly corporateActionService = inject(CorporateActionService);
   private readonly authService = inject(AuthService);
-  private readonly cdr = inject(ChangeDetectorRef);
   private readonly subscriptions = new Subscription();
 
   quarters = QUARTERS;
   performMonth = QUARTERS[Math.floor(new Date().getMonth() / 3)].value;
   performYear = new Date().getFullYear();
   performBroker: BrokerChoice = 'ALL';
-  isPerforming = false;
-  performResult: PerformedAction[] | null = null;
-  performError: string | null = null;
+  readonly isPerforming = signal(false);
+  readonly performResult = signal<PerformedAction[] | null>(null);
+  readonly performError = signal<string | null>(null);
 
   years = Array.from({ length: new Date().getFullYear() - 2014 }, (_, i) => {
     const year = new Date().getFullYear() - i;
@@ -120,29 +119,30 @@ export class CorporateActionPerformFormComponent implements OnDestroy {
       brokerName: allBrokers ? undefined : (this.performBroker as BrokerName),
     };
 
-    this.isPerforming = true;
-    this.performResult = null;
-    this.performError = null;
+    this.isPerforming.set(true);
+    this.performResult.set(null);
+    this.performError.set(null);
     const sub = this.corporateActionService
       .performBatchCorporateActions(email, payload, allBrokers)
       .pipe(
         finalize(() => {
-          this.isPerforming = false;
-          this.cdr.markForCheck();
+          this.isPerforming.set(false);
         }),
       )
       .subscribe({
         next: (result) => {
-          this.performResult = result?.actions ?? [];
+          this.performResult.set(result?.actions ?? []);
           this.actionApplied.emit();
         },
         error: (err) => {
           const isConflict = (err as { status?: number })?.status === 409;
-          this.performError = describeHttpError(
-            err,
-            isConflict
-              ? 'Another trade was being recorded at the same moment — please try again.'
-              : 'Check the quarter, year and broker, then try again.',
+          this.performError.set(
+            describeHttpError(
+              err,
+              isConflict
+                ? 'Another trade was being recorded at the same moment — please try again.'
+                : 'Check the quarter, year and broker, then try again.',
+            ),
           );
         },
       });
@@ -150,11 +150,11 @@ export class CorporateActionPerformFormComponent implements OnDestroy {
   }
 
   dismissResult(): void {
-    this.performResult = null;
+    this.performResult.set(null);
   }
 
   dismissError(): void {
-    this.performError = null;
+    this.performError.set(null);
   }
 
   private currentEmail(): string {

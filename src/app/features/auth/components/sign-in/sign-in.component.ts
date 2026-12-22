@@ -1,8 +1,8 @@
 import {
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
   OnDestroy,
+  signal,
 } from '@angular/core';
 import {
   AbstractControl,
@@ -64,27 +64,26 @@ function nonBlankValidator(control: AbstractControl): ValidationErrors | null {
 })
 export class SignInComponent implements OnDestroy {
   loginForm: FormGroup;
-  isLoading = false;
+  readonly isLoading = signal(false);
   hideLoginP = true;
   private readonly rateLimit: RateLimitCountdown;
 
   get rateLimitMessage(): string | null {
-    return this.rateLimit.message;
+    return this.rateLimit.message();
   }
 
   get rateLimitSecondsRemaining(): number {
-    return this.rateLimit.secondsRemaining;
+    return this.rateLimit.secondsRemaining();
   }
 
   constructor(
     public router: Router,
     private authService: AuthService,
     private formBuilder: FormBuilder,
-    private cd: ChangeDetectorRef,
     private notificationService: NotificationService,
   ) {
     this.loginForm = this.initLoginForm();
-    this.rateLimit = new RateLimitCountdown(() => this.cd.markForCheck());
+    this.rateLimit = new RateLimitCountdown();
   }
 
   private initLoginForm(): FormGroup {
@@ -111,10 +110,9 @@ export class SignInComponent implements OnDestroy {
       );
       return;
     }
-    this.isLoading = true;
+    this.isLoading.set(true);
     this.rateLimit.clear();
-    this.rateLimit.message = null;
-    this.cd.markForCheck();
+    this.rateLimit.message.set(null);
 
     const rawEmail = String(this.loginForm.get('email')?.value ?? '');
     const loginRequest: LoginRequest = {
@@ -126,8 +124,7 @@ export class SignInComponent implements OnDestroy {
       .login(loginRequest)
       .pipe(
         finalize(() => {
-          this.isLoading = false;
-          this.cd.markForCheck();
+          this.isLoading.set(false);
         }),
       )
       .subscribe({
@@ -152,7 +149,7 @@ export class SignInComponent implements OnDestroy {
           let message = 'Something went wrong. Please try again later.';
           if (err?.status === 429) {
             message = formatRateLimitMessage(err);
-            this.rateLimit.message = message;
+            this.rateLimit.message.set(message);
             const retryAfter = parseRetryAfterSeconds(err);
             if (retryAfter && retryAfter > 0) {
               this.rateLimit.start(retryAfter);
@@ -174,7 +171,6 @@ export class SignInComponent implements OnDestroy {
             message,
             'error',
           );
-          this.cd.markForCheck();
         },
       });
   }

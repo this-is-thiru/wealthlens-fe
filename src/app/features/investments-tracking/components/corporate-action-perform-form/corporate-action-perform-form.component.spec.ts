@@ -44,8 +44,8 @@ describe('CorporateActionPerformFormComponent', () => {
       { month: 'JANUARY', year: 2024, brokerName: undefined },
       true,
     );
-    expect(component.performResult).toEqual([]);
-    expect(component.isPerforming).toBe(false);
+    expect(component.performResult()).toEqual([]);
+    expect(component.isPerforming()).toBe(false);
   });
 
   it('performs the batch action scoped to a single broker when one is selected', () => {
@@ -81,7 +81,7 @@ describe('CorporateActionPerformFormComponent', () => {
 
     component.performActions();
 
-    expect(component.performResult).toEqual(result.actions);
+    expect(component.performResult()).toEqual(result.actions);
   });
 
   it('emits actionApplied so the parent refreshes blockers after a successful perform', () => {
@@ -102,7 +102,7 @@ describe('CorporateActionPerformFormComponent', () => {
 
     component.performActions();
 
-    expect(component.performError).toContain('same moment');
+    expect(component.performError()).toContain('same moment');
   });
 
   it('falls back to a generic error message on a legacy text error response', () => {
@@ -112,17 +112,17 @@ describe('CorporateActionPerformFormComponent', () => {
 
     component.performActions();
 
-    expect(component.performError).toContain('quarter, year and broker');
+    expect(component.performError()).toContain('quarter, year and broker');
   });
 
   it('dismissResult()/dismissError() clear their respective state', () => {
-    component.performResult = [];
-    component.performError = 'oops';
+    component.performResult.set([]);
+    component.performError.set('oops');
 
     component.dismissResult();
     component.dismissError();
 
-    expect(component.performResult).toBeNull();
-    expect(component.performError).toBeNull();
+    expect(component.performResult()).toBeNull();
+    expect(component.performError()).toBeNull();
   });
 });

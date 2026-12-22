@@ -38,7 +38,7 @@
   },
   "src/app/features/auth/components/sign-in/sign-in.component.ts": {
     "@angular-eslint/prefer-inject": {
-      "count": 5
+      "count": 4
     },
     "no-console": {
       "count": 1
@@ -46,7 +46,7 @@
   },
   "src/app/features/auth/components/sign-up/sign-up.component.ts": {
     "@angular-eslint/prefer-inject": {
-      "count": 5
+      "count": 4
     },
     "no-console": {
       "count": 1
@@ -103,7 +103,7 @@
       "count": 1
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/shared/components/expansion-panel/expansion-panel.component.html": {
@@ -175,9 +175,6 @@
   "src/test-setup.ts": {
     "@typescript-eslint/no-empty-function": {
       "count": 1
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
     }
   }
 }

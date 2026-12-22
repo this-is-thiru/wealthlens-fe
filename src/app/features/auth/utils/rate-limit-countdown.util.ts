@@ -1,31 +1,32 @@
+import { signal } from '@angular/core';
+
 /**
  * Manages a 1-second rate-limit countdown (`429 Too Many Requests`) for auth forms,
  * updating remaining seconds and user-facing message until `0` or disposal.
+ * Both values are signals, so any template reading them re-renders on each tick
+ * (zoneless change detection) without a change-detection callback.
  */
 export class RateLimitCountdown {
-  secondsRemaining = 0;
-  message: string | null = null;
+  readonly secondsRemaining = signal(0);
+  readonly message = signal<string | null>(null);
 
   private timer: ReturnType<typeof setInterval> | null = null;
-
-  constructor(private readonly onTick: () => void) {}
 
   start(seconds: number): void {
     this.clear();
     if (seconds <= 0) return;
 
-    this.secondsRemaining = seconds;
-    this.message = this.formatMessage(seconds);
+    this.secondsRemaining.set(seconds);
+    this.message.set(this.formatMessage(seconds));
 
     this.timer = setInterval(() => {
-      this.secondsRemaining -= 1;
-      if (this.secondsRemaining <= 0) {
+      this.secondsRemaining.update((current) => current - 1);
+      if (this.secondsRemaining() <= 0) {
         this.clear();
-        this.message = null;
+        this.message.set(null);
       } else {
-        this.message = this.formatMessage(this.secondsRemaining);
+        this.message.set(this.formatMessage(this.secondsRemaining()));
       }
-      this.onTick();
     }, 1000);
   }
 
@@ -34,7 +35,7 @@ export class RateLimitCountdown {
       clearInterval(this.timer);
       this.timer = null;
     }
-    this.secondsRemaining = 0;
+    this.secondsRemaining.set(0);
   }
 
   private formatMessage(seconds: number): string {

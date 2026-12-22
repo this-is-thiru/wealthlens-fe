@@ -1,6 +1,6 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
 import { StagedCorporateActionService } from '../../services/staged-corporate-action.service';
@@ -91,19 +91,21 @@ describe('StagedCorporateActionsPanelComponent', () => {
 
   it('loads PENDING_REVIEW staged queue on init', () => {
     expect(mockService.list).toHaveBeenCalledWith('PENDING_REVIEW', 0, 20);
-    expect(component.rows.length).toBe(1);
+    expect(component.rows().length).toBe(1);
   });
 
   it('imports CSV and stores the 4-metric receipt', () => {
     component.selectedExchange = 'NSE';
     component.heldOnly = true;
-    component.selectedFile = new File(['a,b'], 'nse.csv', { type: 'text/csv' });
+    component.selectedFile.set(
+      new File(['a,b'], 'nse.csv', { type: 'text/csv' }),
+    );
 
     component.importCsv();
 
     expect(mockService.importCsv).toHaveBeenCalled();
-    expect(component.importResult?.staged).toBe(2);
-    expect(component.importResult?.skippedNotHeld).toBe(4);
+    expect(component.importResult()?.staged).toBe(2);
+    expect(component.importResult()?.skippedNotHeld).toBe(4);
   });
 
   it('pre-populates promote fields from proposedPayloadJson and emits actionPromoted', () => {
@@ -137,5 +139,28 @@ describe('StagedCorporateActionsPanelComponent', () => {
     expect(mockService.reject).toHaveBeenCalledWith('stg-1', {
       reviewNote: 'Duplicate filing',
     });
+  });
+
+  it('renders the staged queue as soon as the API responds, with no further interaction', async () => {
+    const page$ = new Subject<unknown>();
+    mockService.list.mockReturnValue(page$);
+    const fresh = TestBed.createComponent(StagedCorporateActionsPanelComponent);
+    fresh.detectChanges();
+    expect((fresh.nativeElement as HTMLElement).textContent).not.toContain(
+      'TATAPOWER',
+    );
+
+    page$.next({
+      content: [{ ...sampleRow, id: 'stg-9', stockCode: 'TATAPOWER' }],
+      totalElements: 1,
+      totalPages: 1,
+      number: 0,
+      size: 20,
+    });
+    await fresh.whenStable();
+
+    expect((fresh.nativeElement as HTMLElement).textContent).toContain(
+      'TATAPOWER',
+    );
   });
 });

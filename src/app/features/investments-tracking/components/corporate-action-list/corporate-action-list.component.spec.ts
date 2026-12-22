@@ -115,20 +115,20 @@ describe('CorporateActionListComponent', () => {
     expect(
       mockCorporateActionService.getAllCorporateActions,
     ).toHaveBeenCalled();
-    expect(component.actions.length).toBe(1);
-    expect(component.actions[0].stockCode).toBe('DUMMY');
+    expect(component.actions().length).toBe(1);
+    expect(component.actions()[0].stockCode).toBe('DUMMY');
   });
 
   it('should load corporate action detail and display modal on viewDetails', () => {
-    component.viewDetails(component.actions[0]);
+    component.viewDetails(component.actions()[0]);
 
     expect(component.showDetailModal).toBe(true);
     expect(
       mockCorporateActionService.getCorporateActionById,
     ).toHaveBeenCalledWith('100');
     expect(component.selectedAction.description).toBe('Mock detail');
-    expect(component.isDetailLoading).toBe(false);
-    expect(component.detailIsPartial).toBe(false);
+    expect(component.isDetailLoading()).toBe(false);
+    expect(component.detailIsPartial()).toBe(false);
   });
 
   it('should fall back to the list row when the detail call fails', () => {
@@ -136,11 +136,11 @@ describe('CorporateActionListComponent', () => {
       throwError(() => new Error('boom')),
     );
 
-    component.viewDetails(component.actions[0]);
+    component.viewDetails(component.actions()[0]);
 
     expect(component.selectedAction.stockCode).toBe('DUMMY');
-    expect(component.detailIsPartial).toBe(true);
-    expect(component.isDetailLoading).toBe(false);
+    expect(component.detailIsPartial()).toBe(true);
+    expect(component.isDetailLoading()).toBe(false);
   });
 
   it('should delete by id once confirmed in adminMode', async () => {
@@ -148,12 +148,12 @@ describe('CorporateActionListComponent', () => {
     mockAuthService.isSuperUserRole.mockReturnValue(true);
     mockConfirmDialog.confirm.mockResolvedValue(true);
 
-    await component.deleteAction(component.actions[0]);
+    await component.deleteAction(component.actions()[0]);
 
     expect(
       mockCorporateActionService.deleteCorporateAction,
     ).toHaveBeenCalledWith('100');
-    expect(component.deletingId).toBeNull();
+    expect(component.deletingId()).toBeNull();
   });
 
   it('should not allow admin mutations when adminMode is false even for SUPER_USER', async () => {
@@ -161,7 +161,7 @@ describe('CorporateActionListComponent', () => {
     mockAuthService.isSuperUserRole.mockReturnValue(true);
     expect(component.canManageActions).toBe(false);
 
-    await component.deleteAction(component.actions[0]);
+    await component.deleteAction(component.actions()[0]);
     expect(mockConfirmDialog.confirm).not.toHaveBeenCalled();
     expect(
       mockCorporateActionService.deleteCorporateAction,
@@ -173,7 +173,7 @@ describe('CorporateActionListComponent', () => {
     mockAuthService.isSuperUserRole.mockReturnValue(true);
     mockConfirmDialog.confirm.mockResolvedValue(false);
 
-    await component.deleteAction(component.actions[0]);
+    await component.deleteAction(component.actions()[0]);
 
     expect(
       mockCorporateActionService.deleteCorporateAction,
@@ -183,7 +183,7 @@ describe('CorporateActionListComponent', () => {
   it('should not delete without the super user role', async () => {
     mockAuthService.isSuperUserRole.mockReturnValue(false);
 
-    await component.deleteAction(component.actions[0]);
+    await component.deleteAction(component.actions()[0]);
 
     expect(mockConfirmDialog.confirm).not.toHaveBeenCalled();
     expect(
@@ -192,10 +192,10 @@ describe('CorporateActionListComponent', () => {
   });
 
   it('should reject an out-of-range priority without calling the API', () => {
-    component.startEditPriority(component.actions[0]);
+    component.startEditPriority(component.actions()[0]);
     component.editPriorityValue = -1;
 
-    component.savePriority(component.actions[0]);
+    component.savePriority(component.actions()[0]);
 
     expect(
       mockCorporateActionService.updateCorporateActionPriority,
@@ -203,16 +203,16 @@ describe('CorporateActionListComponent', () => {
   });
 
   it('should save a new priority', () => {
-    component.startEditPriority(component.actions[0]);
+    component.startEditPriority(component.actions()[0]);
     component.editPriorityValue = 3;
 
-    component.savePriority(component.actions[0]);
+    component.savePriority(component.actions()[0]);
 
     expect(
       mockCorporateActionService.updateCorporateActionPriority,
     ).toHaveBeenCalledWith('100', 3);
-    expect(component.actions[0].priority).toBe(3);
-    expect(component.editingPriorityId).toBeNull();
+    expect(component.actions()[0].priority).toBe(3);
+    expect(component.editingPriorityId()).toBeNull();
   });
 
   it('should emit actionExecuted after applying a symbol change in adminMode', async () => {
@@ -255,10 +255,10 @@ describe('CorporateActionListComponent', () => {
           recordDate: '2026-01-02',
         }),
     );
-    component.actions = [
+    component.actions.set([
       { id: '1', stockCode: 'A', type: 'BONUS', ratio: '1:1' },
       { id: '2', stockCode: 'B', type: 'BONUS', ratio: '1:1' },
-    ];
+    ]);
     component.applyFilters();
 
     component.viewDetails(component.filteredActions[0]);
@@ -277,7 +277,7 @@ describe('CorporateActionListComponent', () => {
   });
 
   it('should show the list row immediately and compute its effect', () => {
-    component.viewDetails(component.actions[0]);
+    component.viewDetails(component.actions()[0]);
     expect(component.selectedEffect?.after[0].shares).toBe(200);
     expect(component.selectedTimeline.map((s) => s.label)).toEqual([
       'Ex-date',
@@ -286,7 +286,7 @@ describe('CorporateActionListComponent', () => {
   });
 
   it('should clear detail state on close and gate direct execution to SUPER_USER (C4)', () => {
-    component.viewDetails(component.actions[0]);
+    component.viewDetails(component.actions()[0]);
     component.closeModal();
     expect(component.showDetailModal).toBe(false);
     expect(component.selectedEffect).toBeNull();

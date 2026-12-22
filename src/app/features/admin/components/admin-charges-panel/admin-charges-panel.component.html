@@ -57,7 +57,7 @@
           </ui-button>
         </div>
 
-        @if (seedError()) {
+        @if (seedError(); as seedError) {
           <div
             role="alert"
             class="mt-4 flex items-start gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
@@ -66,7 +66,7 @@
               name="AlertTriangle"
               class="w-4 h-4 shrink-0 mt-0.5"
             ></lucide-icon>
-            <span>{{ seedError() }}</span>
+            <span>{{ seedError }}</span>
           </div>
         }
 
@@ -201,30 +201,30 @@
           </div>
         </div>
 
-        @if (retireSuccess()) {
+        @if (retireSuccess(); as retireSuccess) {
           <div
             role="status"
             aria-live="polite"
             class="mt-4 rounded-lg border border-success/40 bg-success/10 px-3.5 py-2.5 text-sm text-success"
           >
-            {{ retireSuccess() }}
+            {{ retireSuccess }}
           </div>
         }
-        @if (publishSuccess()) {
+        @if (publishSuccess(); as publishSuccess) {
           <div
             role="status"
             aria-live="polite"
             class="mt-4 rounded-lg border border-success/40 bg-success/10 px-3.5 py-2.5 text-sm text-success"
           >
-            {{ publishSuccess() }}
+            {{ publishSuccess }}
           </div>
         }
-        @if (schedulesError()) {
+        @if (schedulesError(); as schedulesError) {
           <div
             role="alert"
             class="mt-4 flex items-center justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm text-danger"
           >
-            <span>{{ schedulesError() }}</span>
+            <span>{{ schedulesError }}</span>
             <ui-button
               variant="secondary"
               size="sm"
@@ -475,12 +475,12 @@
           </div>
         }
 
-        @if (driftError()) {
+        @if (driftError(); as driftError) {
           <div
             role="alert"
             class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm text-danger"
           >
-            <span>{{ driftError() }}</span>
+            <span>{{ driftError }}</span>
             <ui-button
               variant="secondary"
               size="sm"
@@ -585,12 +585,12 @@
           </div>
         }
 
-        @if (instrumentDriftError()) {
+        @if (instrumentDriftError(); as instrumentDriftError) {
           <div
             role="alert"
             class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm text-danger"
           >
-            <span>{{ instrumentDriftError() }}</span>
+            <span>{{ instrumentDriftError }}</span>
             <ui-button
               variant="secondary"
               size="sm"
@@ -739,7 +739,7 @@
           </div>
         </div>
 
-        @if (amcError()) {
+        @if (amcError(); as amcError) {
           <div
             role="alert"
             class="mt-4 flex items-start gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
@@ -748,7 +748,7 @@
               name="AlertTriangle"
               class="w-4 h-4 shrink-0 mt-0.5"
             ></lucide-icon>
-            <span>{{ amcError() }}</span>
+            <span>{{ amcError }}</span>
           </div>
         }
       </ui-card>
@@ -949,7 +949,7 @@
         </ui-button>
       </div>
 
-      @if (chargesLookupError()) {
+      @if (chargesLookupError(); as chargesLookupError) {
         <div
           role="alert"
           class="mb-4 flex items-start gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
@@ -958,7 +958,7 @@
             name="AlertTriangle"
             class="w-4 h-4 shrink-0 mt-0.5"
           ></lucide-icon>
-          <span>{{ chargesLookupError() }}</span>
+          <span>{{ chargesLookupError }}</span>
         </div>
       }
 
@@ -1345,7 +1345,7 @@
   }
 
   <!-- ==================== MODAL: RETIRE SCHEDULE ==================== -->
-  @if (retireTargetCode()) {
+  @if (retireTargetCode(); as retireTargetCode) {
     <div
       class="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4"
     >
@@ -1376,7 +1376,7 @@
 
         <p class="text-xs text-text-secondary">
           Withdraw
-          <strong class="font-mono text-white">{{ retireTargetCode() }}</strong>
+          <strong class="font-mono text-white">{{ retireTargetCode }}</strong>
           without replacing it. Past trades remain unaffected.
         </p>
 
@@ -1395,12 +1395,12 @@
           />
         </div>
 
-        @if (retireError()) {
+        @if (retireError(); as retireError) {
           <div
             role="alert"
             class="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger"
           >
-            {{ retireError() }}
+            {{ retireError }}
           </div>
         }
 
@@ -1462,7 +1462,7 @@
             <input
               id="pub-schedule-code"
               type="text"
-              [(ngModel)]="publishForm.scheduleCode"
+              [(ngModel)]="publishForm().scheduleCode"
               placeholder="ZERODHA-EQUITY-DELIVERY-2026-07-01"
               class="w-full bg-surface-alt border border-border rounded px-3 py-2 text-white font-mono"
             />
@@ -1474,7 +1474,7 @@
             <ui-select
               id="pub-broker"
               [options]="brokerOptions"
-              [(ngModel)]="publishForm.brokerName"
+              [(ngModel)]="publishForm().brokerName"
             />
           </div>
           <div>
@@ -1484,7 +1484,7 @@
             <ui-select
               id="pub-asset-type"
               [options]="assetTypeOptions"
-              [(ngModel)]="publishForm.assetType"
+              [(ngModel)]="publishForm().assetType"
             />
           </div>
           <div>
@@ -1494,7 +1494,7 @@
             <ui-select
               id="pub-segment"
               [options]="segmentOptions"
-              [(ngModel)]="publishForm.segment"
+              [(ngModel)]="publishForm().segment"
             />
           </div>
           <div>
@@ -1504,7 +1504,7 @@
             <ui-select
               id="pub-exchange"
               [options]="exchangeOptions"
-              [(ngModel)]="publishForm.exchange"
+              [(ngModel)]="publishForm().exchange"
             />
           </div>
           <div>
@@ -1514,7 +1514,7 @@
             <ui-date-picker
               id="pub-start-date"
               size="sm"
-              [(ngModel)]="publishForm.startDate"
+              [(ngModel)]="publishForm().startDate"
             />
           </div>
           <div>
@@ -1524,7 +1524,7 @@
             <input
               id="pub-plan-code"
               type="text"
-              [(ngModel)]="publishForm.planCode"
+              [(ngModel)]="publishForm().planCode"
               placeholder="Optional"
               class="w-full bg-surface-alt border border-border rounded px-3 py-2 text-white font-mono"
             />
@@ -1536,7 +1536,7 @@
             <input
               id="pub-source-url"
               type="url"
-              [(ngModel)]="publishForm.sourceUrl"
+              [(ngModel)]="publishForm().sourceUrl"
               placeholder="https://broker.example/charges"
               class="w-full bg-surface-alt border border-border rounded px-3 py-2 text-white"
             />
@@ -1546,7 +1546,7 @@
         <label class="flex items-center gap-2 text-xs text-text-secondary">
           <input
             type="checkbox"
-            [(ngModel)]="publishForm.requiresInstrumentProfile"
+            [(ngModel)]="publishForm().requiresInstrumentProfile"
             class="rounded border-border bg-surface-alt text-accent focus:ring-accent"
           />
           <span>Requires instrument charge profile (e.g. Mutual Funds)</span>
@@ -1559,17 +1559,17 @@
           <textarea
             id="pub-rules-json"
             rows="7"
-            [(ngModel)]="publishForm.rulesJson"
+            [(ngModel)]="publishForm().rulesJson"
             class="w-full bg-surface-alt border border-border rounded p-3 text-white font-mono text-xs focus:outline-none focus:border-accent"
           ></textarea>
         </div>
 
-        @if (publishError()) {
+        @if (publishError(); as publishError) {
           <div
             role="alert"
             class="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger"
           >
-            {{ publishError() }}
+            {{ publishError }}
           </div>
         }
 

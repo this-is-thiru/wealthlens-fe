@@ -196,7 +196,7 @@ describe('AdminPrivacyPanelComponent', () => {
         emails: ['u@test.com'],
       }),
     );
-    expect(component.lookupNoticeId).toBe('bn-99');
+    expect(component.lookupNoticeId()).toBe('bn-99');
     expect(privacyServiceMock.getBreachReport).toHaveBeenCalledWith('bn-99');
 
     await component.markBoardIntimated();
@@ -209,8 +209,8 @@ describe('AdminPrivacyPanelComponent', () => {
       'bn-99',
     );
 
-    component.extensionDueAtLocal = '2026-06-20T10:00:00';
-    component.extensionReference = 'DPB-2026-1';
+    component.extensionDueAtLocal.set('2026-06-20T10:00:00');
+    component.extensionReference.set('DPB-2026-1');
     await component.recordBoardExtension();
     expect(privacyServiceMock.recordBoardExtension).toHaveBeenCalledWith(
       'bn-99',
@@ -220,7 +220,7 @@ describe('AdminPrivacyPanelComponent', () => {
       },
     );
 
-    component.emailedAddressesText = 'u@test.com';
+    component.emailedAddressesText.set('u@test.com');
     await component.recordBreachEmailed();
     expect(privacyServiceMock.recordBreachEmailed).toHaveBeenCalledWith(
       'bn-99',

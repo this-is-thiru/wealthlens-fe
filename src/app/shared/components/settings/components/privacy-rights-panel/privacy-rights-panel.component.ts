@@ -1,5 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, Input, OnInit, inject } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  Input,
+  OnInit,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
@@ -43,7 +50,7 @@ import {
         [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg text-white'"
         [isExpanded]="true"
       >
-        @if (noticeLoading) {
+        @if (noticeLoading()) {
           <p
             class="text-xs text-text-secondary flex items-center gap-2"
             role="status"
@@ -56,7 +63,7 @@ import {
             ></lucide-icon>
             Loading privacy notice...
           </p>
-        } @else if (noticeError) {
+        } @else if (noticeError(); as noticeError) {
           <div
             class="rounded-xl border border-danger/30 bg-danger/10 p-3 flex flex-wrap items-center justify-between gap-3"
             role="alert"
@@ -66,7 +73,7 @@ import {
               Retry
             </ui-button>
           </div>
-        } @else if (privacyNotice) {
+        } @else if (privacyNotice(); as privacyNotice) {
           <div class="space-y-4">
             <div
               class="flex flex-wrap items-center justify-between gap-3 text-xs text-text-secondary"
@@ -138,7 +145,7 @@ import {
         [iconBgClass]="'bg-warning/20 p-2 rounded-lg text-warning'"
         [isExpanded]="true"
       >
-        @if (breachesLoading) {
+        @if (breachesLoading()) {
           <p
             class="text-xs text-text-secondary flex items-center gap-2"
             role="status"
@@ -151,7 +158,7 @@ import {
             ></lucide-icon>
             Checking breach notices...
           </p>
-        } @else if (breachesError) {
+        } @else if (breachesError(); as breachesError) {
           <div
             class="rounded-xl border border-danger/30 bg-danger/10 p-3 flex flex-wrap items-center justify-between gap-3"
             role="alert"
@@ -165,7 +172,7 @@ import {
               Retry
             </ui-button>
           </div>
-        } @else if (breachNotices.length === 0) {
+        } @else if (breachNotices().length === 0) {
           <ui-empty-state
             size="sm"
             icon="shield"
@@ -174,7 +181,7 @@ import {
           />
         } @else {
           <div class="space-y-3">
-            @for (notice of breachNotices; track notice.id) {
+            @for (notice of breachNotices(); track notice.id) {
               <article
                 class="rounded-xl border border-warning/30 bg-warning/5 p-4 space-y-3 text-xs"
               >
@@ -258,7 +265,8 @@ import {
               id="grievance-text"
               name="grievanceText"
               rows="3"
-              [(ngModel)]="grievanceText"
+              [ngModel]="grievanceText()"
+              (ngModelChange)="grievanceText.set($event)"
               (ngModelChange)="grievanceValidationError = null"
               placeholder="Explain your privacy question, data correction request, or concern..."
               class="w-full px-3 py-2 text-sm rounded-xl bg-surface-hover border border-border text-white placeholder-text-disabled focus:ring-1 focus:ring-accent focus:outline-none"
@@ -273,7 +281,7 @@ import {
               </div>
             }
 
-            @if (grievanceSubmitError) {
+            @if (grievanceSubmitError(); as grievanceSubmitError) {
               <div
                 class="rounded-lg border border-danger/30 bg-danger/10 p-2.5 text-xs text-danger"
                 role="alert"
@@ -287,8 +295,8 @@ import {
                 type="submit"
                 variant="primary"
                 size="sm"
-                [loading]="isSubmittingGrievance"
-                [disabled]="isSubmittingGrievance || isDemo"
+                [loading]="isSubmittingGrievance()"
+                [disabled]="isSubmittingGrievance() || isDemo"
               >
                 Submit Grievance
               </ui-button>
@@ -302,7 +310,7 @@ import {
               Your Grievances
             </h3>
 
-            @if (grievancesLoading) {
+            @if (grievancesLoading()) {
               <p
                 class="text-xs text-text-secondary flex items-center gap-2"
                 role="status"
@@ -315,7 +323,7 @@ import {
                 ></lucide-icon>
                 Loading your grievances...
               </p>
-            } @else if (grievancesError) {
+            } @else if (grievancesError(); as grievancesError) {
               <div
                 class="rounded-xl border border-danger/30 bg-danger/10 p-3 flex flex-wrap items-center justify-between gap-3"
                 role="alert"
@@ -329,7 +337,7 @@ import {
                   Retry
                 </ui-button>
               </div>
-            } @else if (grievances.length === 0) {
+            } @else if (grievances().length === 0) {
               <ui-empty-state
                 size="sm"
                 icon="file-text"
@@ -338,7 +346,7 @@ import {
               />
             } @else {
               <div class="space-y-3">
-                @for (g of grievances; track g.id) {
+                @for (g of grievances(); track g.id) {
                   <article
                     class="rounded-xl border border-border bg-surface-alt p-4 space-y-2.5 text-xs"
                   >
@@ -398,23 +406,23 @@ export class PrivacyRightsPanelComponent implements OnInit {
 
   @Input() timeZone = DEFAULT_BUSINESS_TIME_ZONE;
 
-  privacyNotice: PrivacyNotice | null = null;
+  readonly privacyNotice = signal<PrivacyNotice | null>(null);
   privacyNoticeUrl = this.authService.getPrivacyNoticeUrl();
-  noticeLoading = false;
-  noticeError: string | null = null;
+  readonly noticeLoading = signal(false);
+  readonly noticeError = signal<string | null>(null);
 
-  breachNotices: UserBreachNotice[] = [];
-  breachesLoading = false;
-  breachesError: string | null = null;
+  readonly breachNotices = signal<UserBreachNotice[]>([]);
+  readonly breachesLoading = signal(false);
+  readonly breachesError = signal<string | null>(null);
 
-  grievances: GrievanceReceipt[] = [];
-  grievancesLoading = false;
-  grievancesError: string | null = null;
+  readonly grievances = signal<GrievanceReceipt[]>([]);
+  readonly grievancesLoading = signal(false);
+  readonly grievancesError = signal<string | null>(null);
 
-  grievanceText = '';
+  readonly grievanceText = signal('');
   grievanceValidationError: string | null = null;
-  grievanceSubmitError: string | null = null;
-  isSubmittingGrievance = false;
+  readonly grievanceSubmitError = signal<string | null>(null);
+  readonly isSubmittingGrievance = signal(false);
 
   get isDemo(): boolean {
     return this.authService.isDemo();
@@ -429,22 +437,21 @@ export class PrivacyRightsPanelComponent implements OnInit {
   }
 
   loadNotice(): void {
-    this.noticeLoading = true;
-    this.noticeError = null;
+    this.noticeLoading.set(true);
+    this.noticeError.set(null);
     this.authService
       .getPrivacyNotice()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (notice) => {
-          this.privacyNotice = notice;
-          this.noticeLoading = false;
+          this.privacyNotice.set(notice);
+          this.noticeLoading.set(false);
         },
         error: (err) => {
-          this.noticeError = extractErrorMessage(
-            err,
-            'Could not load privacy notice.',
+          this.noticeError.set(
+            extractErrorMessage(err, 'Could not load privacy notice.'),
           );
-          this.noticeLoading = false;
+          this.noticeLoading.set(false);
         },
       });
   }
@@ -453,22 +460,21 @@ export class PrivacyRightsPanelComponent implements OnInit {
     if (this.isDemo) {
       return;
     }
-    this.breachesLoading = true;
-    this.breachesError = null;
+    this.breachesLoading.set(true);
+    this.breachesError.set(null);
     this.privacyService
       .getBreachNotices()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (notices) => {
-          this.breachNotices = notices ?? [];
-          this.breachesLoading = false;
+          this.breachNotices.set(notices ?? []);
+          this.breachesLoading.set(false);
         },
         error: (err) => {
-          this.breachesError = extractErrorMessage(
-            err,
-            'Could not load breach notices.',
+          this.breachesError.set(
+            extractErrorMessage(err, 'Could not load breach notices.'),
           );
-          this.breachesLoading = false;
+          this.breachesLoading.set(false);
         },
       });
   }
@@ -477,49 +483,48 @@ export class PrivacyRightsPanelComponent implements OnInit {
     if (this.isDemo) {
       return;
     }
-    this.grievancesLoading = true;
-    this.grievancesError = null;
+    this.grievancesLoading.set(true);
+    this.grievancesError.set(null);
     this.privacyService
       .getGrievances()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (list) => {
-          this.grievances = list ?? [];
-          this.grievancesLoading = false;
+          this.grievances.set(list ?? []);
+          this.grievancesLoading.set(false);
         },
         error: (err) => {
-          this.grievancesError = extractErrorMessage(
-            err,
-            'Could not load your grievances.',
+          this.grievancesError.set(
+            extractErrorMessage(err, 'Could not load your grievances.'),
           );
-          this.grievancesLoading = false;
+          this.grievancesLoading.set(false);
         },
       });
   }
 
   submitGrievance(): void {
-    if (this.isDemo || this.isSubmittingGrievance) {
+    if (this.isDemo || this.isSubmittingGrievance()) {
       return;
     }
     this.grievanceValidationError = null;
-    this.grievanceSubmitError = null;
+    this.grievanceSubmitError.set(null);
 
-    const trimmed = this.grievanceText.trim();
+    const trimmed = this.grievanceText().trim();
     if (!trimmed) {
       this.grievanceValidationError =
         'Please enter your grievance details before submitting.';
       return;
     }
 
-    this.isSubmittingGrievance = true;
+    this.isSubmittingGrievance.set(true);
     this.privacyService
       .raiseGrievance({ text: trimmed })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (receipt) => {
-          this.grievances = [receipt, ...this.grievances];
-          this.grievanceText = '';
-          this.isSubmittingGrievance = false;
+          this.grievances.set([receipt, ...this.grievances()]);
+          this.grievanceText.set('');
+          this.isSubmittingGrievance.set(false);
           this.notificationService.addNotification(
             'Grievance submitted',
             `Reference ${receipt.id} recorded.`,
@@ -528,11 +533,13 @@ export class PrivacyRightsPanelComponent implements OnInit {
           );
         },
         error: (err) => {
-          this.grievanceSubmitError = extractErrorMessage(
-            err,
-            'Could not submit your grievance. Please try again.',
+          this.grievanceSubmitError.set(
+            extractErrorMessage(
+              err,
+              'Could not submit your grievance. Please try again.',
+            ),
           );
-          this.isSubmittingGrievance = false;
+          this.isSubmittingGrievance.set(false);
         },
       });
   }

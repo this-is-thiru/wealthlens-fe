@@ -12,7 +12,7 @@
       </p>
     </div>
 
-    @if (outcome; as res) {
+    @if (outcome(); as res) {
       <ui-alert
         [tone]="res.tone"
         [title]="res.title"
@@ -55,10 +55,11 @@
           <ui-input
             id="ta-tx-id"
             type="text"
-            [(ngModel)]="transactionId"
+            [ngModel]="transactionId()"
+            (ngModelChange)="transactionId.set($event)"
             placeholder="UUID of recorded transaction"
           />
-        } @else if (selectedTrade; as chosen) {
+        } @else if (selectedTrade(); as chosen) {
           <div
             class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-accent/35 bg-accent/10 px-3 py-2 text-xs"
           >
@@ -94,9 +95,9 @@
               placeholder="Search by stock, broker, or date (e.g. SUZLON, FYERS, 2025-02)…"
             />
 
-            @if (tradesLoadError) {
+            @if (tradesLoadError(); as tradesLoadError) {
               <p class="text-xs text-warning">{{ tradesLoadError }}</p>
-            } @else if (tradesLoading) {
+            } @else if (tradesLoading()) {
               <p class="text-xs text-text-muted">Loading recorded trades…</p>
             } @else if (filteredRecordedTrades.length === 0) {
               <p class="text-xs text-text-muted">
@@ -166,7 +167,8 @@
           <ui-input
             id="ta-reason"
             type="text"
-            [(ngModel)]="reason"
+            [ngModel]="reason()"
+            (ngModelChange)="reason.set($event)"
             placeholder="e.g. Correct fill price"
           />
         </div>
@@ -184,7 +186,8 @@
             <ui-input
               id="ta-qty"
               type="number"
-              [(ngModel)]="quantity"
+              [ngModel]="quantity()"
+              (ngModelChange)="quantity.set($event)"
               placeholder="Optional"
             />
           </div>
@@ -199,7 +202,8 @@
             <ui-input
               id="ta-price"
               type="number"
-              [(ngModel)]="price"
+              [ngModel]="price()"
+              (ngModelChange)="price.set($event)"
               placeholder="Optional"
             />
           </div>
@@ -211,7 +215,11 @@
             >
               New Trade Date
             </label>
-            <ui-date-picker id="ta-date" [(ngModel)]="transactionDate" />
+            <ui-date-picker
+              id="ta-date"
+              [ngModel]="transactionDate()"
+              (ngModelChange)="transactionDate.set($event)"
+            />
           </div>
         </div>
       }
@@ -220,7 +228,7 @@
         <ui-button
           [variant]="kind === 'VOID' ? 'danger' : 'primary'"
           size="sm"
-          [loading]="submitting"
+          [loading]="submitting()"
           [disabled]="!canSubmit"
           (click)="submit()"
         >
@@ -234,12 +242,12 @@
   <div class="space-y-3">
     <div class="flex items-center justify-between gap-2">
       <h4 class="text-xs font-semibold text-white uppercase tracking-wider">
-        Amendment History ({{ totalElements }})
+        Amendment History ({{ totalElements() }})
       </h4>
       <ui-button
         variant="secondary"
         size="sm"
-        [loading]="loading"
+        [loading]="loading()"
         (click)="refresh()"
       >
         <lucide-icon name="rotate-cw" class="h-3.5 w-3.5"></lucide-icon>
@@ -247,16 +255,16 @@
       </ui-button>
     </div>
 
-    @if (loadError) {
+    @if (loadError(); as loadError) {
       <ui-alert tone="danger" title="Load failed">{{ loadError }}</ui-alert>
-    } @else if (!loading && amendments.length === 0) {
+    } @else if (!loading() && amendments().length === 0) {
       <ui-empty-state
         size="sm"
         icon="history"
         title="No trade amendments recorded"
         message="Voided or amended trades will appear here as an immutable audit trail."
       />
-    } @else if (amendments.length > 0) {
+    } @else if (amendments().length > 0) {
       <div class="overflow-x-auto rounded-xl border border-border bg-surface">
         <table class="w-full text-left text-xs border-collapse">
           <thead class="bg-surface-alt text-text-muted uppercase">
@@ -268,7 +276,7 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-divider">
-            @for (row of amendments; track row.id) {
+            @for (row of amendments(); track row.id) {
               <tr class="hover:bg-surface-hover/40">
                 <td class="px-3 py-2">
                   <ui-badge [tone]="row.kind === 'VOID' ? 'danger' : 'warning'">

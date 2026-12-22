@@ -1,5 +1,4 @@
 import {
-  ChangeDetectorRef,
   Component,
   EventEmitter,
   Input,
@@ -7,6 +6,7 @@ import {
   OnInit,
   Output,
   inject,
+  signal,
 } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -64,38 +64,41 @@ export class TradeAmendmentsPanelComponent implements OnInit, OnDestroy {
   private readonly transactionService = inject(TransactionService);
   private readonly authService = inject(AuthService);
   private readonly confirmDialog = inject(ConfirmDialogService);
-  private readonly cdr = inject(ChangeDetectorRef);
   private readonly subscriptions = new Subscription();
 
   readonly kindOptions = KIND_OPTIONS;
   readonly pageSize = 20;
 
   // Form state
-  transactionId = '';
+  readonly transactionId = signal('');
   kind: AmendmentKind = 'AMEND';
-  reason = '';
-  quantity = '';
-  price = '';
-  transactionDate = '';
+  readonly reason = signal('');
+  readonly quantity = signal('');
+  readonly price = signal('');
+  readonly transactionDate = signal('');
 
   // Searchable Recorded Trade Picker state
   recordedTrades: TransactionsResponse[] = [];
-  tradesLoading = false;
-  tradesLoadError: string | null = null;
+  readonly tradesLoading = signal(false);
+  readonly tradesLoadError = signal<string | null>(null);
   tradeSearch = '';
-  selectedTrade: TransactionsResponse | null = null;
+  readonly selectedTrade = signal<TransactionsResponse | null>(null);
   manualUuidMode = false;
 
-  submitting = false;
-  outcome: { tone: AlertTone; title: string; message: string } | null = null;
+  readonly submitting = signal(false);
+  readonly outcome = signal<{
+    tone: AlertTone;
+    title: string;
+    message: string;
+  } | null>(null);
 
   // Audit history state
-  amendments: TradeAmendmentResponse[] = [];
+  readonly amendments = signal<TradeAmendmentResponse[]>([]);
   page = 0;
-  totalElements = 0;
+  readonly totalElements = signal(0);
   totalPages = 0;
-  loading = false;
-  loadError: string | null = null;
+  readonly loading = signal(false);
+  readonly loadError = signal<string | null>(null);
 
   ngOnInit(): void {
     this.refresh();
@@ -110,13 +113,13 @@ export class TradeAmendmentsPanelComponent implements OnInit, OnDestroy {
   }
 
   get canSubmit(): boolean {
-    if (this.isDemo || this.submitting) return false;
-    if (!this.transactionId.trim() || !this.reason.trim()) return false;
+    if (this.isDemo || this.submitting()) return false;
+    if (!this.transactionId().trim() || !this.reason().trim()) return false;
     if (this.kind === 'AMEND') {
       return (
-        this.quantity.trim() !== '' ||
-        this.price.trim() !== '' ||
-        this.transactionDate.trim() !== ''
+        this.quantity().trim() !== '' ||
+        this.price().trim() !== '' ||
+        this.transactionDate().trim() !== ''
       );
     }
     return true;
@@ -135,25 +138,22 @@ export class TradeAmendmentsPanelComponent implements OnInit, OnDestroy {
   }
 
   selectRecordedTrade(trade: TransactionsResponse): void {
-    this.selectedTrade = trade;
-    this.transactionId = String(trade.transactionId || trade.id || '');
+    this.selectedTrade.set(trade);
+    this.transactionId.set(String(trade.transactionId || trade.id || ''));
     this.manualUuidMode = false;
     this.tradeSearch = '';
-    this.cdr.markForCheck();
   }
 
   clearSelectedTrade(): void {
-    this.selectedTrade = null;
-    this.transactionId = '';
-    this.cdr.markForCheck();
+    this.selectedTrade.set(null);
+    this.transactionId.set('');
   }
 
   toggleManualUuidMode(): void {
     this.manualUuidMode = !this.manualUuidMode;
     if (this.manualUuidMode) {
-      this.selectedTrade = null;
+      this.selectedTrade.set(null);
     }
-    this.cdr.markForCheck();
   }
 
   loadRecordedTrades(): void {
@@ -166,14 +166,13 @@ export class TradeAmendmentsPanelComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.tradesLoading = true;
-    this.tradesLoadError = null;
+    this.tradesLoading.set(true);
+    this.tradesLoadError.set(null);
     const sub = this.transactionService
       .getUserTransactions(email)
       .pipe(
         finalize(() => {
-          this.tradesLoading = false;
-          this.cdr.markForCheck();
+          this.tradesLoading.set(false);
         }),
       )
       .subscribe({
@@ -185,8 +184,9 @@ export class TradeAmendmentsPanelComponent implements OnInit, OnDestroy {
             );
         },
         error: () => {
-          this.tradesLoadError =
-            'Could not load recorded trades list. You can enter a Transaction ID manually.';
+          this.tradesLoadError.set(
+            'Could not load recorded trades list. You can enter a Transaction ID manually.',
+          );
         },
       });
     this.subscriptions.add(sub);
@@ -197,29 +197,28 @@ export class TradeAmendmentsPanelComponent implements OnInit, OnDestroy {
     if (!email) return;
 
     this.loadRecordedTrades();
-    this.loading = true;
-    this.loadError = null;
+    this.loading.set(true);
+    this.loadError.set(null);
     const sub = this.transactionService
       .getTradeAmendments(email, targetPage, this.pageSize)
       .pipe(
         finalize(() => {
-          this.loading = false;
-          this.cdr.markForCheck();
+          this.loading.set(false);
         }),
       )
       .subscribe({
         next: (res) => {
-          this.amendments = res?.content ?? [];
+          this.amendments.set(res?.content ?? []);
           this.page = res?.page?.number ?? targetPage;
-          this.totalElements =
-            res?.page?.totalElements ?? this.amendments.length;
+          this.totalElements.set(
+            res?.page?.totalElements ?? this.amendments().length,
+          );
           this.totalPages =
-            res?.page?.totalPages ?? (this.totalElements > 0 ? 1 : 0);
+            res?.page?.totalPages ?? (this.totalElements() > 0 ? 1 : 0);
         },
         error: (err) => {
-          this.loadError = describeHttpError(
-            err,
-            'Could not load trade amendments.',
+          this.loadError.set(
+            describeHttpError(err, 'Could not load trade amendments.'),
           );
         },
       });
@@ -234,7 +233,7 @@ export class TradeAmendmentsPanelComponent implements OnInit, OnDestroy {
     if (this.kind === 'VOID') {
       const confirmed = await this.confirmDialog.confirm({
         title: 'Void recorded trade?',
-        message: `Transaction ${this.transactionId.trim()} will be marked voided and its holding rebuilt. This is audited and cannot be undone.`,
+        message: `Transaction ${this.transactionId().trim()} will be marked voided and its holding rebuilt. This is audited and cannot be undone.`,
         tone: 'danger',
         confirmLabel: 'Void Trade',
       });
@@ -243,57 +242,56 @@ export class TradeAmendmentsPanelComponent implements OnInit, OnDestroy {
 
     const request: TradeAmendmentRequest = {
       kind: this.kind,
-      reason: this.reason.trim(),
+      reason: this.reason().trim(),
     };
     if (this.kind === 'AMEND') {
-      if (this.quantity.trim()) request.quantity = Number(this.quantity.trim());
-      if (this.price.trim()) request.price = Number(this.price.trim());
-      if (this.transactionDate.trim()) {
-        request.transactionDate = this.transactionDate.trim();
+      if (this.quantity().trim())
+        request.quantity = Number(this.quantity().trim());
+      if (this.price().trim()) request.price = Number(this.price().trim());
+      if (this.transactionDate().trim()) {
+        request.transactionDate = this.transactionDate().trim();
       }
     }
 
-    this.submitting = true;
-    this.outcome = null;
-    this.cdr.markForCheck();
+    this.submitting.set(true);
+    this.outcome.set(null);
 
     const sub = this.transactionService
-      .amendTrade(email, this.transactionId.trim(), request)
+      .amendTrade(email, this.transactionId().trim(), request)
       .pipe(
         finalize(() => {
-          this.submitting = false;
-          this.cdr.markForCheck();
+          this.submitting.set(false);
         }),
       )
       .subscribe({
         next: (res) => {
-          this.outcome = {
+          this.outcome.set({
             tone: 'success',
             title:
               res.kind === 'VOID' ? 'Trade voided' : 'Trade amendment recorded',
             message: `Amendment ${res.id} recorded for transaction ${res.transactionId}.`,
-          };
-          this.selectedTrade = null;
-          this.transactionId = '';
-          this.reason = '';
-          this.quantity = '';
-          this.price = '';
-          this.transactionDate = '';
+          });
+          this.selectedTrade.set(null);
+          this.transactionId.set('');
+          this.reason.set('');
+          this.quantity.set('');
+          this.price.set('');
+          this.transactionDate.set('');
           this.refresh(0);
           this.amendmentApplied.emit();
         },
         error: (err) => {
-          this.outcome = {
+          this.outcome.set({
             tone: 'danger',
             title: 'Amendment failed',
             message: describeHttpError(err, 'Could not amend trade.'),
-          };
+          });
         },
       });
     this.subscriptions.add(sub);
   }
 
   dismissOutcome(): void {
-    this.outcome = null;
+    this.outcome.set(null);
   }
 }

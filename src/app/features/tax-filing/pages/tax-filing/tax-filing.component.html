@@ -62,7 +62,7 @@
         variant="underline"
         ariaLabel="Tax filing sections"
         [items]="tabItems"
-        [value]="activeTab"
+        [value]="activeTab()"
         (valueChange)="setActiveTab($event)"
       />
     </div>
@@ -104,7 +104,7 @@
     <!-- ============================================================== -->
     <!-- TAB 1: TAX OVERVIEW (1. Profile -> 2. Capital Gains -> 3. Held) -->
     <!-- ============================================================== -->
-    @if (activeTab === 'overview') {
+    @if (activeTab() === 'overview') {
       <div class="space-y-6 animate-fade-in">
         <!-- 1. TAXPAYER PROFILES (First in flow; auto-expanded if none exist) -->
         <app-expansion-panel
@@ -491,7 +491,7 @@
     <!-- ============================================================== -->
     <!-- TAB 2: ITR WORKSPACE (DEDICATED STICKY TAB)                    -->
     <!-- ============================================================== -->
-    @if (activeTab === 'workspace') {
+    @if (activeTab() === 'workspace') {
       <div class="animate-fade-in">
         <app-itr-workspace-panel
           [profiles]="profiles()"

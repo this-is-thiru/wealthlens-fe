@@ -3,8 +3,8 @@ import {
   Input,
   OnInit,
   OnDestroy,
-  ChangeDetectorRef,
   inject,
+  signal,
 } from '@angular/core';
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { Subscription } from 'rxjs';
@@ -49,18 +49,17 @@ export class HoldingCorrectionsListComponent implements OnInit, OnDestroy {
   @Input() userEmail = '';
 
   private readonly pendingTradeService = inject(PendingTradeService);
-  private readonly cdr = inject(ChangeDetectorRef);
   private readonly subscriptions = new Subscription();
 
   readonly pageSize = 20;
 
-  corrections: HoldingCorrectionResponse[] = [];
-  page = 0;
-  totalElements = 0;
-  totalPages = 0;
+  readonly corrections = signal<HoldingCorrectionResponse[]>([]);
+  readonly page = signal(0);
+  readonly totalElements = signal(0);
+  readonly totalPages = signal(0);
 
-  loading = false;
-  loadError: string | null = null;
+  readonly loading = signal(false);
+  readonly loadError = signal<string | null>(null);
 
   ngOnInit(): void {
     this.loadPage(0);
@@ -71,35 +70,37 @@ export class HoldingCorrectionsListComponent implements OnInit, OnDestroy {
   }
 
   refresh(): void {
-    this.loadPage(this.page);
+    this.loadPage(this.page());
   }
 
   loadPage(targetPage: number): void {
-    this.loading = true;
-    this.loadError = null;
-    this.cdr.markForCheck();
+    this.loading.set(true);
+    this.loadError.set(null);
 
     const sub = this.pendingTradeService
       .getHoldingCorrections(targetPage, this.pageSize)
       .pipe(
         finalize(() => {
-          this.loading = false;
-          this.cdr.markForCheck();
+          this.loading.set(false);
         }),
       )
       .subscribe({
         next: (res) => {
-          this.corrections = res?.content ?? [];
-          this.page = res?.page?.number ?? targetPage;
-          this.totalElements =
-            res?.page?.totalElements ?? this.corrections.length;
-          this.totalPages =
-            res?.page?.totalPages ?? (this.totalElements > 0 ? 1 : 0);
+          this.corrections.set(res?.content ?? []);
+          this.page.set(res?.page?.number ?? targetPage);
+          this.totalElements.set(
+            res?.page?.totalElements ?? this.corrections().length,
+          );
+          this.totalPages.set(
+            res?.page?.totalPages ?? (this.totalElements() > 0 ? 1 : 0),
+          );
         },
         error: (err) => {
-          this.loadError = describeHttpError(
-            err,
-            'Holding corrections could not be loaded. Please try again.',
+          this.loadError.set(
+            describeHttpError(
+              err,
+              'Holding corrections could not be loaded. Please try again.',
+            ),
           );
         },
       });

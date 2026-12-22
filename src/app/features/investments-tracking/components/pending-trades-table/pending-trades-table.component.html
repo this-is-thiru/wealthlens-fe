@@ -8,7 +8,7 @@
           class="h-4 w-4 text-warning"
         ></lucide-icon>
         <h3 class="text-sm font-semibold text-white uppercase tracking-wider">
-          Pending Trades ({{ totalElements }})
+          Pending Trades ({{ totalElements() }})
         </h3>
       </div>
       <p class="text-xs text-text-secondary">
@@ -34,8 +34,8 @@
       <ui-button
         variant="secondary"
         size="sm"
-        [loading]="loading"
-        [disabled]="loading || !!resolvingKey"
+        [loading]="loading()"
+        [disabled]="loading() || !!resolvingKey()"
         (click)="refresh()"
       >
         <lucide-icon name="rotate-cw" class="h-3.5 w-3.5"></lucide-icon>
@@ -44,8 +44,8 @@
       <ui-button
         variant="primary"
         size="sm"
-        [loading]="releasing"
-        [disabled]="totalElements === 0 || releasing || !!resolvingKey"
+        [loading]="releasing()"
+        [disabled]="totalElements() === 0 || releasing() || !!resolvingKey()"
         appTooltip="Re-check waiting trades and move ready rows into your portfolio"
         (click)="release()"
       >
@@ -55,7 +55,7 @@
   </div>
 
   <!-- Resolve outcome banner -->
-  @if (resolveOutcome; as outcome) {
+  @if (resolveOutcome(); as outcome) {
     <ui-alert
       [tone]="outcome.tone"
       [title]="outcome.title"
@@ -67,7 +67,7 @@
   }
 
   <!-- Release outcome banner -->
-  @if (releaseResult) {
+  @if (releaseResult(); as releaseResult) {
     <ui-alert
       [tone]="releaseResult.failed.length ? 'warning' : 'success'"
       title="Release summary"
@@ -101,7 +101,7 @@
       </div>
     </ui-alert>
   }
-  @if (releaseError) {
+  @if (releaseError(); as releaseError) {
     <ui-alert
       tone="danger"
       title="Could not release pending trades"
@@ -113,7 +113,7 @@
   }
 
   <!-- Load error banner -->
-  @if (loadError) {
+  @if (loadError(); as loadError) {
     <ui-alert tone="danger" title="Could not load pending trades">
       <div
         class="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
@@ -127,7 +127,7 @@
   }
 
   <!-- Loading state -->
-  @if (loading && trades.length === 0) {
+  @if (loading() && trades().length === 0) {
     <div
       class="flex items-center justify-center gap-2.5 py-12 bg-surface-alt border border-divider rounded-xl text-sm text-text-secondary"
     >
@@ -136,7 +136,7 @@
       ></div>
       <span>Loading pending trades...</span>
     </div>
-  } @else if (!loadError && trades.length === 0) {
+  } @else if (!loadError() && trades().length === 0) {
     <div
       class="bg-surface-alt border border-divider rounded-xl py-8 px-4 text-center space-y-4"
     >
@@ -164,11 +164,11 @@
         </ui-button>
       </div>
     </div>
-  } @else if (trades.length > 0) {
+  } @else if (trades().length > 0) {
     <div
       class="border border-divider rounded-xl bg-background overflow-hidden divide-y divide-divider"
     >
-      @for (trade of trades; track trade.id) {
+      @for (trade of trades(); track trade.id) {
         <div
           class="px-4 py-3"
           [class.border-l-2]="!!trade.groupId"
@@ -228,7 +228,7 @@
                 <ui-button
                   variant="secondary"
                   size="sm"
-                  [disabled]="!!resolvingKey"
+                  [disabled]="!!resolvingKey()"
                   (click)="toggleExpand(trade)"
                 >
                   {{ expandedKey === rowKey(trade) ? 'Cancel' : 'Resolve' }}
@@ -355,7 +355,7 @@
                 <ui-button
                   variant="secondary"
                   size="sm"
-                  [disabled]="!!resolvingKey"
+                  [disabled]="!!resolvingKey()"
                   (click)="closeExpanded()"
                 >
                   Cancel
@@ -363,7 +363,7 @@
                 <ui-button
                   variant="primary"
                   size="sm"
-                  [loading]="resolvingKey === rowKey(trade)"
+                  [loading]="resolvingKey() === rowKey(trade)"
                   [disabled]="!canSubmitRow(trade)"
                   (click)="submitRow(trade)"
                 >
@@ -373,7 +373,7 @@
                   <ui-button
                     variant="secondary"
                     size="sm"
-                    [loading]="resolvingKey === trade.groupId"
+                    [loading]="resolvingKey() === trade.groupId"
                     [disabled]="!canSubmitRow(trade)"
                     (click)="submitGroup(trade.groupId!)"
                   >
@@ -390,27 +390,27 @@
     </div>
 
     <!-- Server pagination footer -->
-    @if (totalPages > 1) {
+    @if (totalPages() > 1) {
       <div
         class="px-4 py-3 bg-surface border-t border-divider flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-text-secondary"
       >
         <span>
-          Page {{ page + 1 }} of {{ totalPages }} ({{ totalElements }})
+          Page {{ page() + 1 }} of {{ totalPages() }} ({{ totalElements() }})
         </span>
         <div class="flex items-center gap-2">
           <ui-button
             variant="secondary"
             size="sm"
-            [disabled]="loading || page <= 0"
-            (click)="loadPage(page - 1)"
+            [disabled]="loading() || page() <= 0"
+            (click)="loadPage(page() - 1)"
           >
             Previous
           </ui-button>
           <ui-button
             variant="secondary"
             size="sm"
-            [disabled]="loading || page + 1 >= totalPages"
-            (click)="loadPage(page + 1)"
+            [disabled]="loading() || page() + 1 >= totalPages()"
+            (click)="loadPage(page() + 1)"
           >
             Next
           </ui-button>

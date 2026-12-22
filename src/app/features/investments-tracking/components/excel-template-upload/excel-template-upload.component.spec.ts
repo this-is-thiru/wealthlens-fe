@@ -61,7 +61,7 @@ describe('ExcelTemplateUploadComponent (archived standalone)', () => {
   it('rejects non-xlsx files and uploads valid xlsx files', () => {
     component.onFilePicked(new File(['csv'], 'trades.csv'));
     expect(component.file).toBeNull();
-    expect(component.fileError).toContain('.xlsx');
+    expect(component.fileError()).toContain('.xlsx');
 
     const validFile = new File(['xlsx'], 'trades.xlsx');
     vi.spyOn(component, 'parseWorkbook').mockResolvedValue(undefined);

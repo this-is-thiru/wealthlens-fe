@@ -98,16 +98,16 @@ export class AdminPrivacyPanelComponent implements OnInit {
   breachPostError = signal<string | null>(null);
   breachActionStatus = signal<string | null>(null);
 
-  lookupNoticeId = '';
+  readonly lookupNoticeId = signal('');
   reportLoading = signal(false);
   reportError = signal<string | null>(null);
   breachReport = signal<BreachReport | null>(null);
 
   milestoneLoading = signal(false);
   milestoneError = signal<string | null>(null);
-  extensionDueAtLocal = '';
-  extensionReference = '';
-  emailedAddressesText = '';
+  readonly extensionDueAtLocal = signal('');
+  readonly extensionReference = signal('');
+  readonly emailedAddressesText = signal('');
 
   ngOnInit(): void {
     this.loadGrievances();
@@ -324,7 +324,7 @@ export class AdminPrivacyPanelComponent implements OnInit {
       .subscribe({
         next: (created) => {
           this.breachPostLoading.set(false);
-          this.lookupNoticeId = created.id;
+          this.lookupNoticeId.set(created.id);
           this.breachActionStatus.set(
             `Breach notice ${created.id} posted (UTC ${created.postedAt}). Loading full intimation report…`,
           );
@@ -339,14 +339,14 @@ export class AdminPrivacyPanelComponent implements OnInit {
       });
   }
 
-  loadBreachReport(noticeId = this.lookupNoticeId): void {
+  loadBreachReport(noticeId = this.lookupNoticeId()): void {
     const id = noticeId.trim();
     if (!id) {
       this.reportError.set('Enter a breach notice ID to load its report.');
       return;
     }
 
-    this.lookupNoticeId = id;
+    this.lookupNoticeId.set(id);
     this.reportLoading.set(true);
     this.reportError.set(null);
 
@@ -448,13 +448,13 @@ export class AdminPrivacyPanelComponent implements OnInit {
     if (!noticeId) return;
 
     const dueConverted = localDateTimeInputToBackendUtc(
-      this.extensionDueAtLocal,
+      this.extensionDueAtLocal(),
     );
     if (!dueConverted.ok) {
       this.milestoneError.set(dueConverted.error);
       return;
     }
-    const ref = this.extensionReference.trim();
+    const ref = this.extensionReference().trim();
     if (!ref) {
       this.milestoneError.set('Enter the Board extension reference.');
       return;
@@ -481,8 +481,8 @@ export class AdminPrivacyPanelComponent implements OnInit {
       .subscribe({
         next: () => {
           this.milestoneLoading.set(false);
-          this.extensionReference = '';
-          this.extensionDueAtLocal = '';
+          this.extensionReference.set('');
+          this.extensionDueAtLocal.set('');
           this.breachActionStatus.set(
             `Recorded Board extension (${ref}) to UTC ${dueConverted.utc}.`,
           );
@@ -501,7 +501,7 @@ export class AdminPrivacyPanelComponent implements OnInit {
     const noticeId = this.breachReport()?.breach.id;
     if (!noticeId) return;
 
-    const emails = this.parseEmails(this.emailedAddressesText);
+    const emails = this.parseEmails(this.emailedAddressesText());
     if (emails.length === 0) {
       this.milestoneError.set(
         'Enter at least one affected user email address to record as emailed.',
@@ -527,7 +527,7 @@ export class AdminPrivacyPanelComponent implements OnInit {
       .subscribe({
         next: (updatedReport) => {
           this.breachReport.set(updatedReport);
-          this.emailedAddressesText = '';
+          this.emailedAddressesText.set('');
           this.milestoneLoading.set(false);
           this.breachActionStatus.set(
             `Recorded ${emails.length} emailed intimation(s) for ${noticeId}.`,

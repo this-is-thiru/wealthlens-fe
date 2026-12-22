@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { of, throwError } from 'rxjs';
+import { of, throwError, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '@core/services/auth.service';
 import { AccountHolderService } from '@core/services/account-holder.service';
@@ -125,7 +125,7 @@ describe('TaxFilingComponent (server-side aligned)', () => {
       'p-1',
       component.selectedTaxYear(),
     );
-    expect(component.activeTab).toBe('overview');
+    expect(component.activeTab()).toBe('overview');
     expect(component.tabItems.map((t) => t.value)).toEqual([
       'overview',
       'workspace',
@@ -134,11 +134,11 @@ describe('TaxFilingComponent (server-side aligned)', () => {
     expect(component.serverCgSummary().totalRealised).toBe(42500);
 
     component.setActiveTab('workspace');
-    expect(component.activeTab).toBe('workspace');
+    expect(component.activeTab()).toBe('workspace');
 
     component.openProfilesSetup();
-    expect(component.activeTab).toBe('overview');
-    expect(component.profilesExpanded).toBe(true);
+    expect(component.activeTab()).toBe('overview');
+    expect(component.profilesExpanded()).toBe(true);
   });
 
   it('surfaces RFC 9457 error when server capital gains API fails', () => {
@@ -179,5 +179,31 @@ describe('TaxFilingComponent (server-side aligned)', () => {
     expect(text).not.toContain('SUPER_USER');
     expect(text).not.toContain('Client FIFO');
     expect(text).not.toContain('Tax Loss Harvesting');
+  });
+
+  it('renders server capital gains as soon as the API responds, with no further interaction', async () => {
+    const gains$ = new Subject<unknown>();
+    taxServiceMock.getCapitalGains.mockReturnValue(gains$);
+    createComponent();
+    expect(component.serverCgLoading()).toBe(true);
+
+    gains$.next({ realised: [], heldAsOf: null, held: [] });
+    await fixture.whenStable();
+
+    expect(component.serverCgLoading()).toBe(false);
+    expect(component.serverCapitalGains()).not.toBeNull();
+  });
+
+  it('auto-expands the Profiles panel when the API returns no profiles', async () => {
+    const profiles$ = new Subject<unknown[]>();
+    taxServiceMock.getProfiles.mockReturnValue(profiles$);
+    createComponent();
+    expect(component.profilesExpanded()).toBe(false);
+
+    profiles$.next([]);
+    await fixture.whenStable();
+
+    expect(component.profilesExpanded()).toBe(true);
+    expect(component.selectedProfileId()).toBe('');
   });
 });

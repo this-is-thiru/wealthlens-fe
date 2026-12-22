@@ -38,22 +38,22 @@
         </ui-button>
       </div>
 
-      @if (grievanceSuccess()) {
+      @if (grievanceSuccess(); as grievanceSuccess) {
         <div
           role="status"
           aria-live="polite"
           class="mb-4 rounded-lg border border-success/40 bg-success/10 px-3.5 py-2.5 text-sm text-success"
         >
-          {{ grievanceSuccess() }}
+          {{ grievanceSuccess }}
         </div>
       }
 
-      @if (grievancesError()) {
+      @if (grievancesError(); as grievancesError) {
         <div
           role="alert"
           class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm text-danger"
         >
-          <span>{{ grievancesError() }}</span>
+          <span>{{ grievancesError }}</span>
           <ui-button
             variant="secondary"
             size="sm"
@@ -159,12 +159,12 @@
             />
           </div>
 
-          @if (erasureLookupError()) {
+          @if (erasureLookupError(); as erasureLookupError) {
             <div
               role="alert"
               class="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
             >
-              {{ erasureLookupError() }}
+              {{ erasureLookupError }}
             </div>
           }
 
@@ -260,12 +260,12 @@
             }
           </div>
 
-          @if (reapplyError()) {
+          @if (reapplyError(); as reapplyError) {
             <div
               role="alert"
               class="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
             >
-              {{ reapplyError() }}
+              {{ reapplyError }}
             </div>
           }
 
@@ -438,12 +438,12 @@
           </div>
         }
 
-        @if (breachPostError()) {
+        @if (breachPostError(); as breachPostError) {
           <div
             role="alert"
             class="mt-4 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
           >
-            {{ breachPostError() }}
+            {{ breachPostError }}
           </div>
         }
 
@@ -482,7 +482,8 @@
             <input
               id="breach-notice-id"
               type="text"
-              [(ngModel)]="lookupNoticeId"
+              [ngModel]="lookupNoticeId()"
+              (ngModelChange)="lookupNoticeId.set($event)"
               placeholder="Paste noticeId"
               class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
             />
@@ -499,22 +500,22 @@
           </ui-button>
         </div>
 
-        @if (breachActionStatus()) {
+        @if (breachActionStatus(); as breachActionStatus) {
           <div
             role="status"
             aria-live="polite"
             class="mb-4 rounded-lg border border-success/40 bg-success/10 px-3.5 py-2.5 text-sm text-success"
           >
-            {{ breachActionStatus() }}
+            {{ breachActionStatus }}
           </div>
         }
 
-        @if (reportError()) {
+        @if (reportError(); as reportError) {
           <div
             role="alert"
             class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm text-danger"
           >
-            <span>{{ reportError() }}</span>
+            <span>{{ reportError }}</span>
             <ui-button
               variant="secondary"
               size="sm"
@@ -526,12 +527,12 @@
           </div>
         }
 
-        @if (milestoneError()) {
+        @if (milestoneError(); as milestoneError) {
           <div
             role="alert"
             class="mb-4 rounded-lg border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm text-danger"
           >
-            {{ milestoneError() }}
+            {{ milestoneError }}
           </div>
         }
 
@@ -606,10 +607,11 @@
                   id="board-ext-due"
                   type="datetime-local"
                   step="1"
-                  [(ngModel)]="extensionDueAtLocal"
+                  [ngModel]="extensionDueAtLocal()"
+                  (ngModelChange)="extensionDueAtLocal.set($event)"
                   class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
                 />
-                @if (previewUtc(extensionDueAtLocal); as prev) {
+                @if (previewUtc(extensionDueAtLocal()); as prev) {
                   @if (prev.ok) {
                     <p class="mt-1 text-xs text-text-muted">
                       UTC payload:
@@ -633,7 +635,8 @@
                 <input
                   id="board-ext-ref"
                   type="text"
-                  [(ngModel)]="extensionReference"
+                  [ngModel]="extensionReference()"
+                  (ngModelChange)="extensionReference.set($event)"
                   placeholder="DPB-EXT-2026-01"
                   class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
                 />
@@ -667,7 +670,8 @@
                 <input
                   id="breach-emailed-input"
                   type="text"
-                  [(ngModel)]="emailedAddressesText"
+                  [ngModel]="emailedAddressesText()"
+                  (ngModelChange)="emailedAddressesText.set($event)"
                   placeholder="user1@example.com, user2@example.com"
                   class="flex-1 min-w-[220px] rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
                 />

@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { AccountHolderService } from '@services/account-holder.service';
 import { AuthService } from '@services/auth.service';
@@ -62,9 +62,9 @@ describe('CustodyTransfersPanelComponent', () => {
   });
 
   it('prevents submitting when fromBroker equals toBroker and records valid transfer', () => {
-    component.stockCode = 'INFY';
-    component.quantity = 10;
-    component.transferDate = '2025-03-10';
+    component.stockCode.set('INFY');
+    component.quantity.set(10);
+    component.transferDate.set('2025-03-10');
     component.fromBroker = 'ZERODHA';
     component.toBroker = 'ZERODHA';
     expect(component.canSubmit).toBe(false);
@@ -105,5 +105,37 @@ describe('CustodyTransfersPanelComponent', () => {
       expect.objectContaining({ tone: 'danger' }),
     );
     expect(serviceMock.undo).toHaveBeenCalledWith('ct-1');
+  });
+
+  it('renders recorded transfers as soon as the API responds, with no further interaction', async () => {
+    const transfers$ = new Subject<unknown[]>();
+    serviceMock.list.mockReturnValue(transfers$);
+    const fresh = TestBed.createComponent(CustodyTransfersPanelComponent);
+    fresh.detectChanges();
+
+    transfers$.next([
+      {
+        id: 'ct-9',
+        accountHolderId: null,
+        fromBroker: 'ZERODHA',
+        toBroker: 'FYERS',
+        assetType: 'EQUITY',
+        stockCode: 'TCS',
+        stockName: null,
+        isin: null,
+        quantity: 5,
+        transferDate: '2025-03-10',
+        dpCharge: 15.93,
+        notes: null,
+        voided: false,
+        createdAt: '2025-03-10T10:00:00',
+        lots: [],
+      },
+    ]);
+    await fresh.whenStable();
+
+    const text = (fresh.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toMatch(/Recorded Transfers \(1\)/);
+    expect(text).toContain('TCS');
   });
 });

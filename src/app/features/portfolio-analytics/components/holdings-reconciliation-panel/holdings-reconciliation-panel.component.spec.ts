@@ -98,7 +98,7 @@ describe('HoldingsReconciliationPanelComponent', () => {
     expect(component.isAppBehindStatement).toBe(true);
     expect(component.filteredLines).toHaveLength(2);
 
-    component.statusFilter = 'QUANTITY_DIFFERS';
+    component.statusFilter.set('QUANTITY_DIFFERS');
     fixture.detectChanges();
     expect(component.filteredLines).toHaveLength(1);
     expect(component.filteredLines[0].stockCode).toBe('TCS');
@@ -122,9 +122,9 @@ describe('HoldingsReconciliationPanelComponent', () => {
     component.submit();
     fixture.detectChanges();
 
-    expect(component.errorMessage).toContain('Invalid statement format');
+    expect(component.errorMessage()).toContain('Invalid statement format');
 
-    component.isDemo = true;
+    fixture.componentRef.setInput('isDemo', true);
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'Available for signed-in accounts',

@@ -47,7 +47,8 @@ describe('NotificationToastComponent', () => {
   });
 
   it('uses alert role, assertive live region, and danger tokens for error toasts', () => {
-    component.notification = makeNotification('error');
+    // setInput() marks the view dirty; a direct property write is invisible to zoneless CD.
+    fixture.componentRef.setInput('notification', makeNotification('error'));
     fixture.detectChanges();
 
     expect(component.ariaRole).toBe('alert');

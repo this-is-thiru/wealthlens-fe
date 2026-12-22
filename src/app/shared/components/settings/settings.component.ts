@@ -1,10 +1,4 @@
-import {
-  ChangeDetectorRef,
-  Component,
-  DestroyRef,
-  OnInit,
-  inject,
-} from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -57,7 +51,6 @@ type SettingsTab = 'account' | 'privacy' | 'danger';
 export class SettingsComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
-  private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly notificationService = inject(NotificationService);
   private readonly transactionService = inject(TransactionService);
@@ -66,7 +59,7 @@ export class SettingsComponent implements OnInit {
   private readonly privacySettingsService = inject(PrivacySettingsService);
 
   email = this.authService.getUserEmail() ?? '';
-  activeTab: SettingsTab = 'account';
+  readonly activeTab = signal<SettingsTab>('account');
 
   readonly tabItems = [
     { label: 'Account & Preferences', value: 'account', icon: 'User' },
@@ -75,20 +68,20 @@ export class SettingsComponent implements OnInit {
   ];
 
   // Server business time zone (read-only)
-  businessTimeZone = DEFAULT_BUSINESS_TIME_ZONE;
-  timeZoneLoading = false;
-  timeZoneFallback = false;
+  readonly businessTimeZone = signal<string>(DEFAULT_BUSINESS_TIME_ZONE);
+  readonly timeZoneLoading = signal(false);
+  readonly timeZoneFallback = signal(false);
 
   // Change password
-  oldPassword = '';
-  newPassword = '';
-  isChangingPassword = false;
+  readonly oldPassword = signal('');
+  readonly newPassword = signal('');
+  readonly isChangingPassword = signal(false);
 
   // Google Sheets live prices (used by Tax Filing)
   googleSheetCsvUrl = this.livePriceService.getGoogleSheetUrl();
 
   // Reset portfolio
-  isResetting = false;
+  readonly isResetting = signal(false);
 
   get isDemo(): boolean {
     return this.authService.isDemo();
@@ -100,35 +93,34 @@ export class SettingsComponent implements OnInit {
 
   setActiveTab(tab: string): void {
     if (tab === 'account' || tab === 'privacy' || tab === 'danger') {
-      this.activeTab = tab;
+      this.activeTab.set(tab);
     }
   }
 
   loadTimeZone(): void {
-    this.timeZoneLoading = true;
-    this.timeZoneFallback = false;
+    this.timeZoneLoading.set(true);
+    this.timeZoneFallback.set(false);
     this.privacySettingsService
       .getTimeZone()
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {
-          this.timeZoneLoading = false;
-          this.cdr.markForCheck();
+          this.timeZoneLoading.set(false);
         }),
       )
       .subscribe({
         next: (res) => {
           const zone = res?.zone?.trim();
           if (zone) {
-            this.businessTimeZone = zone;
+            this.businessTimeZone.set(zone);
           } else {
-            this.businessTimeZone = DEFAULT_BUSINESS_TIME_ZONE;
-            this.timeZoneFallback = true;
+            this.businessTimeZone.set(DEFAULT_BUSINESS_TIME_ZONE);
+            this.timeZoneFallback.set(true);
           }
         },
         error: () => {
-          this.businessTimeZone = DEFAULT_BUSINESS_TIME_ZONE;
-          this.timeZoneFallback = true;
+          this.businessTimeZone.set(DEFAULT_BUSINESS_TIME_ZONE);
+          this.timeZoneFallback.set(true);
         },
       });
   }
@@ -140,25 +132,22 @@ export class SettingsComponent implements OnInit {
   changePassword(): void {
     if (
       this.isDemo ||
-      this.isChangingPassword ||
-      !this.oldPassword.trim() ||
-      !this.newPassword.trim()
+      this.isChangingPassword() ||
+      !this.oldPassword().trim() ||
+      !this.newPassword().trim()
     ) {
       return;
     }
-    this.isChangingPassword = true;
+    this.isChangingPassword.set(true);
 
     this.authService
-      .changePassword(this.oldPassword, this.newPassword)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.cdr.markForCheck()),
-      )
+      .changePassword(this.oldPassword(), this.newPassword())
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
-          this.isChangingPassword = false;
-          this.oldPassword = '';
-          this.newPassword = '';
+          this.isChangingPassword.set(false);
+          this.oldPassword.set('');
+          this.newPassword.set('');
           this.authService.clearSessionAfterPasswordChange();
           this.notificationService.addNotification(
             'Password changed',
@@ -175,7 +164,7 @@ export class SettingsComponent implements OnInit {
           ]);
         },
         error: (err) => {
-          this.isChangingPassword = false;
+          this.isChangingPassword.set(false);
           const message =
             err?.status === 429
               ? formatRateLimitMessage(err)
@@ -202,7 +191,7 @@ export class SettingsComponent implements OnInit {
   }
 
   async resetPortfolio(): Promise<void> {
-    if (this.isDemo || this.isResetting) {
+    if (this.isDemo || this.isResetting()) {
       return;
     }
     const ok = await this.confirmDialog.confirm({
@@ -216,16 +205,13 @@ export class SettingsComponent implements OnInit {
       return;
     }
 
-    this.isResetting = true;
+    this.isResetting.set(true);
     this.transactionService
       .clearAllRecords(this.email)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.cdr.markForCheck()),
-      )
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
-          this.isResetting = false;
+          this.isResetting.set(false);
           this.notificationService.addNotification(
             'Portfolio reset',
             'All transactions and holdings were deleted.',
@@ -233,7 +219,7 @@ export class SettingsComponent implements OnInit {
           );
         },
         error: (err) => {
-          this.isResetting = false;
+          this.isResetting.set(false);
           const message = extractErrorMessage(
             err,
             'Could not clear your portfolio. Please try again.',

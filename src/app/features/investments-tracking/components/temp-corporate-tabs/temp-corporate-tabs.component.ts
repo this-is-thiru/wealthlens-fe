@@ -7,10 +7,10 @@ import {
   OnInit,
   OnDestroy,
   inject,
-  ChangeDetectorRef,
+  signal,
 } from '@angular/core';
 import { Subscription } from 'rxjs';
-import { finalize } from 'rxjs/operators';
+
 import { CommonModule } from '@angular/common';
 import { PendingTradesTableComponent } from '../pending-trades-table/pending-trades-table.component';
 import { CorporateActionPerformFormComponent } from '../corporate-action-perform-form/corporate-action-perform-form.component';
@@ -69,21 +69,20 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
   @ViewChild(CustodyTransfersPanelComponent)
   custodyTransfersPanel?: CustodyTransfersPanelComponent;
 
-  activeTab: Tab = 'pending';
+  readonly activeTab = signal<Tab>('pending');
   fixesSubView: 'amendments' | 'corrections' = 'amendments';
   movementsSubView: 'movements' | 'transfers' = 'movements';
 
   private readonly pendingTradeService = inject(PendingTradeService);
   private readonly authService = inject(AuthService);
-  private readonly cdr = inject(ChangeDetectorRef);
   private readonly subscriptions = new Subscription();
 
   /** Open (status=PENDING) pending trades; null until first known. */
   pendingTradeCount: number | null = null;
-  tabs: TabItem[] = [];
+  readonly tabs = signal<TabItem[]>([]);
 
   ngOnInit(): void {
-    this.tabs = this.buildTabs();
+    this.tabs.set(this.buildTabs());
     this.loadPendingTradeCount();
   }
 
@@ -115,34 +114,30 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
   onPendingTradeCount(count: number): void {
     const hadZero = this.pendingTradeCount === 0;
     this.pendingTradeCount = count;
-    this.tabs = this.buildTabs();
-    if (hadZero && count > 0 && this.activeTab !== 'pending') {
+    this.tabs.set(this.buildTabs());
+    if (hadZero && count > 0 && this.activeTab() !== 'pending') {
       this.onTabChange('pending');
       return;
     }
-    this.cdr.markForCheck();
   }
 
   loadPendingTradeCount(): void {
     const email = this.userEmail || this.authService.getUserEmail();
     if (!email) return;
-    const sub = this.pendingTradeService
-      .getOpenPendingCount(email)
-      .pipe(finalize(() => this.cdr.markForCheck()))
-      .subscribe({
-        next: (count) => this.onPendingTradeCount(count),
-        error: () => this.cdr.markForCheck(),
-      });
+    const sub = this.pendingTradeService.getOpenPendingCount(email).subscribe({
+      next: (count) => this.onPendingTradeCount(count),
+      error: () => {
+        // The badge count is optional; keep the last known value on failure.
+      },
+    });
     this.subscriptions.add(sub);
   }
 
   onTabChange(tab: Tab): void {
-    this.activeTab = tab;
+    this.activeTab.set(tab);
     if (this.uiTabs) {
       this.uiTabs.value = tab;
     }
-    this.cdr.markForCheck();
-    this.cdr.detectChanges();
     if (tab !== 'pending' && this.pendingTradeCount === null) {
       this.loadPendingTradeCount();
     }

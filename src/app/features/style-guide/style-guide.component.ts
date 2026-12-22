@@ -94,13 +94,13 @@ export class StyleGuideComponent {
   radioValue = 'usd';
   inputValue = '';
   modalOpen = false;
-  buttonLoading = false;
+  readonly buttonLoading = signal(false);
 
   constructor(private confirmDialog: ConfirmDialogService) {}
 
   toggleLoadingDemo(): void {
-    this.buttonLoading = true;
-    setTimeout(() => (this.buttonLoading = false), 1500);
+    this.buttonLoading.set(true);
+    setTimeout(() => this.buttonLoading.set(false), 1500);
   }
 
   async openConfirm(): Promise<void> {

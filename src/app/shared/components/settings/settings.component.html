@@ -54,14 +54,14 @@
       variant="underline"
       ariaLabel="Account settings sections"
       [items]="tabItems"
-      [value]="activeTab"
+      [value]="activeTab()"
       (valueChange)="setActiveTab($event)"
     />
 
     <!-- ============================================================ -->
     <!-- TAB 1: ACCOUNT & PREFERENCES                                 -->
     <!-- ============================================================ -->
-    @if (activeTab === 'account') {
+    @if (activeTab() === 'account') {
       <div class="flex flex-col gap-6 animate-fade-in">
         <!-- ACCOUNT -->
         <app-expansion-panel
@@ -119,14 +119,14 @@
             <div class="space-y-1">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="text-sm font-mono font-semibold text-white">
-                  @if (timeZoneLoading) {
+                  @if (timeZoneLoading()) {
                     Loading...
                   } @else {
-                    {{ businessTimeZone }}
+                    {{ businessTimeZone() }}
                   }
                 </span>
                 <ui-badge tone="neutral">Read-only</ui-badge>
-                @if (timeZoneFallback) {
+                @if (timeZoneFallback()) {
                   <ui-badge tone="warning">Default fallback</ui-badge>
                 }
               </div>
@@ -160,7 +160,8 @@
                   type="password"
                   autocomplete="current-password"
                   name="oldPassword"
-                  [(ngModel)]="oldPassword"
+                  [ngModel]="oldPassword()"
+                  (ngModelChange)="oldPassword.set($event)"
                 />
               </div>
               <div class="flex-1 min-w-0 space-y-1.5">
@@ -175,15 +176,16 @@
                   type="password"
                   autocomplete="new-password"
                   name="newPassword"
-                  [(ngModel)]="newPassword"
+                  [ngModel]="newPassword()"
+                  (ngModelChange)="newPassword.set($event)"
                 />
               </div>
               <div class="shrink-0 w-full md:w-auto">
                 <ui-button
                   type="submit"
                   variant="primary"
-                  [disabled]="isDemo || !oldPassword || !newPassword"
-                  [loading]="isChangingPassword"
+                  [disabled]="isDemo || !oldPassword() || !newPassword()"
+                  [loading]="isChangingPassword()"
                   class="w-full md:w-auto"
                   [fullWidth]="true"
                 >
@@ -241,14 +243,14 @@
     <!-- ============================================================ -->
     <!-- TAB 2: PRIVACY & DPDP RIGHTS                                 -->
     <!-- ============================================================ -->
-    @if (activeTab === 'privacy') {
-      <app-privacy-rights-panel [timeZone]="businessTimeZone" />
+    @if (activeTab() === 'privacy') {
+      <app-privacy-rights-panel [timeZone]="businessTimeZone()" />
     }
 
     <!-- ============================================================ -->
     <!-- TAB 3: DANGER ZONE                                           -->
     <!-- ============================================================ -->
-    @if (activeTab === 'danger') {
+    @if (activeTab() === 'danger') {
       <div class="space-y-6 animate-fade-in">
         <app-expansion-panel
           [title]="'Danger Zone'"
@@ -273,8 +275,8 @@
               </div>
               <ui-button
                 variant="danger"
-                [loading]="isResetting"
-                [disabled]="isDemo || isResetting"
+                [loading]="isResetting()"
+                [disabled]="isDemo || isResetting()"
                 (click)="resetPortfolio()"
                 class="w-full sm:w-auto"
               >
@@ -286,7 +288,7 @@
             <!-- Request full account erasure (DPDP s.12(3)) -->
             <app-account-erasure-panel
               [email]="email"
-              [timeZone]="businessTimeZone"
+              [timeZone]="businessTimeZone()"
             />
           </div>
         </app-expansion-panel>

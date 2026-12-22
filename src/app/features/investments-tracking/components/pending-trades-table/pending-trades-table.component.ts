@@ -5,8 +5,8 @@ import {
   EventEmitter,
   OnInit,
   OnDestroy,
-  ChangeDetectorRef,
   inject,
+  signal,
 } from '@angular/core';
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -125,35 +125,37 @@ export class PendingTradesTableComponent implements OnInit, OnDestroy {
   private readonly pendingTradeService = inject(PendingTradeService);
   private readonly authService = inject(AuthService);
   private readonly confirmDialog = inject(ConfirmDialogService);
-  private readonly cdr = inject(ChangeDetectorRef);
   private readonly subscriptions = new Subscription();
 
   readonly pageSize = 20;
   readonly statusOptions = STATUS_OPTIONS;
   readonly resolutionChoices = RESOLUTION_CHOICES;
 
-  trades: PendingTradeResponse[] = [];
-  page = 0;
-  totalElements = 0;
-  totalPages = 0;
+  readonly trades = signal<PendingTradeResponse[]>([]);
+  readonly page = signal(0);
+  readonly totalElements = signal(0);
+  readonly totalPages = signal(0);
   statusFilter: PendingTradeStatus = 'PENDING';
 
-  loading = false;
-  loadError: string | null = null;
+  readonly loading = signal(false);
+  readonly loadError = signal<string | null>(null);
 
   expandedKey: string | null = null;
   draft: ResolutionDraft = emptyDraft();
-  resolvingKey: string | null = null;
-  resolveOutcome: { tone: AlertTone; title: string; message: string } | null =
-    null;
+  readonly resolvingKey = signal<string | null>(null);
+  readonly resolveOutcome = signal<{
+    tone: AlertTone;
+    title: string;
+    message: string;
+  } | null>(null);
 
-  releasing = false;
-  releaseResult: {
+  readonly releasing = signal(false);
+  readonly releaseResult = signal<{
     recorded: string[];
     stillPending: string[];
     failed: { id: string; reason: string }[];
-  } | null = null;
-  releaseError: string | null = null;
+  } | null>(null);
+  readonly releaseError = signal<string | null>(null);
 
   ngOnInit(): void {
     this.loadPage(0);
@@ -164,7 +166,7 @@ export class PendingTradesTableComponent implements OnInit, OnDestroy {
   }
 
   refresh(): void {
-    this.loadPage(this.page);
+    this.loadPage(this.page());
   }
 
   onStatusFilterChange(status: PendingTradeStatus): void {
@@ -177,16 +179,14 @@ export class PendingTradesTableComponent implements OnInit, OnDestroy {
     const email = this.currentEmail();
     if (!email) return;
 
-    this.loading = true;
-    this.loadError = null;
-    this.cdr.markForCheck();
+    this.loading.set(true);
+    this.loadError.set(null);
 
     const sub = this.pendingTradeService
       .list(email, this.statusFilter, targetPage, this.pageSize)
       .pipe(
         finalize(() => {
-          this.loading = false;
-          this.cdr.markForCheck();
+          this.loading.set(false);
         }),
       )
       .subscribe({
@@ -200,18 +200,20 @@ export class PendingTradesTableComponent implements OnInit, OnDestroy {
             return;
           }
 
-          this.trades = rows;
-          this.page = res?.page?.number ?? targetPage;
-          this.totalElements = total;
-          this.totalPages = pages;
+          this.trades.set(rows);
+          this.page.set(res?.page?.number ?? targetPage);
+          this.totalElements.set(total);
+          this.totalPages.set(pages);
           if (this.statusFilter === 'PENDING') {
-            this.countChange.emit(this.totalElements);
+            this.countChange.emit(this.totalElements());
           }
         },
         error: (err) => {
-          this.loadError = describeHttpError(
-            err,
-            'Pending trades could not be loaded. Please try again.',
+          this.loadError.set(
+            describeHttpError(
+              err,
+              'Pending trades could not be loaded. Please try again.',
+            ),
           );
         },
       });
@@ -229,7 +231,7 @@ export class PendingTradesTableComponent implements OnInit, OnDestroy {
   /** Rows sharing the same non-null groupId, in current-page order. */
   groupMembers(groupId: string | null | undefined): PendingTradeResponse[] {
     if (!groupId) return [];
-    return this.trades.filter((t) => t.groupId === groupId);
+    return this.trades().filter((t) => t.groupId === groupId);
   }
 
   isGroupAnchor(trade: PendingTradeResponse): boolean {
@@ -257,7 +259,6 @@ export class PendingTradesTableComponent implements OnInit, OnDestroy {
       trade.reasonCode === 'INSIDE_TENDER_WINDOW'
         ? emptyDraft('TENDER', String(trade.quantity))
         : emptyDraft();
-    this.cdr.markForCheck();
   }
 
   choicesForRow(
@@ -299,7 +300,7 @@ export class PendingTradesTableComponent implements OnInit, OnDestroy {
   }
 
   canSubmitRow(trade: PendingTradeResponse): boolean {
-    if (this.resolvingKey) return false;
+    if (this.resolvingKey()) return false;
     if (this.tenderFieldsRequired) {
       const raw = this.draft.acceptedQuantity.trim();
       if (!raw) return false;
@@ -354,7 +355,7 @@ export class PendingTradesTableComponent implements OnInit, OnDestroy {
   }
 
   async submitRow(trade: PendingTradeResponse): Promise<void> {
-    if (!this.canSubmitRow(trade) || this.resolvingKey) return;
+    if (!this.canSubmitRow(trade) || this.resolvingKey()) return;
     const email = this.currentEmail();
     if (!email) return;
 
@@ -373,21 +374,19 @@ export class PendingTradesTableComponent implements OnInit, OnDestroy {
     }
 
     const key = this.rowKey(trade);
-    this.resolvingKey = key;
-    this.resolveOutcome = null;
-    this.cdr.markForCheck();
+    this.resolvingKey.set(key);
+    this.resolveOutcome.set(null);
 
     const sub = this.pendingTradeService
       .resolve(email, trade.id, this.buildRequest())
       .pipe(
         finalize(() => {
-          this.resolvingKey = null;
-          this.cdr.markForCheck();
+          this.resolvingKey.set(null);
         }),
       )
       .subscribe({
         next: (res) => {
-          this.resolveOutcome = {
+          this.resolveOutcome.set({
             tone: res.alreadyResolved ? 'info' : 'success',
             title: res.alreadyResolved ? 'Already resolved' : 'Trade resolved',
             message:
@@ -395,20 +394,20 @@ export class PendingTradesTableComponent implements OnInit, OnDestroy {
               (res.releasedCount
                 ? `Resolved. ${res.releasedCount} waiting row(s) released.`
                 : 'Resolved.'),
-          };
+          });
           this.closeExpanded();
           this.tradeResolved.emit();
-          this.loadPage(this.page);
+          this.loadPage(this.page());
         },
         error: (err) => {
-          this.resolveOutcome = {
+          this.resolveOutcome.set({
             tone: 'danger',
             title: 'Could not resolve trade',
             message: describeHttpError(
               err,
               'The trade remains pending. Please try again.',
             ),
-          };
+          });
         },
       });
     this.subscriptions.add(sub);
@@ -416,7 +415,7 @@ export class PendingTradesTableComponent implements OnInit, OnDestroy {
 
   async submitGroup(groupId: string): Promise<void> {
     const email = this.currentEmail();
-    if (!email || this.resolvingKey) return;
+    if (!email || this.resolvingKey()) return;
     const resolution = this.draft.resolution;
 
     if (this.needsConfirm(resolution)) {
@@ -432,38 +431,36 @@ export class PendingTradesTableComponent implements OnInit, OnDestroy {
       if (!ok) return;
     }
 
-    this.resolvingKey = groupId;
-    this.resolveOutcome = null;
-    this.cdr.markForCheck();
+    this.resolvingKey.set(groupId);
+    this.resolveOutcome.set(null);
 
     const sub = this.pendingTradeService
       .resolveGroup(email, groupId, this.buildRequest())
       .pipe(
         finalize(() => {
-          this.resolvingKey = null;
-          this.cdr.markForCheck();
+          this.resolvingKey.set(null);
         }),
       )
       .subscribe({
         next: (res) => {
-          this.resolveOutcome = {
+          this.resolveOutcome.set({
             tone: res.alreadyResolved ? 'info' : 'success',
             title: res.alreadyResolved ? 'Already resolved' : 'Group resolved',
             message: res.message || 'Resolved.',
-          };
+          });
           this.closeExpanded();
           this.tradeResolved.emit();
-          this.loadPage(this.page);
+          this.loadPage(this.page());
         },
         error: (err) => {
-          this.resolveOutcome = {
+          this.resolveOutcome.set({
             tone: 'danger',
             title: 'Could not resolve group',
             message: describeHttpError(
               err,
               'The group remains pending. Please try again.',
             ),
-          };
+          });
         },
       });
     this.subscriptions.add(sub);
@@ -471,39 +468,40 @@ export class PendingTradesTableComponent implements OnInit, OnDestroy {
 
   release(): void {
     const email = this.currentEmail();
-    if (!email || this.releasing) return;
+    if (!email || this.releasing()) return;
 
-    this.releasing = true;
-    this.releaseResult = null;
-    this.releaseError = null;
-    this.cdr.markForCheck();
+    this.releasing.set(true);
+    this.releaseResult.set(null);
+    this.releaseError.set(null);
 
     const sub = this.pendingTradeService
       .release(email)
       .pipe(
         finalize(() => {
-          this.releasing = false;
-          this.cdr.markForCheck();
+          this.releasing.set(false);
         }),
       )
       .subscribe({
         next: (result) => {
-          this.releaseResult = {
+          const releaseResult = {
             recorded: result?.recorded ?? [],
             stillPending: result?.stillPending ?? [],
             failed: Object.entries(result?.failed ?? {}).map(
               ([id, reason]) => ({ id, reason }),
             ),
           };
-          if (this.releaseResult.recorded.length) {
+          this.releaseResult.set(releaseResult);
+          if (releaseResult.recorded.length) {
             this.tradeResolved.emit();
           }
-          this.loadPage(this.page);
+          this.loadPage(this.page());
         },
         error: (err) => {
-          this.releaseError = describeHttpError(
-            err,
-            'Pending trades could not be released. Please try again.',
+          this.releaseError.set(
+            describeHttpError(
+              err,
+              'Pending trades could not be released. Please try again.',
+            ),
           );
         },
       });
@@ -511,12 +509,12 @@ export class PendingTradesTableComponent implements OnInit, OnDestroy {
   }
 
   dismissResolveOutcome(): void {
-    this.resolveOutcome = null;
+    this.resolveOutcome.set(null);
   }
 
   dismissRelease(): void {
-    this.releaseResult = null;
-    this.releaseError = null;
+    this.releaseResult.set(null);
+    this.releaseError.set(null);
   }
 
   private currentEmail(): string {

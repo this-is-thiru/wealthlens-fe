@@ -93,7 +93,7 @@ export class HoldingsOpeningPanelComponent implements OnInit {
 
   brokerName: BrokerName = 'ZERODHA';
   readonly brokers: readonly BrokerName[] = ['ZERODHA', 'UPSTOX', 'FYERS'];
-  accountHolderId = '';
+  readonly accountHolderId = signal('');
   acquiredOnOrBefore = '';
   allowUnknownCost = false;
   selectedFile: File | null = null;
@@ -128,7 +128,7 @@ export class HoldingsOpeningPanelComponent implements OnInit {
   }
 
   get selectedHolderLabel(): string {
-    const match = this.holders().find((h) => h.id === this.accountHolderId);
+    const match = this.holders().find((h) => h.id === this.accountHolderId());
     if (match) return match.name;
     const own = this.holders().find((h) => h.own);
     return own?.name ?? 'Self';
@@ -179,8 +179,8 @@ export class HoldingsOpeningPanelComponent implements OnInit {
         next: (list) => {
           this.holders.set(list);
           const own = list.find((h) => h.own);
-          if (own && !this.accountHolderId) {
-            this.accountHolderId = own.id;
+          if (own && !this.accountHolderId()) {
+            this.accountHolderId.set(own.id);
           }
         },
         error: () => this.holders.set([]),
@@ -276,7 +276,7 @@ export class HoldingsOpeningPanelComponent implements OnInit {
         this.brokerName,
         this.acquiredOnOrBefore.trim(),
         {
-          accountHolderId: this.accountHolderId || null,
+          accountHolderId: this.accountHolderId() || null,
           confirm,
           allowUnknownCost: this.allowUnknownCost,
         },
@@ -315,7 +315,7 @@ export class HoldingsOpeningPanelComponent implements OnInit {
     this.loadingCoverage.set(true);
     this.coverageError.set(null);
     this.workflows
-      .getCoveredPeriods(this.brokerName, this.accountHolderId || null)
+      .getCoveredPeriods(this.brokerName, this.accountHolderId() || null)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (timeline) => {

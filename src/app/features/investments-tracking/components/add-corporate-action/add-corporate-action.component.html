@@ -78,10 +78,10 @@
 
       <div class="flex items-baseline gap-2">
         <span class="text-2xl font-bold text-white font-mono">
-          {{ existingActions.length }}
+          {{ existingActions().length }}
         </span>
         <span class="text-sm text-text-secondary">
-          {{ existingActions.length === 1 ? 'action' : 'actions' }} registered
+          {{ existingActions().length === 1 ? 'action' : 'actions' }} registered
         </span>
       </div>
 
@@ -114,14 +114,14 @@
     </div>
   </div>
 
-  @if (successMessage) {
+  @if (successMessage(); as successMessageValue) {
     <ui-alert
       tone="success"
       title="Corporate action added"
       [dismissible]="true"
-      (dismissed)="successMessage = null"
+      (dismissed)="successMessage.set(null)"
     >
-      {{ successMessage }}
+      {{ successMessageValue }}
       <button
         type="button"
         class="ml-1 text-accent hover:text-accent-hover font-medium hover:underline"
@@ -132,14 +132,14 @@
     </ui-alert>
   }
 
-  @if (validationError) {
+  @if (validationError(); as validationErrorValue) {
     <ui-alert
       tone="danger"
-      [title]="errorTitle"
+      [title]="errorTitle()"
       [dismissible]="true"
-      (dismissed)="validationError = null"
+      (dismissed)="validationError.set(null)"
     >
-      {{ validationError }}
+      {{ validationErrorValue }}
     </ui-alert>
   }
 
@@ -789,7 +789,7 @@
           variant="secondary"
           size="sm"
           (click)="resetForm()"
-          [disabled]="isLoading"
+          [disabled]="isLoading()"
         >
           <lucide-icon name="rotate-ccw" class="w-3.5 h-3.5"></lucide-icon>
           Clear
@@ -798,12 +798,12 @@
           type="submit"
           variant="primary"
           size="sm"
-          [loading]="isLoading"
+          [loading]="isLoading()"
         >
-          @if (!isLoading) {
+          @if (!isLoading()) {
             <lucide-icon name="check" class="w-3.5 h-3.5"></lucide-icon>
           }
-          {{ isLoading ? 'Adding…' : 'Add action' }}
+          {{ isLoading() ? 'Adding…' : 'Add action' }}
         </ui-button>
       </div>
     </div>

@@ -1,9 +1,9 @@
 import {
   ChangeDetectionStrategy,
-  ChangeDetectorRef,
   Component,
   OnDestroy,
   OnInit,
+  signal,
 } from '@angular/core';
 import {
   AbstractControl,
@@ -66,36 +66,35 @@ function nonBlankValidator(control: AbstractControl): ValidationErrors | null {
 })
 export class SignUpComponent implements OnInit, OnDestroy {
   registrationForm: FormGroup;
-  isLoading = false;
+  readonly isLoading = signal(false);
   hideRegistrationP = true;
   hideRegistrationCP = true;
 
-  privacyNotice: PrivacyNotice | null = null;
+  readonly privacyNotice = signal<PrivacyNotice | null>(null);
   privacyNoticeVersion: string | null = null;
-  isLoadingPrivacyNotice = false;
-  privacyNoticeError = false;
+  readonly isLoadingPrivacyNotice = signal(false);
+  readonly privacyNoticeError = signal(false);
   isPrivacyModalOpen = false;
 
-  noticeUpdatedMessage: string | null = null;
+  readonly noticeUpdatedMessage = signal<string | null>(null);
   private readonly rateLimit: RateLimitCountdown;
 
   get rateLimitMessage(): string | null {
-    return this.rateLimit.message;
+    return this.rateLimit.message();
   }
 
   get rateLimitSecondsRemaining(): number {
-    return this.rateLimit.secondsRemaining;
+    return this.rateLimit.secondsRemaining();
   }
 
   constructor(
     public router: Router,
     private authService: AuthService,
     private formBuilder: FormBuilder,
-    private cd: ChangeDetectorRef,
     private notificationService: NotificationService,
   ) {
     this.registrationForm = this.initForm();
-    this.rateLimit = new RateLimitCountdown(() => this.cd.markForCheck());
+    this.rateLimit = new RateLimitCountdown();
   }
 
   ngOnInit(): void {
@@ -110,36 +109,32 @@ export class SignUpComponent implements OnInit, OnDestroy {
     return (
       this.registrationForm.valid &&
       !!this.privacyNoticeVersion &&
-      !this.isLoadingPrivacyNotice &&
-      !this.isLoading &&
+      !this.isLoadingPrivacyNotice() &&
+      !this.isLoading() &&
       this.rateLimitSecondsRemaining === 0
     );
   }
 
   openPrivacyNotice(): void {
     this.isPrivacyModalOpen = true;
-    if (!this.privacyNotice && !this.isLoadingPrivacyNotice) {
+    if (!this.privacyNotice() && !this.isLoadingPrivacyNotice()) {
       this.loadPrivacyNotice(true);
     }
-    this.cd.markForCheck();
   }
 
   closePrivacyNotice(): void {
     this.isPrivacyModalOpen = false;
-    this.cd.markForCheck();
   }
 
   loadPrivacyNotice(forceRefresh = false): void {
-    this.isLoadingPrivacyNotice = true;
-    this.privacyNoticeError = false;
-    this.cd.markForCheck();
+    this.isLoadingPrivacyNotice.set(true);
+    this.privacyNoticeError.set(false);
 
     this.authService
       .getPrivacyNotice(forceRefresh)
       .pipe(
         finalize(() => {
-          this.isLoadingPrivacyNotice = false;
-          this.cd.markForCheck();
+          this.isLoadingPrivacyNotice.set(false);
         }),
       )
       .subscribe({
@@ -147,21 +142,19 @@ export class SignUpComponent implements OnInit, OnDestroy {
           const version =
             typeof notice?.version === 'string' ? notice.version.trim() : '';
           if (version) {
-            this.privacyNotice = notice;
+            this.privacyNotice.set(notice);
             this.privacyNoticeVersion = version;
-            this.privacyNoticeError = false;
+            this.privacyNoticeError.set(false);
           } else {
-            this.privacyNotice = null;
+            this.privacyNotice.set(null);
             this.privacyNoticeVersion = null;
-            this.privacyNoticeError = true;
+            this.privacyNoticeError.set(true);
           }
-          this.cd.markForCheck();
         },
         error: () => {
-          this.privacyNotice = null;
+          this.privacyNotice.set(null);
           this.privacyNoticeVersion = null;
-          this.privacyNoticeError = true;
-          this.cd.markForCheck();
+          this.privacyNoticeError.set(true);
         },
       });
   }
@@ -204,11 +197,10 @@ export class SignUpComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.isLoading = true;
+    this.isLoading.set(true);
     this.rateLimit.clear();
-    this.rateLimit.message = null;
-    this.noticeUpdatedMessage = null;
-    this.cd.markForCheck();
+    this.rateLimit.message.set(null);
+    this.noticeUpdatedMessage.set(null);
 
     const rawEmail = String(this.registrationForm.get('email')?.value ?? '');
     const signUpData: RegisterRequest = {
@@ -221,8 +213,7 @@ export class SignUpComponent implements OnInit, OnDestroy {
       .register(signUpData)
       .pipe(
         finalize(() => {
-          this.isLoading = false;
-          this.cd.markForCheck();
+          this.isLoading.set(false);
         }),
       )
       .subscribe({
@@ -248,7 +239,7 @@ export class SignUpComponent implements OnInit, OnDestroy {
 
           if (err?.status === 429) {
             message = formatRateLimitMessage(err);
-            this.rateLimit.message = message;
+            this.rateLimit.message.set(message);
             const retryAfter = parseRetryAfterSeconds(err);
             if (retryAfter && retryAfter > 0) {
               this.rateLimit.start(retryAfter);
@@ -260,9 +251,9 @@ export class SignUpComponent implements OnInit, OnDestroy {
           ) {
             // Stale privacyNoticeVersion: refresh latest notice and require re-consent
             this.registrationForm.get('acceptPrivacyNotice')?.setValue(false);
-            this.noticeUpdatedMessage =
+            message =
               'The Privacy Notice was recently updated. Please review it and confirm your consent again.';
-            message = this.noticeUpdatedMessage;
+            this.noticeUpdatedMessage.set(message);
             this.loadPrivacyNotice(true);
           } else if (err?.status === 400) {
             message = detail || 'Please check your information and try again.';
@@ -278,7 +269,6 @@ export class SignUpComponent implements OnInit, OnDestroy {
             message,
             'error',
           );
-          this.cd.markForCheck();
         },
       });
   }

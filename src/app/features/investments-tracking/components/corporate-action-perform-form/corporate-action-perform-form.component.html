@@ -71,18 +71,18 @@
       <ui-button
         variant="primary"
         size="sm"
-        [loading]="isPerforming"
+        [loading]="isPerforming()"
         (click)="performActions()"
       >
-        @if (!isPerforming) {
+        @if (!isPerforming()) {
           <lucide-icon name="zap" class="w-3.5 h-3.5"></lucide-icon>
         }
-        {{ isPerforming ? 'Applying…' : 'Apply actions' }}
+        {{ isPerforming() ? 'Applying…' : 'Apply actions' }}
       </ui-button>
     </div>
   </div>
 
-  @if (performError) {
+  @if (performError(); as performError) {
     <ui-alert
       tone="danger"
       title="Corporate actions were not applied"
@@ -93,7 +93,7 @@
     </ui-alert>
   }
 
-  @if (performResult) {
+  @if (performResult(); as performResult) {
     <ui-alert
       [tone]="performResult.length ? 'success' : 'info'"
       title="Perform result"
