@@ -654,14 +654,46 @@
                     class="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <span>
-                      {{ draft.holdingsChanged.correctionIds.length }} holding
-                      correction{{
-                        draft.holdingsChanged.correctionIds.length === 1
-                          ? ''
-                          : 's'
-                      }}
-                      applied since {{ draft.holdingsChanged.since }}. Recompute
-                      to reflect the corrected holdings.
+                      {{ describeHoldingsChange(draft.holdingsChanged) }}
+                      recorded since
+                      {{ draft.holdingsChanged.since | date: 'medium' }}.
+                      Recalculate to reflect the current holdings.
+                    </span>
+                    <ui-button
+                      variant="secondary"
+                      size="sm"
+                      type="button"
+                      [loading]="isRecalculatingForHoldingsChange"
+                      [disabled]="isRecalculatingForHoldingsChange || isDemo()"
+                      (click)="recalculateForHoldingsChange()"
+                    >
+                      Recalculate
+                    </ui-button>
+                  </div>
+                </ui-alert>
+              }
+
+              <!-- Rule-change staleness banner (backend DraftStaleness) -->
+              @if (
+                draft.staleness && dismissedStalenessDraftId() !== draft.id
+              ) {
+                <ui-alert
+                  tone="warning"
+                  title="Tax rules changed since this draft was computed"
+                  [dismissible]="true"
+                  (dismissed)="dismissStalenessBanner(draft.id)"
+                >
+                  <div
+                    class="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <span>
+                      The last computation ({{ draft.staleness.receipt }}) ran
+                      under rules that changed on
+                      {{ draft.staleness.since | date: 'medium' }}.
+                      @if (draft.staleness.changedRules.length) {
+                        Changed: {{ draft.staleness.changedRules.join(', ') }}.
+                      }
+                      Recalculate before acting on these figures.
                     </span>
                     <ui-button
                       variant="secondary"

@@ -32,6 +32,7 @@ import { SampleDataNoticeComponent } from '@shared/ui/sample-data-notice/sample-
 import { TaxpayerProfileResponse } from '../../models/tax-filing.model';
 import {
   DraftConflict,
+  DraftHoldingsChanged,
   DraftStatus,
   DraftView,
   DraftWithEtag,
@@ -169,6 +170,8 @@ export class ItrWorkspacePanelComponent implements OnChanges {
   readonly selectedDraftEtag = signal<string>('');
   /** Draft id for which the holdingsChanged banner was dismissed this session only. */
   readonly dismissedHoldingsChangedDraftId = signal<string | null>(null);
+  /** Draft id for which the rule-change staleness banner was dismissed this session only. */
+  readonly dismissedStalenessDraftId = signal<string | null>(null);
 
   readonly loadingWorkspace = signal<boolean>(false);
   readonly loadingDraft = signal<boolean>(false);
@@ -693,6 +696,29 @@ export class ItrWorkspacePanelComponent implements OnChanges {
 
   recalculateForHoldingsChange(): void {
     this.computationPanel?.runCompute();
+  }
+
+  dismissStalenessBanner(draftId: string): void {
+    this.dismissedStalenessDraftId.set(draftId);
+  }
+
+  /** e.g. "2 holding corrections and 1 broker reset (ZERODHA)". */
+  describeHoldingsChange(change: DraftHoldingsChanged): string {
+    const parts: string[] = [];
+    const corrections = change.correctionIds?.length ?? 0;
+    if (corrections > 0) {
+      parts.push(
+        `${corrections} holding correction${corrections === 1 ? '' : 's'}`,
+      );
+    }
+    const resets = change.resets ?? [];
+    if (resets.length > 0) {
+      const brokers = [...new Set(resets.map((r) => r.brokerName))].join(', ');
+      parts.push(
+        `${resets.length} broker reset${resets.length === 1 ? '' : 's'} (${brokers})`,
+      );
+    }
+    return parts.length > 0 ? parts.join(' and ') : 'A holding change';
   }
 
   onExternalDraftApplied(updated: DraftWithEtag): void {

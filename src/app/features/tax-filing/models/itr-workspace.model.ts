@@ -23,21 +23,40 @@ export interface WorkspaceResponse {
   primaryDraftId: string | null;
 }
 
+/** Mirrors backend `DraftStaleness`: set when the rules the draft's last computation
+ * ran under have since changed; cleared only by recomputing. */
 export interface DraftStaleness {
-  stale?: boolean;
-  reason?: string | null;
-  [key: string]: unknown;
+  /** ISO datetime, UTC, when the rule change was first seen. */
+  since: string;
+  /** Receipt of the computation that went stale. */
+  receipt: string;
+  /** Rule versions the stale computation ran under. */
+  computedUnder: string[];
+  /** Rule versions in force now. */
+  current: string[];
+  /** Rules that differ between the two. */
+  changedRules: string[];
+  ruleDiffAvailable: boolean;
 }
 
-/** `W-540d4` — set when a holding this draft is taxed on was corrected (via Holding
- * Rebuild) since the draft was last computed; cleared only by recomputing. Separate
- * from the pre-existing, unrelated `DraftStaleness`/`staleness` field. */
+/** One broker-and-holder reset recorded on the draft (backend `DraftHoldingsChanged.Reset`). */
+export interface DraftHoldingsReset {
+  brokerName: string;
+  /** ISO datetime, UTC. */
+  at: string;
+}
+
+/** `W-540d4` / `W-586g` — set when a holding this draft is taxed on was corrected (via
+ * Holding Rebuild) or reset (broker-and-holder reset) since the draft was last computed;
+ * cleared only by recomputing. Separate from the rule-change `DraftStaleness`. */
 export interface DraftHoldingsChanged {
-  /** ISO datetime, UTC, when the first correction was seen. */
+  /** ISO datetime, UTC, when the first change was seen. */
   since: string;
   accountHolderId: string;
   /** Every holding-correction id seen since, oldest first. */
   correctionIds: string[];
+  /** Every broker-and-holder reset seen since, oldest first (empty for rows stored before g3). */
+  resets?: DraftHoldingsReset[];
 }
 
 export interface DraftView {

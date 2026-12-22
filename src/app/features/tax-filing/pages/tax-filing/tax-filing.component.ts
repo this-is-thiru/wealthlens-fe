@@ -37,6 +37,15 @@ import { ItrWorkspacePanelComponent } from '../../components/itr-workspace-panel
 
 export type TaxTab = 'overview' | 'workspace';
 
+/**
+ * Start year of the Indian tax year (1 April – 31 March) containing `today`:
+ * Jan–Mar belong to the tax year that began the previous April.
+ */
+export function currentTaxYearStart(today: Date = new Date()): number {
+  const year = today.getFullYear();
+  return today.getMonth() < 3 ? year - 1 : year;
+}
+
 @Component({
   selector: 'app-tax-filing',
   standalone: true,
@@ -85,12 +94,11 @@ export class TaxFilingComponent implements OnInit {
   readonly profilesError = signal<string | null>(null);
 
   readonly selectedProfileId = signal<string>('');
-  readonly selectedTaxYear = signal<number>(new Date().getFullYear());
+  readonly selectedTaxYear = signal<number>(currentTaxYearStart());
   readonly taxYearOptions = [
-    new Date().getFullYear() + 1,
-    new Date().getFullYear(),
-    new Date().getFullYear() - 1,
-    new Date().getFullYear() - 2,
+    currentTaxYearStart(),
+    currentTaxYearStart() - 1,
+    currentTaxYearStart() - 2,
   ];
   readonly taxYearSelectOptions: SelectOption<number>[] =
     this.taxYearOptions.map((year) => ({

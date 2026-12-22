@@ -8,7 +8,22 @@ import { AuthService } from '@core/services/auth.service';
 import { AccountHolderService } from '@core/services/account-holder.service';
 import { NotificationService } from '@services/notification.service';
 import { TaxFilingService } from '../../services/tax-filing.service';
-import { TaxFilingComponent } from './tax-filing.component';
+import {
+  currentTaxYearStart,
+  TaxFilingComponent,
+} from './tax-filing.component';
+
+describe('currentTaxYearStart', () => {
+  it('maps Jan-Mar to the tax year that began the previous April', () => {
+    expect(currentTaxYearStart(new Date(2027, 0, 15))).toBe(2026);
+    expect(currentTaxYearStart(new Date(2027, 2, 31))).toBe(2026);
+  });
+
+  it('maps Apr-Dec to the tax year that began this April', () => {
+    expect(currentTaxYearStart(new Date(2026, 3, 1))).toBe(2026);
+    expect(currentTaxYearStart(new Date(2026, 11, 22))).toBe(2026);
+  });
+});
 
 describe('TaxFilingComponent (server-side aligned)', () => {
   let component: TaxFilingComponent;
