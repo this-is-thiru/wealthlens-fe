@@ -102,7 +102,7 @@ describe('TaxFilingComponent (server-side aligned)', () => {
     }).compileComponents();
   });
 
-  it('loads taxpayer profiles and server-computed capital gains on init, and switches all 4 tabs', () => {
+  it('loads taxpayer profiles and server-computed capital gains on init, and switches the 2 sticky tabs', () => {
     createComponent();
 
     expect(taxServiceMock.getProfiles).toHaveBeenCalledTimes(1);
@@ -110,20 +110,20 @@ describe('TaxFilingComponent (server-side aligned)', () => {
       'p-1',
       component.selectedTaxYear(),
     );
-    expect(component.activeTab).toBe('capital-gains');
+    expect(component.activeTab).toBe('overview');
     expect(component.tabItems.map((t) => t.value)).toEqual([
-      'capital-gains',
-      'profiles',
-      'held-assets',
+      'overview',
       'workspace',
     ]);
+    expect(component.serverCgSummary().longTerm).toBe(42500);
+    expect(component.serverCgSummary().totalRealised).toBe(42500);
 
-    component.setActiveTab('profiles');
-    expect(component.activeTab).toBe('profiles');
-    component.setActiveTab('held-assets');
-    expect(component.activeTab).toBe('held-assets');
     component.setActiveTab('workspace');
     expect(component.activeTab).toBe('workspace');
+
+    component.openProfilesSetup();
+    expect(component.activeTab).toBe('overview');
+    expect(component.profilesExpanded).toBe(true);
   });
 
   it('surfaces RFC 9457 error when server capital gains API fails', () => {

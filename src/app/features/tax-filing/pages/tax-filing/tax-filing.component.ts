@@ -24,6 +24,7 @@ import {
 } from '@shared/ui/select/select.component';
 import { TabsComponent } from '@shared/ui/tabs/tabs.component';
 import {
+  CapitalGainsBucket,
   CapitalGainsView,
   HeldAssetTerm,
   moneyToNumber,
@@ -34,7 +35,7 @@ import { TaxProfilesPanelComponent } from '../../components/tax-profiles-panel/t
 import { HeldAssetsPanelComponent } from '../../components/held-assets-panel/held-assets-panel.component';
 import { ItrWorkspacePanelComponent } from '../../components/itr-workspace-panel/itr-workspace-panel.component';
 
-export type TaxTab = 'capital-gains' | 'profiles' | 'held-assets' | 'workspace';
+export type TaxTab = 'overview' | 'workspace';
 
 @Component({
   selector: 'app-tax-filing',
@@ -66,14 +67,17 @@ export class TaxFilingComponent implements OnInit {
   readonly isDemo = this.authService.isDemo;
   readonly moneyToNumber = moneyToNumber;
 
-  // Top sticky tab navigation aligned with backend tax modules
-  activeTab: TaxTab = 'capital-gains';
+  // 2 clean sticky tabs: Tax Overview (Profiles -> Capital Gains -> Held Assets) & ITR Workspace
+  activeTab: TaxTab = 'overview';
   readonly tabItems = [
-    { label: 'Capital Gains', value: 'capital-gains', icon: 'FileText' },
-    { label: 'Taxpayer Profiles', value: 'profiles', icon: 'Users' },
-    { label: 'Held Assets', value: 'held-assets', icon: 'Layers' },
+    { label: 'Tax Overview', value: 'overview', icon: 'FileText' },
     { label: 'ITR Workspace', value: 'workspace', icon: 'Calculator' },
   ];
+
+  // Expandable states inside Tab 1 (logical order: Setup -> Capital Gains -> Held Assets)
+  profilesExpanded = false;
+  capitalGainsExpanded = true;
+  heldAssetsExpanded = false;
 
   // Backend Taxpayer Profiles & Server-Computed Capital Gains (/api/v1/me/tax/*)
   readonly profiles = signal<TaxpayerProfileResponse[]>([]);
@@ -114,6 +118,17 @@ export class TaxFilingComponent implements OnInit {
     })),
   );
 
+  readonly selectedProfileSummary = computed(() => {
+    const active = this.profiles().find(
+      (p) => p.id === this.selectedProfileId(),
+    );
+    if (!active) {
+      return 'Step 1 — Create a Taxpayer Profile linked to an Account Holder to unlock capital gains, held assets, and ITR filing';
+    }
+    const panText = active.maskedPan ? ` · ${active.maskedPan}` : '';
+    return `Active: ${active.name} (${active.kind}${panText}) — ${this.profiles().length} profile(s) configured`;
+  });
+
   readonly hasActiveCgFilters = computed(
     () => Boolean(this.cgSearchQuery().trim()) || this.cgTermFilter() !== 'ALL',
   );
@@ -137,6 +152,49 @@ export class TaxFilingComponent implements OnInit {
     });
   });
 
+  /** Summary derived strictly from the server `CapitalGainsView.realised` response (zero extra API calls). */
+  readonly serverCgSummary = computed(() => {
+    const buckets = this.filteredRealisedBuckets();
+    let totalRealised = 0;
+    let shortTerm = 0;
+    let shortTermCount = 0;
+    let longTerm = 0;
+    let longTermCount = 0;
+    let excludedCount = 0;
+
+    for (const b of buckets) {
+      if (b.leftOutBy) {
+        excludedCount += 1;
+        continue;
+      }
+      const gain = moneyToNumber(b.gain);
+      totalRealised += gain;
+      if (b.term === 'SHORT_TERM') {
+        shortTerm += gain;
+        shortTermCount += 1;
+      } else if (b.term === 'LONG_TERM') {
+        longTerm += gain;
+        longTermCount += 1;
+      }
+    }
+
+    return {
+      totalRealised,
+      shortTerm,
+      shortTermCount,
+      longTerm,
+      longTermCount,
+      excludedCount,
+    };
+  });
+
+  bucketChargesTotal(bucket: CapitalGainsBucket): number {
+    return (bucket.charges ?? []).reduce(
+      (sum, c) => sum + moneyToNumber(c.amount),
+      0,
+    );
+  }
+
   ngOnInit(): void {
     if (typeof window !== 'undefined') {
       window.scrollTo({
@@ -149,14 +207,14 @@ export class TaxFilingComponent implements OnInit {
   }
 
   setActiveTab(tab: string): void {
-    if (
-      tab === 'capital-gains' ||
-      tab === 'profiles' ||
-      tab === 'held-assets' ||
-      tab === 'workspace'
-    ) {
+    if (tab === 'overview' || tab === 'workspace') {
       this.activeTab = tab;
     }
+  }
+
+  openProfilesSetup(): void {
+    this.activeTab = 'overview';
+    this.profilesExpanded = true;
   }
 
   refresh(): void {
@@ -185,6 +243,7 @@ export class TaxFilingComponent implements OnInit {
           } else if (list.length === 0) {
             this.selectedProfileId.set('');
             this.serverCapitalGains.set(null);
+            this.profilesExpanded = true;
           } else if (current) {
             this.loadServerCapitalGains();
           }

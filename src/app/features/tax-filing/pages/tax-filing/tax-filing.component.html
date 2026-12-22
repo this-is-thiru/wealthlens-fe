@@ -45,14 +45,14 @@
         }
       </h1>
       <p class="text-sm text-text-secondary max-w-2xl">
-        Authoritative server-computed capital gains, taxpayer profiles, held
-        assets by term, and ITR filing workspaces.
+        Set up your taxpayer profile, review server-computed capital gains and
+        held assets by term, and prepare ITR filing drafts.
       </p>
     </div>
   </section>
 
   <!-- ============================================================== -->
-  <!-- STICKY TAB NAVIGATION                                          -->
+  <!-- STICKY TAB NAVIGATION (2 FOCUSED TABS)                         -->
   <!-- ============================================================== -->
   <div
     class="sticky top-0 z-20 bg-background/95 backdrop-blur border-b border-divider"
@@ -102,31 +102,49 @@
     }
 
     <!-- ============================================================== -->
-    <!-- TAB 1: CAPITAL GAINS (SERVER-COMPUTED ONLY)                    -->
+    <!-- TAB 1: TAX OVERVIEW (1. Profile -> 2. Capital Gains -> 3. Held) -->
     <!-- ============================================================== -->
-    @if (activeTab === 'capital-gains') {
+    @if (activeTab === 'overview') {
       <div class="space-y-6 animate-fade-in">
+        <!-- 1. TAXPAYER PROFILES (First in flow; auto-expanded if none exist) -->
+        <app-expansion-panel
+          [title]="'Taxpayer Profiles'"
+          [subtitle]="selectedProfileSummary()"
+          [titleIcon]="'Users'"
+          [iconBgClass]="'bg-gradient-to-br from-blue-accent to-blue-accent-hover p-2 rounded-lg text-white'"
+          [(isExpanded)]="profilesExpanded"
+        >
+          <app-tax-profiles-panel
+            [profiles]="profiles()"
+            [loading]="profilesLoading()"
+            [loadError]="profilesError()"
+            (profilesChanged)="loadProfiles()"
+            (retryLoad)="loadProfiles()"
+          />
+        </app-expansion-panel>
+
+        <!-- 2. CAPITAL GAINS (SERVER-COMPUTED) -->
         <app-expansion-panel
           [title]="'Capital Gains'"
           [subtitle]="'Server-computed realised capital gains buckets by taxpayer profile and tax year'"
           [titleIcon]="'FileText'"
           [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg text-white'"
-          [isExpanded]="true"
+          [(isExpanded)]="capitalGainsExpanded"
         >
           @if (profiles().length === 0 && !profilesLoading()) {
             <div
               class="p-6 rounded-xl bg-surface-alt border border-dashed border-border text-center space-y-3"
             >
               <p class="text-sm text-text-secondary">
-                Create a Taxpayer Profile linked to an Account Holder to view
-                capital gains.
+                Create a Taxpayer Profile above to view server-computed capital
+                gains.
               </p>
               <ui-button
                 variant="primary"
                 size="sm"
-                (click)="setActiveTab('profiles')"
+                (click)="openProfilesSetup()"
               >
-                Manage Taxpayer Profiles
+                Create Taxpayer Profile
                 <lucide-icon
                   name="ArrowRight"
                   class="w-3.5 h-3.5 ml-1"
@@ -255,6 +273,75 @@
                   </ui-button>
                 </div>
               } @else if (serverCapitalGains()) {
+                <!-- Server-Response Summary Strip (derived directly from CapitalGainsView.realised) -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div
+                    class="bg-surface-alt border border-border rounded-lg p-3"
+                  >
+                    <div
+                      class="text-2xs text-text-muted uppercase font-semibold tracking-wider"
+                    >
+                      Net Realised Gain
+                    </div>
+                    <div
+                      class="text-lg font-bold font-mono mt-0.5"
+                      [ngClass]="
+                        serverCgSummary().totalRealised >= 0
+                          ? 'text-success'
+                          : 'text-danger'
+                      "
+                    >
+                      ₹{{ serverCgSummary().totalRealised | number: '1.2-2' }}
+                    </div>
+                  </div>
+                  <div
+                    class="bg-surface-alt border border-border rounded-lg p-3"
+                  >
+                    <div
+                      class="text-2xs text-text-muted uppercase font-semibold tracking-wider"
+                    >
+                      Short-Term ({{ serverCgSummary().shortTermCount }})
+                    </div>
+                    <div
+                      class="text-lg font-bold font-mono text-warning mt-0.5"
+                    >
+                      ₹{{ serverCgSummary().shortTerm | number: '1.2-2' }}
+                    </div>
+                  </div>
+                  <div
+                    class="bg-surface-alt border border-border rounded-lg p-3"
+                  >
+                    <div
+                      class="text-2xs text-text-muted uppercase font-semibold tracking-wider"
+                    >
+                      Long-Term ({{ serverCgSummary().longTermCount }})
+                    </div>
+                    <div class="text-lg font-bold font-mono text-accent mt-0.5">
+                      ₹{{ serverCgSummary().longTerm | number: '1.2-2' }}
+                    </div>
+                  </div>
+                  <div
+                    class="bg-surface-alt border border-border rounded-lg p-3"
+                  >
+                    <div
+                      class="text-2xs text-text-muted uppercase font-semibold tracking-wider"
+                    >
+                      Excluded Buckets
+                    </div>
+                    <div
+                      class="text-lg font-bold font-mono mt-0.5"
+                      [ngClass]="
+                        serverCgSummary().excludedCount > 0
+                          ? 'text-warning'
+                          : 'text-text-secondary'
+                      "
+                    >
+                      {{ serverCgSummary().excludedCount }}
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Realised Capital Gains Table (with Server Charges Breakdown) -->
                 <div
                   class="border border-border rounded-xl bg-surface-alt overflow-hidden"
                 >
@@ -271,6 +358,9 @@
                           </th>
                           <th scope="col" class="py-2.5 px-3 text-right">
                             Realised Gain
+                          </th>
+                          <th scope="col" class="py-2.5 px-3 text-right">
+                            Charges
                           </th>
                           <th scope="col" class="py-2.5 px-3">Rule / Months</th>
                           <th scope="col" class="py-2.5 px-4">Status</th>
@@ -327,6 +417,22 @@
                               }}
                             </td>
                             <td
+                              class="py-2.5 px-3 text-right font-mono text-text-secondary"
+                            >
+                              @if (bucket.charges.length > 0) {
+                                <div>
+                                  ₹{{
+                                    bucketChargesTotal(bucket) | number: '1.2-2'
+                                  }}
+                                </div>
+                                <div class="text-2xs text-text-muted">
+                                  {{ bucket.charges.length }} line(s)
+                                </div>
+                              } @else {
+                                <span class="text-text-muted">—</span>
+                              }
+                            </td>
+                            <td
                               class="py-2.5 px-3 font-mono text-text-secondary"
                             >
                               {{ bucket.termRow || '—' }}
@@ -342,7 +448,7 @@
                         @if (filteredRealisedBuckets().length === 0) {
                           <tr>
                             <td
-                              colspan="6"
+                              colspan="7"
                               class="py-8 text-center text-text-muted"
                             >
                               {{
@@ -363,45 +469,34 @@
             </div>
           }
         </app-expansion-panel>
+
+        <!-- 3. HELD ASSETS BY TERM (Embedded inside Tax Overview flow) -->
+        <app-expansion-panel
+          [title]="'Held Assets by Term'"
+          [subtitle]="'Server-classified open lots (Short-Term vs Long-Term) with official Excel export'"
+          [titleIcon]="'Layers'"
+          [iconBgClass]="'bg-gradient-to-br from-purple-accent to-accent p-2 rounded-lg text-white'"
+          [(isExpanded)]="heldAssetsExpanded"
+        >
+          <app-held-assets-panel
+            [embedded]="true"
+            [profiles]="profiles()"
+            [externalProfileId]="selectedProfileId()"
+            (openProfiles)="openProfilesSetup()"
+          />
+        </app-expansion-panel>
       </div>
     }
 
     <!-- ============================================================== -->
-    <!-- TAB 2: TAXPAYER PROFILES                                       -->
-    <!-- ============================================================== -->
-    @if (activeTab === 'profiles') {
-      <div class="animate-fade-in">
-        <app-tax-profiles-panel
-          [profiles]="profiles()"
-          [loading]="profilesLoading()"
-          [loadError]="profilesError()"
-          (profilesChanged)="loadProfiles()"
-          (retryLoad)="loadProfiles()"
-        />
-      </div>
-    }
-
-    <!-- ============================================================== -->
-    <!-- TAB 3: HELD ASSETS                                             -->
-    <!-- ============================================================== -->
-    @if (activeTab === 'held-assets') {
-      <div class="animate-fade-in">
-        <app-held-assets-panel
-          [profiles]="profiles()"
-          (openProfiles)="setActiveTab('profiles')"
-        />
-      </div>
-    }
-
-    <!-- ============================================================== -->
-    <!-- TAB 4: ITR WORKSPACE                                           -->
+    <!-- TAB 2: ITR WORKSPACE (DEDICATED STICKY TAB)                    -->
     <!-- ============================================================== -->
     @if (activeTab === 'workspace') {
       <div class="animate-fade-in">
         <app-itr-workspace-panel
           [profiles]="profiles()"
           [loadingProfiles]="profilesLoading()"
-          (navigateToProfiles)="setActiveTab('profiles')"
+          (navigateToProfiles)="openProfilesSetup()"
           (profileErased)="loadProfiles()"
         />
       </div>
