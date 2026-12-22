@@ -13,7 +13,7 @@ import {
 import { BrokerChargesService } from '../../services/broker-charges.service';
 import { BrokerChargesComponent } from './broker-charges.component';
 
-describe('BrokerChargesComponent (aligned)', () => {
+describe('BrokerChargesComponent (user-only & aligned)', () => {
   let component: BrokerChargesComponent;
   let fixture: ComponentFixture<BrokerChargesComponent>;
 
@@ -39,6 +39,7 @@ describe('BrokerChargesComponent (aligned)', () => {
       simulateCharges: vi.fn().mockReturnValue(
         of({
           scheduleCode: 'ZRD-EQ-DEL',
+          statutoryScheduleCode: 'STAT-EQ-2025',
           resolution: 'RESOLVED',
           totalCharges: 170,
           lines: [
@@ -66,6 +67,7 @@ describe('BrokerChargesComponent (aligned)', () => {
             brokerName: 'ZERODHA',
             assetType: 'EQUITY',
             transactionId: 'TXN-1',
+            stockCode: 'RELIANCE',
             event: 'BUY',
             transactionDate: '2026-03-20',
             resolution: 'RESOLVED',
@@ -91,7 +93,50 @@ describe('BrokerChargesComponent (aligned)', () => {
           },
         ]),
       ),
-      getUserChargeGaps: vi.fn().mockReturnValue(of([])),
+      getUserChargeGaps: vi.fn().mockReturnValue(
+        of([
+          {
+            email: 'investor@wealthlens.com',
+            brokerName: 'ZERODHA',
+            assetType: 'EQUITY',
+            transactionId: 'TXN-GAP-1',
+            stockCode: 'INFY',
+            event: 'BUY',
+            transactionDate: '2022-01-10',
+            resolution: 'NO_SCHEDULE',
+            scheduleCode: '',
+            totalCharges: 0,
+            amountByCode: {},
+            lines: [],
+          },
+        ]),
+      ),
+      getUserChargeReconciliation: vi.fn().mockReturnValue(
+        of({
+          rows: [
+            {
+              transactionId: 'TXN-1',
+              stockCode: 'RELIANCE',
+              transactionDate: '2026-03-20',
+              brokerName: 'ZERODHA',
+              assetType: 'EQUITY',
+              event: 'BUY',
+              resolution: 'RESOLVED',
+              computed: 170,
+              entered: 165,
+              delta: 5,
+              comparable: true,
+              note: 'Brokerage diff',
+            },
+          ],
+          totalComputed: 170,
+          totalEntered: 165,
+          totalDelta: 5,
+          comparableCount: 1,
+          unresolvedCount: 0,
+          transactionsWithoutComputation: 0,
+        }),
+      ),
       getUserDematAccounts: vi.fn().mockReturnValue(of([])),
       registerDematAccount: vi.fn().mockReturnValue(
         of({
@@ -127,34 +172,25 @@ describe('BrokerChargesComponent (aligned)', () => {
           lines: [],
         }),
       ),
-      getChargeSchedulesByBroker: vi.fn().mockReturnValue(of([])),
-      getUnverifiedSchedules: vi.fn().mockReturnValue(of([])),
+      getChargeSchedulesByBroker: vi.fn().mockReturnValue(
+        of([
+          {
+            scheduleCode: 'ZERODHA-EQUITY-DELIVERY-2025-04-01',
+            brokerName: 'ZERODHA',
+            assetType: 'EQUITY',
+            segment: 'DELIVERY',
+            startDate: '2025-04-01',
+            rules: [],
+          },
+        ]),
+      ),
+      // Admin endpoints (must NEVER be called by BrokerChargesComponent)
       getScheduleDrift: vi.fn().mockReturnValue(of([])),
-      seedCharges: vi.fn().mockReturnValue(
-        of({
-          seededBy: 'admin@wealthlens.com',
-          catalogueCreated: ['STT'],
-          schedulesCreated: ['ZRD-1'],
-          schedulesSkipped: [],
-          instrumentsCreated: [],
-          instrumentsSkipped: [],
-          drift: [],
-        }),
-      ),
-      closeSchedule: vi.fn().mockReturnValue(of({})),
-      getAmcDue: vi.fn().mockReturnValue(of([])),
-      imposeAmc: vi.fn().mockReturnValue(of([])),
-      getAdminUserChargeReconciliation: vi.fn().mockReturnValue(
-        of({
-          rows: [],
-          totalComputed: 0,
-          totalEntered: 0,
-          totalDelta: 0,
-          comparableCount: 0,
-          unresolvedCount: 0,
-          transactionsWithoutComputation: 0,
-        }),
-      ),
+      seedCharges: vi.fn(),
+      closeSchedule: vi.fn(),
+      getAmcDue: vi.fn(),
+      imposeAmc: vi.fn(),
+      getAdminUserChargeReconciliation: vi.fn(),
     };
 
     const holders: AccountHolderResponse[] = [
@@ -185,41 +221,42 @@ describe('BrokerChargesComponent (aligned)', () => {
     }).compileComponents();
   });
 
-  it('hides Admin toggle, blocks admin mode, and fires ZERO @AdminApi calls on init for non-SUPER_USER', () => {
-    createComponent();
-
-    expect(component.viewMode()).toBe('investor');
-    expect(chargesServiceMock['getScheduleDrift']).not.toHaveBeenCalled();
-    expect(
-      chargesServiceMock['getAdminUserChargeReconciliation'],
-    ).not.toHaveBeenCalled();
-    expect(chargesServiceMock['getAmcDue']).not.toHaveBeenCalled();
-
-    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).not.toContain('Admin & Operations Console');
-
-    component.setViewMode('admin');
-    expect(component.viewMode()).toBe('investor');
-    expect(chargesServiceMock['getScheduleDrift']).not.toHaveBeenCalled();
-  });
-
-  it('lazily loads Admin endpoints ONLY when a SUPER_USER switches to admin mode', () => {
+  it('never renders Admin controls or fires @AdminApi calls even when logged in as SUPER_USER', () => {
     isSuperUserSignal.set(true);
     createComponent();
 
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).not.toContain('Admin & Operations Console');
+    expect(text).not.toContain('Workspace Mode');
+    expect(text).not.toContain('Seed Reference Pricing');
+    expect(text).not.toContain('Impose Charges');
+
     expect(chargesServiceMock['getScheduleDrift']).not.toHaveBeenCalled();
+    expect(chargesServiceMock['seedCharges']).not.toHaveBeenCalled();
+    expect(chargesServiceMock['getAmcDue']).not.toHaveBeenCalled();
+    expect(chargesServiceMock['imposeAmc']).not.toHaveBeenCalled();
     expect(
       chargesServiceMock['getAdminUserChargeReconciliation'],
     ).not.toHaveBeenCalled();
+  });
 
-    component.setViewMode('admin');
-    fixture.detectChanges();
+  it('safely updates writable signals on simulator dropdown changes and auto-syncs segment (#27)', () => {
+    createComponent();
+    chargesServiceMock['simulateCharges'].mockClear();
 
-    expect(component.viewMode()).toBe('admin');
-    expect(chargesServiceMock['getScheduleDrift']).toHaveBeenCalledTimes(1);
-    expect(
-      chargesServiceMock['getAdminUserChargeReconciliation'],
-    ).toHaveBeenCalledWith('investor@wealthlens.com');
+    component.onSimBrokerChange('UPSTOX');
+    expect(component.simBroker()).toBe('UPSTOX');
+
+    component.onSimAssetTypeChange('MUTUAL_FUND');
+    expect(component.simAssetType()).toBe('MUTUAL_FUND');
+    expect(component.simSegment()).toBe('NA');
+
+    component.onSimAssetTypeChange('EQUITY');
+    expect(component.simSegment()).toBe('DELIVERY');
+
+    component.onSimExchangeChange('BSE');
+    expect(component.simExchange()).toBe('BSE');
+    expect(chargesServiceMock['simulateCharges']).toHaveBeenCalledTimes(4);
   });
 
   it('computes honest ChargeCategory breakdown (STATUTORY vs other charges)', () => {
@@ -230,21 +267,89 @@ describe('BrokerChargesComponent (aligned)', () => {
     expect(component.ledgerOtherFees()).toBe(20);
   });
 
-  it('blocks half-open date ranges (from XOR to) without calling getUserChargeHistory', () => {
+  it('blocks half-open and reversed date ranges without calling getUserChargeHistory', () => {
     createComponent();
     chargesServiceMock['getUserChargeHistory'].mockClear();
 
     component.filterFromDate.set('2026-01-01');
     component.filterToDate.set('');
     expect(component.hasHalfOpenDateRange()).toBe(true);
+    component.loadLedger();
+    expect(chargesServiceMock['getUserChargeHistory']).not.toHaveBeenCalled();
 
+    component.filterToDate.set('2025-12-31');
+    expect(component.hasInvalidDateOrder()).toBe(true);
     component.loadLedger();
     expect(chargesServiceMock['getUserChargeHistory']).not.toHaveBeenCalled();
 
     component.filterToDate.set('2026-03-31');
     expect(component.hasHalfOpenDateRange()).toBe(false);
+    expect(component.hasInvalidDateOrder()).toBe(false);
     component.loadLedger();
     expect(chargesServiceMock['getUserChargeHistory']).toHaveBeenCalledTimes(1);
+  });
+
+  it('toggles Gaps Only view and filters ledger rows by search query', () => {
+    createComponent();
+
+    expect(component.displayedLedgerRows().length).toBe(1);
+    expect(component.displayedLedgerRows()[0].transactionId).toBe('TXN-1');
+
+    component.toggleGapsOnly();
+    expect(component.showGapsOnly()).toBe(true);
+    expect(component.displayedLedgerRows().length).toBe(1);
+    expect(component.displayedLedgerRows()[0].transactionId).toBe('TXN-GAP-1');
+
+    component.ledgerSearchQuery.set('nonexistent');
+    expect(component.displayedLedgerRows().length).toBe(0);
+
+    component.filterAssetType.set('EQUITY');
+    component.applyDatePreset('90D');
+    expect(component.hasActiveLedgerFilters()).toBe(true);
+
+    component.resetLedgerFilters();
+    expect(component.hasActiveLedgerFilters()).toBe(false);
+    expect(component.filterAssetType()).toBe('ALL');
+    expect(component.filterFromDate()).toBe('');
+    expect(component.filterToDate()).toBe('');
+    expect(component.activeDatePreset()).toBeNull();
+    expect(component.ledgerSearchQuery()).toBe('');
+    expect(component.showGapsOnly()).toBe(false);
+  });
+
+  it('lazy-loads My Charge Reconciliation (@MeApi) when expanded and filters discrepancies', () => {
+    createComponent();
+    expect(
+      chargesServiceMock['getUserChargeReconciliation'],
+    ).not.toHaveBeenCalled();
+
+    component.onReconExpandedChange(true);
+    expect(
+      chargesServiceMock['getUserChargeReconciliation'],
+    ).toHaveBeenCalledTimes(1);
+    expect(component.reconciliationData()?.totalDelta).toBe(5);
+    expect(component.filteredReconRows().length).toBe(1);
+
+    component.reconFilter.set('UNRESOLVED');
+    expect(component.filteredReconRows().length).toBe(0);
+  });
+
+  it('lazy-loads read-only Broker Rate Cards (@MeApi) when reference panel expands', () => {
+    createComponent();
+    expect(
+      chargesServiceMock['getChargeSchedulesByBroker'],
+    ).not.toHaveBeenCalled();
+
+    component.onReferenceExpandedChange(true);
+    expect(
+      chargesServiceMock['getChargeSchedulesByBroker'],
+    ).toHaveBeenCalledWith('ZERODHA');
+    expect(component.rateCards().length).toBe(1);
+
+    component.onReferenceBrokerChange('FYERS');
+    expect(
+      chargesServiceMock['getChargeSchedulesByBroker'],
+    ).toHaveBeenCalledWith('FYERS');
   });
 
   it('loads AccountHolderService in Link Demat modal and submits accountHolderId', () => {
@@ -257,6 +362,7 @@ describe('BrokerChargesComponent (aligned)', () => {
     expect(component.newDematHolderId()).toBe('holder-1');
 
     component.newDematId.set('1208160012345678');
+    component.newDematPlanCode.set('BSDA');
     component.saveDematAccount();
 
     expect(chargesServiceMock['registerDematAccount']).toHaveBeenCalledWith(
@@ -264,6 +370,7 @@ describe('BrokerChargesComponent (aligned)', () => {
       expect.objectContaining({
         dematAccountId: '1208160012345678',
         accountHolderId: 'holder-1',
+        planCode: 'BSDA',
       }),
     );
   });
@@ -281,22 +388,15 @@ describe('BrokerChargesComponent (aligned)', () => {
     expect(component.holdersLoading()).toBe(false);
   });
 
-  it('blocks all Demo-mode mutations without calling service endpoints', () => {
+  it('blocks Demo-mode Demat registration without calling registerDematAccount', () => {
     isDemoSignal.set(true);
-    isSuperUserSignal.set(true);
     createComponent();
 
     component.newDematId.set('1208160012345678');
     component.newDematHolderId.set('holder-1');
     component.saveDematAccount();
-    component.triggerSeed();
-    component.retireSchedule('ZRD-1');
-    component.imposeAmcBilling();
 
     expect(chargesServiceMock['registerDematAccount']).not.toHaveBeenCalled();
-    expect(chargesServiceMock['seedCharges']).not.toHaveBeenCalled();
-    expect(chargesServiceMock['closeSchedule']).not.toHaveBeenCalled();
-    expect(chargesServiceMock['imposeAmc']).not.toHaveBeenCalled();
     expect(component.toastType()).toBe('warning');
   });
 

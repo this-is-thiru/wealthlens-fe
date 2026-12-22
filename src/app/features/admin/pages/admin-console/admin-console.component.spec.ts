@@ -20,15 +20,7 @@ describe('AdminConsoleComponent', () => {
     getGazetteLeads: ReturnType<typeof vi.fn>;
     seedGazetteCursor: ReturnType<typeof vi.fn>;
   };
-  let brokerChargesMock: {
-    getScheduleDrift: ReturnType<typeof vi.fn>;
-    applyShippedSchedule: ReturnType<typeof vi.fn>;
-    getInstrumentProfileDrift: ReturnType<typeof vi.fn>;
-    applyShippedInstrumentProfile: ReturnType<typeof vi.fn>;
-    getAdminUserChargeReconciliation: ReturnType<typeof vi.fn>;
-    getAdminUserChargeGaps: ReturnType<typeof vi.fn>;
-    getAdminUserChargeContractNote: ReturnType<typeof vi.fn>;
-  };
+  let brokerChargesMock: Record<string, ReturnType<typeof vi.fn>>;
   let confirmDialogMock: { confirm: ReturnType<typeof vi.fn> };
   let holdingRebuildMock: {
     getDifferences: ReturnType<typeof vi.fn>;
@@ -55,6 +47,9 @@ describe('AdminConsoleComponent', () => {
       seedGazetteCursor: vi.fn(),
     };
     brokerChargesMock = {
+      getChargeSchedulesByBroker: vi.fn().mockReturnValue(of([])),
+      getUnverifiedSchedules: vi.fn().mockReturnValue(of([])),
+      getChargeCatalogue: vi.fn().mockReturnValue(of([])),
       getScheduleDrift: vi.fn().mockReturnValue(of([])),
       applyShippedSchedule: vi.fn(),
       getInstrumentProfileDrift: vi.fn().mockReturnValue(of([])),
@@ -164,41 +159,16 @@ describe('AdminConsoleComponent', () => {
     expect(component.cursorResult()?.lastNumber).toBe(42);
   });
 
-  it('loads schedule drift, confirms before applyShipped, and inspects user charges', async () => {
-    brokerChargesMock.applyShippedSchedule.mockReturnValue(
-      of({
-        scheduleCode: 'ZERODHA_EQ',
-        fileName: 'zerodha.json',
-        differingFields: ['sttRate'],
-      }),
-    );
-    brokerChargesMock.getAdminUserChargeReconciliation.mockReturnValue(
-      of({
-        rows: [],
-        totalComputed: 100,
-        totalEntered: 95,
-        totalDelta: 5,
-        comparableCount: 2,
-        unresolvedCount: 0,
-        transactionsWithoutComputation: 0,
-      }),
-    );
-
+  it('renders AdminChargesPanelComponent when switching to charges-admin tab', () => {
     component.onTabChange('charges-admin');
-    expect(brokerChargesMock.getScheduleDrift).toHaveBeenCalledTimes(1);
+    fixture.detectChanges();
 
-    await component.applyShippedSchedule('ZERODHA_EQ');
-    expect(confirmDialogMock.confirm).toHaveBeenCalledTimes(1);
-    expect(brokerChargesMock.applyShippedSchedule).toHaveBeenCalledWith(
-      'ZERODHA_EQ',
-    );
-
-    component.chargesUserEmail = 'investor@example.com';
-    component.loadAdminReconciliation();
+    expect(component.activeTab()).toBe('charges-admin');
     expect(
-      brokerChargesMock.getAdminUserChargeReconciliation,
-    ).toHaveBeenCalledWith('investor@example.com');
-    expect(component.reconciliationResult()?.totalDelta).toBe(5);
+      (fixture.nativeElement as HTMLElement).querySelector(
+        'app-admin-charges-panel',
+      ),
+    ).toBeTruthy();
   });
 
   it('exposes the 6 active admin tabs and switches cleanly to DPDP Privacy and Holdings & Instruments', () => {
@@ -354,30 +324,5 @@ describe('AdminConsoleComponent', () => {
     await component.submitAdminTradeAmendment();
 
     expect(holdingRebuildMock.amendUserTrade).not.toHaveBeenCalled();
-  });
-
-  it('loads instrument profile drift on charges-admin tab and confirms before applying shipped profile (W-221a)', async () => {
-    const row = {
-      stockCode: 'NIFTYBEES',
-      startDate: '2025-04-01',
-      fileName: 'niftybees-2025-04-01.json',
-      differingFields: ['sttRate'],
-    };
-    brokerChargesMock.getInstrumentProfileDrift.mockReturnValue(of([row]));
-    brokerChargesMock.applyShippedInstrumentProfile.mockReturnValue(
-      of({ ...row, differingFields: ['sttRate'] }),
-    );
-
-    component.onTabChange('charges-admin');
-    expect(brokerChargesMock.getInstrumentProfileDrift).toHaveBeenCalled();
-    expect(component.instrumentDriftList()).toEqual([row]);
-
-    await component.applyShippedInstrumentProfile(row);
-    expect(confirmDialogMock.confirm).toHaveBeenCalledWith(
-      expect.objectContaining({ tone: 'danger' }),
-    );
-    expect(
-      brokerChargesMock.applyShippedInstrumentProfile,
-    ).toHaveBeenCalledWith('NIFTYBEES', '2025-04-01');
   });
 });

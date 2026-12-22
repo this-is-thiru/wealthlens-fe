@@ -16,6 +16,7 @@ import { FooterComponent } from '@shared/components/footer/footer.component';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
+import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import {
   SelectComponent,
   SelectOption,
@@ -34,17 +35,20 @@ import {
 import {
   AmcChargeFrequency,
   AssetType,
+  BrokerName,
+  CHARGE_RESOLUTION_DESCRIPTIONS,
   ChargeAccount,
   ChargeBreakdownResponse,
   ChargeCatalogueEntry,
   ChargeEvent,
   ChargeReconciliationResponse,
+  ChargeResolution,
   ChargeSchedule,
-  ChargeScheduleDrift,
   ChargeSimulationRequest,
   ExchangeName,
   TradeSegment,
   UserCharge,
+  isUnresolvedResolution,
 } from '../../models/broker-charges.model';
 
 const DEMO_MUTATION_BLOCK_MSG =
@@ -63,6 +67,7 @@ const DEMO_MUTATION_BLOCK_MSG =
     BadgeComponent,
     ButtonComponent,
     DatePickerComponent,
+    EmptyStateComponent,
     SelectComponent,
   ],
   templateUrl: './broker-charges.component.html',
@@ -79,20 +84,17 @@ export class BrokerChargesComponent implements OnInit {
 
   userEmail = this.authService.userEmail;
   isDemo = this.authService.isDemo;
-  isSuperUser = this.authService.isSuperUser;
 
-  // View Mode: 'investor' (default) or 'admin' (SUPER_USER only)
-  viewMode = signal<'investor' | 'admin'>('investor');
-  private adminDataLoaded = false;
-
-  // Expansion Panel States (Expand / Collapse)
+  // Expansion Panel States (Strictly User-Facing)
   simulatorExpanded = signal<boolean>(true);
   ledgerExpanded = signal<boolean>(true);
-  dematExpanded = signal<boolean>(false);
-
-  rateCardsExpanded = signal<boolean>(true);
-  amcExpanded = signal<boolean>(false);
   reconExpanded = signal<boolean>(false);
+  dematExpanded = signal<boolean>(false);
+  referenceExpanded = signal<boolean>(false);
+
+  private reconLoadedOnce = false;
+  private referenceLoadedOnce = false;
+  private simDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
   // Global Notification / Toast
   toastMessage = signal<string | null>(null);
@@ -102,8 +104,8 @@ export class BrokerChargesComponent implements OnInit {
   // ==========================================
   // 1. PRE-TRADE SIMULATOR STATE
   // ==========================================
-  simBroker = signal<string>('ZERODHA');
-  readonly brokerOptions: SelectOption<string>[] = [
+  simBroker = signal<BrokerName>('ZERODHA');
+  readonly brokerOptions: SelectOption<BrokerName>[] = [
     { label: 'Zerodha', value: 'ZERODHA' },
     { label: 'Upstox', value: 'UPSTOX' },
     { label: 'Fyers', value: 'FYERS' },
@@ -112,6 +114,8 @@ export class BrokerChargesComponent implements OnInit {
   readonly simAssetTypeOptions: SelectOption<AssetType>[] = [
     { label: 'Equity Share', value: 'EQUITY' },
     { label: 'Mutual Fund', value: 'MUTUAL_FUND' },
+    { label: 'Bond', value: 'BOND' },
+    { label: 'Sovereign Gold Bond', value: 'GOLD_BOND' },
   ];
   simSegment = signal<TradeSegment>('DELIVERY');
   readonly segmentOptions: SelectOption<TradeSegment>[] = [
@@ -119,7 +123,7 @@ export class BrokerChargesComponent implements OnInit {
     { label: 'Intraday (MIS)', value: 'INTRADAY' },
     { label: 'Futures', value: 'FUTURES' },
     { label: 'Options', value: 'OPTIONS' },
-    { label: 'N/A (MF / Other)', value: 'NA' },
+    { label: 'N/A (MF / Bond / SGB)', value: 'NA' },
   ];
   simExchange = signal<ExchangeName>('NSE');
   readonly exchangeOptions: SelectOption<ExchangeName>[] = [
@@ -132,8 +136,23 @@ export class BrokerChargesComponent implements OnInit {
   simQuantity = signal<number>(100);
   simPrice = signal<number>(1500.0);
   simHoldingDays = signal<number>(180);
+
+  // Optional advanced simulator inputs
+  showAdvancedSim = signal<boolean>(false);
+  simAccountHolderId = signal<string>('');
+  simPlanCode = signal<string>('');
+  simLotSize = signal<number>(1);
+
   isSimulating = signal<boolean>(false);
   simulationResult = signal<ChargeBreakdownResponse | null>(null);
+
+  readonly simHolderOptions = computed<SelectOption<string>[]>(() => [
+    { label: 'None (price as first sale of day)', value: '' },
+    ...this.accountHolders().map((h) => ({
+      label: `${h.name}${h.own ? ' (Primary)' : ''}`,
+      value: h.id,
+    })),
+  ]);
 
   simCategorySummary = computed(() =>
     summarizeChargeBreakdown(
@@ -154,7 +173,13 @@ export class BrokerChargesComponent implements OnInit {
   );
 
   simGrossTurnover = computed(() => {
-    return (this.simQuantity() || 0) * (this.simPrice() || 0);
+    const lot =
+      this.simSegment() === 'FUTURES' || this.simSegment() === 'OPTIONS'
+        ? Math.max(1, Number(this.simLotSize()) || 1)
+        : 1;
+    return (
+      (Number(this.simQuantity()) || 0) * (Number(this.simPrice()) || 0) * lot
+    );
   });
 
   simNetTotal = computed(() => {
@@ -164,24 +189,70 @@ export class BrokerChargesComponent implements OnInit {
   });
 
   simBreakEven = computed(() => {
-    const qty = this.simQuantity() || 1;
+    const qty = Math.max(1, Number(this.simQuantity()) || 1);
     const charges = this.simulationResult()?.totalCharges || 0;
     return charges / qty;
   });
 
   // ==========================================
-  // 2. CHARGES LEDGER & CONTRACT NOTES
+  // 2. CHARGES LEDGER & COVERAGE GAPS
   // ==========================================
   ledgerLoading = signal<boolean>(false);
   ledgerCharges = signal<UserCharge[]>([]);
   ledgerGaps = signal<UserCharge[]>([]);
   filterAssetType = signal<string>('ALL');
+  readonly ledgerAssetFilterOptions: SelectOption<string>[] = [
+    { label: 'All Assets', value: 'ALL' },
+    { label: 'Equity', value: 'EQUITY' },
+    { label: 'Mutual Funds', value: 'MUTUAL_FUND' },
+    { label: 'Bonds', value: 'BOND' },
+    { label: 'Gold Bonds', value: 'GOLD_BOND' },
+  ];
   filterFromDate = signal<string>('');
   filterToDate = signal<string>('');
+  activeDatePreset = signal<'FY' | '90D' | null>(null);
+  ledgerSearchQuery = signal<string>('');
+  showGapsOnly = signal<boolean>(false);
+
+  hasActiveLedgerFilters = computed(
+    () =>
+      this.filterAssetType() !== 'ALL' ||
+      Boolean(this.filterFromDate()) ||
+      Boolean(this.filterToDate()) ||
+      Boolean(this.ledgerSearchQuery().trim()) ||
+      this.showGapsOnly(),
+  );
 
   hasHalfOpenDateRange = computed(
     () => Boolean(this.filterFromDate()) !== Boolean(this.filterToDate()),
   );
+
+  hasInvalidDateOrder = computed(() => {
+    const from = this.filterFromDate();
+    const to = this.filterToDate();
+    return Boolean(from && to && from > to);
+  });
+
+  displayedLedgerRows = computed<UserCharge[]>(() => {
+    const source = this.showGapsOnly()
+      ? this.ledgerGaps()
+      : this.ledgerCharges();
+    const asset = this.filterAssetType();
+    const q = this.ledgerSearchQuery().trim().toLowerCase();
+
+    return source.filter((row) => {
+      if (this.showGapsOnly() && asset !== 'ALL' && row.assetType !== asset) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        (row.stockCode || '').toLowerCase().includes(q) ||
+        (row.transactionId || '').toLowerCase().includes(q) ||
+        (row.brokerName || '').toLowerCase().includes(q) ||
+        (row.scheduleCode || '').toLowerCase().includes(q)
+      );
+    });
+  });
 
   selectedContractNote = signal<ChargeBreakdownResponse | null>(null);
   selectedTxnId = signal<string>('');
@@ -199,75 +270,13 @@ export class BrokerChargesComponent implements OnInit {
   );
 
   ledgerOtherFees = computed(() => this.ledgerCategorySummary().other);
-
   ledgerStatutoryFees = computed(() => this.ledgerCategorySummary().statutory);
 
   // ==========================================
-  // 3. DEMAT ACCOUNTS STATE
+  // 3. MY CHARGE RECONCILIATION (@MeApi)
   // ==========================================
-  dematAccounts = signal<ChargeAccount[]>([]);
-  dematLoading = signal<boolean>(false);
-  isAddDematModalOpen = signal<boolean>(false);
-
-  accountHolders = signal<AccountHolderResponse[]>([]);
-  holdersLoading = signal<boolean>(false);
-  holdersError = signal<string | null>(null);
-
-  newDematId = signal<string>('');
-  newDematBroker = signal<string>('ZERODHA');
-  newDematHolderId = signal<string>('');
-  newDematOpenedOn = signal<string>(new Date().toISOString().split('T')[0]);
-  newDematFrequency = signal<AmcChargeFrequency>('QUARTERLY');
-  readonly newDematFrequencyOptions: SelectOption<AmcChargeFrequency>[] = [
-    { label: 'Quarterly', value: 'QUARTERLY' },
-    { label: 'Annual', value: 'ANNUALLY' },
-  ];
-  newDematPlanCode = signal<string>('STANDARD');
-
-  get newDematHolderOptions(): SelectOption<string>[] {
-    return [
-      { label: 'Select account holder', value: '', disabled: true },
-      ...this.accountHolders().map((h) => ({
-        label: `${h.name}${h.own ? ' (Primary)' : ''}`,
-        value: h.id,
-      })),
-    ];
-  }
-
-  // ==========================================
-  // 4. RATE CARDS & CATALOGUE (ADMIN)
-  // ==========================================
-  adminBrokerFilter = signal<string>('ZERODHA');
-  rateCards = signal<ChargeSchedule[]>([]);
-  unverifiedCards = signal<ChargeSchedule[]>([]);
-  driftItems = signal<ChargeScheduleDrift[]>([]);
-  catalogueEntries = signal<ChargeCatalogueEntry[]>([]);
-  rateCardSubTab = signal<'cards' | 'unverified' | 'drift' | 'catalogue'>(
-    'cards',
-  );
-  selectedScheduleForView = signal<ChargeSchedule | null>(null);
-  isViewRulesModalOpen = signal<boolean>(false);
-  isSeeding = signal<boolean>(false);
-
-  // ==========================================
-  // 5. AMC BILLING CONSOLE (ADMIN)
-  // ==========================================
-  amcFrequency = signal<AmcChargeFrequency>('QUARTERLY');
-  readonly amcFrequencyOptions: SelectOption<AmcChargeFrequency>[] = [
-    { label: 'Quarterly AMC', value: 'QUARTERLY' },
-    { label: 'Annual AMC', value: 'ANNUALLY' },
-  ];
-  amcBilledThrough = signal<string>(new Date().toISOString().split('T')[0]);
-  amcDueAccounts = signal<ChargeAccount[]>([]);
-  amcBilledResult = signal<ChargeAccount[]>([]);
-  amcPreviewLoading = signal<boolean>(false);
-  isImposingAmc = signal<boolean>(false);
-
-  // ==========================================
-  // 6. AUDIT & RECONCILIATION (ADMIN)
-  // ==========================================
-  reconEmail = signal<string>('');
   reconLoading = signal<boolean>(false);
+  reconError = signal<string | null>(null);
   reconciliationData = signal<ChargeReconciliationResponse | null>(null);
   reconFilter = signal<'ALL' | 'DISCREPANCIES' | 'UNRESOLVED'>('ALL');
 
@@ -283,9 +292,63 @@ export class BrokerChargesComponent implements OnInit {
       );
     }
     if (this.reconFilter() === 'UNRESOLVED') {
-      return data.rows.filter((r) => r.resolution !== 'RESOLVED');
+      return data.rows.filter((r) => isUnresolvedResolution(r.resolution));
     }
     return data.rows;
+  });
+
+  // ==========================================
+  // 4. DEMAT ACCOUNTS STATE
+  // ==========================================
+  dematAccounts = signal<ChargeAccount[]>([]);
+  dematLoading = signal<boolean>(false);
+  isAddDematModalOpen = signal<boolean>(false);
+
+  accountHolders = signal<AccountHolderResponse[]>([]);
+  holdersLoading = signal<boolean>(false);
+  holdersError = signal<string | null>(null);
+
+  newDematId = signal<string>('');
+  newDematBroker = signal<BrokerName>('ZERODHA');
+  newDematHolderId = signal<string>('');
+  newDematOpenedOn = signal<string>(new Date().toISOString().split('T')[0]);
+  newDematFrequency = signal<AmcChargeFrequency>('QUARTERLY');
+  readonly newDematFrequencyOptions: SelectOption<AmcChargeFrequency>[] = [
+    { label: 'Quarterly', value: 'QUARTERLY' },
+    { label: 'Annual', value: 'ANNUALLY' },
+  ];
+  newDematPlanCode = signal<string>('');
+
+  readonly newDematHolderOptions = computed<SelectOption<string>[]>(() => [
+    { label: 'Select account holder', value: '', disabled: true },
+    ...this.accountHolders().map((h) => ({
+      label: `${h.name}${h.own ? ' (Primary)' : ''}`,
+      value: h.id,
+    })),
+  ]);
+
+  // ==========================================
+  // 5. READ-ONLY RATE CARDS & FEE CATALOGUE (@MeApi)
+  // ==========================================
+  referenceSubTab = signal<'cards' | 'catalogue'>('cards');
+  referenceBroker = signal<BrokerName>('ZERODHA');
+  rateCardsLoading = signal<boolean>(false);
+  rateCards = signal<ChargeSchedule[]>([]);
+  catalogueEntries = signal<ChargeCatalogueEntry[]>([]);
+  catalogueSearch = signal<string>('');
+  selectedScheduleForView = signal<ChargeSchedule | null>(null);
+  isViewRulesModalOpen = signal<boolean>(false);
+
+  filteredCatalogueEntries = computed(() => {
+    const q = this.catalogueSearch().trim().toLowerCase();
+    if (!q) return this.catalogueEntries();
+    return this.catalogueEntries().filter(
+      (e) =>
+        e.code.toLowerCase().includes(q) ||
+        e.displayName.toLowerCase().includes(q) ||
+        e.category.toLowerCase().includes(q) ||
+        (e.description || '').toLowerCase().includes(q),
+    );
   });
 
   constructor() {
@@ -294,13 +357,14 @@ export class BrokerChargesComponent implements OnInit {
         clearTimeout(this.toastTimerId);
         this.toastTimerId = null;
       }
+      if (this.simDebounceTimer !== null) {
+        clearTimeout(this.simDebounceTimer);
+        this.simDebounceTimer = null;
+      }
     });
   }
 
   ngOnInit(): void {
-    const email = this.userEmail() || 'demo@wealthlens.com';
-    this.reconEmail.set(email);
-
     // Strictly investor-facing @MeApi calls on init (zero @AdminApi calls)
     this.runSimulation();
     this.loadLedger();
@@ -308,17 +372,13 @@ export class BrokerChargesComponent implements OnInit {
     this.loadCatalogue();
   }
 
-  setViewMode(mode: 'investor' | 'admin'): void {
-    if (mode === 'admin' && !this.isSuperUser()) {
-      this.viewMode.set('investor');
-      return;
-    }
-    this.viewMode.set(mode);
-    if (mode === 'admin' && !this.adminDataLoaded) {
-      this.adminDataLoaded = true;
-      this.loadRateCards();
-      this.loadReconciliation();
-    }
+  resolutionDescription(resolution?: ChargeResolution): string {
+    if (!resolution) return '';
+    return CHARGE_RESOLUTION_DESCRIPTIONS[resolution] ?? resolution;
+  }
+
+  isUnresolved(resolution?: ChargeResolution): boolean {
+    return isUnresolvedResolution(resolution);
   }
 
   onEscapeKey(): void {
@@ -347,7 +407,59 @@ export class BrokerChargesComponent implements OnInit {
   }
 
   // --- 1. SIMULATOR METHODS ---
+  onSimBrokerChange(broker: BrokerName): void {
+    this.simBroker.set(broker);
+    this.runSimulation();
+  }
+
+  onSimAssetTypeChange(assetType: AssetType): void {
+    this.simAssetType.set(assetType);
+    if (
+      assetType === 'MUTUAL_FUND' ||
+      assetType === 'BOND' ||
+      assetType === 'GOLD_BOND'
+    ) {
+      this.simSegment.set('NA');
+    } else if (assetType === 'EQUITY' && this.simSegment() === 'NA') {
+      this.simSegment.set('DELIVERY');
+    }
+    this.runSimulation();
+  }
+
+  onSimSegmentChange(segment: TradeSegment): void {
+    this.simSegment.set(segment);
+    this.runSimulation();
+  }
+
+  onSimExchangeChange(exchange: ExchangeName): void {
+    this.simExchange.set(exchange);
+    this.runSimulation();
+  }
+
+  toggleAdvancedSim(): void {
+    const next = !this.showAdvancedSim();
+    this.showAdvancedSim.set(next);
+    if (next && this.accountHolders().length === 0 && !this.holdersLoading()) {
+      this.loadAccountHolders();
+    }
+  }
+
+  scheduleSimulation(): void {
+    if (this.simDebounceTimer !== null) {
+      clearTimeout(this.simDebounceTimer);
+    }
+    this.simDebounceTimer = setTimeout(() => {
+      this.simDebounceTimer = null;
+      this.runSimulation();
+    }, 300);
+  }
+
   runSimulation(): void {
+    if (this.simDebounceTimer !== null) {
+      clearTimeout(this.simDebounceTimer);
+      this.simDebounceTimer = null;
+    }
+
     const trimmedCode = this.simStockCode().trim();
     if (
       (this.simEvent() === 'BUY' || this.simEvent() === 'SELL') &&
@@ -363,6 +475,12 @@ export class BrokerChargesComponent implements OnInit {
     const txDate =
       this.simTransactionDate() || new Date().toISOString().split('T')[0];
     this.isSimulating.set(true);
+
+    const isDerivative =
+      this.simSegment() === 'FUTURES' || this.simSegment() === 'OPTIONS';
+    const holderId = this.simAccountHolderId().trim();
+    const planCode = this.simPlanCode().trim();
+
     const req: ChargeSimulationRequest = {
       brokerName: this.simBroker(),
       assetType: this.simAssetType(),
@@ -373,13 +491,21 @@ export class BrokerChargesComponent implements OnInit {
       quantity: Math.max(1, Number(this.simQuantity()) || 1),
       price: Math.max(0, Number(this.simPrice()) || 0),
       transactionDate: txDate,
+      ...(holderId ? { accountHolderId: holderId } : {}),
+      ...(planCode ? { planCode } : {}),
+      ...(isDerivative
+        ? { lotSize: Math.max(1, Number(this.simLotSize()) || 1) }
+        : {}),
       lots:
         this.simAssetType() === 'MUTUAL_FUND'
           ? [
               {
                 quantity: Math.max(1, Number(this.simQuantity()) || 1),
                 price: Math.max(0, Number(this.simPrice()) || 0),
-                date: new Date(Date.now() - this.simHoldingDays() * 86400000)
+                date: new Date(
+                  Date.now() -
+                    Math.max(0, Number(this.simHoldingDays()) || 0) * 86400000,
+                )
                   .toISOString()
                   .split('T')[0],
               },
@@ -408,9 +534,57 @@ export class BrokerChargesComponent implements OnInit {
       });
   }
 
-  // --- 2. LEDGER METHODS ---
+  // --- 2. LEDGER & GAPS METHODS ---
+  onFilterAssetChange(assetType: string): void {
+    this.filterAssetType.set(assetType);
+    this.loadLedger();
+  }
+
+  onFilterDateChange(bound: 'from' | 'to', value: string): void {
+    this.activeDatePreset.set(null);
+    if (bound === 'from') {
+      this.filterFromDate.set(value);
+    } else {
+      this.filterToDate.set(value);
+    }
+    this.loadLedger();
+  }
+
+  applyDatePreset(preset: 'FY' | '90D'): void {
+    const today = new Date();
+    const toStr = today.toISOString().split('T')[0];
+
+    if (preset === '90D') {
+      const from = new Date(today.getTime() - 90 * 86400000);
+      this.filterFromDate.set(from.toISOString().split('T')[0]);
+      this.filterToDate.set(toStr);
+    } else {
+      // Indian Financial Year: April 1 of current or previous year
+      const fyStartYear =
+        today.getMonth() >= 3 ? today.getFullYear() : today.getFullYear() - 1;
+      this.filterFromDate.set(`${fyStartYear}-04-01`);
+      this.filterToDate.set(toStr);
+    }
+    this.activeDatePreset.set(preset);
+    this.loadLedger();
+  }
+
+  resetLedgerFilters(): void {
+    this.filterAssetType.set('ALL');
+    this.filterFromDate.set('');
+    this.filterToDate.set('');
+    this.activeDatePreset.set(null);
+    this.ledgerSearchQuery.set('');
+    this.showGapsOnly.set(false);
+    this.loadLedger();
+  }
+
+  toggleGapsOnly(): void {
+    this.showGapsOnly.update((v) => !v);
+  }
+
   loadLedger(): void {
-    if (this.hasHalfOpenDateRange()) {
+    if (this.hasHalfOpenDateRange() || this.hasInvalidDateOrder()) {
       return;
     }
 
@@ -474,7 +648,40 @@ export class BrokerChargesComponent implements OnInit {
     this.selectedContractNote.set(null);
   }
 
-  // --- 3. DEMAT ACCOUNTS METHODS ---
+  // --- 3. MY CHARGE RECONCILIATION METHODS (@MeApi) ---
+  onReconExpandedChange(expanded: boolean): void {
+    this.reconExpanded.set(expanded);
+    if (expanded && !this.reconLoadedOnce) {
+      this.loadMyReconciliation();
+    }
+  }
+
+  loadMyReconciliation(): void {
+    this.reconLoadedOnce = true;
+    this.reconLoading.set(true);
+    this.reconError.set(null);
+
+    this.chargesService
+      .getUserChargeReconciliation()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => {
+          this.reconciliationData.set(res);
+          this.reconLoading.set(false);
+        },
+        error: (err) => {
+          this.reconLoading.set(false);
+          this.reconError.set(
+            extractErrorMessage(
+              err,
+              'Could not load your charge reconciliation.',
+            ),
+          );
+        },
+      });
+  }
+
+  // --- 4. DEMAT ACCOUNTS METHODS ---
   loadDematAccounts(): void {
     this.dematLoading.set(true);
     const email = this.userEmail() || 'demo@wealthlens.com';
@@ -547,6 +754,7 @@ export class BrokerChargesComponent implements OnInit {
 
     const email = this.userEmail() || '';
     const selectedHolder = this.accountHolders().find((h) => h.id === holderId);
+    const planCode = this.newDematPlanCode().trim();
     const acc: Partial<ChargeAccount> = {
       dematAccountId: dematId,
       brokerName: this.newDematBroker(),
@@ -554,7 +762,7 @@ export class BrokerChargesComponent implements OnInit {
       accountHolder: selectedHolder?.name,
       openedOn: this.newDematOpenedOn(),
       amcFrequency: this.newDematFrequency(),
-      planCode: this.newDematPlanCode(),
+      ...(planCode ? { planCode } : {}),
     };
 
     this.chargesService
@@ -569,6 +777,7 @@ export class BrokerChargesComponent implements OnInit {
             'success',
           );
           this.newDematId.set('');
+          this.newDematPlanCode.set('');
         },
         error: (err) =>
           this.showToast(
@@ -578,39 +787,37 @@ export class BrokerChargesComponent implements OnInit {
       });
   }
 
-  // --- 4. RATE CARDS METHODS (ADMIN) ---
-  loadRateCards(): void {
-    if (!this.isSuperUser()) {
-      return;
+  // --- 5. READ-ONLY RATE CARDS & CATALOGUE METHODS (@MeApi) ---
+  onReferenceExpandedChange(expanded: boolean): void {
+    this.referenceExpanded.set(expanded);
+    if (expanded && !this.referenceLoadedOnce) {
+      this.loadReferenceRateCards();
     }
+  }
+
+  onReferenceBrokerChange(broker: BrokerName): void {
+    this.referenceBroker.set(broker);
+    this.loadReferenceRateCards();
+  }
+
+  loadReferenceRateCards(): void {
+    this.referenceLoadedOnce = true;
+    this.rateCardsLoading.set(true);
     this.chargesService
-      .getChargeSchedulesByBroker(this.adminBrokerFilter())
+      .getChargeSchedulesByBroker(this.referenceBroker())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (cards) => this.rateCards.set(cards),
-        error: (err) =>
+        next: (cards) => {
+          this.rateCards.set(cards);
+          this.rateCardsLoading.set(false);
+        },
+        error: (err) => {
+          this.rateCardsLoading.set(false);
           this.showToast(
             extractErrorMessage(err, 'Could not load broker rate cards.'),
             'warning',
-          ),
-      });
-    this.chargesService
-      .getUnverifiedSchedules()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (unv) => this.unverifiedCards.set(unv),
-        error: () => this.unverifiedCards.set([]),
-      });
-    this.chargesService
-      .getScheduleDrift()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (drift) => this.driftItems.set(drift),
-        error: (err) =>
-          this.showToast(
-            extractErrorMessage(err, 'Could not load schedule drift audit.'),
-            'warning',
-          ),
+          );
+        },
       });
   }
 
@@ -628,40 +835,6 @@ export class BrokerChargesComponent implements OnInit {
       });
   }
 
-  triggerSeed(): void {
-    if (!this.isSuperUser()) {
-      return;
-    }
-    if (this.isDemo()) {
-      this.showToast(DEMO_MUTATION_BLOCK_MSG, 'warning');
-      return;
-    }
-    this.isSeeding.set(true);
-    this.chargesService
-      .seedCharges()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (report) => {
-          this.isSeeding.set(false);
-          const createdSchedules = report.schedulesCreated?.length ?? 0;
-          const createdCatalogue = report.catalogueCreated?.length ?? 0;
-          const skippedSchedules = report.schedulesSkipped?.length ?? 0;
-          this.showToast(
-            `Pricing Seeded: ${createdSchedules} rate cards created (${skippedSchedules} skipped), ${createdCatalogue} catalogue entries created.`,
-            'success',
-          );
-          this.loadRateCards();
-        },
-        error: (err) => {
-          this.isSeeding.set(false);
-          this.showToast(
-            extractErrorMessage(err, 'Could not seed pricing schedules.'),
-            'warning',
-          );
-        },
-      });
-  }
-
   viewScheduleRules(schedule: ChargeSchedule): void {
     this.selectedScheduleForView.set(schedule);
     this.isViewRulesModalOpen.set(true);
@@ -670,122 +843,5 @@ export class BrokerChargesComponent implements OnInit {
   closeViewRulesModal(): void {
     this.isViewRulesModalOpen.set(false);
     this.selectedScheduleForView.set(null);
-  }
-
-  retireSchedule(code: string): void {
-    if (!this.isSuperUser()) {
-      return;
-    }
-    if (this.isDemo()) {
-      this.showToast(DEMO_MUTATION_BLOCK_MSG, 'warning');
-      return;
-    }
-    const today = new Date().toISOString().split('T')[0];
-    this.chargesService
-      .closeSchedule(code, today)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.showToast(
-            `Schedule ${code} retired with end date ${today}.`,
-            'info',
-          );
-          this.loadRateCards();
-        },
-        error: (err) =>
-          this.showToast(
-            extractErrorMessage(err, `Could not retire schedule ${code}.`),
-            'warning',
-          ),
-      });
-  }
-
-  // --- 5. AMC BILLING METHODS (ADMIN) ---
-  previewAmcDue(): void {
-    if (!this.isSuperUser()) {
-      return;
-    }
-    this.amcPreviewLoading.set(true);
-    this.chargesService
-      .getAmcDue(this.amcFrequency(), this.amcBilledThrough())
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (accounts) => {
-          this.amcDueAccounts.set(accounts);
-          this.amcPreviewLoading.set(false);
-          this.showToast(
-            `Found ${accounts.length} demat accounts due for ${this.amcFrequency()} AMC.`,
-            'info',
-          );
-        },
-        error: (err) => {
-          this.amcPreviewLoading.set(false);
-          this.showToast(
-            extractErrorMessage(err, 'Could not preview due AMC accounts.'),
-            'warning',
-          );
-        },
-      });
-  }
-
-  imposeAmcBilling(): void {
-    if (!this.isSuperUser()) {
-      return;
-    }
-    if (this.isDemo()) {
-      this.showToast(DEMO_MUTATION_BLOCK_MSG, 'warning');
-      return;
-    }
-    this.isImposingAmc.set(true);
-    this.chargesService
-      .imposeAmc(this.amcFrequency(), this.amcBilledThrough())
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (billed) => {
-          this.amcBilledResult.set(billed);
-          this.isImposingAmc.set(false);
-          this.showToast(
-            `AMC Billing Cycle Executed! ${billed.length} accounts billed.`,
-            'success',
-          );
-          this.amcDueAccounts.set([]);
-        },
-        error: (err) => {
-          this.isImposingAmc.set(false);
-          this.showToast(
-            extractErrorMessage(err, 'Could not impose AMC billing.'),
-            'warning',
-          );
-        },
-      });
-  }
-
-  // --- 6. RECONCILIATION METHODS (ADMIN) ---
-  loadReconciliation(): void {
-    if (!this.isSuperUser()) {
-      return;
-    }
-    const email = this.reconEmail().trim();
-    if (!email) {
-      this.showToast('Please enter a target user email to audit.', 'warning');
-      return;
-    }
-    this.reconLoading.set(true);
-    this.chargesService
-      .getAdminUserChargeReconciliation(email)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (res) => {
-          this.reconciliationData.set(res);
-          this.reconLoading.set(false);
-        },
-        error: (err) => {
-          this.reconLoading.set(false);
-          this.showToast(
-            extractErrorMessage(err, 'Could not load reconciliation audit.'),
-            'warning',
-          );
-        },
-      });
   }
 }

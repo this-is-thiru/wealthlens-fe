@@ -1,0 +1,1592 @@
+<div class="space-y-6">
+  <!-- Header -->
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <div
+        class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-accent mb-1"
+      >
+        <lucide-icon name="CreditCard" class="w-4 h-4"></lucide-icon>
+        <span>Charges Operations</span>
+      </div>
+      <h1 class="text-2xl font-bold text-text-primary">
+        Broker Charges Administration
+      </h1>
+      <p class="text-xs text-text-muted mt-1 max-w-2xl">
+        Manage broker rate cards, reference seeding, shipped definition drift,
+        Demat AMC periodic billing cycles, and cross-user charge audits.
+      </p>
+    </div>
+    <ui-badge tone="accent">SUPER_USER</ui-badge>
+  </div>
+
+  <!-- Sub-Navigation Tabs -->
+  <ui-tabs
+    variant="underline"
+    ariaLabel="Broker charges administration sections"
+    [items]="subTabs"
+    [value]="activeSubTab()"
+    (valueChange)="onSubTabChange($event)"
+  ></ui-tabs>
+
+  <!-- ==================== TAB 1: RATE CARDS & SEEDING ==================== -->
+  @if (activeSubTab() === 'schedules') {
+    <div class="space-y-6">
+      <!-- Reference Seeding Card -->
+      <ui-card variant="default" padding="lg">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-base font-semibold text-text-primary">
+              Reference Pricing Seeding
+            </h2>
+            <p class="text-xs text-text-muted mt-0.5">
+              Idempotently seed shipped charge catalogue codes, broker rate
+              cards, and scheme instrument profiles. Existing records are
+              preserved.
+            </p>
+          </div>
+          <ui-button
+            variant="primary"
+            size="sm"
+            type="button"
+            [loading]="isSeeding()"
+            [disabled]="isSeeding()"
+            (click)="triggerSeed()"
+          >
+            <lucide-icon name="RotateCw" class="w-3.5 h-3.5"></lucide-icon>
+            Seed Reference Pricing
+          </ui-button>
+        </div>
+
+        @if (seedError()) {
+          <div
+            role="alert"
+            class="mt-4 flex items-start gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
+          >
+            <lucide-icon
+              name="AlertTriangle"
+              class="w-4 h-4 shrink-0 mt-0.5"
+            ></lucide-icon>
+            <span>{{ seedError() }}</span>
+          </div>
+        }
+
+        @if (seedReport(); as rep) {
+          <div
+            role="status"
+            aria-live="polite"
+            class="mt-4 rounded-lg border border-success/40 bg-success/10 p-4 space-y-3"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-sm font-semibold text-success">
+                Seed Run Complete
+              </span>
+              <span class="text-xs text-text-secondary font-mono">
+                Seeded by {{ rep.seededBy }}
+              </span>
+            </div>
+            <div
+              class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 text-xs"
+            >
+              <div class="rounded bg-surface/80 p-2.5 border border-border">
+                <div class="text-text-muted">Catalogue Created</div>
+                <div class="text-base font-bold text-text-primary font-mono">
+                  {{ rep.catalogueCreated.length }}
+                </div>
+              </div>
+              <div class="rounded bg-surface/80 p-2.5 border border-border">
+                <div class="text-text-muted">Schedules Created</div>
+                <div class="text-base font-bold text-success font-mono">
+                  {{ rep.schedulesCreated.length }}
+                </div>
+              </div>
+              <div class="rounded bg-surface/80 p-2.5 border border-border">
+                <div class="text-text-muted">Schedules Skipped</div>
+                <div class="text-base font-bold text-text-secondary font-mono">
+                  {{ rep.schedulesSkipped.length }}
+                </div>
+              </div>
+              <div class="rounded bg-surface/80 p-2.5 border border-border">
+                <div class="text-text-muted">Instruments Created</div>
+                <div class="text-base font-bold text-success font-mono">
+                  {{ rep.instrumentsCreated.length }}
+                </div>
+              </div>
+              <div class="rounded bg-surface/80 p-2.5 border border-border">
+                <div class="text-text-muted">Schedule Drift</div>
+                <div class="text-base font-bold text-warning font-mono">
+                  {{ rep.drift.length }}
+                </div>
+              </div>
+              <div class="rounded bg-surface/80 p-2.5 border border-border">
+                <div class="text-text-muted">Instrument Drift</div>
+                <div class="text-base font-bold text-warning font-mono">
+                  {{ rep.instrumentDrift?.length ?? 0 }}
+                </div>
+              </div>
+            </div>
+          </div>
+        }
+      </ui-card>
+
+      <!-- Schedules / Unverified / Catalogue Card -->
+      <ui-card variant="default" padding="lg">
+        <div
+          class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-divider"
+        >
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              (click)="scheduleSubView.set('cards')"
+              [ngClass]="
+                scheduleSubView() === 'cards'
+                  ? 'bg-accent text-white font-semibold'
+                  : 'bg-surface-alt text-text-secondary hover:text-white border border-border'
+              "
+              class="px-3 py-1.5 rounded-lg text-xs transition-colors"
+            >
+              Broker Schedules
+            </button>
+            <button
+              type="button"
+              (click)="scheduleSubView.set('unverified')"
+              [ngClass]="
+                scheduleSubView() === 'unverified'
+                  ? 'bg-accent text-white font-semibold'
+                  : 'bg-surface-alt text-text-secondary hover:text-white border border-border'
+              "
+              class="px-3 py-1.5 rounded-lg text-xs transition-colors flex items-center gap-1.5"
+            >
+              <span>Unverified Schedules</span>
+              <span
+                class="px-1.5 rounded-full text-2xs bg-warning text-black font-bold"
+              >
+                {{ unverifiedCards().length }}
+              </span>
+            </button>
+            <button
+              type="button"
+              (click)="scheduleSubView.set('catalogue')"
+              [ngClass]="
+                scheduleSubView() === 'catalogue'
+                  ? 'bg-accent text-white font-semibold'
+                  : 'bg-surface-alt text-text-secondary hover:text-white border border-border'
+              "
+              class="px-3 py-1.5 rounded-lg text-xs transition-colors"
+            >
+              Charge Catalogue ({{ catalogueEntries().length }})
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            @if (scheduleSubView() === 'cards') {
+              <div class="w-36">
+                <ui-select
+                  id="admin-broker-filter"
+                  ariaLabel="Filter schedules by broker"
+                  [options]="brokerOptions"
+                  [ngModel]="selectedBroker()"
+                  (ngModelChange)="onBrokerChange($event)"
+                />
+              </div>
+            }
+            <ui-button
+              variant="primary"
+              size="sm"
+              type="button"
+              (click)="openPublishModal()"
+            >
+              <lucide-icon name="Plus" class="w-3.5 h-3.5"></lucide-icon>
+              Publish Rate Card
+            </ui-button>
+          </div>
+        </div>
+
+        @if (retireSuccess()) {
+          <div
+            role="status"
+            aria-live="polite"
+            class="mt-4 rounded-lg border border-success/40 bg-success/10 px-3.5 py-2.5 text-sm text-success"
+          >
+            {{ retireSuccess() }}
+          </div>
+        }
+        @if (publishSuccess()) {
+          <div
+            role="status"
+            aria-live="polite"
+            class="mt-4 rounded-lg border border-success/40 bg-success/10 px-3.5 py-2.5 text-sm text-success"
+          >
+            {{ publishSuccess() }}
+          </div>
+        }
+        @if (schedulesError()) {
+          <div
+            role="alert"
+            class="mt-4 flex items-center justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm text-danger"
+          >
+            <span>{{ schedulesError() }}</span>
+            <ui-button
+              variant="secondary"
+              size="sm"
+              (click)="loadBrokerSchedules()"
+            >
+              Retry
+            </ui-button>
+          </div>
+        }
+
+        <!-- Sub-view A: Broker Schedules -->
+        @if (scheduleSubView() === 'cards') {
+          <div class="mt-4 overflow-x-auto">
+            @if (rateCards().length === 0 && !schedulesLoading()) {
+              <ui-empty-state
+                icon="Database"
+                title="No schedules found"
+                message="No rate cards exist for this broker. Run Seed Reference Pricing or Publish a Rate Card."
+                size="sm"
+              ></ui-empty-state>
+            } @else {
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="border-b border-divider text-text-muted uppercase">
+                    <th scope="col" class="py-2.5 pr-4">Schedule Code</th>
+                    <th scope="col" class="py-2.5 pr-3">Asset</th>
+                    <th scope="col" class="py-2.5 pr-3">Segment</th>
+                    <th scope="col" class="py-2.5 pr-3">Start Date</th>
+                    <th scope="col" class="py-2.5 pr-3">End Date</th>
+                    <th scope="col" class="py-2.5 pr-3">Status</th>
+                    <th scope="col" class="py-2.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-divider">
+                  @for (c of rateCards(); track c.scheduleCode) {
+                    <tr class="hover:bg-surface-hover/40">
+                      <td
+                        class="py-3 pr-4 font-mono font-semibold text-text-primary"
+                      >
+                        {{ c.scheduleCode }}
+                      </td>
+                      <td class="py-3 pr-3 text-text-secondary">
+                        {{ c.assetType || 'ALL' }}
+                      </td>
+                      <td class="py-3 pr-3 text-text-secondary">
+                        {{ c.segment || 'ALL' }}
+                      </td>
+                      <td class="py-3 pr-3 font-mono text-text-secondary">
+                        {{ c.startDate }}
+                      </td>
+                      <td class="py-3 pr-3 font-mono text-text-muted">
+                        {{ c.endDate || 'Open' }}
+                      </td>
+                      <td class="py-3 pr-3">
+                        <ui-badge
+                          [tone]="c.endDate ? 'neutral' : 'success'"
+                          styleVariant="soft"
+                        >
+                          {{ c.endDate ? 'Retired' : 'Active' }}
+                        </ui-badge>
+                      </td>
+                      <td class="py-3 text-right space-x-2">
+                        <ui-button
+                          variant="ghost"
+                          size="sm"
+                          (click)="viewScheduleRules(c)"
+                        >
+                          Rules
+                        </ui-button>
+                        @if (!c.endDate) {
+                          <ui-button
+                            variant="danger"
+                            size="sm"
+                            (click)="openRetireModal(c.scheduleCode)"
+                          >
+                            Retire
+                          </ui-button>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            }
+          </div>
+        }
+
+        <!-- Sub-view B: Unverified Schedules -->
+        @if (scheduleSubView() === 'unverified') {
+          <div class="mt-4">
+            @if (unverifiedCards().length === 0) {
+              <ui-empty-state
+                icon="CheckCircle2"
+                title="All schedules verified"
+                message="Every stored rate card has been verified against its broker's published schedule."
+                size="sm"
+              ></ui-empty-state>
+            } @else {
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr
+                      class="border-b border-divider text-text-muted uppercase"
+                    >
+                      <th scope="col" class="py-2.5 pr-4">Schedule Code</th>
+                      <th scope="col" class="py-2.5 pr-3">Broker</th>
+                      <th scope="col" class="py-2.5 pr-3">Start Date</th>
+                      <th scope="col" class="py-2.5 pr-3">Status</th>
+                      <th scope="col" class="py-2.5 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-divider">
+                    @for (unv of unverifiedCards(); track unv.scheduleCode) {
+                      <tr class="hover:bg-surface-hover/40">
+                        <td
+                          class="py-3 pr-4 font-mono font-semibold text-text-primary"
+                        >
+                          {{ unv.scheduleCode }}
+                        </td>
+                        <td class="py-3 pr-3 text-text-secondary">
+                          {{ unv.brokerName }}
+                        </td>
+                        <td class="py-3 pr-3 font-mono text-text-secondary">
+                          {{ unv.startDate }}
+                        </td>
+                        <td class="py-3 pr-3">
+                          <ui-badge tone="warning" styleVariant="soft">
+                            Unverified
+                          </ui-badge>
+                        </td>
+                        <td class="py-3 text-right space-x-2">
+                          <ui-button
+                            variant="ghost"
+                            size="sm"
+                            (click)="viewScheduleRules(unv)"
+                          >
+                            Rules
+                          </ui-button>
+                          @if (!unv.endDate) {
+                            <ui-button
+                              variant="danger"
+                              size="sm"
+                              (click)="openRetireModal(unv.scheduleCode)"
+                            >
+                              Retire
+                            </ui-button>
+                          }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </div>
+        }
+
+        <!-- Sub-view C: Charge Catalogue -->
+        @if (scheduleSubView() === 'catalogue') {
+          <div class="mt-4 overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr class="border-b border-divider text-text-muted uppercase">
+                  <th scope="col" class="py-2.5 pr-4">Code</th>
+                  <th scope="col" class="py-2.5 pr-3">Name</th>
+                  <th scope="col" class="py-2.5 pr-3">Category</th>
+                  <th scope="col" class="py-2.5 pr-3">Description</th>
+                  <th scope="col" class="py-2.5 pr-3">Status</th>
+                  <th scope="col" class="py-2.5">Statutory Reference</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-divider">
+                @for (e of catalogueEntries(); track e.code) {
+                  <tr class="hover:bg-surface-hover/40">
+                    <td
+                      class="py-2.5 pr-4 font-mono font-semibold text-text-primary"
+                    >
+                      {{ e.code }}
+                    </td>
+                    <td class="py-2.5 pr-3 text-text-primary">
+                      {{ e.displayName }}
+                    </td>
+                    <td class="py-2.5 pr-3 font-mono text-text-secondary">
+                      {{ e.category }}
+                    </td>
+                    <td class="py-2.5 pr-3 text-text-secondary">
+                      {{ e.description || '—' }}
+                    </td>
+                    <td class="py-2.5 pr-3">
+                      <ui-badge
+                        [tone]="e.status === 'ACTIVE' ? 'success' : 'neutral'"
+                        styleVariant="soft"
+                      >
+                        {{ e.status || 'ACTIVE' }}
+                      </ui-badge>
+                    </td>
+                    <td class="py-2.5 text-text-muted italic">
+                      {{ e.statutoryReference || '—' }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </ui-card>
+    </div>
+  }
+
+  <!-- ==================== TAB 2: DRIFT GOVERNANCE ==================== -->
+  @if (activeSubTab() === 'drift') {
+    <div class="space-y-6">
+      <!-- Shipped Rate-Card Drift -->
+      <ui-card variant="default" padding="lg">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-base font-semibold text-text-primary">
+              Shipped Rate-Card Drift
+            </h2>
+            <p class="text-xs text-text-muted mt-0.5">
+              Compares stored database rate cards against repository-shipped
+              definitions.
+            </p>
+          </div>
+          <ui-button
+            variant="secondary"
+            size="sm"
+            type="button"
+            [loading]="driftLoading()"
+            [disabled]="driftLoading()"
+            (click)="loadScheduleDrift()"
+          >
+            <lucide-icon name="RotateCw" class="w-3.5 h-3.5"></lucide-icon>
+            Refresh Drift
+          </ui-button>
+        </div>
+
+        @if (appliedDriftResult(); as applied) {
+          <div
+            role="status"
+            aria-live="polite"
+            class="mb-4 rounded-lg border border-success/40 bg-success/10 px-3.5 py-2.5 text-sm text-success"
+          >
+            Applied shipped rate card
+            <strong>{{ applied.scheduleCode }}</strong>
+            ({{ applied.fileName }}) — cleared
+            {{ applied.differingFields.length }} differing field(s).
+          </div>
+        }
+
+        @if (driftError()) {
+          <div
+            role="alert"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm text-danger"
+          >
+            <span>{{ driftError() }}</span>
+            <ui-button
+              variant="secondary"
+              size="sm"
+              (click)="loadScheduleDrift()"
+            >
+              Retry
+            </ui-button>
+          </div>
+        } @else if (driftList().length === 0 && !driftLoading()) {
+          <ui-empty-state
+            icon="CheckCircle2"
+            title="No schedule drift detected"
+            message="All stored rate cards match their shipped definitions."
+            size="sm"
+          ></ui-empty-state>
+        } @else {
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm border-collapse">
+              <thead>
+                <tr
+                  class="border-b border-divider text-xs uppercase text-text-muted"
+                >
+                  <th scope="col" class="py-2.5 pr-4">Schedule Code</th>
+                  <th scope="col" class="py-2.5 pr-4">Shipped File</th>
+                  <th scope="col" class="py-2.5 pr-4">Differing Fields</th>
+                  <th scope="col" class="py-2.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-divider">
+                @for (row of driftList(); track row.scheduleCode) {
+                  <tr>
+                    <td
+                      class="py-3 pr-4 font-mono font-semibold text-text-primary"
+                    >
+                      {{ row.scheduleCode }}
+                    </td>
+                    <td class="py-3 pr-4 text-text-secondary">
+                      {{ row.fileName }}
+                    </td>
+                    <td class="py-3 pr-4">
+                      <div class="flex flex-wrap gap-1">
+                        @for (field of row.differingFields; track field) {
+                          <ui-badge tone="warning">{{ field }}</ui-badge>
+                        }
+                      </div>
+                    </td>
+                    <td class="py-3 text-right">
+                      <ui-button
+                        variant="danger"
+                        size="sm"
+                        type="button"
+                        [loading]="applyingScheduleCode() === row.scheduleCode"
+                        [disabled]="applyingScheduleCode() !== null"
+                        (click)="applyShippedSchedule(row.scheduleCode)"
+                      >
+                        Apply Shipped
+                      </ui-button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </ui-card>
+
+      <!-- Shipped Instrument Profile Drift -->
+      <ui-card variant="default" padding="lg">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-base font-semibold text-text-primary">
+              Shipped Instrument Profile Drift
+            </h2>
+            <p class="text-xs text-text-muted mt-0.5">
+              Detects per-instrument charge overrides (e.g. mutual fund exit
+              load profiles) that differ from shipped definitions.
+            </p>
+          </div>
+          <ui-button
+            variant="secondary"
+            size="sm"
+            type="button"
+            [loading]="instrumentDriftLoading()"
+            [disabled]="instrumentDriftLoading()"
+            (click)="loadInstrumentProfileDrift()"
+          >
+            <lucide-icon name="RotateCw" class="w-3.5 h-3.5"></lucide-icon>
+            Refresh Instrument Drift
+          </ui-button>
+        </div>
+
+        @if (appliedInstrumentDriftResult(); as appliedInst) {
+          <div
+            role="status"
+            aria-live="polite"
+            class="mb-4 rounded-lg border border-success/40 bg-success/10 px-3.5 py-2.5 text-sm text-success"
+          >
+            Applied shipped instrument profile
+            <strong>{{ appliedInst.stockCode }}</strong>
+            ({{ appliedInst.startDate }} · {{ appliedInst.fileName }}) — cleared
+            {{ appliedInst.differingFields.length }} differing field(s).
+          </div>
+        }
+
+        @if (instrumentDriftError()) {
+          <div
+            role="alert"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-sm text-danger"
+          >
+            <span>{{ instrumentDriftError() }}</span>
+            <ui-button
+              variant="secondary"
+              size="sm"
+              (click)="loadInstrumentProfileDrift()"
+            >
+              Retry
+            </ui-button>
+          </div>
+        } @else if (
+          instrumentDriftList().length === 0 && !instrumentDriftLoading()
+        ) {
+          <ui-empty-state
+            icon="CheckCircle2"
+            title="No instrument profile drift detected"
+            message="All stored instrument charge profiles match their shipped definitions."
+            size="sm"
+          ></ui-empty-state>
+        } @else {
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm border-collapse">
+              <thead>
+                <tr
+                  class="border-b border-divider text-xs uppercase text-text-muted"
+                >
+                  <th scope="col" class="py-2.5 pr-4">Stock Code</th>
+                  <th scope="col" class="py-2.5 pr-4">Start Date</th>
+                  <th scope="col" class="py-2.5 pr-4">Shipped File</th>
+                  <th scope="col" class="py-2.5 pr-4">Differing Fields</th>
+                  <th scope="col" class="py-2.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-divider">
+                @for (
+                  row of instrumentDriftList();
+                  track instrumentDriftKey(row)
+                ) {
+                  <tr>
+                    <td
+                      class="py-3 pr-4 font-mono font-semibold text-text-primary"
+                    >
+                      {{ row.stockCode }}
+                    </td>
+                    <td class="py-3 pr-4 font-mono text-text-secondary">
+                      {{ row.startDate }}
+                    </td>
+                    <td class="py-3 pr-4 text-text-secondary">
+                      {{ row.fileName }}
+                    </td>
+                    <td class="py-3 pr-4">
+                      <div class="flex flex-wrap gap-1">
+                        @for (field of row.differingFields; track field) {
+                          <ui-badge tone="warning">{{ field }}</ui-badge>
+                        }
+                      </div>
+                    </td>
+                    <td class="py-3 text-right">
+                      <ui-button
+                        variant="danger"
+                        size="sm"
+                        type="button"
+                        [loading]="
+                          applyingInstrumentKey() === instrumentDriftKey(row)
+                        "
+                        [disabled]="applyingInstrumentKey() !== null"
+                        (click)="applyShippedInstrumentProfile(row)"
+                      >
+                        Apply Shipped
+                      </ui-button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </ui-card>
+    </div>
+  }
+
+  <!-- ==================== TAB 3: AMC PERIODIC BILLING ==================== -->
+  @if (activeSubTab() === 'amc') {
+    <div class="space-y-6">
+      <ui-card variant="default" padding="lg">
+        <h2 class="text-base font-semibold text-text-primary mb-1">
+          Demat AMC Periodic Billing Operations
+        </h2>
+        <p class="text-xs text-text-muted mb-4">
+          Preview overdue Demat accounts across all users (read-only) before
+          imposing a billing cycle.
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+          <div>
+            <label
+              for="admin-amc-frequency"
+              class="block text-xs font-medium text-text-secondary mb-1.5"
+            >
+              Billing Frequency
+            </label>
+            <ui-select
+              id="admin-amc-frequency"
+              [options]="amcFrequencyOptions"
+              [ngModel]="amcFrequency()"
+              (ngModelChange)="amcFrequency.set($event)"
+            />
+          </div>
+
+          <div>
+            <label
+              for="admin-amc-billed-through"
+              class="block text-xs font-medium text-text-secondary mb-1.5"
+            >
+              Billed Through Date
+            </label>
+            <ui-date-picker
+              id="admin-amc-billed-through"
+              size="sm"
+              [ngModel]="amcBilledThrough()"
+              (ngModelChange)="amcBilledThrough.set($event)"
+            />
+          </div>
+
+          <div class="flex items-center gap-2">
+            <ui-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              [loading]="amcPreviewLoading()"
+              [disabled]="amcPreviewLoading() || isImposingAmc()"
+              (click)="previewAmcDue()"
+              class="flex-1"
+            >
+              Preview Due
+            </ui-button>
+            <ui-button
+              variant="danger"
+              size="sm"
+              type="button"
+              [loading]="isImposingAmc()"
+              [disabled]="isImposingAmc() || amcPreviewLoading()"
+              (click)="imposeAmcBilling()"
+              class="flex-1"
+            >
+              Impose Charges
+            </ui-button>
+          </div>
+        </div>
+
+        @if (amcError()) {
+          <div
+            role="alert"
+            class="mt-4 flex items-start gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
+          >
+            <lucide-icon
+              name="AlertTriangle"
+              class="w-4 h-4 shrink-0 mt-0.5"
+            ></lucide-icon>
+            <span>{{ amcError() }}</span>
+          </div>
+        }
+      </ui-card>
+
+      @if (amcBilledResult(); as billed) {
+        <ui-card variant="default" padding="lg">
+          <div
+            role="status"
+            aria-live="polite"
+            class="mb-4 rounded-lg border border-success/40 bg-success/10 px-3.5 py-2.5 text-sm text-success"
+          >
+            AMC Billing Cycle Executed —
+            <strong>{{ billed.length }}</strong>
+            account(s) billed through {{ amcBilledThrough() }}.
+          </div>
+
+          @if (billed.length > 0) {
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="border-b border-divider text-text-muted uppercase">
+                    <th scope="col" class="py-2.5 pr-4">Demat BOID</th>
+                    <th scope="col" class="py-2.5 pr-3">User Email</th>
+                    <th scope="col" class="py-2.5 pr-3">Holder</th>
+                    <th scope="col" class="py-2.5 pr-3">Broker</th>
+                    <th scope="col" class="py-2.5">New Billed Through</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-divider">
+                  @for (acc of billed; track acc.dematAccountId) {
+                    <tr>
+                      <td
+                        class="py-2.5 pr-4 font-mono font-semibold text-text-primary"
+                      >
+                        {{ acc.dematAccountId }}
+                      </td>
+                      <td class="py-2.5 pr-3 text-text-secondary">
+                        {{ acc.email }}
+                      </td>
+                      <td class="py-2.5 pr-3 text-text-secondary">
+                        {{ acc.accountHolder || '—' }}
+                      </td>
+                      <td class="py-2.5 pr-3 text-text-primary">
+                        {{ acc.brokerName }}
+                      </td>
+                      <td class="py-2.5 font-mono text-success">
+                        {{ acc.lastBilledThrough || amcBilledThrough() }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </ui-card>
+      } @else if (amcDueAccounts(); as due) {
+        <ui-card variant="default" padding="lg">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-semibold text-text-primary">
+              Accounts Due for {{ amcFrequency() }} AMC ({{ due.length }})
+            </h3>
+            <ui-badge [tone]="due.length > 0 ? 'warning' : 'success'">
+              {{ due.length }} Due
+            </ui-badge>
+          </div>
+
+          @if (due.length === 0) {
+            <ui-empty-state
+              icon="CheckCircle2"
+              title="No accounts due"
+              message="All registered Demat accounts of this frequency are already billed through the selected date."
+              size="sm"
+            ></ui-empty-state>
+          } @else {
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="border-b border-divider text-text-muted uppercase">
+                    <th scope="col" class="py-2.5 pr-4">Demat BOID</th>
+                    <th scope="col" class="py-2.5 pr-3">User Email</th>
+                    <th scope="col" class="py-2.5 pr-3">Holder</th>
+                    <th scope="col" class="py-2.5 pr-3">Broker</th>
+                    <th scope="col" class="py-2.5 pr-3">Frequency</th>
+                    <th scope="col" class="py-2.5">Last Billed Through</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-divider">
+                  @for (acc of due; track acc.dematAccountId) {
+                    <tr>
+                      <td
+                        class="py-2.5 pr-4 font-mono font-semibold text-text-primary"
+                      >
+                        {{ acc.dematAccountId }}
+                      </td>
+                      <td class="py-2.5 pr-3 text-text-secondary">
+                        {{ acc.email }}
+                      </td>
+                      <td class="py-2.5 pr-3 text-text-secondary">
+                        {{ acc.accountHolder || '—' }}
+                      </td>
+                      <td class="py-2.5 pr-3 text-text-primary">
+                        {{ acc.brokerName }}
+                      </td>
+                      <td class="py-2.5 pr-3 text-text-secondary">
+                        {{ acc.amcFrequency }}
+                      </td>
+                      <td class="py-2.5 font-mono text-accent">
+                        {{ acc.lastBilledThrough || 'Never' }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </ui-card>
+      }
+    </div>
+  }
+
+  <!-- ==================== TAB 4: USER CHARGES INSPECTOR ==================== -->
+  @if (activeSubTab() === 'inspector') {
+    <ui-card variant="default" padding="lg">
+      <h2 class="text-base font-semibold text-text-primary mb-1">
+        User Charges Inspector
+      </h2>
+      <p class="text-xs text-text-muted mb-4">
+        Audit any user's shadow-mode charge reconciliation, unresolved gaps, or
+        individual transaction contract note.
+      </p>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+        <div>
+          <label
+            for="admin-charges-user-email"
+            class="block text-sm font-medium text-text-secondary mb-1.5"
+          >
+            Target User Email
+          </label>
+          <input
+            id="admin-charges-user-email"
+            name="chargesUserEmail"
+            type="email"
+            [(ngModel)]="chargesUserEmail"
+            placeholder="investor@example.com"
+            class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+          />
+        </div>
+
+        <div>
+          <label
+            for="admin-charges-tx-id"
+            class="block text-sm font-medium text-text-secondary mb-1.5"
+          >
+            Transaction ID (for Contract Note)
+          </label>
+          <input
+            id="admin-charges-tx-id"
+            name="chargesTxId"
+            type="text"
+            [(ngModel)]="chargesTxId"
+            placeholder="tx-12345"
+            class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+          />
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3 mb-5">
+        <ui-button
+          variant="secondary"
+          size="sm"
+          type="button"
+          [loading]="chargesLookupLoading()"
+          [disabled]="chargesLookupLoading()"
+          (click)="loadAdminReconciliation()"
+        >
+          Load Reconciliation
+        </ui-button>
+        <ui-button
+          variant="secondary"
+          size="sm"
+          type="button"
+          [loading]="chargesLookupLoading()"
+          [disabled]="chargesLookupLoading()"
+          (click)="loadAdminGaps()"
+        >
+          Load Gaps
+        </ui-button>
+        <ui-button
+          variant="primary"
+          size="sm"
+          type="button"
+          [loading]="chargesLookupLoading()"
+          [disabled]="chargesLookupLoading()"
+          (click)="loadAdminContractNote()"
+        >
+          Lookup Contract Note
+        </ui-button>
+      </div>
+
+      @if (chargesLookupError()) {
+        <div
+          role="alert"
+          class="mb-4 flex items-start gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
+        >
+          <lucide-icon
+            name="AlertTriangle"
+            class="w-4 h-4 shrink-0 mt-0.5"
+          ></lucide-icon>
+          <span>{{ chargesLookupError() }}</span>
+        </div>
+      }
+
+      <div role="status" aria-live="polite">
+        @if (reconciliationResult(); as rec) {
+          <div class="space-y-4">
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              <div class="rounded-lg border border-border bg-surface-alt p-3">
+                <p class="text-xs text-text-muted">Computed</p>
+                <p class="text-base font-semibold text-text-primary font-mono">
+                  &#8377;{{ rec.totalComputed | number: '1.2-2' }}
+                </p>
+              </div>
+              <div class="rounded-lg border border-border bg-surface-alt p-3">
+                <p class="text-xs text-text-muted">Entered</p>
+                <p class="text-base font-semibold text-text-primary font-mono">
+                  &#8377;{{ rec.totalEntered | number: '1.2-2' }}
+                </p>
+              </div>
+              <div class="rounded-lg border border-border bg-surface-alt p-3">
+                <p class="text-xs text-text-muted">Delta</p>
+                <p class="text-base font-semibold text-accent font-mono">
+                  &#8377;{{ rec.totalDelta | number: '1.2-2' }}
+                </p>
+              </div>
+              <div class="rounded-lg border border-border bg-surface-alt p-3">
+                <p class="text-xs text-text-muted">Comparable</p>
+                <p class="text-base font-semibold text-text-primary font-mono">
+                  {{ rec.comparableCount }}
+                </p>
+              </div>
+              <div class="rounded-lg border border-border bg-surface-alt p-3">
+                <p class="text-xs text-text-muted">Unresolved</p>
+                <p class="text-base font-semibold text-warning font-mono">
+                  {{ rec.unresolvedCount }}
+                </p>
+              </div>
+              <div class="rounded-lg border border-border bg-surface-alt p-3">
+                <p class="text-xs text-text-muted">Unpriced Txns</p>
+                <p
+                  class="text-base font-semibold text-text-secondary font-mono"
+                >
+                  {{ rec.transactionsWithoutComputation }}
+                </p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                (click)="reconFilter.set('ALL')"
+                [ngClass]="
+                  reconFilter() === 'ALL'
+                    ? 'bg-accent text-white font-semibold'
+                    : 'bg-surface-alt text-text-secondary border border-border'
+                "
+                class="px-2.5 py-1 rounded text-xs"
+              >
+                All ({{ rec.rows.length }})
+              </button>
+              <button
+                type="button"
+                (click)="reconFilter.set('DISCREPANCIES')"
+                [ngClass]="
+                  reconFilter() === 'DISCREPANCIES'
+                    ? 'bg-accent text-white font-semibold'
+                    : 'bg-surface-alt text-text-secondary border border-border'
+                "
+                class="px-2.5 py-1 rounded text-xs"
+              >
+                Deltas Only
+              </button>
+              <button
+                type="button"
+                (click)="reconFilter.set('UNRESOLVED')"
+                [ngClass]="
+                  reconFilter() === 'UNRESOLVED'
+                    ? 'bg-accent text-white font-semibold'
+                    : 'bg-surface-alt text-text-secondary border border-border'
+                "
+                class="px-2.5 py-1 rounded text-xs"
+              >
+                Unresolved Gaps
+              </button>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="border-b border-divider text-text-muted uppercase">
+                    <th scope="col" class="py-2 pr-3">Date</th>
+                    <th scope="col" class="py-2 pr-3">Txn ID</th>
+                    <th scope="col" class="py-2 pr-3">Stock</th>
+                    <th scope="col" class="py-2 pr-3 text-right">Computed</th>
+                    <th scope="col" class="py-2 pr-3 text-right">Entered</th>
+                    <th scope="col" class="py-2 pr-3 text-right">Delta</th>
+                    <th scope="col" class="py-2 pr-3">Note</th>
+                    <th scope="col" class="py-2 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-divider">
+                  @for (row of filteredReconRows(); track row.transactionId) {
+                    <tr class="hover:bg-surface-hover/40">
+                      <td class="py-2.5 pr-3 font-mono text-text-secondary">
+                        {{ row.transactionDate }}
+                      </td>
+                      <td class="py-2.5 pr-3 font-mono text-text-primary">
+                        {{ row.transactionId }}
+                      </td>
+                      <td class="py-2.5 pr-3 font-semibold text-text-primary">
+                        {{ row.stockCode || '—' }}
+                      </td>
+                      <td
+                        class="py-2.5 pr-3 text-right font-mono font-semibold text-accent"
+                      >
+                        &#8377;{{ row.computed | number: '1.2-2' }}
+                      </td>
+                      <td class="py-2.5 pr-3 text-right font-mono">
+                        @if (
+                          row.entered !== null && row.entered !== undefined
+                        ) {
+                          &#8377;{{ row.entered | number: '1.2-2' }}
+                        } @else {
+                          <span class="text-text-muted">—</span>
+                        }
+                      </td>
+                      <td
+                        class="py-2.5 pr-3 text-right font-mono font-semibold"
+                        [ngClass]="
+                          (row.delta || 0) === 0 ? 'text-accent' : 'text-danger'
+                        "
+                      >
+                        @if (row.delta !== null && row.delta !== undefined) {
+                          &#8377;{{ row.delta | number: '1.2-2' }}
+                        } @else {
+                          <span class="text-text-muted">—</span>
+                        }
+                      </td>
+                      <td class="py-2.5 pr-3 text-text-muted italic">
+                        {{ row.note || 'Exact Match' }}
+                      </td>
+                      <td class="py-2.5 text-right">
+                        <ui-button
+                          variant="ghost"
+                          size="sm"
+                          (click)="loadAdminContractNote(row.transactionId)"
+                        >
+                          Note
+                        </ui-button>
+                      </td>
+                    </tr>
+                  }
+                  @if (filteredReconRows().length === 0) {
+                    <tr>
+                      <td colspan="8" class="py-6 text-center text-text-muted">
+                        No reconciliation rows match this filter.
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        } @else if (gapsResult(); as gaps) {
+          @if (gaps.length === 0) {
+            <p class="text-sm text-success">
+              No unresolved charge gaps found for this user.
+            </p>
+          } @else {
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm border-collapse">
+                <thead>
+                  <tr
+                    class="border-b border-divider text-xs uppercase text-text-muted"
+                  >
+                    <th scope="col" class="py-2 pr-4">Stock / Txn</th>
+                    <th scope="col" class="py-2 pr-4">Date</th>
+                    <th scope="col" class="py-2 pr-4">Broker</th>
+                    <th scope="col" class="py-2 pr-4">Resolution</th>
+                    <th scope="col" class="py-2 pr-4 text-right">Total</th>
+                    <th scope="col" class="py-2 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-divider">
+                  @for (g of gaps; track g.transactionId) {
+                    <tr>
+                      <td class="py-2.5 pr-4 font-medium">
+                        <div>{{ g.stockCode || g.transactionId }}</div>
+                        <div class="text-2xs font-mono text-text-muted">
+                          {{ g.transactionId }}
+                        </div>
+                      </td>
+                      <td class="py-2.5 pr-4 text-text-secondary">
+                        {{ g.transactionDate }}
+                      </td>
+                      <td class="py-2.5 pr-4 text-text-secondary">
+                        {{ g.brokerName }}
+                      </td>
+                      <td
+                        class="py-2.5 pr-4"
+                        [title]="resolutionDescription(g.resolution)"
+                      >
+                        <ui-badge tone="warning">{{ g.resolution }}</ui-badge>
+                      </td>
+                      <td class="py-2.5 pr-4 text-right font-semibold">
+                        &#8377;{{ g.totalCharges | number: '1.2-2' }}
+                      </td>
+                      <td class="py-2.5 text-right">
+                        <ui-button
+                          variant="ghost"
+                          size="sm"
+                          (click)="loadAdminContractNote(g.transactionId)"
+                        >
+                          Note
+                        </ui-button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        } @else if (contractNoteResult(); as note) {
+          <div class="space-y-3">
+            <div
+              class="flex flex-wrap items-center justify-between gap-2 text-sm"
+            >
+              <div class="text-text-secondary">
+                Txn:
+                <strong class="font-mono">{{ contractNoteTxId() }}</strong>
+                · Schedule:
+                <strong class="font-mono">
+                  {{ note.scheduleCode || '—' }}
+                </strong>
+                @if (note.statutoryScheduleCode) {
+                  <span>
+                    · Statutory:
+                    <strong class="font-mono">
+                      {{ note.statutoryScheduleCode }}
+                    </strong>
+                  </span>
+                }
+              </div>
+              <span class="font-bold text-accent font-mono">
+                Total: &#8377;{{ note.totalCharges | number: '1.2-2' }}
+              </span>
+            </div>
+
+            @if (note.resolution && note.resolution !== 'RESOLVED') {
+              <div
+                class="p-2.5 rounded-lg border border-warning/40 bg-warning/10 text-xs text-warning"
+              >
+                <strong class="font-mono">{{ note.resolution }}:</strong>
+                <span class="text-text-secondary ml-1">
+                  {{ resolutionDescription(note.resolution) }}
+                </span>
+              </div>
+            }
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm border-collapse">
+                <thead>
+                  <tr
+                    class="border-b border-divider text-xs uppercase text-text-muted"
+                  >
+                    <th scope="col" class="py-2 pr-4">Charge Line</th>
+                    <th scope="col" class="py-2 pr-4">Category</th>
+                    <th scope="col" class="py-2 text-right">Amount</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-divider">
+                  @for (line of note.lines; track line.code) {
+                    <tr>
+                      <td class="py-2 pr-4 font-medium">
+                        {{ line.displayName }}
+                      </td>
+                      <td class="py-2 pr-4 text-text-secondary">
+                        {{ line.category }}
+                      </td>
+                      <td class="py-2 text-right font-semibold font-mono">
+                        &#8377;{{ line.amount | number: '1.2-2' }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        } @else {
+          <ui-empty-state
+            icon="Search"
+            title="Inspect user charges"
+            message="Enter a user email above to load reconciliation, gaps, or a specific transaction contract note."
+            size="sm"
+          ></ui-empty-state>
+        }
+      </div>
+    </ui-card>
+  }
+
+  <!-- ==================== MODAL: VIEW RULES ==================== -->
+  @if (isViewRulesModalOpen()) {
+    <div
+      class="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="admin-rules-modal-title"
+        class="bg-surface border border-border rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-modal max-h-[90vh] overflow-y-auto"
+      >
+        <div
+          class="flex items-center justify-between pb-2 border-b border-divider"
+        >
+          <h3
+            id="admin-rules-modal-title"
+            class="text-base font-bold text-white font-mono"
+          >
+            Rules: {{ selectedScheduleForView()?.scheduleCode }}
+          </h3>
+          <button
+            type="button"
+            aria-label="Close schedule rules modal"
+            (click)="closeViewRulesModal()"
+            class="text-text-muted hover:text-white"
+          >
+            <lucide-icon name="X" class="w-5 h-5"></lucide-icon>
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-divider text-text-muted">
+                <th scope="col" class="py-2 px-3">Rule</th>
+                <th scope="col" class="py-2 px-3">Basis</th>
+                <th scope="col" class="py-2 px-3">Rate / Flat</th>
+                <th scope="col" class="py-2 px-3">Taxable</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border/50">
+              @for (r of selectedScheduleForView()?.rules || []; track r.code) {
+                <tr>
+                  <td class="py-2 px-3 font-semibold text-white">
+                    {{ r.code }}
+                  </td>
+                  <td class="py-2 px-3 text-text-secondary font-mono">
+                    {{ r.basis }}
+                  </td>
+                  <td class="py-2 px-3 text-accent font-mono">
+                    {{
+                      r.rate !== undefined && r.rate !== null
+                        ? r.rate + '%'
+                        : r.flatAmount !== undefined && r.flatAmount !== null
+                          ? '₹' + r.flatAmount
+                          : '—'
+                    }}
+                  </td>
+                  <td class="py-2 px-3">
+                    <ui-badge
+                      [tone]="r.taxable ? 'info' : 'neutral'"
+                      styleVariant="soft"
+                    >
+                      {{ r.taxable ? 'Yes' : 'No' }}
+                    </ui-badge>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pt-3 border-t border-divider flex justify-end">
+          <ui-button
+            variant="secondary"
+            size="sm"
+            (click)="closeViewRulesModal()"
+          >
+            Close
+          </ui-button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ==================== MODAL: RETIRE SCHEDULE ==================== -->
+  @if (retireTargetCode()) {
+    <div
+      class="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="admin-retire-modal-title"
+        class="bg-surface border border-border rounded-2xl max-w-md w-full p-6 space-y-4 shadow-modal"
+      >
+        <div
+          class="flex items-center justify-between pb-2 border-b border-divider"
+        >
+          <h3
+            id="admin-retire-modal-title"
+            class="text-base font-bold text-white"
+          >
+            Retire Rate Card
+          </h3>
+          <button
+            type="button"
+            aria-label="Close retire schedule modal"
+            (click)="closeRetireModal()"
+            class="text-text-muted hover:text-white"
+          >
+            <lucide-icon name="X" class="w-5 h-5"></lucide-icon>
+          </button>
+        </div>
+
+        <p class="text-xs text-text-secondary">
+          Withdraw
+          <strong class="font-mono text-white">{{ retireTargetCode() }}</strong>
+          without replacing it. Past trades remain unaffected.
+        </p>
+
+        <div>
+          <label
+            for="admin-retire-end-date"
+            class="block text-xs font-medium text-text-secondary mb-1.5"
+          >
+            End Date (Effective Closing Date)
+          </label>
+          <ui-date-picker
+            id="admin-retire-end-date"
+            size="sm"
+            [ngModel]="retireEndDate()"
+            (ngModelChange)="retireEndDate.set($event)"
+          />
+        </div>
+
+        @if (retireError()) {
+          <div
+            role="alert"
+            class="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger"
+          >
+            {{ retireError() }}
+          </div>
+        }
+
+        <div class="pt-3 border-t border-divider flex justify-end gap-2">
+          <ui-button variant="ghost" size="sm" (click)="closeRetireModal()">
+            Cancel
+          </ui-button>
+          <ui-button
+            variant="danger"
+            size="sm"
+            [loading]="retireLoading()"
+            (click)="confirmRetireSchedule()"
+          >
+            Retire Schedule
+          </ui-button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ==================== MODAL: PUBLISH SCHEDULE ==================== -->
+  @if (isPublishModalOpen()) {
+    <div
+      class="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="admin-publish-modal-title"
+        class="bg-surface border border-border rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-modal max-h-[90vh] overflow-y-auto"
+      >
+        <div
+          class="flex items-center justify-between pb-2 border-b border-divider"
+        >
+          <h3
+            id="admin-publish-modal-title"
+            class="text-base font-bold text-white"
+          >
+            Publish New Broker Rate Card
+          </h3>
+          <button
+            type="button"
+            aria-label="Close publish schedule modal"
+            (click)="closePublishModal()"
+            class="text-text-muted hover:text-white"
+          >
+            <lucide-icon name="X" class="w-5 h-5"></lucide-icon>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div>
+            <label
+              for="pub-schedule-code"
+              class="block text-text-secondary mb-1"
+            >
+              Schedule Code *
+            </label>
+            <input
+              id="pub-schedule-code"
+              type="text"
+              [(ngModel)]="publishForm.scheduleCode"
+              placeholder="ZERODHA-EQUITY-DELIVERY-2026-07-01"
+              class="w-full bg-surface-alt border border-border rounded px-3 py-2 text-white font-mono"
+            />
+          </div>
+          <div>
+            <label for="pub-broker" class="block text-text-secondary mb-1">
+              Broker *
+            </label>
+            <ui-select
+              id="pub-broker"
+              [options]="brokerOptions"
+              [(ngModel)]="publishForm.brokerName"
+            />
+          </div>
+          <div>
+            <label for="pub-asset-type" class="block text-text-secondary mb-1">
+              Asset Class
+            </label>
+            <ui-select
+              id="pub-asset-type"
+              [options]="assetTypeOptions"
+              [(ngModel)]="publishForm.assetType"
+            />
+          </div>
+          <div>
+            <label for="pub-segment" class="block text-text-secondary mb-1">
+              Segment
+            </label>
+            <ui-select
+              id="pub-segment"
+              [options]="segmentOptions"
+              [(ngModel)]="publishForm.segment"
+            />
+          </div>
+          <div>
+            <label for="pub-exchange" class="block text-text-secondary mb-1">
+              Exchange
+            </label>
+            <ui-select
+              id="pub-exchange"
+              [options]="exchangeOptions"
+              [(ngModel)]="publishForm.exchange"
+            />
+          </div>
+          <div>
+            <label for="pub-start-date" class="block text-text-secondary mb-1">
+              Start Date *
+            </label>
+            <ui-date-picker
+              id="pub-start-date"
+              size="sm"
+              [(ngModel)]="publishForm.startDate"
+            />
+          </div>
+          <div>
+            <label for="pub-plan-code" class="block text-text-secondary mb-1">
+              Plan Code (Optional)
+            </label>
+            <input
+              id="pub-plan-code"
+              type="text"
+              [(ngModel)]="publishForm.planCode"
+              placeholder="Optional"
+              class="w-full bg-surface-alt border border-border rounded px-3 py-2 text-white font-mono"
+            />
+          </div>
+          <div>
+            <label for="pub-source-url" class="block text-text-secondary mb-1">
+              Source URL (Optional)
+            </label>
+            <input
+              id="pub-source-url"
+              type="url"
+              [(ngModel)]="publishForm.sourceUrl"
+              placeholder="https://broker.example/charges"
+              class="w-full bg-surface-alt border border-border rounded px-3 py-2 text-white"
+            />
+          </div>
+        </div>
+
+        <label class="flex items-center gap-2 text-xs text-text-secondary">
+          <input
+            type="checkbox"
+            [(ngModel)]="publishForm.requiresInstrumentProfile"
+            class="rounded border-border bg-surface-alt text-accent focus:ring-accent"
+          />
+          <span>Requires instrument charge profile (e.g. Mutual Funds)</span>
+        </label>
+
+        <div class="text-xs">
+          <label for="pub-rules-json" class="block text-text-secondary mb-1">
+            Rules JSON Array *
+          </label>
+          <textarea
+            id="pub-rules-json"
+            rows="7"
+            [(ngModel)]="publishForm.rulesJson"
+            class="w-full bg-surface-alt border border-border rounded p-3 text-white font-mono text-xs focus:outline-none focus:border-accent"
+          ></textarea>
+        </div>
+
+        @if (publishError()) {
+          <div
+            role="alert"
+            class="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger"
+          >
+            {{ publishError() }}
+          </div>
+        }
+
+        <div class="pt-3 border-t border-divider flex justify-end gap-2">
+          <ui-button variant="ghost" size="sm" (click)="closePublishModal()">
+            Cancel
+          </ui-button>
+          <ui-button
+            variant="primary"
+            size="sm"
+            [loading]="publishLoading()"
+            (click)="submitPublishSchedule()"
+          >
+            Publish Rate Card
+          </ui-button>
+        </div>
+      </div>
+    </div>
+  }
+</div>
