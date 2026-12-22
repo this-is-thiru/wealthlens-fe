@@ -51,11 +51,11 @@
     <!-- 1. COMPUTE TAX -->
     @if (activeView() === 'compute') {
       <div class="space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-end gap-3">
-          <div>
+        <div class="tax-toolbar flex flex-col sm:flex-row sm:items-end gap-3">
+          <div class="w-full sm:w-56">
             <label
               for="itr-compute-regime"
-              class="block text-xs font-medium text-text-secondary mb-1"
+              class="block text-xs font-medium text-text-secondary mb-1.5"
             >
               Regime Override (Optional)
             </label>

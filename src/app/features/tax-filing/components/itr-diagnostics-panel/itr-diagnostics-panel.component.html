@@ -45,27 +45,27 @@
               class="w-4 h-4 text-accent"
               aria-hidden="true"
             ></lucide-icon>
-            Quick First Figure (FY {{ taxYear }}–{{ (taxYear + 1) % 100 }})
+            Quick First Figure (TY {{ taxYear }}–{{ (taxYear + 1) % 100 }})
           </h3>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
             <div>
               <label
                 for="diag-ff-label"
-                class="block text-xs font-medium text-text-secondary mb-1"
+                class="block text-xs font-medium text-text-secondary mb-1.5"
               >
                 Draft Label *
               </label>
               <input
                 id="diag-ff-label"
                 type="text"
-                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+                class="w-full rounded-xl border border-border bg-surface-input px-3 text-text-primary focus:outline-none focus:border-accent"
                 [(ngModel)]="firstFigureLabel"
               />
             </div>
             <div>
               <label
                 for="diag-ff-gross"
-                class="block text-xs font-medium text-text-secondary mb-1"
+                class="block text-xs font-medium text-text-secondary mb-1.5"
               >
                 Gross Pay (₹) *
               </label>
@@ -73,14 +73,14 @@
                 id="diag-ff-gross"
                 type="number"
                 min="1"
-                class="w-full rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary"
+                class="w-full rounded-xl border border-border bg-surface-input px-3 text-text-primary focus:outline-none focus:border-accent"
                 [(ngModel)]="firstFigureGrossPay"
               />
             </div>
             <div>
               <label
                 for="diag-ff-due"
-                class="block text-xs font-medium text-text-secondary mb-1"
+                class="block text-xs font-medium text-text-secondary mb-1.5"
               >
                 Due Date (Optional)
               </label>

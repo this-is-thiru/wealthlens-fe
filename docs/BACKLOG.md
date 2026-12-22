@@ -43,6 +43,7 @@ Every feature and chore, in priority order. Updated by the agent at each phase c
 | 36 | property-sales-stocks-click-fix | Fix `(clicked)` → `(click)` bindings (Property Sales, Broker Import, 7 ITR panels) & align Property Sales + Portfolio Stocks UI/models to backend `04e90c2` (supersedes #28) | Feature | 6 — Commit & Push | DONE | — | `docs/features/property-sales-stocks-click-fix/` |
 | 37 | stocks-property-ux-alignment | Portfolio Stocks & Property Sales simplified user flows, backend `master` (`4f3cbee`) alignment, Openings Import & Coverage Timeline | Feature | 5 — Manual Test Checklist | AWAITING APPROVAL | — | `docs/features/stocks-property-ux-alignment/` |
 | 38 | broker-charges-ux-admin-split | Broker Charges User Workflow Improvement, Admin Separation (move all super-user features to `/admin/*`) & Backend `master` (`072c1b52`) Alignment | Feature | 6 — Commit & Push | DONE | — | `docs/features/broker-charges-ux-admin-split/` |
+| 39 | tax-filing-ux-admin-split | Tax Filing & ITR Workspace User Workflow Improvement, Admin Separation (move any super-user features to `/admin/*`) & Backend `master` (`072c1b52`) Alignment | Feature | 6 — Commit & Push | DONE | — | `docs/features/tax-filing-ux-admin-split/` |
 
 **Phase values:** 0 Intake · 1 Discovery · 2 Planning · 3 Design · 4 Development · 5 Test Checklist · 6 Commit & Push
 **Status values:** NOT STARTED · IN PROGRESS · AWAITING APPROVAL · BLOCKED · DONE

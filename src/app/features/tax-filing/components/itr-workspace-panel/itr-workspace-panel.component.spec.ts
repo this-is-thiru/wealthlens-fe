@@ -229,6 +229,55 @@ describe('ItrWorkspacePanelComponent', () => {
       expect(component.dismissedHoldingsChangedDraftId()).toBe(changedDraft.id);
     });
 
+    it('describes corrections and broker resets together', () => {
+      expect(
+        component.describeHoldingsChange({
+          since: '2026-01-02T00:00:00Z',
+          accountHolderId: 'holder-1',
+          correctionIds: ['corr-1', 'corr-2'],
+          resets: [{ brokerName: 'ZERODHA', at: '2026-01-03T00:00:00Z' }],
+        }),
+      ).toBe('2 holding corrections and 1 broker reset (ZERODHA)');
+    });
+
+    it('describes a reset-only change without claiming 0 corrections', () => {
+      expect(
+        component.describeHoldingsChange({
+          since: '2026-01-02T00:00:00Z',
+          accountHolderId: 'holder-1',
+          correctionIds: [],
+          resets: [
+            { brokerName: 'ZERODHA', at: '2026-01-03T00:00:00Z' },
+            { brokerName: 'ZERODHA', at: '2026-01-04T00:00:00Z' },
+          ],
+        }),
+      ).toBe('2 broker resets (ZERODHA)');
+    });
+
+    it('renders and dismisses the rule-change staleness banner per draft', () => {
+      component.onExternalDraftApplied({
+        draft: {
+          ...draftRev3,
+          staleness: {
+            since: '2026-02-01T00:00:00Z',
+            receipt: 'rcpt-1',
+            computedUnder: ['v1'],
+            current: ['v2'],
+            changedRules: ['RS-SLAB-NEW'],
+            ruleDiffAvailable: true,
+          },
+        },
+        etag: '"rev-3"',
+      });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain(
+        'Tax rules changed since this draft was computed',
+      );
+
+      component.dismissStalenessBanner(draftRev3.id);
+      expect(component.dismissedStalenessDraftId()).toBe(draftRev3.id);
+    });
+
     it("recalculateForHoldingsChange() delegates to the embedded computation panel's runCompute()", () => {
       component.onExternalDraftApplied({
         draft: changedDraft,

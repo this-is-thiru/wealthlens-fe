@@ -17,7 +17,6 @@ import {
 import { AuthService } from '@core/services/auth.service';
 import { NotificationService } from '@core/services/notification.service';
 import { extractErrorMessage } from '@core/utils/http-error.util';
-import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
@@ -44,7 +43,6 @@ const DEMO_READ_ONLY_MSG =
   imports: [
     FormsModule,
     LucideIconsModule,
-    ExpansionPanelComponent,
     BadgeComponent,
     ButtonComponent,
     DatePickerComponent,
