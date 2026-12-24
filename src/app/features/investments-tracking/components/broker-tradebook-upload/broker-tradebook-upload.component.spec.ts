@@ -91,6 +91,21 @@ describe('BrokerTradebookUploadComponent', () => {
     fixture.detectChanges();
   });
 
+  it('sends Upstox IPO dates keyed by scrip code', () => {
+    component.onBrokerChange('UPSTOX');
+    component.confirmStep1();
+    vi.spyOn(component, 'parsePreview').mockResolvedValue(undefined);
+    component.onBrokerFilePicked(new File(['xlsx'], 'upstox.xlsx'));
+    component.ipoCreditRows = [
+      { symbol: ' 543210 ', creditDate: '2026-01-02' },
+    ];
+    component.startBrokerImport();
+    expect(transactionMock.importBrokerTradebook).toHaveBeenCalledWith(
+      'user@example.com',
+      expect.objectContaining({ ipoCreditDates: ['543210:2026-01-02'] }),
+    );
+  });
+
   it('starts with no broker selected, defaults account holder to Self, and locks Step 2 until Step 1 is confirmed', () => {
     expect(component.brokerName).toBeNull();
     expect(component.step1Confirmed()).toBe(false);

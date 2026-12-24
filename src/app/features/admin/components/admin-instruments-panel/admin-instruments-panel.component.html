@@ -7,6 +7,9 @@
     (valueChange)="onSubTabChange($event)"
   ></ui-tabs>
 
+  @if (activeSubTab() === 'maturities') {
+    <app-maturities />
+  }
   <!-- ==================== 1. USER HOLDINGS ==================== -->
   @if (activeSubTab() === 'holdings') {
     <ui-card variant="default" padding="lg">

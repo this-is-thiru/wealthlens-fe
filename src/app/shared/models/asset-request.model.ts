@@ -101,7 +101,7 @@ export interface BrokerImportRequest {
   accountHolderId?: string | null;
   /** Required for `FYERS` only (`NSE` | `BSE`); must be omitted for `ZERODHA` and `UPSTOX`. */
   exchangeName?: FyersExchange;
-  /** Optional repeatable `SYMBOL:yyyy-MM-dd` depository credit dates for Zerodha IPO rows (`W-540l2`). */
+  /** Optional repeatable `SYMBOL:yyyy-MM-dd` depository credit dates for Zerodha symbols or Upstox scrip codes. */
   ipoCreditDates?: string[];
 }
 
@@ -133,6 +133,7 @@ export interface AssetHoldingResponse {
   miscCharges?: number;
   allocatedBuyCharges?: number;
   allocatedBuyMiscCharges?: number;
+  acquisitions?: { kind: 'TRADE' | 'MOVEMENT' | 'TRANSFER'; id: string }[];
   buyTransactionIds?: string[];
   sellTransactionIds?: string[];
   transactionQuantities?: Record<string, number>;

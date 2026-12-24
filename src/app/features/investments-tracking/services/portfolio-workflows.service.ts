@@ -4,6 +4,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { AuthService } from '@core/services/auth.service';
 import { BaseurlService } from '@core/services/baseurl.service';
 import {
+  HoldingEntry,
   BrokerImportStartRequest,
   BrokerName,
   CoverageTimeline,
@@ -49,6 +50,18 @@ export class PortfolioWorkflowsService {
 
   private get baseUrl(): string {
     return `${this.baseurl.getBaseUrl()}/api/v1/me/portfolio`;
+  }
+
+  getHoldingEntries(page = 0) {
+    if (this.authService.isDemo())
+      return of({
+        content: [] as HoldingEntry[],
+        page: { number: 0, totalPages: 0 },
+      });
+    return this.http.get<{
+      content: HoldingEntry[];
+      page: { number: number; totalPages: number };
+    }>(`${this.baseUrl}/holding-entries`, { params: { page, size: 10 } });
   }
 
   importBrokerTradebook(

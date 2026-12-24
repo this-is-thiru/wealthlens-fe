@@ -372,6 +372,11 @@
           </div>
 
           <div class="flex items-center gap-2">
+            @if (isUsingServerOverview && portfolioSummary?.movementCredits) {
+              <span class="text-xs text-text-secondary">
+                Movement credits: {{ portfolioSummary?.movementCredits }}
+              </span>
+            }
             @if (isUsingServerOverview) {
               <ui-badge tone="accent">Server-calculated (All time)</ui-badge>
             } @else {

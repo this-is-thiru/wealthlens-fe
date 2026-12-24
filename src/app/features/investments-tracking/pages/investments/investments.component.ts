@@ -1,3 +1,4 @@
+import { HoldingLedgerComponent } from '../../components/holding-ledger/holding-ledger.component';
 import { ChangeDetectorRef, Component, ViewChild, inject } from '@angular/core';
 import { MessageService } from 'primeng/api';
 import { UploadTransactionsComponent } from '../../components/upload-transactions/upload-transactions.component';
@@ -15,6 +16,7 @@ import { AuthService } from '@services/auth.service';
   selector: 'app-investments',
   standalone: true,
   imports: [
+    HoldingLedgerComponent,
     UploadTransactionsComponent,
     TempCorporateTabsComponent,
     PortfolioStocksComponent,

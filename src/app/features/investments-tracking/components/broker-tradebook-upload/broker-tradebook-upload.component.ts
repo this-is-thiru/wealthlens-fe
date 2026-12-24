@@ -467,7 +467,8 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
   }
 
   private buildIpoCreditDates(): string[] | undefined {
-    if (this.brokerName !== 'ZERODHA') return undefined;
+    if (this.brokerName !== 'ZERODHA' && this.brokerName !== 'UPSTOX')
+      return undefined;
     const entries = this.ipoCreditRows
       .map((r) => ({
         symbol: r.symbol.trim().toUpperCase(),

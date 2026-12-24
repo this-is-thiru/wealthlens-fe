@@ -496,7 +496,7 @@ export class PortfolioAnalyticsComponent implements OnInit {
       totalSoldValue: 0,
       netInvested: totalInvested,
       txnCount:
-        (d.buyTransactionIds?.length || 0) +
+        (d.acquisitions?.length ?? d.buyTransactionIds?.length ?? 0) +
           (d.sellTransactionIds?.length || 0) ||
         Object.keys(d.transactionQuantities || {}).length,
       avgPrice: d.price || 0,

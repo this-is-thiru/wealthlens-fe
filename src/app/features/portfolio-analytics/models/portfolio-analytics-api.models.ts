@@ -5,6 +5,7 @@ export interface PortfolioSummaryResponse {
   totalUnrealizedProfit: number | null;
   overallReturnPercentage: number | null;
   totalTrades: number;
+  movementCredits?: number;
   buyTrades: number;
   sellTrades: number;
   holdingCount: number;

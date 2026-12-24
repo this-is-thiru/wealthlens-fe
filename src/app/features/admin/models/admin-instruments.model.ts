@@ -147,3 +147,7 @@ export function isValidDateRange(
   }
   return validFrom <= validTo;
 }
+export interface InstrumentMaturity {
+  stockCode: string;
+  maturesOn: string;
+}

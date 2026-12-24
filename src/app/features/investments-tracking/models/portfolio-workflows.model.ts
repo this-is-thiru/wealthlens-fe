@@ -300,3 +300,23 @@ export const COST_EVIDENCE_LABELS: Record<CostEvidence, string> = {
 export function formatCostEvidence(evidence: CostEvidence): string {
   return COST_EVIDENCE_LABELS[evidence] ?? evidence;
 }
+
+export interface HoldingEntry {
+  id: string;
+  kind: 'TRADE' | 'MOVEMENT' | 'TRANSFER';
+  date: string;
+  stockCode: string;
+  stockName?: string;
+  brokerName?: string;
+  fromBroker?: string;
+  toBroker?: string;
+  direction?: 'CREDIT' | 'DEBIT';
+  reasonCode?: string;
+  corporateActionType?: string;
+  tradeNature?: string;
+  quantity: number;
+  price?: number;
+  charges?: number;
+  cashRecord: 'RECORDED' | 'NONE' | 'NOT_RECORDED';
+  cashFlowRupees?: number;
+}

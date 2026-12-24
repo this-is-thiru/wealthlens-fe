@@ -301,7 +301,7 @@ export class TransactionService {
     if (request.brokerName === 'FYERS' && request.exchangeName) {
       formData.append('exchangeName', request.exchangeName);
     }
-    // Repeatable `ipoCreditDate=SYMBOL:yyyy-MM-dd` for Zerodha IPO rows (W-540l2).
+    // Repeatable `ipoCreditDate=SYMBOL:yyyy-MM-dd` for Zerodha symbols or Upstox scrip codes (W-540l2).
     if (request.ipoCreditDates?.length) {
       for (const entry of request.ipoCreditDates) {
         const trimmed = entry.trim();

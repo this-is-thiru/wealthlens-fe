@@ -698,7 +698,9 @@
         </div>
       }
 
-      @if (brokerFile && brokerName === 'ZERODHA') {
+      @if (
+        brokerFile && (brokerName === 'ZERODHA' || brokerName === 'UPSTOX')
+      ) {
         <div
           class="bg-surface/60 border border-border rounded-xl p-4 space-y-3"
         >
@@ -708,8 +710,12 @@
                 IPO Depository Credit Dates (Optional)
               </p>
               <p class="text-2xs text-text-muted mt-0.5">
-                If this Zerodha tradebook includes IPO allotment rows, specify
-                each symbol's depository credit date.
+                For IPO allotments, enter the depository credit date for each
+                {{
+                  brokerName === 'UPSTOX'
+                    ? 'Upstox scrip code'
+                    : 'Zerodha symbol'
+                }}.
               </p>
             </div>
             <ui-button
@@ -735,12 +741,16 @@
                   [for]="'ipo-symbol-' + $index"
                   class="block text-2xs text-text-secondary mb-1"
                 >
-                  Symbol
+                  {{ brokerName === 'UPSTOX' ? 'Scrip code' : 'Symbol' }}
                 </label>
                 <input
                   [id]="'ipo-symbol-' + $index"
                   type="text"
-                  placeholder="e.g. ORKLAINDIA"
+                  [placeholder]="
+                    brokerName === 'UPSTOX'
+                      ? 'As shown in the tradebook'
+                      : 'e.g. ORKLAINDIA'
+                  "
                   [(ngModel)]="row.symbol"
                   class="w-full rounded-lg border border-border bg-surface-input px-3 py-1.5 text-sm text-text-primary uppercase focus:border-accent focus:outline-none"
                 />

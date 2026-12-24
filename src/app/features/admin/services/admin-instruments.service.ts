@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import { BaseurlService } from '@core/services/baseurl.service';
 import { PagedAdminResponse } from '../models/admin-operations.model';
 import {
+  InstrumentMaturity,
   AdminHoldingAsset,
   InstrumentAliasResponse,
   InstrumentAliasesRequest,
@@ -18,7 +19,7 @@ import {
 } from '../models/admin-instruments.model';
 
 /**
- * Strictly `SUPER_USER`-only `@AdminApi` client for all 8 Holdings & Instruments endpoints
+ * Strictly `SUPER_USER`-only `@AdminApi` client for all 10 Holdings & Instruments endpoints
  * under `/api/v1/admin/portfolio/*`. Zero Demo/mock fallback.
  */
 @Injectable({
@@ -93,6 +94,20 @@ export class AdminInstrumentsService {
   }
 
   // --- InstrumentBondFactsAdminController (2 endpoints) ---
+
+  getMaturities(page = 0) {
+    return this.http.get<PagedAdminResponse<InstrumentMaturity>>(
+      `${this.portfolioAdminBase}/instrument-maturities`,
+      { params: { page, size: 10 } },
+    );
+  }
+
+  registerMaturity(maturity: InstrumentMaturity) {
+    return this.http.post<RegistrationReport>(
+      `${this.portfolioAdminBase}/instrument-maturities`,
+      { maturities: [maturity] },
+    );
+  }
 
   getBondFacts(
     page = 0,
