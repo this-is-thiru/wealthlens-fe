@@ -277,74 +277,6 @@
                   </ui-button>
                 </div>
               } @else if (serverCapitalGains()) {
-                <!-- Server-Response Summary Strip (derived directly from CapitalGainsView.realised) -->
-                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                  <div
-                    class="bg-surface-alt border border-border rounded-lg p-3"
-                  >
-                    <div
-                      class="text-2xs text-text-muted uppercase font-semibold tracking-wider"
-                    >
-                      Net Realised Gain
-                    </div>
-                    <div
-                      class="text-lg font-bold font-mono mt-0.5"
-                      [ngClass]="
-                        serverCgSummary().totalRealised >= 0
-                          ? 'text-success'
-                          : 'text-danger'
-                      "
-                    >
-                      ₹{{ serverCgSummary().totalRealised | number: '1.2-2' }}
-                    </div>
-                  </div>
-                  <div
-                    class="bg-surface-alt border border-border rounded-lg p-3"
-                  >
-                    <div
-                      class="text-2xs text-text-muted uppercase font-semibold tracking-wider"
-                    >
-                      Short-Term ({{ serverCgSummary().shortTermCount }})
-                    </div>
-                    <div
-                      class="text-lg font-bold font-mono text-warning mt-0.5"
-                    >
-                      ₹{{ serverCgSummary().shortTerm | number: '1.2-2' }}
-                    </div>
-                  </div>
-                  <div
-                    class="bg-surface-alt border border-border rounded-lg p-3"
-                  >
-                    <div
-                      class="text-2xs text-text-muted uppercase font-semibold tracking-wider"
-                    >
-                      Long-Term ({{ serverCgSummary().longTermCount }})
-                    </div>
-                    <div class="text-lg font-bold font-mono text-accent mt-0.5">
-                      ₹{{ serverCgSummary().longTerm | number: '1.2-2' }}
-                    </div>
-                  </div>
-                  <div
-                    class="bg-surface-alt border border-border rounded-lg p-3"
-                  >
-                    <div
-                      class="text-2xs text-text-muted uppercase font-semibold tracking-wider"
-                    >
-                      Excluded Buckets
-                    </div>
-                    <div
-                      class="text-lg font-bold font-mono mt-0.5"
-                      [ngClass]="
-                        serverCgSummary().excludedCount > 0
-                          ? 'text-warning'
-                          : 'text-text-secondary'
-                      "
-                    >
-                      {{ serverCgSummary().excludedCount }}
-                    </div>
-                  </div>
-                </div>
-
                 <!-- Realised Capital Gains Table (with Server Charges Breakdown) -->
                 <div
                   class="border border-border rounded-xl bg-surface-alt overflow-hidden"
@@ -435,14 +367,15 @@
                               class="py-2.5 px-3 text-right font-mono text-text-secondary"
                             >
                               @if (bucket.charges.length > 0) {
-                                <div>
-                                  ₹{{
-                                    bucketChargesTotal(bucket) | number: '1.2-2'
-                                  }}
-                                </div>
-                                <div class="text-2xs text-text-muted">
-                                  {{ bucket.charges.length }} line(s)
-                                </div>
+                                @for (charge of bucket.charges; track $index) {
+                                  <div>
+                                    {{ charge.side }} · {{ charge.code }} ·
+                                    {{ charge.limb }} ₹{{
+                                      moneyToNumber(charge.amount)
+                                        | number: '1.2-2'
+                                    }}
+                                  </div>
+                                }
                               } @else {
                                 <span class="text-text-muted">—</span>
                               }

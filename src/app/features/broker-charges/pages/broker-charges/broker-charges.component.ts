@@ -29,10 +29,6 @@ import {
 import { BrokerChargesService } from '@features/broker-charges/services/broker-charges.service';
 import { extractErrorMessage } from '@core/utils/http-error.util';
 import {
-  summarizeChargeBreakdown,
-  summarizeLedgerByCategory,
-} from '../../utils/charge-deductibility.util';
-import {
   AmcChargeFrequency,
   AssetType,
   BrokerName,
@@ -154,46 +150,6 @@ export class BrokerChargesComponent implements OnInit {
     })),
   ]);
 
-  simCategorySummary = computed(() =>
-    summarizeChargeBreakdown(
-      this.simulationResult()?.lines,
-      this.catalogueEntries(),
-      {
-        quantity: Number(this.simQuantity()) || 0,
-        price: Number(this.simPrice()) || 0,
-      },
-    ),
-  );
-
-  contractNoteCategorySummary = computed(() =>
-    summarizeChargeBreakdown(
-      this.selectedContractNote()?.lines,
-      this.catalogueEntries(),
-    ),
-  );
-
-  simGrossTurnover = computed(() => {
-    const lot =
-      this.simSegment() === 'FUTURES' || this.simSegment() === 'OPTIONS'
-        ? Math.max(1, Number(this.simLotSize()) || 1)
-        : 1;
-    return (
-      (Number(this.simQuantity()) || 0) * (Number(this.simPrice()) || 0) * lot
-    );
-  });
-
-  simNetTotal = computed(() => {
-    const gross = this.simGrossTurnover();
-    const charges = this.simulationResult()?.totalCharges || 0;
-    return this.simEvent() === 'BUY' ? gross + charges : gross - charges;
-  });
-
-  simBreakEven = computed(() => {
-    const qty = Math.max(1, Number(this.simQuantity()) || 1);
-    const charges = this.simulationResult()?.totalCharges || 0;
-    return charges / qty;
-  });
-
   // ==========================================
   // 2. CHARGES LEDGER & COVERAGE GAPS
   // ==========================================
@@ -257,20 +213,6 @@ export class BrokerChargesComponent implements OnInit {
   selectedContractNote = signal<ChargeBreakdownResponse | null>(null);
   selectedTxnId = signal<string>('');
   isContractNoteModalOpen = signal<boolean>(false);
-
-  ledgerTotalFees = computed(() => {
-    return this.ledgerCharges().reduce(
-      (sum, item) => sum + (item.totalCharges || 0),
-      0,
-    );
-  });
-
-  ledgerCategorySummary = computed(() =>
-    summarizeLedgerByCategory(this.ledgerCharges(), this.catalogueEntries()),
-  );
-
-  ledgerOtherFees = computed(() => this.ledgerCategorySummary().other);
-  ledgerStatutoryFees = computed(() => this.ledgerCategorySummary().statutory);
 
   // ==========================================
   // 3. MY CHARGE RECONCILIATION (@MeApi)

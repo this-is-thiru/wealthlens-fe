@@ -1,11 +1,12 @@
 export interface PortfolioSummaryResponse {
+  movementCredits?: number;
+  unknownCostStocks?: string[];
   totalInvested: number;
   currentPortfolioValue: number | null;
   totalRealizedProfit: number;
   totalUnrealizedProfit: number | null;
   overallReturnPercentage: number | null;
   totalTrades: number;
-  movementCredits?: number;
   buyTrades: number;
   sellTrades: number;
   holdingCount: number;

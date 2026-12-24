@@ -18,7 +18,7 @@ import {
   XirrResponse,
 } from '../../models/portfolio-analytics-api.models';
 import { PortfolioAnalyticsApiService } from '../../services/portfolio-analytics-api.service';
-import { HoldingRow } from '../../services/portfolio-analytics.service';
+import { AssetHoldingResponse } from '@models/asset-request.model';
 
 @Component({
   selector: 'app-xirr-calculator-panel',
@@ -205,8 +205,6 @@ import { HoldingRow } from '../../services/portfolio-analytics.service';
               <thead class="bg-surface text-text-muted uppercase text-2xs">
                 <tr>
                   <th scope="col" class="px-3 py-2">Holding</th>
-                  <th scope="col" class="px-3 py-2 text-right">Net Qty</th>
-                  <th scope="col" class="px-3 py-2 text-right">Avg Buy (₹)</th>
                   <th scope="col" class="px-3 py-2 text-right">
                     Current Price (₹)
                   </th>
@@ -222,16 +220,6 @@ import { HoldingRow } from '../../services/portfolio-analytics.service';
                       <div class="text-2xs text-text-muted font-mono uppercase">
                         {{ h.stockCode }}
                       </div>
-                    </td>
-                    <td
-                      class="px-3 py-2 text-right text-text-secondary tabular-nums"
-                    >
-                      {{ h.netHeld | number: '1.0-4' }}
-                    </td>
-                    <td
-                      class="px-3 py-2 text-right text-text-secondary tabular-nums"
-                    >
-                      ₹{{ h.avgPrice | number: '1.2-2' }}
                     </td>
                     <td class="px-3 py-2 text-right">
                       <label [for]="'xirr-price-' + i" class="sr-only">
@@ -262,7 +250,10 @@ export class XirrCalculatorPanelComponent implements OnInit {
   private readonly api = inject(PortfolioAnalyticsApiService);
   private readonly destroyRef = inject(DestroyRef);
 
-  @Input() holdings: HoldingRow[] = [];
+  @Input() holdings: Pick<
+    AssetHoldingResponse,
+    'stockCode' | 'stockName' | 'quantity'
+  >[] = [];
   @Input() isDemo = false;
 
   readonly loading = signal(false);
@@ -274,11 +265,17 @@ export class XirrCalculatorPanelComponent implements OnInit {
 
   private lastRequestPrices: MarketPriceEntry[] = [];
 
-  get openHoldings(): HoldingRow[] {
+  get openHoldings(): Pick<
+    AssetHoldingResponse,
+    'stockCode' | 'stockName' | 'quantity'
+  >[] {
     const seen = new Set<string>();
-    const unique: HoldingRow[] = [];
+    const unique: Pick<
+      AssetHoldingResponse,
+      'stockCode' | 'stockName' | 'quantity'
+    >[] = [];
     for (const h of this.holdings) {
-      if (h.netHeld > 0 && h.stockCode && !seen.has(h.stockCode)) {
+      if (h.quantity > 0 && h.stockCode && !seen.has(h.stockCode)) {
         seen.add(h.stockCode);
         unique.push(h);
       }

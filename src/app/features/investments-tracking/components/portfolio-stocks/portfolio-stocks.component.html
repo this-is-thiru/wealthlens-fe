@@ -33,7 +33,7 @@
     <!-- Summary Totals Strip & Export -->
     @if (!loading() && filteredHoldings().length > 0) {
       <div
-        class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-[1fr_1fr_1fr_auto] gap-3 items-center rounded-xl border border-divider bg-surface-alt p-3.5"
+        class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-center rounded-xl border border-divider bg-surface-alt p-3.5"
       >
         <div>
           <span class="text-2xs uppercase tracking-wider text-text-muted block">
@@ -44,22 +44,7 @@
             {{ filteredHoldings().length === 1 ? 'position' : 'positions' }}
           </span>
         </div>
-        <div>
-          <span class="text-2xs uppercase tracking-wider text-text-muted block">
-            Total Invested
-          </span>
-          <span class="text-sm font-bold text-success tabular-nums">
-            ₹{{ totalInvestedSummary | number: '1.2-2' }}
-          </span>
-        </div>
-        <div>
-          <span class="text-2xs uppercase tracking-wider text-text-muted block">
-            Total Charges
-          </span>
-          <span class="text-sm font-bold text-text-primary tabular-nums">
-            ₹{{ totalChargesSummary | number: '1.2-2' }}
-          </span>
-        </div>
+
         <div class="flex justify-start lg:justify-end">
           <ui-button
             variant="secondary"
@@ -325,23 +310,12 @@
                 <div
                   class="flex items-center justify-end gap-1 whitespace-nowrap"
                 >
-                  Avg ₹
+                  Price ₹
                   <p-sortIcon field="avgPrice"></p-sortIcon>
                 </div>
               </th>
-              <th scope="col" pSortableColumn="totalCharges" class="text-right">
-                <div
-                  class="flex items-center justify-end gap-1 whitespace-nowrap"
-                >
-                  Charges
-                  <p-sortIcon field="totalCharges"></p-sortIcon>
-                </div>
-              </th>
-              <th scope="col">
-                <div class="flex items-center gap-1 whitespace-nowrap">
-                  % Share
-                </div>
-              </th>
+              <th class="text-right">Broker charges (₹)</th>
+              <th class="text-right">Misc. charges (₹)</th>
             </tr>
           </ng-template>
           <ng-template pTemplate="body" let-h let-expanded="expanded">
@@ -391,33 +365,16 @@
                 {{ h.quantity | number: '1.0-4' }}
               </td>
               <td class="px-4 py-3 text-right text-gray-200 tabular-nums">
-                ₹{{ h.totalInvested | number: '1.2-2' }}
+                {{ (h.totalInvested | currency: 'INR') ?? '—' }}
               </td>
               <td class="px-4 py-3 text-right text-gray-300 tabular-nums">
-                ₹{{ h.avgPrice | number: '1.2-2' }}
+                {{ (h.avgPrice | currency: 'INR') ?? '—' }}
               </td>
-              <td class="px-4 py-3 text-right text-gray-300 tabular-nums">
-                ₹{{ h.totalCharges | number: '1.2-2' }}
+              <td class="p-3 text-right">
+                {{ (h.brokerCharges | number: '1.2-2') ?? '—' }}
               </td>
-              <td class="px-4 py-3" style="min-width: 150px">
-                <div
-                  class="flex items-center gap-2"
-                  [appTooltip]="
-                    (h.sharePercent | number: '1.0-1') + '% of shown portfolio'
-                  "
-                >
-                  <div
-                    class="flex-1 h-2 bg-surface-input rounded overflow-hidden min-w-[60px]"
-                  >
-                    <div
-                      class="h-full bg-gradient-to-r from-purple-accent to-[#A78BFA] rounded"
-                      [style.width.%]="h.sharePercent"
-                    ></div>
-                  </div>
-                  <span class="text-2xs text-text-secondary w-10 text-right">
-                    {{ h.sharePercent | number: '1.0-1' }}%
-                  </span>
-                </div>
+              <td class="p-3 text-right">
+                {{ (h.miscCharges | number: '1.2-2') ?? '—' }}
               </td>
             </tr>
           </ng-template>
@@ -523,104 +480,6 @@
                       </div>
                     </div>
                   } @else if (stockTransactions()[h.rowKey]?.length) {
-                    <!-- Stats Summary Cards -->
-                    @let summary = getTransactionSummary(h.rowKey);
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
-                      <!-- BUY Stats Card -->
-                      <div
-                        class="bg-[#122A1E]/30 border border-success/15 rounded-lg p-3 flex items-center justify-between"
-                      >
-                        <div>
-                          <span
-                            class="text-2xs font-bold text-[#8E9B93] uppercase tracking-wider"
-                          >
-                            Total Bought
-                          </span>
-                          <div
-                            class="text-xs font-bold text-white mt-0.5 tabular-nums"
-                          >
-                            {{ summary.buyQty | number: '1.0-4' }}
-                            <span class="text-2xs font-normal text-[#8E9B93]">
-                              units
-                            </span>
-                          </div>
-                          <div class="text-2xs text-gray-400 mt-0.5">
-                            Avg: ₹{{ summary.avgBuyPrice | number: '1.2-2' }}
-                          </div>
-                        </div>
-                        <div class="text-right">
-                          <span class="text-2xs text-[#8E9B93] block">
-                            Capital Invested
-                          </span>
-                          <span
-                            class="text-xs font-extrabold text-success tabular-nums"
-                          >
-                            ₹{{ summary.totalBuyValue | number: '1.2-2' }}
-                          </span>
-                        </div>
-                      </div>
-
-                      <!-- SELL Stats Card -->
-                      <div
-                        class="bg-[#2D161B]/30 border border-danger/15 rounded-lg p-3 flex items-center justify-between"
-                      >
-                        <div>
-                          <span
-                            class="text-2xs font-bold text-[#9B8E90] uppercase tracking-wider"
-                          >
-                            Total Sold
-                          </span>
-                          <div
-                            class="text-xs font-bold text-white mt-0.5 tabular-nums"
-                          >
-                            {{ summary.sellQty | number: '1.0-4' }}
-                            <span class="text-2xs font-normal text-[#9B8E90]">
-                              units
-                            </span>
-                          </div>
-                          <div class="text-2xs text-gray-400 mt-0.5">
-                            Avg: ₹{{ summary.avgSellPrice | number: '1.2-2' }}
-                          </div>
-                        </div>
-                        <div class="text-right">
-                          <span class="text-2xs text-[#9B8E90] block">
-                            Realized Value
-                          </span>
-                          <span
-                            class="text-xs font-extrabold text-danger tabular-nums"
-                          >
-                            ₹{{ summary.totalSellValue | number: '1.2-2' }}
-                          </span>
-                        </div>
-                      </div>
-
-                      <!-- Friction Costs Card -->
-                      <div
-                        class="bg-[#1E192D]/30 border border-purple-accent/15 rounded-lg p-3 flex items-center justify-between"
-                      >
-                        <div>
-                          <span
-                            class="text-2xs font-bold text-[#938EB0] uppercase tracking-wider"
-                          >
-                            Friction Costs
-                          </span>
-                          <div class="text-2xs text-gray-400 mt-1">
-                            Total taxes & broker commissions
-                          </div>
-                        </div>
-                        <div class="text-right">
-                          <span class="text-2xs text-[#938EB0] block">
-                            Total Charges
-                          </span>
-                          <span
-                            class="text-xs font-extrabold text-white tabular-nums"
-                          >
-                            ₹{{ summary.totalCharges | number: '1.2-2' }}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
                     <!-- Inner Table -->
                     @let filteredTxns = getFilteredTransactions(h.rowKey);
                     @if (filteredTxns.length) {
@@ -717,47 +576,13 @@
                               <td class="px-4 py-2 text-gray-300 text-xs">
                                 {{ t.brokerName }}
                               </td>
-                              <td
-                                class="px-4 py-2 text-right text-gray-300 tabular-nums cursor-help underline decoration-dotted decoration-border hover:decoration-white/40"
-                                [appTooltip]="tooltipContent"
-                                appTooltipPosition="top"
-                                appTooltipMaxWidth="180px"
-                              >
-                                ₹{{
-                                  (t.brokerCharges || 0) + (t.miscCharges || 0)
-                                    | number: '1.2-2'
+                              <td class="p-3 text-right">
+                                Broker ₹{{
+                                  (t.brokerCharges | number: '1.2-2') ?? '—'
                                 }}
-
-                                <ng-template #tooltipContent>
-                                  <div
-                                    class="text-2xs leading-normal min-w-[110px]"
-                                  >
-                                    <div
-                                      class="flex justify-between gap-4 mb-0.5"
-                                    >
-                                      <span class="text-gray-400">
-                                        Brokerage:
-                                      </span>
-                                      <span class="text-white font-bold">
-                                        ₹{{
-                                          t.brokerCharges || 0 | number: '1.2-2'
-                                        }}
-                                      </span>
-                                    </div>
-                                    <div
-                                      class="flex justify-between gap-4 border-t border-white/10 mt-1 pt-1"
-                                    >
-                                      <span class="text-gray-400">
-                                        Misc/Taxes:
-                                      </span>
-                                      <span class="text-white font-bold">
-                                        ₹{{
-                                          t.miscCharges || 0 | number: '1.2-2'
-                                        }}
-                                      </span>
-                                    </div>
-                                  </div>
-                                </ng-template>
+                                · Misc. ₹{{
+                                  (t.miscCharges | number: '1.2-2') ?? '—'
+                                }}
                               </td>
                             </tr>
                           </ng-template>
