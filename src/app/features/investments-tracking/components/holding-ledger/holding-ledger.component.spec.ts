@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { HoldingLedgerComponent } from './holding-ledger.component';
 import { PortfolioWorkflowsService } from '../../services/portfolio-workflows.service';
 
@@ -39,4 +39,39 @@ it('distinguishes missing amounts from transfers without cash and recorded zero'
     .querySelector<HTMLButtonElement>('button:last-child:not(:first-child)')
     ?.click();
   expect(api.getHoldingEntries).toHaveBeenLastCalledWith(1);
+});
+
+it('keeps linked transfers visible and retries missing entries without scanning the portfolio', () => {
+  const api = {
+    getHoldingEntry: vi
+      .fn()
+      .mockReturnValueOnce(
+        of({
+          kind: 'TRANSFER',
+          id: 't',
+          fromBroker: 'A',
+          toBroker: 'B',
+          cashRecord: 'NONE',
+        }),
+      )
+      .mockReturnValueOnce(throwError(() => new Error('offline')))
+      .mockImplementation((id: string) =>
+        of({ id, kind: id === 't' ? 'TRANSFER' : 'TRADE' }),
+      ),
+  };
+  TestBed.configureTestingModule({
+    providers: [{ provide: PortfolioWorkflowsService, useValue: api }],
+  });
+  const fixture = TestBed.createComponent(HoldingLedgerComponent);
+  fixture.componentRef.setInput('acquisitions', [
+    { kind: 'TRANSFER', id: 't' },
+    { kind: 'TRADE', id: 'buy' },
+  ]);
+  fixture.detectChanges();
+  expect(fixture.nativeElement.textContent).toContain('A → B');
+  expect(fixture.nativeElement.querySelector('[role=alert]')).toBeTruthy();
+  fixture.nativeElement.querySelector('button').click();
+  fixture.detectChanges();
+  expect(fixture.nativeElement.querySelector('[role=alert]')).toBeNull();
+  expect(fixture.nativeElement.textContent).toContain('TRADE');
 });

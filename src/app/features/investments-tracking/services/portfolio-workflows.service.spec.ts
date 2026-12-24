@@ -46,6 +46,16 @@ describe('PortfolioWorkflowsService', () => {
     httpMock = TestBed.inject(HttpTestingController);
   });
 
+  it('loads a linked acquisition by its ledger id', () => {
+    service
+      .getHoldingEntry('movement/42')
+      .subscribe((entry) => expect(entry.kind).toBe('MOVEMENT'));
+    const req = httpMock.expectOne(
+      'http://localhost:8080/api/v1/me/portfolio/holding-entries/movement%2F42',
+    );
+    expect(req.request.method).toBe('GET');
+    req.flush({ kind: 'MOVEMENT', id: 'movement/42' });
+  });
   it('pages through the signed-in holding ledger and keeps demo local', () => {
     service.getHoldingEntries(2).subscribe();
     const req = httpMock.expectOne(

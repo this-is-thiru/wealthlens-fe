@@ -52,6 +52,16 @@ export class PortfolioWorkflowsService {
     return `${this.baseurl.getBaseUrl()}/api/v1/me/portfolio`;
   }
 
+  getHoldingEntry(id: string): Observable<HoldingEntry> {
+    if (this.authService.isDemo())
+      return throwError(
+        () => new Error('Holding details are unavailable in demo mode.'),
+      );
+    return this.http.get<HoldingEntry>(
+      `${this.baseUrl}/holding-entries/${encodeURIComponent(id)}`,
+    );
+  }
+
   getHoldingEntries(page = 0) {
     if (this.authService.isDemo())
       return of({

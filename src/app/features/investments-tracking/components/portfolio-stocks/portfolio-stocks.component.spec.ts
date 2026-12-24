@@ -1,3 +1,4 @@
+import { PortfolioWorkflowsService } from '../../services/portfolio-workflows.service';
 import type { MockedObject } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
@@ -22,6 +23,7 @@ describe('PortfolioStocksComponent', () => {
   let fixture: ComponentFixture<PortfolioStocksComponent>;
   let mockTransactionService: MockedObject<TransactionService>;
 
+  const getHoldingEntry = vi.fn();
   beforeEach(async () => {
     mockTransactionService = {
       getAllHoldingsWithMeta: vi
@@ -51,6 +53,7 @@ describe('PortfolioStocksComponent', () => {
         PrimeNgModule,
       ],
       providers: [
+        { provide: PortfolioWorkflowsService, useValue: { getHoldingEntry } },
         { provide: TransactionService, useValue: mockTransactionService },
         MessageService,
       ],
@@ -83,6 +86,49 @@ describe('PortfolioStocksComponent', () => {
       avgPrice: 95,
       quantity: 2,
     });
+  });
+  it('opens the UPSTOX gold bond acquisition without requiring a BUY trade', () => {
+    const stockName = '2.50%GOLDBONDS2032SR-IV';
+    const holding: HoldingsWithMeta['holdings'][number] = {
+      stockName,
+      stockCode: 'SGB',
+      assetType: 'GOLD_BOND',
+      brokerName: 'UPSTOX',
+      quantity: 1,
+      price: 100,
+      totalValue: 100,
+      daysHeld: { lot: 1028 },
+      maturityDate: '2032-02-21',
+      acquisitions: [{ kind: 'MOVEMENT', id: 'credit' }],
+    };
+    mockTransactionService.getAllHoldingsWithMeta.mockReturnValue(
+      of({ holdings: [holding], heldTradesCount: 0 }),
+    );
+    getHoldingEntry.mockReturnValue(
+      of({
+        ...holding,
+        kind: 'MOVEMENT',
+        id: 'credit',
+        direction: 'CREDIT',
+        reasonCode: 'IPO_CREDIT',
+        cashRecord: 'NOT_RECORDED',
+      }),
+    );
+    component.userEmail = 'person@example.com';
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    root
+      .querySelector<HTMLButtonElement>('button[aria-label="Toggle Row"]')!
+      .click();
+    fixture.detectChanges();
+    expect(getHoldingEntry).toHaveBeenCalledWith('credit');
+    expect(
+      mockTransactionService.getTransactionsByStock,
+    ).not.toHaveBeenCalled();
+    expect(root.textContent).toContain('IPO_CREDIT');
+    expect(root.textContent).toContain('Maturity 2032-02-21');
+    expect(root.textContent).toContain('1028d');
+    expect(root.textContent).not.toContain('No BUY');
   });
   it('should create', () => {
     expect(component).toBeTruthy();

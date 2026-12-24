@@ -325,7 +325,9 @@
                   type="button"
                   [pRowToggler]="h"
                   [appTooltip]="
-                    expanded ? 'Collapse transactions' : 'Expand transactions'
+                    expanded
+                      ? 'Collapse holding history'
+                      : 'Expand holding history'
                   "
                   appTooltipPosition="right"
                   class="p-0 w-8 h-8 flex items-center justify-center text-text-secondary hover:text-white hover:bg-white/10 rounded-full transition-colors duration-150"
@@ -394,7 +396,7 @@
                         class="w-4 h-4 text-purple-accent"
                       ></lucide-icon>
                       <h4 class="text-sm font-semibold text-white">
-                        Transactions for {{ h.stockName }}
+                        Holding history for {{ h.stockName }}
                         @if (h.brokerName) {
                           <span class="text-xs font-normal text-text-muted">
                             ({{ h.brokerName }})
@@ -416,192 +418,222 @@
                           Oldest lot: {{ age }}
                         </ui-badge>
                       }
-                    </div>
-                    <div class="flex items-center gap-1">
-                      <ui-button
-                        [variant]="
-                          (expandedTxnTypeFilter[h.rowKey] || '') === ''
-                            ? 'primary'
-                            : 'ghost'
-                        "
-                        size="sm"
-                        type="button"
-                        (click)="setExpandedTxnTypeFilter(h.rowKey, '')"
-                      >
-                        All
-                      </ui-button>
-                      <ui-button
-                        [variant]="
-                          expandedTxnTypeFilter[h.rowKey] === 'BUY'
-                            ? 'primary'
-                            : 'ghost'
-                        "
-                        size="sm"
-                        type="button"
-                        (click)="setExpandedTxnTypeFilter(h.rowKey, 'BUY')"
-                      >
-                        BUY
-                      </ui-button>
-                      <ui-button
-                        [variant]="
-                          expandedTxnTypeFilter[h.rowKey] === 'SELL'
-                            ? 'primary'
-                            : 'ghost'
-                        "
-                        size="sm"
-                        type="button"
-                        (click)="setExpandedTxnTypeFilter(h.rowKey, 'SELL')"
-                      >
-                        SELL
-                      </ui-button>
+                      @if (h.maturityDate) {
+                        <ui-badge tone="neutral" styleVariant="soft">
+                          Maturity {{ h.maturityDate }}
+                        </ui-badge>
+                      }
                     </div>
                   </div>
-
-                  <!-- Loading Skeleton State -->
-                  @if (loadingStockTransactions()[h.rowKey]) {
-                    <div class="space-y-4 animate-pulse">
-                      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        @for (s of [1, 2, 3]; track s) {
-                          <div
-                            class="bg-surface-alt p-3 rounded-lg border border-divider h-[60px] flex flex-col justify-between"
-                          >
-                            <p-skeleton
-                              width="40%"
-                              height="0.6rem"
-                              styleClass="bg-divider"
-                            ></p-skeleton>
-                            <p-skeleton
-                              width="70%"
-                              height="1rem"
-                              styleClass="bg-divider"
-                            ></p-skeleton>
-                          </div>
-                        }
+                  @let hasLinks = h.acquisitions?.length && !isDemoUser;
+                  @if (hasLinks) {
+                    <app-holding-ledger [acquisitions]="h.acquisitions" />
+                  }
+                  <details
+                    #trades
+                    [open]="!hasLinks"
+                    (toggle)="trades.open && loadTrades(h)"
+                    class="mt-4"
+                  >
+                    <summary class="cursor-pointer text-sm font-semibold">
+                      Trades for this instrument and broker
+                    </summary>
+                    <div class="my-3">
+                      <div class="flex items-center gap-1">
+                        <ui-button
+                          [variant]="
+                            (expandedTxnTypeFilter[h.rowKey] || '') === ''
+                              ? 'primary'
+                              : 'ghost'
+                          "
+                          size="sm"
+                          type="button"
+                          (click)="setExpandedTxnTypeFilter(h.rowKey, '')"
+                        >
+                          All
+                        </ui-button>
+                        <ui-button
+                          [variant]="
+                            expandedTxnTypeFilter[h.rowKey] === 'BUY'
+                              ? 'primary'
+                              : 'ghost'
+                          "
+                          size="sm"
+                          type="button"
+                          (click)="setExpandedTxnTypeFilter(h.rowKey, 'BUY')"
+                        >
+                          BUY
+                        </ui-button>
+                        <ui-button
+                          [variant]="
+                            expandedTxnTypeFilter[h.rowKey] === 'SELL'
+                              ? 'primary'
+                              : 'ghost'
+                          "
+                          size="sm"
+                          type="button"
+                          (click)="setExpandedTxnTypeFilter(h.rowKey, 'SELL')"
+                        >
+                          SELL
+                        </ui-button>
                       </div>
                     </div>
-                  } @else if (stockTransactions()[h.rowKey]?.length) {
-                    <!-- Inner Table -->
-                    @let filteredTxns = getFilteredTransactions(h.rowKey);
-                    @if (filteredTxns.length) {
-                      <div
-                        class="overflow-x-auto rounded-lg border border-divider bg-background/50"
-                      >
-                        <p-table
-                          [value]="filteredTxns"
-                          [tableStyle]="{ 'min-width': '48rem' }"
-                          responsiveLayout="scroll"
-                          styleClass="p-datatable-sm w-full"
-                        >
-                          <ng-template pTemplate="header">
-                            <tr class="border-b border-divider bg-surface-alt">
-                              <th
-                                scope="col"
-                                class="px-4 py-2 text-2xs font-bold text-gray-400 uppercase tracking-wider text-left"
-                              >
-                                Type
-                              </th>
-                              <th
-                                scope="col"
-                                class="px-4 py-2 text-2xs font-bold text-gray-400 uppercase tracking-wider text-right"
-                              >
-                                Qty
-                              </th>
-                              <th
-                                scope="col"
-                                class="px-4 py-2 text-2xs font-bold text-gray-400 uppercase tracking-wider text-right"
-                              >
-                                Price
-                              </th>
-                              <th
-                                scope="col"
-                                class="px-4 py-2 text-2xs font-bold text-gray-400 uppercase tracking-wider text-right"
-                              >
-                                Total
-                              </th>
-                              <th
-                                scope="col"
-                                class="px-4 py-2 text-2xs font-bold text-gray-400 uppercase tracking-wider text-left"
-                              >
-                                Date
-                              </th>
-                              <th
-                                scope="col"
-                                class="px-4 py-2 text-2xs font-bold text-gray-400 uppercase tracking-wider text-left"
-                              >
-                                Broker
-                              </th>
-                              <th
-                                scope="col"
-                                class="px-4 py-2 text-2xs font-bold text-gray-400 uppercase tracking-wider text-right"
-                              >
-                                Charges
-                              </th>
-                            </tr>
-                          </ng-template>
-                          <ng-template pTemplate="body" let-t>
-                            <tr
-                              class="border-b border-divider/40 hover:bg-white/5 transition-colors duration-150"
+
+                    <!-- Loading Skeleton State -->
+                    @if (loadingStockTransactions()[h.rowKey]) {
+                      <div class="space-y-4 animate-pulse">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          @for (s of [1, 2, 3]; track s) {
+                            <div
+                              class="bg-surface-alt p-3 rounded-lg border border-divider h-[60px] flex flex-col justify-between"
                             >
-                              <td class="px-4 py-2">
-                                <ui-badge
-                                  [tone]="
-                                    t.transactionType === 'BUY'
-                                      ? 'success'
-                                      : 'danger'
-                                  "
-                                >
-                                  {{ t.transactionType }}
-                                </ui-badge>
-                              </td>
-                              <td
-                                class="px-4 py-2 text-right text-gray-200 font-semibold tabular-nums"
-                              >
-                                {{ t.quantity | number: '1.0-4' }}
-                              </td>
-                              <td
-                                class="px-4 py-2 text-right text-gray-300 tabular-nums"
-                              >
-                                ₹{{ t.price | number: '1.2-2' }}
-                              </td>
-                              <td
-                                class="px-4 py-2 text-right text-white font-semibold tabular-nums"
-                              >
-                                ₹{{ t.totalValue | number: '1.2-2' }}
-                              </td>
-                              <td
-                                class="px-4 py-2 text-gray-400 text-xs whitespace-nowrap"
-                              >
-                                {{ t.transactionDate }}
-                              </td>
-                              <td class="px-4 py-2 text-gray-300 text-xs">
-                                {{ t.brokerName }}
-                              </td>
-                              <td class="p-3 text-right">
-                                Broker ₹{{
-                                  (t.brokerCharges | number: '1.2-2') ?? '—'
-                                }}
-                                · Misc. ₹{{
-                                  (t.miscCharges | number: '1.2-2') ?? '—'
-                                }}
-                              </td>
-                            </tr>
-                          </ng-template>
-                        </p-table>
+                              <p-skeleton
+                                width="40%"
+                                height="0.6rem"
+                                styleClass="bg-divider"
+                              ></p-skeleton>
+                              <p-skeleton
+                                width="70%"
+                                height="1rem"
+                                styleClass="bg-divider"
+                              ></p-skeleton>
+                            </div>
+                          }
+                        </div>
                       </div>
-                    } @else {
-                      <div
-                        class="text-center py-8 text-gray-400 text-xs bg-surface-alt/20 border border-divider rounded-lg"
-                      >
-                        No transactions found matching filter "{{
-                          expandedTxnTypeFilter[h.rowKey] || 'ALL'
-                        }}".
+                    } @else if (tradeErrors()[h.rowKey]) {
+                      <p role="alert">
+                        Trades could not be loaded.
+                        <button type="button" (click)="loadTrades(h)">
+                          Retry
+                        </button>
+                      </p>
+                    } @else if (stockTransactions()[h.rowKey]?.length) {
+                      <!-- Inner Table -->
+                      @let filteredTxns = getFilteredTransactions(h.rowKey);
+                      @if (filteredTxns.length) {
+                        <div
+                          class="overflow-x-auto rounded-lg border border-divider bg-background/50"
+                        >
+                          <p-table
+                            [value]="filteredTxns"
+                            [tableStyle]="{ 'min-width': '48rem' }"
+                            responsiveLayout="scroll"
+                            styleClass="p-datatable-sm w-full"
+                          >
+                            <ng-template pTemplate="header">
+                              <tr
+                                class="border-b border-divider bg-surface-alt"
+                              >
+                                <th
+                                  scope="col"
+                                  class="px-4 py-2 text-2xs font-bold text-gray-400 uppercase tracking-wider text-left"
+                                >
+                                  Type
+                                </th>
+                                <th
+                                  scope="col"
+                                  class="px-4 py-2 text-2xs font-bold text-gray-400 uppercase tracking-wider text-right"
+                                >
+                                  Qty
+                                </th>
+                                <th
+                                  scope="col"
+                                  class="px-4 py-2 text-2xs font-bold text-gray-400 uppercase tracking-wider text-right"
+                                >
+                                  Price
+                                </th>
+                                <th
+                                  scope="col"
+                                  class="px-4 py-2 text-2xs font-bold text-gray-400 uppercase tracking-wider text-right"
+                                >
+                                  Total
+                                </th>
+                                <th
+                                  scope="col"
+                                  class="px-4 py-2 text-2xs font-bold text-gray-400 uppercase tracking-wider text-left"
+                                >
+                                  Date
+                                </th>
+                                <th
+                                  scope="col"
+                                  class="px-4 py-2 text-2xs font-bold text-gray-400 uppercase tracking-wider text-left"
+                                >
+                                  Broker
+                                </th>
+                                <th
+                                  scope="col"
+                                  class="px-4 py-2 text-2xs font-bold text-gray-400 uppercase tracking-wider text-right"
+                                >
+                                  Charges
+                                </th>
+                              </tr>
+                            </ng-template>
+                            <ng-template pTemplate="body" let-t>
+                              <tr
+                                class="border-b border-divider/40 hover:bg-white/5 transition-colors duration-150"
+                              >
+                                <td class="px-4 py-2">
+                                  <ui-badge
+                                    [tone]="
+                                      t.transactionType === 'BUY'
+                                        ? 'success'
+                                        : 'danger'
+                                    "
+                                  >
+                                    {{ t.transactionType }}
+                                  </ui-badge>
+                                </td>
+                                <td
+                                  class="px-4 py-2 text-right text-gray-200 font-semibold tabular-nums"
+                                >
+                                  {{ t.quantity | number: '1.0-4' }}
+                                </td>
+                                <td
+                                  class="px-4 py-2 text-right text-gray-300 tabular-nums"
+                                >
+                                  ₹{{ t.price | number: '1.2-2' }}
+                                </td>
+                                <td
+                                  class="px-4 py-2 text-right text-white font-semibold tabular-nums"
+                                >
+                                  ₹{{ t.totalValue | number: '1.2-2' }}
+                                </td>
+                                <td
+                                  class="px-4 py-2 text-gray-400 text-xs whitespace-nowrap"
+                                >
+                                  {{ t.transactionDate }}
+                                </td>
+                                <td class="px-4 py-2 text-gray-300 text-xs">
+                                  {{ t.brokerName }}
+                                </td>
+                                <td class="p-3 text-right">
+                                  Broker ₹{{
+                                    (t.brokerCharges | number: '1.2-2') ?? '—'
+                                  }}
+                                  · Misc. ₹{{
+                                    (t.miscCharges | number: '1.2-2') ?? '—'
+                                  }}
+                                </td>
+                              </tr>
+                            </ng-template>
+                          </p-table>
+                        </div>
+                      } @else {
+                        <div
+                          class="text-center py-8 text-gray-400 text-xs bg-surface-alt/20 border border-divider rounded-lg"
+                        >
+                          No transactions found matching filter "{{
+                            expandedTxnTypeFilter[h.rowKey] || 'ALL'
+                          }}".
+                        </div>
+                      }
+                    } @else if (stockTransactions()[h.rowKey]) {
+                      <div class="text-center py-6 text-gray-400 text-sm">
+                        No BUY or SELL trades recorded for this broker.
                       </div>
                     }
-                  } @else {
-                    <div class="text-center py-6 text-gray-400 text-sm">
-                      No transactions found for {{ h.stockName }}.
-                    </div>
-                  }
+                  </details>
                 </div>
               </td>
             </tr>

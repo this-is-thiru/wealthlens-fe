@@ -133,6 +133,7 @@ export interface AssetHoldingResponse {
   miscCharges?: number;
   allocatedBuyCharges?: number;
   allocatedBuyMiscCharges?: number;
+  maturityDate?: string;
   acquisitions?: { kind: 'TRADE' | 'MOVEMENT' | 'TRANSFER'; id: string }[];
   buyTransactionIds?: string[];
   sellTransactionIds?: string[];

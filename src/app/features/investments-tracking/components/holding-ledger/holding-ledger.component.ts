@@ -1,36 +1,55 @@
-import { Component, inject, signal, DestroyRef } from '@angular/core';
+import { Component, Input, inject, signal, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CurrencyPipe } from '@angular/common';
+import { forkJoin, of, Subscription } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
+import { AssetHoldingResponse } from '@models/asset-request.model';
+import { CurrencyPipe, NgTemplateOutlet } from '@angular/common';
 import { extractErrorMessage } from '@core/utils/http-error.util';
 import { PortfolioWorkflowsService } from '../../services/portfolio-workflows.service';
 import { HoldingEntry } from '../../models/portfolio-workflows.model';
 
 @Component({
   selector: 'app-holding-ledger',
-  imports: [CurrencyPipe],
+  imports: [CurrencyPipe, NgTemplateOutlet],
   template: `
-    <details
-      #panel
-      (toggle)="panel.open && load(0)"
-      class="rounded-xl border border-divider bg-surface p-5 text-text-primary"
-    >
-      <summary class="cursor-pointer font-semibold">Holding history</summary>
+    @if (linked) {
+      <ng-container [ngTemplateOutlet]="history" />
+    } @else {
+      <details
+        #panel
+        (toggle)="panel.open && load(0)"
+        class="rounded-xl border border-divider bg-surface p-5 text-text-primary"
+      >
+        <summary class="cursor-pointer font-semibold">Holding history</summary>
+        <ng-container [ngTemplateOutlet]="history" />
+      </details>
+    }
+    <ng-template #history>
       <div class="my-3 flex justify-between text-sm text-text-secondary">
-        Trades, movements and transfers, newest first
+        {{
+          linked
+            ? 'Acquisitions for this holding'
+            : 'Trades, movements and transfers, newest first'
+        }}
         <button
           type="button"
           class="text-accent"
           [disabled]="busy()"
-          (click)="load(0)"
+          (click)="load(page())"
         >
           Refresh
         </button>
       </div>
+      @if (missing() && !busy()) {
+        <p role="alert" class="text-warning">
+          Some acquisition details could not be loaded. Refresh to retry.
+        </p>
+      }
       @if (busy()) {
         <p role="status">Loading history…</p>
       } @else if (error()) {
         <p role="alert">{{ error() }}</p>
-      } @else if (rows().length) {
+      } @else if (rows().length || missing()) {
         <div class="overflow-x-auto">
           <table class="w-full text-sm text-left whitespace-nowrap">
             <thead class="text-text-muted">
@@ -126,9 +145,11 @@ import { HoldingEntry } from '../../models/portfolio-workflows.model';
           </div>
         }
       } @else {
-        <p>No holding entries available.</p>
+        @if (!missing()) {
+          <p>No holding entries available.</p>
+        }
       }
-    </details>
+    </ng-template>
   `,
 })
 export class HoldingLedgerComponent {
@@ -139,26 +160,59 @@ export class HoldingLedgerComponent {
   readonly error = signal('');
   readonly page = signal(0);
   readonly pages = signal(0);
+  linked?: NonNullable<AssetHoldingResponse['acquisitions']>;
+  readonly missing = signal(false);
+  private request?: Subscription;
+  @Input() set acquisitions(value: AssetHoldingResponse['acquisitions']) {
+    this.request?.unsubscribe();
+    this.linked = value;
+    this.busy.set(false);
+    if (value?.length) this.load(0);
+  }
+  private acquisitionPage(page: number) {
+    const size = 10;
+    const links = this.linked ?? [];
+    const slice = links.slice(page * size, (page + 1) * size);
+    return forkJoin(
+      slice.map((link) =>
+        this.api.getHoldingEntry(link.id).pipe(
+          map((entry) =>
+            entry.kind === link.kind && entry.id === link.id ? entry : null,
+          ),
+          catchError(() => of(null)),
+        ),
+      ),
+    ).pipe(
+      map((entries) => {
+        this.missing.set(entries.includes(null));
+        return {
+          content: entries.filter((entry) => entry !== null),
+          page: { number: page, totalPages: Math.ceil(links.length / size) },
+        };
+      }),
+    );
+  }
   load(page: number) {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
-    this.api
-      .getHoldingEntries(page)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (res) => {
-          this.rows.set(res.content);
-          this.page.set(res.page.number);
-          this.pages.set(res.page.totalPages);
-          this.busy.set(false);
-        },
-        error: (err) => {
-          this.error.set(
-            extractErrorMessage(err, 'Unable to load holding history.'),
-          );
-          this.busy.set(false);
-        },
-      });
+    this.missing.set(false);
+    const source = this.linked
+      ? this.acquisitionPage(page)
+      : this.api.getHoldingEntries(page);
+    this.request = source.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (res) => {
+        this.rows.set(res.content);
+        this.page.set(res.page.number);
+        this.pages.set(res.page.totalPages);
+        this.busy.set(false);
+      },
+      error: (err) => {
+        this.error.set(
+          extractErrorMessage(err, 'Unable to load holding history.'),
+        );
+        this.busy.set(false);
+      },
+    });
   }
 }

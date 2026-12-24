@@ -12,6 +12,7 @@ import { CommonModule, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Observable, Subject, Subscription, of } from 'rxjs';
 import { catchError, debounceTime, switchMap } from 'rxjs/operators';
+import { HoldingLedgerComponent } from '../holding-ledger/holding-ledger.component';
 import { TransactionsResponse } from '@models/transactions-response.model';
 import {
   AssetHoldingResponse,
@@ -43,6 +44,8 @@ export interface PortfolioStockRow {
   accountHolderId: string;
   exchangeName?: string;
   segment?: string;
+  acquisitions?: AssetHoldingResponse['acquisitions'];
+  maturityDate?: string;
   oldestDaysHeld?: number | null;
   quantity: number;
   totalInvested: number;
@@ -70,6 +73,7 @@ const ASSET_TYPE_LABELS: Record<string, string> = {
   selector: 'app-portfolio-stocks',
   standalone: true,
   imports: [
+    HoldingLedgerComponent,
     CommonModule,
     DecimalPipe,
     FormsModule,
@@ -108,6 +112,7 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
   readonly stockTransactions = signal<Record<string, TransactionsResponse[]>>(
     {},
   );
+  readonly tradeErrors = signal<Record<string, boolean>>({});
   readonly loadingStockTransactions = signal<Record<string, boolean>>({});
   expandedTxnTypeFilter: Record<string, '' | 'BUY' | 'SELL'> = {};
 
@@ -210,6 +215,7 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
 
   /** Clear drill-down transaction cache & expanded state so refreshed holdings never show stale trades. */
   refresh(): void {
+    this.tradeErrors.set({});
     this.stockTransactions.set({});
     this.loadingStockTransactions.set({});
     this.expandedRows = {};
@@ -418,6 +424,8 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
         accountHolderId: holderId,
         exchangeName: d.exchangeName || undefined,
         segment: d.segment && d.segment !== 'NA' ? d.segment : undefined,
+        acquisitions: d.acquisitions,
+        maturityDate: d.maturityDate,
         oldestDaysHeld: oldestDays,
         quantity: held,
         totalInvested: d.totalValue,
@@ -509,7 +517,17 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
   onRowExpand(event: { data?: PortfolioStockRow }): void {
     const stock = event.data;
     if (!stock?.stockCode || !stock.rowKey) return;
-    if (this.stockTransactions()[stock.rowKey]) return;
+    if (stock.acquisitions?.length && !this.isDemoUser) return;
+    this.loadTrades(stock);
+  }
+
+  loadTrades(stock: PortfolioStockRow) {
+    if (
+      this.stockTransactions()[stock.rowKey] ||
+      this.loadingStockTransactions()[stock.rowKey]
+    )
+      return;
+    this.tradeErrors.update((m) => ({ ...m, [stock.rowKey]: false }));
 
     const key = stock.rowKey;
     this.loadingStockTransactions.update((m) => ({ ...m, [key]: true }));
@@ -528,7 +546,7 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.loadingStockTransactions.update((m) => ({ ...m, [key]: false }));
-          this.stockTransactions.update((m) => ({ ...m, [key]: [] }));
+          this.tradeErrors.update((m) => ({ ...m, [key]: true }));
           this.notificationService.addNotification(
             'Error',
             extractErrorMessage(
