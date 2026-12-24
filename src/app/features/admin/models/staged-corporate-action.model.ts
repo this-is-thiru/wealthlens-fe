@@ -19,7 +19,10 @@ export interface StagedCorporateActionImportResult {
 export interface StagedCorporateActionResponse {
   id: string;
   sourceExchange: StagedCorporateActionExchange | string;
-  stockCode: string;
+  /** What the exchange calls the stock: NSE's symbol or BSE's number. */
+  exchangeCode: string;
+  /** The stock on file; null while none is that one, and then the row cannot be promoted. */
+  stockCode: string | null;
   isin?: string | null;
   companyName?: string | null;
   rawPurpose?: string | null;

@@ -317,9 +317,36 @@
                           Unclassified
                         </ui-badge>
                       }
+                      @if (lot.estimatedFromYear) {
+                        <div class="mt-1 text-2xs text-warning">
+                          Estimate, from {{ lot.estimatedFromYear }} fund
+                          figures
+                        </div>
+                      }
                     </td>
                     <td class="py-2.5 px-3 font-mono text-text-secondary">
-                      {{ lot.longTermFrom || '—' }}
+                      @if (lot.saleRoutes; as routes) {
+                        <ng-container
+                          *ngTemplateOutlet="
+                            saleRoute;
+                            context: {
+                              label: 'Sold on an exchange',
+                              route: routes.onExchange,
+                            }
+                          "
+                        />
+                        <ng-container
+                          *ngTemplateOutlet="
+                            saleRoute;
+                            context: {
+                              label: 'Off an exchange',
+                              route: routes.offExchange,
+                            }
+                          "
+                        />
+                      } @else {
+                        {{ lot.longTermFrom || '—' }}
+                      }
                     </td>
                     <td class="py-2.5 px-4 text-text-muted">
                       {{ lot.note || '—' }}
@@ -338,6 +365,28 @@
           </div>
         </section>
       }
+    }
+  </div>
+</ng-template>
+
+<ng-template #saleRoute let-label="label" let-route="route">
+  <div class="mb-1">
+    <span class="font-sans text-text-muted">{{ label }}:</span>
+    {{ route.longTermFrom || '—' }}
+    <span class="font-sans">
+      {{
+        route.term === 'LONG_TERM'
+          ? 'long term'
+          : route.term === 'SHORT_TERM'
+            ? 'short term'
+            : 'no term'
+      }}
+      @if (route.monthsRead !== null) {
+        · {{ route.monthsRead }} months
+      }
+    </span>
+    @if (route.note) {
+      <div class="font-sans text-text-muted">{{ route.note }}</div>
     }
   </div>
 </ng-template>

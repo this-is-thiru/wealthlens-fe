@@ -13,10 +13,12 @@ import { CommonModule, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
 import { AuthService } from '@core/services/auth.service';
+import { sanitizeApiEndpoints } from '@core/utils/api-text-sanitizer.util';
 import { extractErrorMessage } from '@core/utils/http-error.util';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { FooterComponent } from '@shared/components/footer/footer.component';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
+import { AlertComponent } from '@shared/ui/alert/alert.component';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { SampleDataNoticeComponent } from '@shared/ui/sample-data-notice/sample-data-notice.component';
@@ -29,6 +31,7 @@ import {
   CapitalGainsView,
   HeldAssetTerm,
   moneyToNumber,
+  STT_LABELS,
   TaxpayerProfileResponse,
 } from '../../models/tax-filing.model';
 import { TaxFilingService } from '../../services/tax-filing.service';
@@ -57,6 +60,7 @@ export function currentTaxYearStart(today: Date = new Date()): number {
     LucideIconsModule,
     FooterComponent,
     ExpansionPanelComponent,
+    AlertComponent,
     BadgeComponent,
     ButtonComponent,
     SampleDataNoticeComponent,
@@ -76,6 +80,7 @@ export class TaxFilingComponent implements OnInit {
 
   readonly isDemo = this.authService.isDemo;
   readonly moneyToNumber = moneyToNumber;
+  readonly sttLabels = STT_LABELS;
 
   // 2 clean sticky tabs: Tax Overview (Profiles -> Capital Gains -> Held Assets) & ITR Workspace
   readonly activeTab = signal<TaxTab>('overview');
@@ -142,6 +147,14 @@ export class TaxFilingComponent implements OnInit {
 
   readonly hasActiveCgFilters = computed(
     () => Boolean(this.cgSearchQuery().trim()) || this.cgTermFilter() !== 'ALL',
+  );
+
+  /** Sales the year's figures leave out, each with what is not registered. */
+  readonly salesWithoutFacts = computed(() =>
+    (this.serverCapitalGains()?.salesWithoutFacts ?? []).map((sale) => ({
+      ...sale,
+      missing: sanitizeApiEndpoints(sale.missing),
+    })),
   );
 
   readonly filteredRealisedBuckets = computed(() => {

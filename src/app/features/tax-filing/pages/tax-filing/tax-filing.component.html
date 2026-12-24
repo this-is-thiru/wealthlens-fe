@@ -277,6 +277,25 @@
                   </ui-button>
                 </div>
               } @else if (serverCapitalGains()) {
+                @if (salesWithoutFacts().length > 0) {
+                  <ui-alert tone="warning" title="This year is incomplete">
+                    {{ salesWithoutFacts().length }} sale(s) are not in the
+                    figures below, so the year has no total and its tax cannot
+                    be worked out until these are registered.
+                    <ul class="mt-2 space-y-1.5">
+                      @for (sale of salesWithoutFacts(); track $index) {
+                        <li>
+                          <strong>{{ sale.stockCode }}</strong>
+                          ({{ sale.assetType }}):
+                          {{ sale.quantity | number: '1.0-4' }} sold on
+                          {{ sale.soldOn }}.
+                          {{ sale.missing }}
+                        </li>
+                      }
+                    </ul>
+                  </ui-alert>
+                }
+
                 <!-- Realised Capital Gains Table (with Server Charges Breakdown) -->
                 <div
                   class="border border-border rounded-xl bg-surface-alt overflow-hidden"
@@ -326,6 +345,13 @@
                                 @if (bucket.facts.disposalAction) {
                                   · {{ bucket.facts.disposalAction }}
                                 }
+                                <div>
+                                  STT:
+                                  {{ sttLabels[bucket.facts.sttOnAcquisition] }}
+                                  on purchase,
+                                  {{ sttLabels[bucket.facts.sttOnTransfer] }}
+                                  on sale
+                                </div>
                                 @if (bucket.facts.maturesOn) {
                                   <div>
                                     Matures {{ bucket.facts.maturesOn }}
@@ -402,9 +428,11 @@
                               {{
                                 hasActiveCgFilters()
                                   ? 'No capital gains buckets match the current filter.'
-                                  : 'No realised capital gains recorded for TY ' +
-                                    selectedTaxYear() +
-                                    '.'
+                                  : salesWithoutFacts().length > 0
+                                    ? 'Every sale of this year is waiting on the figures above.'
+                                    : 'No realised capital gains recorded for TY ' +
+                                      selectedTaxYear() +
+                                      '.'
                               }}
                             </td>
                           </tr>

@@ -3,61 +3,48 @@ import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
 import { AdminInstrumentsService } from '../../services/admin-instruments.service';
-import { AdminRegistersPanelComponent } from './admin-registers-panel.component';
+import { AdminValuationsPanelComponent } from './admin-valuations-panel.component';
 
-describe('AdminRegistersPanelComponent', () => {
-  let component: AdminRegistersPanelComponent;
-  const page = of({
-    content: [],
-    page: { size: 10, number: 0, totalElements: 0, totalPages: 0 },
-  });
+describe('AdminValuationsPanelComponent', () => {
+  let component: AdminValuationsPanelComponent;
   const service = {
-    getMaturities: vi.fn(),
-    getBusinessTrusts: vi.fn(),
-    registerMaturities: vi.fn(),
     registerValuations: vi.fn(),
   };
   const confirm = vi.fn();
 
   beforeEach(async () => {
     vi.clearAllMocks();
-    service.getMaturities.mockReturnValue(page);
-    service.getBusinessTrusts.mockReturnValue(page);
-    service.registerMaturities.mockReturnValue(
-      of({ created: ['B1'], skipped: [] }),
-    );
     service.registerValuations.mockReturnValue(
       of({ created: [], skipped: [] }),
     );
     confirm.mockResolvedValue(true);
     await TestBed.configureTestingModule({
-      imports: [AdminRegistersPanelComponent],
+      imports: [AdminValuationsPanelComponent],
       providers: [
         { provide: AdminInstrumentsService, useValue: service },
         { provide: ConfirmDialogService, useValue: { confirm } },
       ],
     }).compileComponents();
-    const fixture = TestBed.createComponent(AdminRegistersPanelComponent);
+    const fixture = TestBed.createComponent(AdminValuationsPanelComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });
 
   it('catches a repeated code and saves nothing if the warning is declined', async () => {
-    component.maturityForm = { stockCode: ' B1 ', maturesOn: '2030-01-01' };
-    component.addMaturity();
-    component.maturityForm = { stockCode: 'B1', maturesOn: '2031-01-01' };
-    component.addMaturity();
-    expect(component.maturities.formError()).toContain('already in the list');
+    const row = { ...component.valuationForm, stockCode: ' B1 ', value: 12 };
+    component.valuationForm = { ...row };
+    component.addValuation();
+    component.valuationForm = { ...row, stockCode: 'B1' };
+    component.addValuation();
+    expect(component.valuations.formError()).toContain('already in the list');
 
     confirm.mockResolvedValueOnce(false);
-    await component.saveMaturities();
-    expect(service.registerMaturities).not.toHaveBeenCalled();
+    await component.saveValuations();
+    expect(service.registerValuations).not.toHaveBeenCalled();
 
-    await component.saveMaturities();
-    expect(service.registerMaturities).toHaveBeenCalledWith([
-      { stockCode: 'B1', maturesOn: '2030-01-01' },
-    ]);
-    expect(component.maturities.staged()).toEqual([]);
+    await component.saveValuations();
+    expect(service.registerValuations).toHaveBeenCalledTimes(1);
+    expect(component.valuations.staged()).toEqual([]);
   });
 
   it('leaves the value out for an instrument that was not listed', async () => {

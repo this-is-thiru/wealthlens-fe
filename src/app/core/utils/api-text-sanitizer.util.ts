@@ -26,7 +26,7 @@ const KNOWN_ENDPOINT_REWRITES: readonly EndpointRewriteRule[] = [
   },
   {
     pattern:
-      /(?:\bat\s+)?(?:(?:GET|POST|PUT|PATCH|DELETE)\s+)?\/api\/v\d+\/admin\/portfolio\/instrument-(?:aliases(?:\/[^\s,;.()'"`]+)?|fund-shares|bond-facts|maturities|business-trusts(?:\/[^\s,;.()'"`]+)?|valuations(?:\/seed)?)/gi,
+      /(?:\bat\s+)?(?:(?:GET|POST|PUT|PATCH|DELETE)\s+)?\/api\/v\d+\/admin\/portfolio\/(?:instruments(?:\/(?:confirmations|proposals))?|instrument-(?:fund-shares|valuations(?:\/seed)?))/gi,
     replacement: 'in Admin Portal → Holdings & Instruments',
   },
   {

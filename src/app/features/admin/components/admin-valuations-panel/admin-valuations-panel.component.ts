@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
@@ -8,32 +8,20 @@ import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
 import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
 import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
-import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import {
   SelectComponent,
   SelectOption,
 } from '@shared/ui/select/select.component';
 import {
-  BusinessTrustKind,
-  InstrumentBusinessTrust,
-  InstrumentMaturity,
   InstrumentValuation,
   RegistrationReport,
   ValuationBasis,
   ValuationSeedReport,
 } from '../../models/admin-instruments.model';
-import { PagedAdminResponse } from '../../models/admin-operations.model';
 import { AdminInstrumentsService } from '../../services/admin-instruments.service';
 
-const PAGE_SIZE = 10;
-
-/** One register's list, unsaved rows and messages. */
+/** The unsaved rows and their messages. */
 class RegisterState<T> {
-  readonly rows = signal<T[]>([]);
-  readonly page = signal(0);
-  readonly totalPages = signal(0);
-  readonly loading = signal(false);
-  readonly loadError = signal<string | null>(null);
   readonly staged = signal<T[]>([]);
   readonly saving = signal(false);
   readonly formError = signal<string | null>(null);
@@ -41,7 +29,7 @@ class RegisterState<T> {
 }
 
 @Component({
-  selector: 'app-admin-registers-panel',
+  selector: 'app-admin-valuations-panel',
   standalone: true,
   imports: [
     FormsModule,
@@ -49,74 +37,25 @@ class RegisterState<T> {
     ButtonComponent,
     CardComponent,
     DatePickerComponent,
-    EmptyStateComponent,
     SelectComponent,
   ],
-  templateUrl: './admin-registers-panel.component.html',
+  templateUrl: './admin-valuations-panel.component.html',
 })
-export class AdminRegistersPanelComponent implements OnInit {
+export class AdminValuationsPanelComponent {
   private readonly service = inject(AdminInstrumentsService);
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly kindOptions: SelectOption<BusinessTrustKind>[] = [
-    { label: 'REIT', value: 'REIT' },
-    { label: 'InvIT', value: 'INVIT' },
-  ];
   readonly basisOptions: SelectOption<ValuationBasis>[] = [
     { label: 'Highest quoted price', value: 'QUOTED_HIGH' },
     { label: 'Net asset value (NAV)', value: 'NAV' },
     { label: 'Not listed on that day', value: 'NOT_LISTED' },
   ];
 
-  readonly maturities = new RegisterState<InstrumentMaturity>();
-  readonly trusts = new RegisterState<InstrumentBusinessTrust>();
-  /** The server has no list of valuations, so `rows` stays empty here. */
   readonly valuations = new RegisterState<InstrumentValuation>();
-  readonly removingTrust = signal<string | null>(null);
   readonly seeding = signal(false);
 
-  maturityForm = { stockCode: '', maturesOn: '' };
-  trustForm = { stockCode: '', kind: 'REIT' as BusinessTrustKind };
   valuationForm = this.emptyValuation();
-
-  ngOnInit(): void {
-    this.loadMaturities(0);
-    this.loadTrusts(0);
-  }
-
-  loadMaturities(page: number): void {
-    this.loadPage(
-      this.maturities,
-      this.service.getMaturities(page, PAGE_SIZE),
-      'Could not load bond maturities.',
-    );
-  }
-
-  loadTrusts(page: number): void {
-    this.loadPage(
-      this.trusts,
-      this.service.getBusinessTrusts(page, PAGE_SIZE),
-      'Could not load REIT and InvIT units.',
-    );
-  }
-
-  addMaturity(): void {
-    const { stockCode, maturesOn } = this.maturityForm;
-    if (!maturesOn) {
-      this.maturities.formError.set('Enter the maturity date.');
-      return;
-    }
-    if (this.stage(this.maturities, { stockCode, maturesOn })) {
-      this.maturityForm = { stockCode: '', maturesOn: '' };
-    }
-  }
-
-  addTrust(): void {
-    if (this.stage(this.trusts, { ...this.trustForm })) {
-      this.trustForm = { ...this.trustForm, stockCode: '' };
-    }
-  }
 
   addValuation(): void {
     const f = this.valuationForm;
@@ -156,29 +95,6 @@ export class AdminRegistersPanelComponent implements OnInit {
     state.staged.update((rows) => rows.filter((r) => r !== row));
   }
 
-  async saveMaturities(): Promise<void> {
-    const rows = this.maturities.staged();
-    if (
-      !(await this.confirmPermanent(
-        'Save bond maturities?',
-        `${rows.length} maturity date(s) will be saved.`,
-      ))
-    ) {
-      return;
-    }
-    this.save(this.maturities, this.service.registerMaturities(rows), () =>
-      this.loadMaturities(0),
-    );
-  }
-
-  saveTrusts(): void {
-    this.save(
-      this.trusts,
-      this.service.registerBusinessTrusts(this.trusts.staged()),
-      () => this.loadTrusts(0),
-    );
-  }
-
   async saveValuations(): Promise<void> {
     const rows = this.valuations.staged();
     if (
@@ -190,36 +106,6 @@ export class AdminRegistersPanelComponent implements OnInit {
       return;
     }
     this.save(this.valuations, this.service.registerValuations(rows));
-  }
-
-  async removeTrust(stockCode: string): Promise<void> {
-    const confirmed = await this.confirmDialog.confirm({
-      title: 'Remove from the register?',
-      message: `${stockCode} will no longer be treated as a REIT or InvIT.`,
-      tone: 'danger',
-      confirmLabel: 'Remove',
-      cancelLabel: 'Cancel',
-    });
-    if (!confirmed || this.removingTrust()) return;
-    this.removingTrust.set(stockCode);
-    this.trusts.formError.set(null);
-    this.trusts.saved.set(null);
-    this.service
-      .removeBusinessTrust(stockCode)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.removingTrust.set(null);
-          this.trusts.saved.set(`${stockCode} was removed.`);
-          this.loadTrusts(0);
-        },
-        error: (err: unknown) => {
-          this.removingTrust.set(null);
-          this.trusts.formError.set(
-            extractErrorMessage(err, `Could not remove ${stockCode}.`),
-          );
-        },
-      });
   }
 
   async seedValuations(): Promise<void> {
@@ -303,7 +189,6 @@ export class AdminRegistersPanelComponent implements OnInit {
   private save<T>(
     state: RegisterState<T>,
     request: Observable<RegistrationReport<unknown>>,
-    afterSave?: () => void,
   ): void {
     if (state.saving()) return;
     state.saving.set(true);
@@ -316,34 +201,12 @@ export class AdminRegistersPanelComponent implements OnInit {
         state.saved.set(
           `${report.created.length} saved, ${report.skipped.length} already there.`,
         );
-        afterSave?.();
       },
       error: (err: unknown) => {
         state.saving.set(false);
         state.formError.set(
           extractErrorMessage(err, 'Nothing was saved. Please try again.'),
         );
-      },
-    });
-  }
-
-  private loadPage<T>(
-    state: RegisterState<T>,
-    request: Observable<PagedAdminResponse<T>>,
-    fallback: string,
-  ): void {
-    state.loading.set(true);
-    state.loadError.set(null);
-    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (res) => {
-        state.rows.set(res.content);
-        state.page.set(res.page.number);
-        state.totalPages.set(res.page.totalPages);
-        state.loading.set(false);
-      },
-      error: (err: unknown) => {
-        state.loadError.set(extractErrorMessage(err, fallback));
-        state.loading.set(false);
       },
     });
   }

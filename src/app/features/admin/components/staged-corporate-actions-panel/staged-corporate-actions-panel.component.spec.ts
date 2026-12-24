@@ -20,6 +20,7 @@ describe('StagedCorporateActionsPanelComponent', () => {
   const sampleRow = {
     id: 'stg-1',
     sourceExchange: 'NSE',
+    exchangeCode: 'INFY',
     stockCode: 'INFY',
     companyName: 'Infosys Ltd',
     rawPurpose: 'BONUS 1:1',
@@ -125,6 +126,35 @@ describe('StagedCorporateActionsPanelComponent', () => {
       }),
     );
     expect(emitSpy).toHaveBeenCalled();
+  });
+
+  it('names a row by its exchange code and never promotes it while its stock is not on file', async () => {
+    const row = {
+      ...sampleRow,
+      sourceExchange: 'BSE',
+      exchangeCode: '500209',
+      stockCode: null,
+    };
+    mockService.list.mockReturnValue(of({ content: [row], totalPages: 1 }));
+    component.refresh();
+    await fixture.whenStable();
+    const text = (fixture.nativeElement as HTMLElement).textContent;
+    expect(text).toContain('500209');
+    expect(text).toContain('Infosys Ltd');
+    expect(text).toContain('Not on file');
+    expect(text).not.toContain('Review & Promote');
+
+    component.openPromote(row);
+    expect(component.reviewMode).toBeNull();
+  });
+
+  it('promotes the stock on file, not the code in the proposed payload', () => {
+    component.openPromote({ ...sampleRow, stockCode: 'Infy Fund' });
+    component.submitPromote();
+    expect(mockService.promote).toHaveBeenCalledWith(
+      'stg-1',
+      expect.objectContaining({ stockCode: 'Infy Fund' }),
+    );
   });
 
   it('requires a reviewNote and confirmation before rejecting', async () => {

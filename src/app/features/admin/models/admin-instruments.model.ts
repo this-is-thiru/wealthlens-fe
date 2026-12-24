@@ -1,12 +1,118 @@
-import { BrokerName } from '@models/asset-request.model';
+import { AssetType, BrokerName } from '@models/asset-request.model';
 
-export type InstrumentAliasKind = 'ISIN' | 'SCRIP_CODE' | 'BROKER_SYMBOL';
+export type InstrumentAliasKind =
+  | 'ISIN'
+  | 'NSE_SYMBOL'
+  | 'BSE_NUMBER'
+  | 'SCRIP_CODE'
+  | 'BROKER_SYMBOL';
 
-export const INSTRUMENT_ALIAS_KINDS: readonly InstrumentAliasKind[] = [
-  'ISIN',
-  'SCRIP_CODE',
-  'BROKER_SYMBOL',
-] as const;
+export const INSTRUMENT_ALIAS_LABELS: Record<InstrumentAliasKind, string> = {
+  ISIN: 'ISIN',
+  NSE_SYMBOL: 'NSE symbol',
+  BSE_NUMBER: 'BSE number',
+  SCRIP_CODE: "Broker's scrip code",
+  BROKER_SYMBOL: "Broker's symbol",
+};
+
+/** Only a broker's own code or symbol names its broker. */
+export function namesBroker(kind: InstrumentAliasKind): boolean {
+  return kind === 'SCRIP_CODE' || kind === 'BROKER_SYMBOL';
+}
+
+export type InstrumentKind =
+  | 'COMPANY_SHARE'
+  | 'EXCHANGE_TRADED_FUND'
+  | 'REIT'
+  | 'INVIT'
+  | 'MUTUAL_FUND'
+  | 'BOND'
+  | 'GOLD_BOND';
+
+/** Each kind's label, and the asset type its trades are recorded under. */
+export const INSTRUMENT_KINDS: Record<
+  InstrumentKind,
+  { label: string; assetType: AssetType }
+> = {
+  COMPANY_SHARE: { label: 'Company share', assetType: 'EQUITY' },
+  EXCHANGE_TRADED_FUND: { label: 'Exchange-traded fund', assetType: 'EQUITY' },
+  REIT: { label: 'REIT', assetType: 'EQUITY' },
+  INVIT: { label: 'InvIT', assetType: 'EQUITY' },
+  MUTUAL_FUND: { label: 'Mutual fund', assetType: 'MUTUAL_FUND' },
+  BOND: { label: 'Bond', assetType: 'BOND' },
+  GOLD_BOND: { label: 'Gold bond', assetType: 'GOLD_BOND' },
+};
+
+export interface BondFacts {
+  listed: boolean;
+  marketLinked: boolean;
+}
+
+/** An ISIN, exchange code or broker's name. Only an ISIN has days, both inclusive; null is open. */
+export interface InstrumentIdentifier {
+  kind: InstrumentAliasKind;
+  brokerName: BrokerName | null;
+  value: string;
+  validFrom: string | null;
+  validTo: string | null;
+}
+
+export interface InstrumentAlias extends InstrumentIdentifier {
+  stockCode: string;
+}
+
+/** One row of `GET /api/v1/admin/portfolio/instruments`. */
+export interface Instrument {
+  stockCode: string;
+  name: string | null;
+  assetType: AssetType | null;
+  /** Null until confirmed. */
+  kind: InstrumentKind | null;
+  category: string | null;
+  bondFacts: BondFacts | null;
+  /** `yyyy-MM-dd` */
+  maturesOn: string | null;
+  confirmedAt: string | null;
+  aliases: InstrumentAlias[];
+}
+
+/**
+ * One instrument of `POST /instruments/confirmations`; a proposal has the same shape. `name`,
+ * `kind` and `category` replace what is on file, `identifiers` adds, and `bondFacts` and
+ * `maturesOn` keep what is on file when null.
+ */
+export interface InstrumentConfirmation {
+  stockCode: string;
+  name: string;
+  kind: InstrumentKind;
+  category: string | null;
+  identifiers: InstrumentIdentifier[];
+  bondFacts: BondFacts | null;
+  maturesOn: string | null;
+}
+
+export interface InstrumentProposals {
+  proposals: InstrumentConfirmation[];
+  unsettled: { stockCode: string; reason: string }[];
+  unchanged: number;
+}
+
+/** A deposit, policy or property has no kind to confirm. */
+export function takesKind(instrument: Instrument): boolean {
+  return (
+    instrument.assetType === null ||
+    Object.values(INSTRUMENT_KINDS).some(
+      (kind) => kind.assetType === instrument.assetType,
+    )
+  );
+}
+
+export function needsConfirmation(instrument: Instrument): boolean {
+  return (
+    takesKind(instrument) &&
+    (instrument.kind === null || instrument.confirmedAt === null)
+  );
+}
 
 export interface AdminHoldingAsset {
   email?: string;
@@ -18,36 +124,6 @@ export interface AdminHoldingAsset {
   quantity?: number | null;
   price?: number;
   maturityDate?: string | null;
-}
-
-export interface InstrumentAliasRequest {
-  kind: InstrumentAliasKind;
-  /** Must be null for `ISIN`; required `BrokerName` for `SCRIP_CODE` and `BROKER_SYMBOL`. */
-  brokerName: BrokerName | null;
-  value: string;
-  stockCode: string;
-  /** Inclusive `yyyy-MM-dd` start date (ISIN only; null/omitted = open start). */
-  validFrom?: string | null;
-  /** Inclusive `yyyy-MM-dd` end date (ISIN only; null/omitted = open end). */
-  validTo?: string | null;
-}
-
-export interface InstrumentAliasesRequest {
-  aliases: InstrumentAliasRequest[];
-}
-
-export interface InstrumentAliasResponse {
-  kind: InstrumentAliasKind;
-  brokerName: BrokerName | null;
-  value: string;
-  stockCode: string;
-  validFrom?: string | null;
-  validTo?: string | null;
-}
-
-export interface IsinValidityRequest {
-  validFrom: string | null;
-  validTo: string | null;
 }
 
 export interface StockCodeFoldRequest {
@@ -62,30 +138,12 @@ export interface StockCodeFold {
   saleOutcomes: number;
   aliases: number;
   fundShares: number;
-  bondFacts: number;
   chargeProfiles: number;
   recordedCharges: number;
   corporateActions: number;
   guards: number;
-  maturities: number;
   securityMovements: number;
   custodyTransfers: number;
-}
-
-export interface InstrumentBondFactsRequest {
-  stockCode: string;
-  listed: boolean;
-  marketLinked: boolean;
-}
-
-export interface InstrumentBondFactsListRequest {
-  bonds: InstrumentBondFactsRequest[];
-}
-
-export interface InstrumentBondFactsResponse {
-  stockCode: string;
-  listed: boolean;
-  marketLinked: boolean;
 }
 
 export interface InstrumentFundSharesRequest {
@@ -115,19 +173,6 @@ export interface InstrumentFundSharesResponse {
 export interface RegistrationReport<T = string> {
   created: T[];
   skipped: T[];
-}
-
-export interface InstrumentMaturity {
-  stockCode: string;
-  /** `yyyy-MM-dd` */
-  maturesOn: string;
-}
-
-export type BusinessTrustKind = 'REIT' | 'INVIT';
-
-export interface InstrumentBusinessTrust {
-  stockCode: string;
-  kind: BusinessTrustKind;
 }
 
 export type ValuationBasis = 'QUOTED_HIGH' | 'NAV' | 'NOT_LISTED';

@@ -27,12 +27,12 @@ describe('sanitizeApiEndpoints', () => {
     expect(result).not.toContain('/api/v1');
   });
 
-  it('rewrites admin instrument-aliases endpoint references', () => {
+  it('rewrites admin instrument endpoint references', () => {
     const raw =
-      'Row 9: BROKER_SYMBOL "BAJAJ AUTO" is not registered; register it at POST /api/v1/admin/portfolio/instrument-aliases.';
+      'BAJAJ AUTO is not on file; confirm the instrument at POST /api/v1/admin/portfolio/instruments/confirmations';
     const result = sanitizeApiEndpoints(raw);
     expect(result).toBe(
-      'Row 9: BROKER_SYMBOL "BAJAJ AUTO" is not registered; register it in Admin Portal → Holdings & Instruments.',
+      'BAJAJ AUTO is not on file; confirm the instrument in Admin Portal → Holdings & Instruments',
     );
   });
 

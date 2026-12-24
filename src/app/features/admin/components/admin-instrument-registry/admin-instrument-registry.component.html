@@ -1,0 +1,599 @@
+<div class="space-y-6">
+  @if (saved(); as message) {
+    <ui-alert tone="success" title="Done">{{ message }}</ui-alert>
+  }
+
+  <!-- ==================== THE EXCHANGES' LISTS ==================== -->
+  <ui-card variant="default" padding="lg">
+    <h2 class="text-lg font-semibold text-text-primary mb-1">
+      Read the Exchanges' Lists
+    </h2>
+    <p class="text-xs text-text-muted mb-4">
+      Upload the lists as downloaded: NSE's shares, REITs, InvITs or
+      exchange-traded funds, BSE's daily prices, and AMFI's daily NAVs. Nothing
+      is stored until you confirm the rows you tick.
+    </p>
+    <div class="flex flex-wrap items-end gap-3">
+      <div class="flex-1 min-w-[220px]">
+        <label
+          for="instrument-lists"
+          class="block text-sm font-medium text-text-secondary mb-1.5"
+        >
+          Lists
+        </label>
+        <input
+          id="instrument-lists"
+          type="file"
+          multiple
+          accept=".csv,.txt,text/csv,text/plain"
+          (change)="onFilesPicked($event)"
+          class="w-full text-xs text-text-secondary file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-border file:text-xs file:font-medium file:bg-surface file:text-text-primary"
+        />
+      </div>
+      <ui-button
+        variant="primary"
+        size="md"
+        type="button"
+        [loading]="reading()"
+        [disabled]="reading() || saving() || files().length === 0"
+        (click)="readLists()"
+      >
+        Read Lists
+      </ui-button>
+    </div>
+    @if (proposalError(); as err) {
+      <ui-alert class="mt-4 block" tone="danger" title="Nothing was stored">
+        {{ err }}
+      </ui-alert>
+    }
+    @if (answer(); as result) {
+      <p class="mt-4 text-sm text-text-secondary" role="status">
+        {{ result.proposals.length }} to confirm,
+        {{ result.unsettled.length }} the lists cannot settle,
+        {{ result.unchanged }} already on file as the lists have them.
+      </p>
+      @if (result.proposals.length > 0) {
+        <div class="mt-3 overflow-x-auto">
+          <table class="w-full text-left text-sm border-collapse">
+            <thead>
+              <tr
+                class="border-b border-divider text-xs uppercase text-text-muted"
+              >
+                <th scope="col" class="py-2 pr-4">
+                  <input
+                    type="checkbox"
+                    aria-label="Tick every proposal"
+                    [checked]="ticked().size === result.proposals.length"
+                    [disabled]="saving()"
+                    (change)="toggleAll()"
+                  />
+                </th>
+                <th scope="col" class="py-2 pr-4">Stock Code</th>
+                <th scope="col" class="py-2 pr-4">Name</th>
+                <th scope="col" class="py-2 pr-4">Kind</th>
+                <th scope="col" class="py-2 pr-4">New Identifiers</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-divider">
+              @for (proposal of result.proposals; track proposal.stockCode) {
+                <tr class="align-top">
+                  <td class="py-2.5 pr-4">
+                    <input
+                      type="checkbox"
+                      [attr.aria-label]="'Tick ' + proposal.stockCode"
+                      [checked]="ticked().has(proposal.stockCode)"
+                      [disabled]="saving()"
+                      (change)="toggle(proposal.stockCode)"
+                    />
+                  </td>
+                  <td class="py-2.5 pr-4 font-semibold">
+                    {{ proposal.stockCode }}
+                  </td>
+                  <td class="py-2.5 pr-4">
+                    {{ proposal.name }}
+                    @let current = nameOnFile(proposal.stockCode);
+                    @if (current && current !== proposal.name) {
+                      <div class="text-xs text-text-muted">
+                        Now: {{ current }}
+                      </div>
+                    }
+                  </td>
+                  <td class="py-2.5 pr-4">
+                    {{ kindLabel(proposal.kind) }}
+                    @if (proposal.category) {
+                      <div class="text-xs text-text-muted">
+                        {{ proposal.category }}
+                      </div>
+                    }
+                  </td>
+                  <td class="py-2.5 pr-4 text-xs text-text-secondary">
+                    @for (identifier of proposal.identifiers; track $index) {
+                      <div>{{ describe(identifier) }}</div>
+                    } @empty {
+                      —
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="mt-4 flex justify-end">
+          <ui-button
+            variant="primary"
+            size="md"
+            type="button"
+            [loading]="saving()"
+            [disabled]="saving() || ticked().size === 0"
+            (click)="confirmTicked()"
+          >
+            Confirm Ticked ({{ ticked().size }})
+          </ui-button>
+        </div>
+      }
+      @if (result.unsettled.length > 0) {
+        <h3 class="mt-4 text-sm font-semibold text-text-primary">
+          The Lists Cannot Settle These
+        </h3>
+        <ul class="mt-2 divide-y divide-divider text-sm">
+          @for (row of result.unsettled; track $index) {
+            <li class="py-2">
+              <strong>{{ row.stockCode }}</strong>
+              <span class="text-text-secondary">: {{ row.reason }}</span>
+            </li>
+          }
+        </ul>
+      }
+    }
+  </ui-card>
+
+  <!-- ==================== THE EDIT FORM ==================== -->
+  @if (form(); as f) {
+    <ui-card variant="default" padding="lg">
+      <h2 class="text-lg font-semibold text-text-primary mb-4">
+        {{ f.onFile ? 'Confirm ' + f.stockCode : 'Add an Instrument' }}
+      </h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        @if (!f.onFile) {
+          <div>
+            <label
+              for="instrument-code"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              Stock Code
+            </label>
+            <input
+              id="instrument-code"
+              type="text"
+              [(ngModel)]="f.stockCode"
+              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+            />
+          </div>
+        }
+        <div>
+          <label
+            for="instrument-name"
+            class="block text-sm font-medium text-text-secondary mb-1.5"
+          >
+            Name
+          </label>
+          <input
+            id="instrument-name"
+            type="text"
+            [(ngModel)]="f.name"
+            class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+          />
+        </div>
+        <div>
+          <label
+            for="instrument-kind"
+            class="block text-sm font-medium text-text-secondary mb-1.5"
+          >
+            Kind
+          </label>
+          <ui-select
+            id="instrument-kind"
+            ariaLabel="Kind of instrument"
+            placeholder="Choose a kind"
+            [options]="kindOptionsFor(f.onFile)"
+            [(ngModel)]="f.kind"
+          />
+          @if (f.onFile?.assetType; as assetType) {
+            <p class="mt-1 text-xs text-text-muted">
+              Its trades are recorded as {{ assetType }}. For a kind not listed
+              here, correct the trades first.
+            </p>
+          }
+        </div>
+        @if (isFund(f.kind)) {
+          <div>
+            <label
+              for="instrument-category"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              Category (optional)
+            </label>
+            <input
+              id="instrument-category"
+              type="text"
+              [(ngModel)]="f.category"
+              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+            />
+          </div>
+        }
+        @if (f.kind === 'BOND') {
+          <div>
+            <label
+              for="instrument-listed"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              Listed on an Exchange
+            </label>
+            <ui-select
+              id="instrument-listed"
+              ariaLabel="Listed on an exchange"
+              [options]="yesNoOptions"
+              [(ngModel)]="f.listed"
+            />
+          </div>
+          <div>
+            <label
+              for="instrument-market-linked"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              Market-Linked
+            </label>
+            <ui-select
+              id="instrument-market-linked"
+              ariaLabel="Market-linked"
+              [options]="yesNoOptions"
+              [(ngModel)]="f.marketLinked"
+            />
+          </div>
+        }
+        @if (f.kind === 'BOND' || f.kind === 'GOLD_BOND') {
+          <div>
+            <label
+              for="instrument-matures-on"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              Matures On
+            </label>
+            <ui-date-picker
+              id="instrument-matures-on"
+              [(ngModel)]="f.maturesOn"
+            />
+            <p class="mt-1 text-xs text-text-muted">
+              @if (f.kind === 'GOLD_BOND') {
+                Eight years from the RBI's issue, not from its credit.
+              }
+              Left blank, the date on file stays.
+            </p>
+          </div>
+        }
+      </div>
+
+      <h3 class="mt-6 text-sm font-semibold text-text-primary">Identifiers</h3>
+      @if (f.onFile; as onFile) {
+        <ul class="mt-2 space-y-1 text-sm text-text-secondary">
+          @for (alias of onFile.aliases; track $index) {
+            @if (alias.kind !== 'ISIN') {
+              <li>{{ describe(alias) }}</li>
+            }
+          }
+        </ul>
+      }
+      @for (isin of f.isins; track isin.alias.value; let i = $index) {
+        <div class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <p class="text-sm text-text-primary sm:pb-2">
+            ISIN: {{ isin.alias.value }}
+          </p>
+          <div>
+            <label
+              [for]="'isin-from-' + i"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              First Day (blank = open)
+            </label>
+            <ui-date-picker
+              [id]="'isin-from-' + i"
+              [(ngModel)]="isin.validFrom"
+            />
+          </div>
+          <div>
+            <label
+              [for]="'isin-to-' + i"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              Last Day (blank = open)
+            </label>
+            <ui-date-picker [id]="'isin-to-' + i" [(ngModel)]="isin.validTo" />
+          </div>
+        </div>
+      }
+      @for (row of f.added; track row; let i = $index) {
+        <div
+          class="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end"
+        >
+          <div>
+            <label
+              [for]="'identifier-kind-' + i"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              New Identifier
+            </label>
+            <ui-select
+              [id]="'identifier-kind-' + i"
+              ariaLabel="Kind of identifier"
+              [options]="identifierOptions"
+              [(ngModel)]="row.kind"
+            />
+          </div>
+          <div>
+            <label
+              [for]="'identifier-value-' + i"
+              class="block text-sm font-medium text-text-secondary mb-1.5"
+            >
+              Value
+            </label>
+            <input
+              [id]="'identifier-value-' + i"
+              type="text"
+              [(ngModel)]="row.value"
+              class="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+            />
+          </div>
+          @if (namesBroker(row.kind)) {
+            <div>
+              <label
+                [for]="'identifier-broker-' + i"
+                class="block text-sm font-medium text-text-secondary mb-1.5"
+              >
+                Broker
+              </label>
+              <ui-select
+                [id]="'identifier-broker-' + i"
+                ariaLabel="Broker"
+                [options]="brokerOptions"
+                [(ngModel)]="row.brokerName"
+              />
+            </div>
+          }
+          @if (row.kind === 'ISIN') {
+            <div>
+              <label
+                [for]="'identifier-from-' + i"
+                class="block text-sm font-medium text-text-secondary mb-1.5"
+              >
+                First Day (optional)
+              </label>
+              <ui-date-picker
+                [id]="'identifier-from-' + i"
+                [(ngModel)]="row.validFrom"
+              />
+            </div>
+            <div>
+              <label
+                [for]="'identifier-to-' + i"
+                class="block text-sm font-medium text-text-secondary mb-1.5"
+              >
+                Last Day (optional)
+              </label>
+              <ui-date-picker
+                [id]="'identifier-to-' + i"
+                [(ngModel)]="row.validTo"
+              />
+            </div>
+          }
+          <ui-button
+            variant="ghost"
+            size="sm"
+            type="button"
+            (click)="removeIdentifier(f, row)"
+          >
+            Take Off
+          </ui-button>
+        </div>
+      }
+      <div class="mt-3">
+        <ui-button
+          variant="secondary"
+          size="sm"
+          type="button"
+          (click)="addIdentifier(f)"
+        >
+          Add Identifier
+        </ui-button>
+      </div>
+
+      @if (formError(); as err) {
+        <ui-alert class="mt-4 block" tone="danger" title="Not confirmed">
+          {{ err }}
+        </ui-alert>
+      }
+      <div class="mt-4 flex justify-end gap-2">
+        <ui-button
+          variant="ghost"
+          size="md"
+          type="button"
+          [disabled]="saving()"
+          (click)="closeForm()"
+        >
+          Cancel
+        </ui-button>
+        <ui-button
+          variant="primary"
+          size="md"
+          type="button"
+          [loading]="saving()"
+          [disabled]="saving()"
+          (click)="saveForm()"
+        >
+          Confirm Instrument
+        </ui-button>
+      </div>
+    </ui-card>
+  }
+
+  <!-- ==================== THE LIST ==================== -->
+  <ui-card variant="default" padding="lg">
+    <div class="flex flex-wrap items-end justify-between gap-3 mb-4">
+      <div>
+        <h2 class="text-lg font-semibold text-text-primary">Instruments</h2>
+        <p class="text-xs text-text-muted">
+          {{ instruments().length }} on file, {{ unconfirmedCount() }} not
+          confirmed yet. Those come first.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <input
+          type="search"
+          aria-label="Search instruments"
+          placeholder="Code, name or identifier"
+          [ngModel]="search()"
+          (ngModelChange)="onSearch($event)"
+          class="rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
+        />
+        <ui-button
+          variant="secondary"
+          size="sm"
+          type="button"
+          [loading]="loading()"
+          [disabled]="loading() || saving()"
+          (click)="load()"
+        >
+          Refresh
+        </ui-button>
+        <ui-button
+          variant="primary"
+          size="sm"
+          type="button"
+          [disabled]="saving()"
+          (click)="openNew()"
+        >
+          Add Instrument
+        </ui-button>
+      </div>
+    </div>
+
+    @if (loadError(); as err) {
+      <ui-alert tone="danger" title="Could not load the instruments">
+        {{ err }}
+      </ui-alert>
+    } @else if (matching().length === 0 && !loading()) {
+      <ui-empty-state
+        icon="Database"
+        [title]="
+          search().trim() ? 'No instrument matches' : 'No instruments on file'
+        "
+        size="sm"
+      />
+    } @else {
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm border-collapse">
+          <thead>
+            <tr
+              class="border-b border-divider text-xs uppercase text-text-muted"
+            >
+              <th scope="col" class="py-2 pr-4">Stock Code</th>
+              <th scope="col" class="py-2 pr-4">Name</th>
+              <th scope="col" class="py-2 pr-4">Kind</th>
+              <th scope="col" class="py-2 pr-4">Bond Facts</th>
+              <th scope="col" class="py-2 pr-4">Identifiers</th>
+              <th scope="col" class="py-2 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-divider">
+            @for (row of visible(); track row.stockCode) {
+              <tr class="align-top">
+                <td class="py-2.5 pr-4">
+                  <strong>{{ row.stockCode }}</strong>
+                  @if (needsConfirmation(row)) {
+                    <div class="mt-1">
+                      <ui-badge tone="warning">Not confirmed</ui-badge>
+                    </div>
+                  }
+                </td>
+                <td class="py-2.5 pr-4">{{ row.name || '—' }}</td>
+                <td class="py-2.5 pr-4">
+                  {{ row.kind ? kindLabel(row.kind) : (row.assetType ?? '—') }}
+                  @if (row.category) {
+                    <div class="text-xs text-text-muted">
+                      {{ row.category }}
+                    </div>
+                  }
+                </td>
+                <td class="py-2.5 pr-4 text-xs text-text-secondary">
+                  @if (row.bondFacts; as facts) {
+                    <div>{{ facts.listed ? 'Listed' : 'Not listed' }}</div>
+                    <div>
+                      {{
+                        facts.marketLinked
+                          ? 'Market-linked'
+                          : 'Not market-linked'
+                      }}
+                    </div>
+                  } @else if (row.kind === 'BOND') {
+                    <div>Not stated</div>
+                  }
+                  @if (row.maturesOn) {
+                    <div>Matures {{ row.maturesOn }}</div>
+                  }
+                </td>
+                <td class="py-2.5 pr-4 text-xs text-text-secondary">
+                  @for (alias of row.aliases; track $index) {
+                    <div>{{ describe(alias) }}</div>
+                  } @empty {
+                    —
+                  }
+                </td>
+                <td class="py-2.5 text-right">
+                  @if (takesKind(row)) {
+                    <ui-button
+                      variant="secondary"
+                      size="sm"
+                      type="button"
+                      [disabled]="saving()"
+                      [ariaLabel]="
+                        (needsConfirmation(row) ? 'Confirm ' : 'Edit ') +
+                        row.stockCode
+                      "
+                      (click)="openEdit(row)"
+                    >
+                      {{ needsConfirmation(row) ? 'Confirm' : 'Edit' }}
+                    </ui-button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (totalPages() > 1) {
+        <div class="mt-4 flex items-center justify-between text-xs">
+          <span>Page {{ page() + 1 }} of {{ totalPages() }}</span>
+          <div class="flex gap-2">
+            <ui-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              [disabled]="page() === 0"
+              (click)="page.set(page() - 1)"
+            >
+              Previous
+            </ui-button>
+            <ui-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              [disabled]="page() + 1 >= totalPages()"
+              (click)="page.set(page() + 1)"
+            >
+              Next
+            </ui-button>
+          </div>
+        </div>
+      }
+    }
+  </ui-card>
+</div>
