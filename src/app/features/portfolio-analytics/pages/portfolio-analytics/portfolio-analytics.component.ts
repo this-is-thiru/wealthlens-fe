@@ -10,12 +10,11 @@ import { CommonModule, DecimalPipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { forkJoin, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { Observable } from 'rxjs';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
-import { PrimeNgModule } from '@core/prime-ng.module';
+
 import { extractErrorMessage } from '@core/utils/http-error.util';
-import { AssetHoldingResponse } from '@models/asset-request.model';
+
 import { AuthService } from '@services/auth.service';
 import { NotificationService } from '@services/notification.service';
 import { TransactionService } from '@services/transaction.service';
@@ -27,12 +26,7 @@ import { SampleDataNoticeComponent } from '@shared/ui/sample-data-notice/sample-
 import { TabsComponent } from '@shared/ui/tabs/tabs.component';
 import { HoldingsReconciliationPanelComponent } from '../../components/holdings-reconciliation-panel/holdings-reconciliation-panel.component';
 import { XirrCalculatorPanelComponent } from '../../components/xirr-calculator-panel/xirr-calculator-panel.component';
-import {
-  AssetAllocationResponse,
-  PerformanceMetricsResponse,
-  PortfolioSummaryResponse,
-  StockPerformance,
-} from '../../models/portfolio-analytics-api.models';
+import { StockPerformance } from '../../models/portfolio-analytics-api.models';
 import { PortfolioAnalyticsApiService } from '../../services/portfolio-analytics-api.service';
 
 @Component({
@@ -44,7 +38,7 @@ import { PortfolioAnalyticsApiService } from '../../services/portfolio-analytics
     DecimalPipe,
     RouterLink,
     LucideIconsModule,
-    PrimeNgModule,
+
     FooterComponent,
     TooltipDirective,
     BadgeComponent,
@@ -63,22 +57,69 @@ export class PortfolioAnalyticsComponent implements OnInit {
   private readonly notificationService = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
-  // ----- raw data -----
-  readonly apiHoldings = signal<AssetHoldingResponse[]>([]);
-  readonly knownAccountHolders = signal<string[]>([]);
-  readonly heldTradesCount = signal(0);
-
-  // ----- authoritative server analytics -----
-  readonly portfolioSummary = signal<PortfolioSummaryResponse | null>(null);
-  readonly serverAssetAllocation = signal<AssetAllocationResponse[]>([]);
-  readonly performanceMetrics = signal<PerformanceMetricsResponse | null>(null);
-  readonly analyticsError = signal<string | null>(null);
+  private section<T>(label: string, request: () => Observable<T>) {
+    const data = signal<T | null>(null);
+    const loading = signal(false);
+    const error = signal('');
+    const load = () => {
+      if (loading()) return;
+      loading.set(true);
+      error.set('');
+      data.set(null);
+      request()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (value) => {
+            data.set(value);
+            loading.set(false);
+          },
+          error: (err) => {
+            error.set(extractErrorMessage(err, 'Please try again.'));
+            loading.set(false);
+          },
+        });
+    };
+    return { label, data, loading, error, load };
+  }
+  readonly summary = this.section('all-time portfolio summary', () =>
+    this.analyticsApi.getPortfolioSummary(),
+  );
+  readonly allocation = this.section('asset allocation', () =>
+    this.analyticsApi.getAssetAllocation(),
+  );
+  readonly performance = this.section('performance metrics', () =>
+    this.analyticsApi.getPerformanceMetrics(),
+  );
+  readonly holdings = this.section('holdings', () =>
+    this.transactionService.getAllHoldingsWithMeta(this.userEmail),
+  );
+  readonly portfolioSummary = this.summary.data;
+  readonly performanceMetrics = this.performance.data;
+  readonly apiHoldings = computed(() => this.holdings.data()?.holdings ?? []);
+  readonly heldTradesCount = computed(
+    () => this.holdings.data()?.heldTradesCount ?? 0,
+  );
+  readonly knownAccountHolders = computed(() =>
+    Array.from(
+      new Set(
+        this.apiHoldings()
+          .map((h) => h.accountHolder?.trim() ?? '')
+          .filter(Boolean),
+      ),
+    ).sort((a, b) => a.localeCompare(b)),
+  );
+  readonly loading = computed(
+    () =>
+      this.summary.loading() ||
+      this.allocation.loading() ||
+      this.performance.loading() ||
+      this.holdings.loading(),
+  );
 
   readonly exportingEntity = signal<'assets' | 'transactions' | null>(null);
   readonly exportError = signal<string | null>(null);
   readonly lastFailedExport = signal<'assets' | 'transactions' | null>(null);
-  readonly loading = signal(false);
-  readonly loadError = signal<string | null>(null);
+
   isDemo = false;
   userEmail = '';
   activeTab = 'overview';
@@ -105,92 +146,25 @@ export class PortfolioAnalyticsComponent implements OnInit {
         behavior: 'instant' as ScrollBehavior,
       });
     }
-    this.refresh();
-  }
-
-  refresh(): void {
-    if (this.loading()) return;
     this.userEmail = this.authService.getUserEmail() ?? '';
     this.isDemo = this.authService.isDemo();
-    this.loading.set(true);
-    this.loadError.set(null);
-    this.analyticsError.set(null);
-
-    let coreError: string | null = null;
-    let analyticsErr: string | null = null;
-
-    forkJoin({
-      holdingsMeta: this.transactionService
-        .getAllHoldingsWithMeta(this.userEmail)
-        .pipe(
-          catchError((err) => {
-            coreError =
-              coreError ??
-              extractErrorMessage(
-                err,
-                'Unable to load your holdings. Please try again.',
-              );
-            return of(null);
-          }),
-        ),
-      summary: this.analyticsApi.getPortfolioSummary().pipe(
-        catchError((err) => {
-          analyticsErr =
-            analyticsErr ??
-            extractErrorMessage(
-              err,
-              'Some server analytics metrics could not be loaded.',
-            );
-          return of(null);
-        }),
-      ),
-      allocation: this.analyticsApi.getAssetAllocation().pipe(
-        catchError((err) => {
-          analyticsErr =
-            analyticsErr ??
-            extractErrorMessage(
-              err,
-              'Some server analytics metrics could not be loaded.',
-            );
-          return of(null);
-        }),
-      ),
-      performance: this.analyticsApi.getPerformanceMetrics().pipe(
-        catchError((err) => {
-          analyticsErr =
-            analyticsErr ??
-            extractErrorMessage(
-              err,
-              'Some server analytics metrics could not be loaded.',
-            );
-          return of(null);
-        }),
-      ),
-    })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((res) => {
-        this.loadError.set(coreError);
-        this.analyticsError.set(analyticsErr);
-
-        const rawHoldings = res.holdingsMeta?.holdings ?? [];
-        this.heldTradesCount.set(res.holdingsMeta?.heldTradesCount ?? 0);
-        this.apiHoldings.set(rawHoldings);
-        this.knownAccountHolders.set(
-          Array.from(
-            new Set(
-              rawHoldings
-                .map((h) => (h.accountHolder ?? '').trim())
-                .filter((v) => v.length > 0),
-            ),
-          ).sort((a, b) => a.localeCompare(b)),
-        );
-
-        this.portfolioSummary.set(res.summary);
-        this.serverAssetAllocation.set(res.allocation ?? []);
-        this.performanceMetrics.set(res.performance);
-
-        this.loading.set(false);
-      });
+    this.refresh();
+  }
+  refresh(): void {
+    if (this.activeTab !== 'overview') {
+      this.holdings.load();
+      return;
+    }
+    this.summary.load();
+    this.allocation.load();
+    this.performance.load();
+  }
+  selectTab(tab: string) {
+    this.activeTab = tab;
+    if (tab === 'holdings' || tab === 'reconcile') this.ensureHoldings();
+  }
+  ensureHoldings() {
+    if (!this.holdings.data()) this.holdings.load();
   }
 
   exportData(entity: 'assets' | 'transactions'): void {

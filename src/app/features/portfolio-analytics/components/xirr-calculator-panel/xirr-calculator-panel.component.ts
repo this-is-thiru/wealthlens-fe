@@ -3,7 +3,7 @@ import {
   Component,
   DestroyRef,
   Input,
-  OnInit,
+  output,
   inject,
   signal,
 } from '@angular/core';
@@ -74,26 +74,40 @@ import { AssetHoldingResponse } from '@models/asset-request.model';
         </div>
 
         <div class="flex items-center gap-2">
-          @if (openHoldings.length > 0) {
+          @if (!showPriceEditor) {
             <ui-button
-              variant="secondary"
               size="sm"
-              (click)="showPriceEditor = !showPriceEditor"
+              [disabled]="loading()"
+              (click)="resetToRealizedOnly()"
             >
-              <lucide-icon
-                [name]="showPriceEditor ? 'X' : 'Sliders'"
-                class="w-3.5 h-3.5"
-              ></lucide-icon>
-              {{
-                showPriceEditor
-                  ? 'Hide current prices'
-                  : 'Include open positions'
-              }}
+              Calculate realized XIRR
             </ui-button>
           }
+          <ui-button variant="secondary" size="sm" (click)="togglePrices()">
+            <lucide-icon
+              [name]="showPriceEditor ? 'X' : 'Sliders'"
+              class="w-3.5 h-3.5"
+            ></lucide-icon>
+            {{
+              showPriceEditor ? 'Hide current prices' : 'Include open positions'
+            }}
+          </ui-button>
         </div>
       </div>
-
+      @if (showPriceEditor) {
+        @if (holdingsLoading) {
+          <p role="status">Loading open positions…</p>
+        } @else if (holdingsError) {
+          <p role="alert">
+            {{ holdingsError }}
+            <button type="button" (click)="requestHoldings.emit()">
+              Retry holdings
+            </button>
+          </p>
+        } @else if (!openHoldings.length) {
+          <p>No open positions available.</p>
+        }
+      }
       @if (loading()) {
         <div
           class="flex items-center gap-2 text-xs text-text-secondary py-2"
@@ -246,7 +260,7 @@ import { AssetHoldingResponse } from '@models/asset-request.model';
     </section>
   `,
 })
-export class XirrCalculatorPanelComponent implements OnInit {
+export class XirrCalculatorPanelComponent {
   private readonly api = inject(PortfolioAnalyticsApiService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -254,6 +268,9 @@ export class XirrCalculatorPanelComponent implements OnInit {
     AssetHoldingResponse,
     'stockCode' | 'stockName' | 'quantity'
   >[] = [];
+  readonly requestHoldings = output<void>();
+  @Input() holdingsLoading = false;
+  @Input() holdingsError = '';
   @Input() isDemo = false;
 
   readonly loading = signal(false);
@@ -283,8 +300,9 @@ export class XirrCalculatorPanelComponent implements OnInit {
     return unique;
   }
 
-  ngOnInit(): void {
-    this.fetchXirr([]);
+  togglePrices() {
+    this.showPriceEditor = !this.showPriceEditor;
+    if (this.showPriceEditor) this.requestHoldings.emit();
   }
 
   onPriceChange(stockCode: string, value: string | number | null): void {
@@ -330,6 +348,8 @@ export class XirrCalculatorPanelComponent implements OnInit {
   }
 
   private fetchXirr(currentPrices: MarketPriceEntry[]): void {
+    if (this.loading()) return;
+    this.result.set(null);
     this.lastRequestPrices = currentPrices;
     this.loading.set(true);
     this.errorMessage.set(null);

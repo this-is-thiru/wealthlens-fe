@@ -44,7 +44,10 @@ describe('XirrCalculatorPanelComponent', () => {
     fixture.detectChanges();
   });
 
-  it('defaults to Realized-only XIRR with empty currentPrices and renders backend message', () => {
+  it('requests realized-only XIRR on demand with empty currentPrices and renders backend message', () => {
+    expect(calculateXirrSpy).not.toHaveBeenCalled();
+    fixture.nativeElement.querySelector('button').click();
+    fixture.detectChanges();
     expect(calculateXirrSpy).toHaveBeenCalledWith({ currentPrices: [] });
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Realized-only XIRR');
@@ -56,7 +59,7 @@ describe('XirrCalculatorPanelComponent', () => {
     component.onPriceChange('INFY', '-50');
     component.calculateWithPrices();
     expect(component.validationError).toContain('INFY');
-    expect(calculateXirrSpy).toHaveBeenCalledTimes(1);
+    expect(calculateXirrSpy).not.toHaveBeenCalled();
 
     calculateXirrSpy.mockReturnValue(
       of({
@@ -100,6 +103,7 @@ describe('XirrCalculatorPanelComponent', () => {
     const fresh = TestBed.createComponent(XirrCalculatorPanelComponent);
     fresh.componentInstance.holdings = component.holdings;
     fresh.detectChanges();
+    fresh.componentInstance.resetToRealizedOnly();
     expect((fresh.nativeElement as HTMLElement).textContent).not.toContain(
       '21.30%',
     );

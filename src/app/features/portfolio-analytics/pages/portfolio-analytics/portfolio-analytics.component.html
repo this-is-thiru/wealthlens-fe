@@ -117,30 +117,6 @@
       />
     }
 
-    <!-- REAL-USER ERROR BANNER -->
-    @if (loadError()) {
-      <div
-        class="rounded-xl border border-danger/30 bg-danger/10 p-4 flex flex-wrap items-center justify-between gap-3"
-        role="alert"
-      >
-        <div class="flex items-start gap-2.5 text-sm text-danger">
-          <lucide-icon
-            name="AlertCircle"
-            class="w-5 h-5 shrink-0 mt-0.5"
-            aria-hidden="true"
-          ></lucide-icon>
-          <div>
-            <p class="font-semibold">Unable to load holdings</p>
-            <p class="text-xs text-text-secondary mt-0.5">{{ loadError() }}</p>
-          </div>
-        </div>
-        <ui-button variant="secondary" size="sm" (click)="refresh()">
-          <lucide-icon name="RotateCw" class="w-3.5 h-3.5"></lucide-icon>
-          Retry
-        </ui-button>
-      </div>
-    }
-
     <!-- EXPORT ERROR BANNER -->
     @if (exportError(); as exportError) {
       <div
@@ -194,178 +170,138 @@
       </div>
     }
 
-    @if (loading()) {
-      <div class="space-y-6">
-        <div
-          class="flex items-center justify-between p-4 bg-surface/40 border border-border rounded-xl"
-        >
-          <p-skeleton
-            width="150px"
-            height="32px"
-            borderRadius="8px"
-            styleClass="bg-surface-hover"
-          ></p-skeleton>
-          <p-skeleton
-            width="200px"
-            height="32px"
-            borderRadius="8px"
-            styleClass="bg-surface-hover"
-          ></p-skeleton>
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          @for (i of [1, 2, 3, 4]; track i) {
-            <div
-              class="bg-surface/60 border border-border rounded-xl p-5 space-y-3"
-            >
-              <p-skeleton
-                width="60%"
-                height="16px"
-                styleClass="bg-surface-hover"
-              ></p-skeleton>
-              <p-skeleton
-                width="40%"
-                height="32px"
-                styleClass="bg-surface-hover"
-              ></p-skeleton>
-              <p-skeleton
-                width="80%"
-                height="12px"
-                styleClass="bg-surface-hover"
-              ></p-skeleton>
-            </div>
-          }
-        </div>
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div
-            class="lg:col-span-2 bg-surface/60 border border-border rounded-xl p-6 space-y-4"
+    <ng-template #status let-section>
+      <div
+        class="flex items-center justify-between gap-3 text-sm text-text-secondary"
+      >
+        @if (section.loading()) {
+          <p role="status" class="animate-pulse">
+            Loading {{ section.label }}…
+          </p>
+        } @else if (section.error()) {
+          <p role="alert" class="text-danger">
+            Unable to load {{ section.label }}. {{ section.error() }}
+          </p>
+        } @else {
+          <h2 class="text-lg text-white font-semibold capitalize">
+            {{ section.label }}
+          </h2>
+        }
+        @if (!section.loading()) {
+          <button
+            type="button"
+            class="text-purple-accent hover:underline"
+            [attr.aria-label]="
+              (section.error() ? 'Retry ' : 'Refresh ') + section.label
+            "
+            (click)="section.load()"
           >
-            <p-skeleton
-              width="30%"
-              height="24px"
-              styleClass="bg-surface-hover"
-            ></p-skeleton>
-            <p-skeleton
-              width="100%"
-              height="280px"
-              styleClass="bg-surface-hover"
-            ></p-skeleton>
-          </div>
-          <div
-            class="bg-surface/60 border border-border rounded-xl p-6 space-y-4"
-          >
-            <p-skeleton
-              width="50%"
-              height="24px"
-              styleClass="bg-surface-hover"
-            ></p-skeleton>
-            <p-skeleton
-              width="100%"
-              height="280px"
-              styleClass="bg-surface-hover"
-            ></p-skeleton>
-          </div>
-        </div>
+            {{ section.error() ? 'Retry' : 'Refresh' }}
+          </button>
+        }
       </div>
-    } @else {
-      <div class="flex flex-wrap items-center justify-between gap-4">
-        <ui-tabs [items]="tabs" [(value)]="activeTab" />
-        <a class="text-purple-accent underline" routerLink="/tax-filing">
-          Review gains in Tax Filing
-        </a>
-      </div>
-      @if (analyticsError(); as error) {
-        <div role="alert" class="text-warning">
-          {{ error }}
-          <ui-button variant="secondary" (click)="refresh()">Retry</ui-button>
-        </div>
-      }
-      @if (activeTab === 'overview') {
-        @if (portfolioSummary(); as summary) {
-          <h2 class="text-lg font-semibold">All-time portfolio summary</h2>
-          @if (summary.unknownCostStocks?.length) {
-            <p class="text-warning">
-              Cost unavailable for {{ summary.unknownCostStocks?.join(', ') }}.
-              Totals may be incomplete.
-            </p>
-          }
-          <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <div class="rounded-xl border border-border bg-surface-alt p-5">
-              <dt class="text-sm text-text-secondary">
-                Invested (known costs)
-              </dt>
-              <dd class="text-xl font-semibold">
-                @if (summary.totalInvested !== null) {
-                  ₹{{ summary.totalInvested | number: '1.2-2' }}
-                } @else {
-                  Unavailable
-                }
-              </dd>
-            </div>
-            <div class="rounded-xl border border-border bg-surface-alt p-5">
-              <dt class="text-sm text-text-secondary">Current value</dt>
-              <dd class="text-xl font-semibold">
-                @if (summary.currentPortfolioValue !== null) {
-                  ₹{{ summary.currentPortfolioValue | number: '1.2-2' }}
-                } @else {
-                  Live price unavailable
-                }
-              </dd>
-            </div>
-            <div class="rounded-xl border border-border bg-surface-alt p-5">
-              <dt class="text-sm text-text-secondary">Overall return</dt>
-              <dd class="text-xl font-semibold">
-                @if (summary.overallReturnPercentage !== null) {
-                  {{ summary.overallReturnPercentage | number: '1.2-2' }}%
-                } @else {
-                  Unavailable
-                }
-              </dd>
-            </div>
-            <div class="rounded-xl border border-border bg-surface-alt p-5">
-              <dt class="text-sm text-text-secondary">
-                Realized profit (own account)
-              </dt>
-              <dd class="text-xl font-semibold">
-                @if (summary.totalRealizedProfit !== null) {
-                  ₹{{ summary.totalRealizedProfit | number: '1.2-2' }}
-                } @else {
-                  Unavailable
-                }
-              </dd>
-            </div>
-            <div class="rounded-xl border border-border bg-surface-alt p-5">
-              <dt class="text-sm text-text-secondary">Unrealized profit</dt>
-              <dd class="text-xl font-semibold">
-                @if (summary.totalUnrealizedProfit !== null) {
-                  ₹{{ summary.totalUnrealizedProfit | number: '1.2-2' }}
-                } @else {
-                  Unavailable
-                }
-              </dd>
-            </div>
-            <div class="rounded-xl border border-border bg-surface-alt p-5">
-              <dt class="text-sm text-text-secondary">Holdings</dt>
-              <dd class="text-xl font-semibold">
-                @if (summary.holdingCount !== null) {
-                  {{ summary.holdingCount }}
-                } @else {
-                  Unavailable
-                }
-              </dd>
-            </div>
-          </dl>
-          <p>
-            {{ summary.totalTrades }} trades · {{ summary.buyTrades }} buys ·
-            {{ summary.sellTrades }} sells
-            @if (summary.movementCredits !== undefined) {
-              · {{ summary.movementCredits }} movement credits
-            }
+    </ng-template>
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <ui-tabs
+        [items]="tabs"
+        [value]="activeTab"
+        (valueChange)="selectTab($event)"
+      />
+      <a class="text-purple-accent underline" routerLink="/tax-filing">
+        Review gains in Tax Filing
+      </a>
+    </div>
+    @if (activeTab === 'overview') {
+      <ng-container
+        *ngTemplateOutlet="status; context: { $implicit: summary }"
+      />
+      @if (portfolioSummary(); as summary) {
+        @if (summary.unknownCostStocks?.length) {
+          <p class="text-warning">
+            Cost unavailable for {{ summary.unknownCostStocks?.join(', ') }}.
+            Totals may be incomplete.
           </p>
         }
-        @if (serverAssetAllocation().length) {
+        <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div class="rounded-xl border border-border bg-surface-alt p-5">
+            <dt class="text-sm text-text-secondary">Invested (known costs)</dt>
+            <dd class="text-xl font-semibold">
+              @if (summary.totalInvested !== null) {
+                ₹{{ summary.totalInvested | number: '1.2-2' }}
+              } @else {
+                Unavailable
+              }
+            </dd>
+          </div>
+          <div class="rounded-xl border border-border bg-surface-alt p-5">
+            <dt class="text-sm text-text-secondary">Current value</dt>
+            <dd class="text-xl font-semibold">
+              @if (summary.currentPortfolioValue !== null) {
+                ₹{{ summary.currentPortfolioValue | number: '1.2-2' }}
+              } @else {
+                Live price unavailable
+              }
+            </dd>
+          </div>
+          <div class="rounded-xl border border-border bg-surface-alt p-5">
+            <dt class="text-sm text-text-secondary">Overall return</dt>
+            <dd class="text-xl font-semibold">
+              @if (summary.overallReturnPercentage !== null) {
+                {{ summary.overallReturnPercentage | number: '1.2-2' }}%
+              } @else {
+                Unavailable
+              }
+            </dd>
+          </div>
+          <div class="rounded-xl border border-border bg-surface-alt p-5">
+            <dt class="text-sm text-text-secondary">
+              Realized profit (own account)
+            </dt>
+            <dd class="text-xl font-semibold">
+              @if (summary.totalRealizedProfit !== null) {
+                ₹{{ summary.totalRealizedProfit | number: '1.2-2' }}
+              } @else {
+                Unavailable
+              }
+            </dd>
+          </div>
+          <div class="rounded-xl border border-border bg-surface-alt p-5">
+            <dt class="text-sm text-text-secondary">Unrealized profit</dt>
+            <dd class="text-xl font-semibold">
+              @if (summary.totalUnrealizedProfit !== null) {
+                ₹{{ summary.totalUnrealizedProfit | number: '1.2-2' }}
+              } @else {
+                Unavailable
+              }
+            </dd>
+          </div>
+          <div class="rounded-xl border border-border bg-surface-alt p-5">
+            <dt class="text-sm text-text-secondary">Holdings</dt>
+            <dd class="text-xl font-semibold">
+              @if (summary.holdingCount !== null) {
+                {{ summary.holdingCount }}
+              } @else {
+                Unavailable
+              }
+            </dd>
+          </div>
+        </dl>
+        <p>
+          {{ summary.totalTrades }} trades · {{ summary.buyTrades }} buys ·
+          {{ summary.sellTrades }} sells
+          @if (summary.movementCredits !== undefined) {
+            · {{ summary.movementCredits }} movement credits
+          }
+        </p>
+      }
+      <ng-container
+        *ngTemplateOutlet="status; context: { $implicit: allocation }"
+      />
+
+      @if (allocation.data(); as assets) {
+        @if (assets.length) {
           <section class="space-y-3 rounded-xl border border-border p-5">
-            <h2 class="font-semibold">Asset allocation</h2>
-            @for (item of serverAssetAllocation(); track $index) {
+            @for (item of assets; track $index) {
               <div class="flex justify-between">
                 <span>{{ item.assetType }}</span>
                 <span>
@@ -381,235 +317,232 @@
               </div>
             }
           </section>
+        } @else {
+          <p>No allocation data available.</p>
         }
-        <!-- Server Performance Metrics Card -->
-        @if (performanceMetrics(); as performanceMetrics) {
-          <section
-            class="border border-border rounded-xl bg-surface-alt p-4 sm:p-5 space-y-4"
-            aria-labelledby="perf-metrics-heading"
-          >
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <lucide-icon
-                  name="Crown"
-                  class="w-4 h-4 text-accent"
-                  aria-hidden="true"
-                ></lucide-icon>
-                <h3
-                  id="perf-metrics-heading"
-                  class="text-xs font-bold text-white uppercase tracking-wider"
-                >
-                  Trading Performance
-                </h3>
-                <ui-badge tone="accent">All-time</ui-badge>
+      }
+      <ng-container
+        *ngTemplateOutlet="status; context: { $implicit: performance }"
+      />
+      @if (performanceMetrics(); as performanceMetrics) {
+        <section
+          class="border border-border rounded-xl bg-surface-alt p-4 sm:p-5 space-y-4"
+          aria-label="Trading performance"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <lucide-icon
+                name="Crown"
+                class="w-4 h-4 text-accent"
+                aria-hidden="true"
+              ></lucide-icon>
+              <ui-badge tone="accent">All-time</ui-badge>
+            </div>
+            <span class="text-xs text-text-muted">
+              {{ performanceMetrics.totalTrades }} closed outcome(s)
+            </span>
+          </div>
+
+          @if (performanceMetrics.totalTrades === 0) {
+            <p class="text-xs text-text-secondary">
+              No closed trade outcomes recorded yet. Win/loss metrics appear
+              once you record sell trades.
+            </p>
+          } @else {
+            <div
+              class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs"
+            >
+              <div class="rounded-lg bg-surface border border-divider p-3">
+                <div class="text-2xs text-text-muted uppercase">
+                  Wins / Losses / Even
+                </div>
+                <div class="text-sm font-bold text-white mt-1">
+                  <span class="text-success">
+                    {{ performanceMetrics.winCount }}
+                  </span>
+                  /
+                  <span class="text-danger">
+                    {{ performanceMetrics.lossCount }}
+                  </span>
+                  /
+                  <span class="text-text-secondary">
+                    {{ performanceMetrics.breakevenCount }}
+                  </span>
+                </div>
               </div>
-              <span class="text-xs text-text-muted">
-                {{ performanceMetrics.totalTrades }} closed outcome(s)
-              </span>
+
+              <div class="rounded-lg bg-surface border border-divider p-3">
+                <div class="text-2xs text-text-muted uppercase">
+                  Win/Loss Ratio
+                </div>
+                <div class="text-sm font-bold text-white mt-1">
+                  @if (performanceMetrics.winLossRatio !== null) {
+                    {{ performanceMetrics.winLossRatio | number: '1.2-2' }}
+                  } @else {
+                    <span class="text-text-muted">—</span>
+                  }
+                </div>
+              </div>
+
+              <div class="rounded-lg bg-surface border border-divider p-3">
+                <div class="text-2xs text-text-muted uppercase">Avg Win</div>
+                <div class="text-sm font-bold text-success mt-1">
+                  ₹{{
+                    performanceMetrics.averageProfitPerWin | number: '1.2-2'
+                  }}
+                </div>
+              </div>
+
+              <div class="rounded-lg bg-surface border border-divider p-3">
+                <div class="text-2xs text-text-muted uppercase">Avg Loss</div>
+                <div class="text-sm font-bold text-danger mt-1">
+                  ₹{{ performanceMetrics.averageLossPerLoss | number: '1.2-2' }}
+                </div>
+              </div>
+
+              <div class="rounded-lg bg-surface border border-divider p-3">
+                <div class="text-2xs text-text-muted uppercase">
+                  Avg Hold Period
+                </div>
+                <div class="text-sm font-bold text-white mt-1">
+                  {{
+                    performanceMetrics.averageHoldingPeriodDays
+                      | number: '1.0-1'
+                  }}
+                  days
+                </div>
+              </div>
+
+              <div class="rounded-lg bg-surface border border-divider p-3">
+                <div class="text-2xs text-text-muted uppercase">Turnover</div>
+                <div class="text-sm font-bold text-white mt-1">
+                  {{ performanceMetrics.portfolioTurnover | number: '1.2-2' }}x
+                </div>
+              </div>
             </div>
 
-            @if (performanceMetrics.totalTrades === 0) {
-              <p class="text-xs text-text-secondary">
-                No closed trade outcomes recorded yet. Win/loss metrics appear
-                once you record sell trades.
-              </p>
-            } @else {
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
               <div
-                class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs"
+                class="rounded-lg bg-success/5 border border-success/20 p-3 flex items-center justify-between gap-2"
               >
-                <div class="rounded-lg bg-surface border border-divider p-3">
+                <div class="min-w-0">
                   <div class="text-2xs text-text-muted uppercase">
-                    Wins / Losses / Even
+                    Best Performing Stock
                   </div>
-                  <div class="text-sm font-bold text-white mt-1">
-                    <span class="text-success">
-                      {{ performanceMetrics.winCount }}
-                    </span>
-                    /
-                    <span class="text-danger">
-                      {{ performanceMetrics.lossCount }}
-                    </span>
-                    /
-                    <span class="text-text-secondary">
-                      {{ performanceMetrics.breakevenCount }}
-                    </span>
-                  </div>
-                </div>
-
-                <div class="rounded-lg bg-surface border border-divider p-3">
-                  <div class="text-2xs text-text-muted uppercase">
-                    Win/Loss Ratio
-                  </div>
-                  <div class="text-sm font-bold text-white mt-1">
-                    @if (performanceMetrics.winLossRatio !== null) {
-                      {{ performanceMetrics.winLossRatio | number: '1.2-2' }}
-                    } @else {
-                      <span class="text-text-muted">—</span>
-                    }
-                  </div>
-                </div>
-
-                <div class="rounded-lg bg-surface border border-divider p-3">
-                  <div class="text-2xs text-text-muted uppercase">Avg Win</div>
-                  <div class="text-sm font-bold text-success mt-1">
-                    ₹{{
-                      performanceMetrics.averageProfitPerWin | number: '1.2-2'
-                    }}
-                  </div>
-                </div>
-
-                <div class="rounded-lg bg-surface border border-divider p-3">
-                  <div class="text-2xs text-text-muted uppercase">Avg Loss</div>
-                  <div class="text-sm font-bold text-danger mt-1">
-                    ₹{{
-                      performanceMetrics.averageLossPerLoss | number: '1.2-2'
-                    }}
-                  </div>
-                </div>
-
-                <div class="rounded-lg bg-surface border border-divider p-3">
-                  <div class="text-2xs text-text-muted uppercase">
-                    Avg Hold Period
-                  </div>
-                  <div class="text-sm font-bold text-white mt-1">
+                  <div class="font-semibold text-white truncate mt-0.5">
                     {{
-                      performanceMetrics.averageHoldingPeriodDays
-                        | number: '1.0-1'
+                      resolveStockName(performanceMetrics.bestPerformingStock)
                     }}
-                    days
                   </div>
                 </div>
-
-                <div class="rounded-lg bg-surface border border-divider p-3">
-                  <div class="text-2xs text-text-muted uppercase">Turnover</div>
-                  <div class="text-sm font-bold text-white mt-1">
-                    {{
-                      performanceMetrics.portfolioTurnover | number: '1.2-2'
-                    }}x
-                  </div>
-                </div>
-              </div>
-
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                <div
-                  class="rounded-lg bg-success/5 border border-success/20 p-3 flex items-center justify-between gap-2"
-                >
-                  <div class="min-w-0">
-                    <div class="text-2xs text-text-muted uppercase">
-                      Best Performing Stock
+                @if (performanceMetrics.bestPerformingStock; as best) {
+                  <div class="text-right shrink-0 tabular-nums">
+                    <div class="font-bold text-success">
+                      ₹{{ best.absoluteReturn | number: '1.2-2' }}
                     </div>
-                    <div class="font-semibold text-white truncate mt-0.5">
-                      {{
-                        resolveStockName(performanceMetrics.bestPerformingStock)
-                      }}
+                    <div class="text-2xs text-text-muted">
+                      {{ best.returnPercentage | number: '1.1-1' }}%
                     </div>
                   </div>
-                  @if (performanceMetrics.bestPerformingStock; as best) {
-                    <div class="text-right shrink-0 tabular-nums">
-                      <div class="font-bold text-success">
-                        ₹{{ best.absoluteReturn | number: '1.2-2' }}
-                      </div>
-                      <div class="text-2xs text-text-muted">
-                        {{ best.returnPercentage | number: '1.1-1' }}%
-                      </div>
-                    </div>
-                  }
-                </div>
-
-                <div
-                  class="rounded-lg bg-danger/5 border border-danger/20 p-3 flex items-center justify-between gap-2"
-                >
-                  <div class="min-w-0">
-                    <div class="text-2xs text-text-muted uppercase">
-                      Worst Performing Stock
-                    </div>
-                    <div class="font-semibold text-white truncate mt-0.5">
-                      {{
-                        resolveStockName(
-                          performanceMetrics.worstPerformingStock
-                        )
-                      }}
-                    </div>
-                  </div>
-                  @if (performanceMetrics.worstPerformingStock; as worst) {
-                    <div class="text-right shrink-0 tabular-nums">
-                      <div class="font-bold text-danger">
-                        ₹{{ worst.absoluteReturn | number: '1.2-2' }}
-                      </div>
-                      <div class="text-2xs text-text-muted">
-                        {{ worst.returnPercentage | number: '1.1-1' }}%
-                      </div>
-                    </div>
-                  }
-                </div>
-              </div>
-            }
-          </section>
-        }
-
-        @if (!loadError()) {
-          <!-- XIRR Calculator Panel (Realized-only default + optional open prices) -->
-          <app-xirr-calculator-panel
-            [holdings]="apiHoldings()"
-            [isDemo]="isDemo"
-          />
-        }
-      }
-      @if (activeTab === 'holdings' && !loadError()) {
-        <input
-          type="search"
-          aria-label="Search holdings"
-          placeholder="Search by stock, type, holder or broker"
-          class="w-full rounded-lg bg-surface-alt p-3"
-          [ngModel]="search()"
-          (ngModelChange)="search.set($event)"
-        />
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm text-left whitespace-nowrap">
-            <thead>
-              <tr>
-                @for (
-                  label of [
-                    'Holding',
-                    'Type',
-                    'Holder',
-                    'Broker',
-                    'Quantity',
-                    'Price (₹)',
-                    'Total value (₹)',
-                  ];
-                  track label
-                ) {
-                  <th class="p-3">{{ label }}</th>
                 }
-              </tr>
-            </thead>
-            <tbody>
-              @for (h of visibleHoldings(); track $index) {
-                <tr class="border-t border-border">
-                  <td class="p-3">{{ h.stockName }} ({{ h.stockCode }})</td>
-                  <td class="p-3">{{ h.assetType }}</td>
-                  <td class="p-3">{{ h.accountHolder || '—' }}</td>
-                  <td class="p-3">{{ h.brokerName || '—' }}</td>
-                  <td class="p-3">{{ h.quantity | number: '1.0-6' }}</td>
-                  <td class="p-3">{{ (h.price | number: '1.2-4') ?? '—' }}</td>
-                  <td class="p-3">
-                    {{ (h.totalValue | number: '1.2-2') ?? '—' }}
-                  </td>
-                </tr>
-              } @empty {
-                <tr><td colspan="7" class="p-4">No matching holdings</td></tr>
+              </div>
+
+              <div
+                class="rounded-lg bg-danger/5 border border-danger/20 p-3 flex items-center justify-between gap-2"
+              >
+                <div class="min-w-0">
+                  <div class="text-2xs text-text-muted uppercase">
+                    Worst Performing Stock
+                  </div>
+                  <div class="font-semibold text-white truncate mt-0.5">
+                    {{
+                      resolveStockName(performanceMetrics.worstPerformingStock)
+                    }}
+                  </div>
+                </div>
+                @if (performanceMetrics.worstPerformingStock; as worst) {
+                  <div class="text-right shrink-0 tabular-nums">
+                    <div class="font-bold text-danger">
+                      ₹{{ worst.absoluteReturn | number: '1.2-2' }}
+                    </div>
+                    <div class="text-2xs text-text-muted">
+                      {{ worst.returnPercentage | number: '1.1-1' }}%
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        </section>
+      }
+
+      <app-xirr-calculator-panel
+        [holdings]="apiHoldings()"
+        [isDemo]="isDemo"
+        [holdingsLoading]="holdings.loading()"
+        [holdingsError]="holdings.error()"
+        (requestHoldings)="ensureHoldings()"
+      />
+    }
+    @if (activeTab === 'holdings' || activeTab === 'reconcile') {
+      <ng-container
+        *ngTemplateOutlet="status; context: { $implicit: holdings }"
+      />
+    }
+    @if (activeTab === 'holdings' && holdings.data()) {
+      <input
+        type="search"
+        aria-label="Search holdings"
+        placeholder="Search by stock, type, holder or broker"
+        class="w-full rounded-lg bg-surface-alt p-3"
+        [ngModel]="search()"
+        (ngModelChange)="search.set($event)"
+      />
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left whitespace-nowrap">
+          <thead>
+            <tr>
+              @for (
+                label of [
+                  'Holding',
+                  'Type',
+                  'Holder',
+                  'Broker',
+                  'Quantity',
+                  'Price (₹)',
+                  'Total value (₹)',
+                ];
+                track label
+              ) {
+                <th class="p-3">{{ label }}</th>
               }
-            </tbody>
-          </table>
-        </div>
-      }
-      @if (activeTab === 'reconcile') {
-        <app-holdings-reconciliation-panel
-          [accountHolderSuggestions]="knownAccountHolders()"
-          [isDemo]="isDemo"
-        />
-      }
+            </tr>
+          </thead>
+          <tbody>
+            @for (h of visibleHoldings(); track $index) {
+              <tr class="border-t border-border">
+                <td class="p-3">{{ h.stockName }} ({{ h.stockCode }})</td>
+                <td class="p-3">{{ h.assetType }}</td>
+                <td class="p-3">{{ h.accountHolder || '—' }}</td>
+                <td class="p-3">{{ h.brokerName || '—' }}</td>
+                <td class="p-3">{{ h.quantity | number: '1.0-6' }}</td>
+                <td class="p-3">{{ (h.price | number: '1.2-4') ?? '—' }}</td>
+                <td class="p-3">
+                  {{ (h.totalValue | number: '1.2-2') ?? '—' }}
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="7" class="p-4">No matching holdings</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    @if (activeTab === 'reconcile') {
+      <app-holdings-reconciliation-panel
+        [accountHolderSuggestions]="knownAccountHolders()"
+        [isDemo]="isDemo"
+      />
     }
   </main>
 
