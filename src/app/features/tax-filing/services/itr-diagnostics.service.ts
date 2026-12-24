@@ -44,14 +44,14 @@ const DEMO_FORECAST: DraftForecast = {
 const DEMO_EMPLOYER_ESTIMATE: EmployerEstimate = {
   employmentId: 'demo-emp-1',
   asOf: '2026-03-31',
-  regime: 'NEW',
+  regime: 'NEW_TAX_REGIME',
   salaryAsKnown: { amountInRupees: 1450000 },
   taxForYear: { amountInRupees: 106600 },
 };
 
 const DEMO_TDS_PROJECTION: TdsProjection = {
   employmentId: 'demo-emp-1',
-  regime: 'NEW',
+  regime: 'NEW_TAX_REGIME',
   runs: [
     {
       month: '2026-02',
@@ -75,7 +75,7 @@ const DEMO_TDS_PROJECTION: TdsProjection = {
 const DEMO_RECONCILIATION: DraftReconciliation = {
   draftId: 'demo-draft-1',
   revision: 2,
-  regime: 'NEW',
+  regime: 'NEW_TAX_REGIME',
   assembly: { sources: ['DRAFT', 'DEMO_SAMPLE'] },
   report: { status: 'BALANCED', differences: 0 },
 };
@@ -91,7 +91,7 @@ const DEMO_DEPARTMENT_FIGURES: DepartmentFigures = {
 const DEMO_CALENDAR: DraftCalendar = {
   asOf: '2026-03-01',
   measuredAsOf: '2026-03-01',
-  regime: 'NEW',
+  regime: 'NEW_TAX_REGIME',
   revision: 2,
   entries: [
     {
@@ -113,7 +113,7 @@ const DEMO_CALENDAR: DraftCalendar = {
 
 const DEMO_ONBOARDING: DraftOnboarding = {
   asOf: '2026-03-01',
-  regime: 'NEW',
+  regime: 'NEW_TAX_REGIME',
   revision: 2,
   steps: [
     { step: 'SALARY_ENTERED', answered: true },
@@ -124,7 +124,7 @@ const DEMO_ONBOARDING: DraftOnboarding = {
 
 const DEMO_CLAIMS: DraftClaims = {
   asOf: '2026-03-01',
-  regime: 'NEW',
+  regime: 'NEW_TAX_REGIME',
   revision: 2,
   claimed: [
     {
@@ -145,7 +145,7 @@ const DEMO_CLAIMS: DraftClaims = {
 
 const DEMO_CLAIM_INTEGRITY: DraftClaimIntegrity = {
   asOf: '2026-03-01',
-  regime: 'NEW',
+  regime: 'NEW_TAX_REGIME',
   revision: 2,
   rows: [
     {

@@ -384,6 +384,17 @@
                               </div>
                               <div class="text-2xs text-text-muted">
                                 {{ bucket.facts.acquisitionMode }}
+                                @if (bucket.facts.corporateAction) {
+                                  · {{ bucket.facts.corporateAction }}
+                                }
+                                @if (bucket.facts.disposalAction) {
+                                  · {{ bucket.facts.disposalAction }}
+                                }
+                                @if (bucket.facts.maturesOn) {
+                                  <div>
+                                    Matures {{ bucket.facts.maturesOn }}
+                                  </div>
+                                }
                               </div>
                             </td>
                             <td class="py-2.5 px-3">
@@ -473,7 +484,7 @@
         <!-- 3. HELD ASSETS BY TERM (Embedded inside Tax Overview flow) -->
         <app-expansion-panel
           [title]="'Held Assets by Term'"
-          [subtitle]="'Server-classified open lots (Short-Term vs Long-Term) with official Excel export'"
+          [subtitle]="'Server-classified open lots (Short-Term vs Long-Term) with Excel export'"
           [titleIcon]="'Layers'"
           [iconBgClass]="'bg-gradient-to-br from-purple-accent to-accent p-2 rounded-lg text-white'"
           [(isExpanded)]="heldAssetsExpanded"
@@ -494,6 +505,10 @@
     @if (activeTab() === 'workspace') {
       <div class="animate-fade-in">
         <app-itr-workspace-panel
+          [externalProfileId]="selectedProfileId()"
+          [externalYears]="taxYearSelectOptions"
+          [externalTaxYear]="selectedTaxYear()"
+          (contextChange)="changeContext($event)"
           [profiles]="profiles()"
           [loadingProfiles]="profilesLoading()"
           (navigateToProfiles)="openProfilesSetup()"

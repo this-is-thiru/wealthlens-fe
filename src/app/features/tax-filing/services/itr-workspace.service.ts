@@ -1,3 +1,4 @@
+import { DraftPatch } from '../models/filing-inputs';
 import { inject, Injectable } from '@angular/core';
 import {
   HttpClient,
@@ -46,7 +47,7 @@ const DEMO_DRAFTS: DraftView[] = [
     label: 'Original FY 2025-26 (Demo)',
     status: 'DRAFT',
     revision: 2,
-    regimeElection: 'NEW',
+    regimeElection: 'NEW_TAX_REGIME',
     inputs: {
       salary: { grossSalaryInRupees: 1450000 },
       deductions: { standardDeductionInRupees: 75000 },
@@ -75,7 +76,7 @@ const DEMO_REVISIONS: PagedModel<RevisionResponse> = {
 
 const DEMO_COMPLETENESS: DraftCompleteness = {
   asOf: '2026-03-31',
-  regime: 'NEW',
+  regime: 'NEW_TAX_REGIME',
   revision: 2,
   top: [
     {
@@ -95,7 +96,7 @@ const DEMO_COMPLETENESS: DraftCompleteness = {
 
 const DEMO_CHECKLIST: DraftDocumentChecklist = {
   asOf: '2026-03-31',
-  regime: 'NEW',
+  regime: 'NEW_TAX_REGIME',
   revision: 2,
   claims: [
     {
@@ -124,7 +125,7 @@ const DEMO_COMPUTATIONS: PagedModel<ComputationListing> = {
       taxYear: '2025-26',
       draftLabel: 'Original FY 2025-26 (Demo)',
       revision: 2,
-      regime: 'NEW',
+      regime: 'NEW_TAX_REGIME',
       computedAt: '2026-03-15T10:30:00Z',
     },
   ],
@@ -133,11 +134,11 @@ const DEMO_COMPUTATIONS: PagedModel<ComputationListing> = {
 
 const DEMO_COMPUTATION_VIEW: DraftComputationView = {
   tax: {
-    regime: 'NEW',
-    grossTotalIncome: { amountInRupees: 1450000 },
-    taxableIncome: { amountInRupees: 1375000 },
-    totalTax: { amountInRupees: 106600 },
-    taxPayable: { amountInRupees: 106600 },
+    regime: 'NEW_TAX_REGIME',
+    totalIncome: { amountInRupees: 1375000 },
+    bill: { amountInRupees: 106600 },
+    credits: { amountInRupees: 0 },
+    finalAmount: { amountInRupees: 106600 },
   },
   draftId: 'demo-draft-1',
   revision: 2,
@@ -217,7 +218,7 @@ export class ItrWorkspaceService {
   patchDraft(
     draftId: string,
     ifMatchEtag: string,
-    inputsPatch: Record<string, unknown>,
+    inputsPatch: DraftPatch[],
   ): Observable<DraftWithEtag> {
     if (this.authService.isDemo()) {
       return throwError(() => new Error(ITR_DEMO_MUTATION_ERROR));

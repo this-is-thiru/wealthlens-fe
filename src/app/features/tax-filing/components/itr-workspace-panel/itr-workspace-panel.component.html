@@ -11,7 +11,7 @@
     <ui-empty-state
       icon="User"
       title="No taxpayer profiles yet"
-      description="Create a Taxpayer Profile first to open an ITR filing workspace, manage multi-revision drafts, and run official computations."
+      description="Create a Taxpayer Profile first to open an ITR filing workspace, manage multi-revision drafts, and review tax calculations."
     >
       <ui-button
         variant="primary"
@@ -38,6 +38,7 @@
               </label>
               <ui-select
                 id="itr-workspace-profile"
+                [disabled]="locked()"
                 [options]="profileOptions"
                 [ngModel]="selectedProfileId()"
                 (ngModelChange)="onProfileChange($event)"
@@ -53,7 +54,10 @@
               </label>
               <ui-select
                 id="itr-workspace-fy"
-                [options]="availableTaxYears"
+                [disabled]="locked()"
+                [options]="
+                  externalYears.length ? externalYears : availableTaxYears
+                "
                 [ngModel]="selectedTaxYear()"
                 (ngModelChange)="onTaxYearChange($event)"
               />
@@ -65,7 +69,7 @@
               variant="secondary"
               size="sm"
               type="button"
-              [disabled]="loadingWorkspace()"
+              [disabled]="loadingWorkspace() || locked()"
               (click)="loadWorkspaceAndDrafts()"
             >
               <lucide-icon
@@ -85,14 +89,16 @@
     <div class="space-y-2.5">
       <div class="flex items-center justify-between gap-2">
         <p class="text-xs font-medium text-text-secondary">
-          What would you like to do in your ITR Workspace?
+          Create or select a draft, review income and declarations, then compare
+          regimes and check the return form. Use Diagnostics to start with a
+          salary estimate.
         </p>
         @if (embedded) {
           <ui-button
             variant="ghost"
             size="sm"
             type="button"
-            [disabled]="loadingWorkspace()"
+            [disabled]="loadingWorkspace() || locked()"
             (click)="loadWorkspaceAndDrafts()"
           >
             <lucide-icon
@@ -113,7 +119,7 @@
         >
           <div>
             <p class="text-sm font-semibold text-text-primary">
-              1. Drafts &amp; Compute
+              Drafts &amp; Compute
             </p>
             <p class="text-xs text-text-muted mt-0.5">
               Edit drafts, compare regimes, and download PDF reports.
@@ -127,7 +133,7 @@
         >
           <div>
             <p class="text-sm font-semibold text-text-primary">
-              2. Profile References
+              Profile References
             </p>
             <p class="text-xs text-text-muted mt-0.5">
               Manage family, employers, landlords, lenders, and bank accounts.
@@ -141,10 +147,10 @@
         >
           <div>
             <p class="text-sm font-semibold text-text-primary">
-              3. Salary &amp; Documents
+              Salary &amp; Documents
             </p>
             <p class="text-xs text-text-muted mt-0.5">
-              Import salary workbooks, Form 16, AIS, or 26AS statements.
+              Import salary workbooks and review supported tax documents.
             </p>
           </div>
         </ui-radio-card>
@@ -155,7 +161,7 @@
         >
           <div>
             <p class="text-sm font-semibold text-text-primary">
-              4. Diagnostics &amp; Planning
+              Diagnostics &amp; Planning
             </p>
             <p class="text-xs text-text-muted mt-0.5">
               Declarations, TDS projection, optimisation, and calendar.
@@ -234,40 +240,56 @@
             class="w-3.5 h-3.5"
             aria-hidden="true"
           ></lucide-icon>
-          Tax Documents (Form 16 / AIS / 26AS)
+          Tax documents
         </button>
       </div>
     }
 
-    @if (activeSection() === 'references') {
-      <app-itr-profile-references-panel [profileId]="selectedProfileId()" />
-    }
+    @for (
+      context of [selectedProfileId() + ':' + selectedTaxYear()];
+      track context
+    ) {
+      @if (activeSection() === 'references') {
+        <app-itr-profile-references-panel [profileId]="selectedProfileId()" />
+      }
 
-    @if (activeSection() === 'salary-import') {
-      <app-itr-salary-import-panel
-        [draft]="selectedDraft()"
-        [etag]="selectedDraftEtag()"
-        (draftApplied)="onExternalDraftApplied($event)"
-      />
-    }
+      @if (
+        editorDirty() && (isImportStep() || activeSection() === 'diagnostics')
+      ) {
+        <p role="alert" class="text-warning text-sm">
+          Save or discard your edits in Drafts &amp; Compute before importing
+          data or running diagnostics.
+        </p>
+      } @else {
+        @if (activeSection() === 'salary-import') {
+          <app-itr-salary-import-panel
+            [draft]="selectedDraft()"
+            [etag]="selectedDraftEtag()"
+            (draftApplied)="onExternalDraftApplied($event)"
+          />
+        }
 
-    @if (activeSection() === 'documents') {
-      <app-itr-documents-panel
-        [profileId]="selectedProfileId()"
-        [taxYear]="selectedTaxYear()"
-      />
-    }
+        @if (activeSection() === 'documents') {
+          <app-itr-documents-panel
+            [profileId]="selectedProfileId()"
+            [taxYear]="selectedTaxYear()"
+          />
+        }
 
-    @if (activeSection() === 'diagnostics') {
-      <app-itr-diagnostics-panel
-        [profileId]="selectedProfileId()"
-        [taxYear]="selectedTaxYear()"
-        [draft]="selectedDraft()"
-        (firstFigureCreated)="loadWorkspaceAndDrafts()"
-      />
+        @if (activeSection() === 'diagnostics') {
+          <app-itr-diagnostics-panel
+            [profileId]="selectedProfileId()"
+            [taxYear]="selectedTaxYear()"
+            [draft]="selectedDraft()"
+            (firstFigureCreated)="loadWorkspaceAndDrafts($event)"
+          />
+        }
+      }
     }
-
     @if (activeSection() === 'drafts') {
+      @if (!selectedDraft() && saveError(); as message) {
+        <p role="alert" class="text-danger">{{ message }}</p>
+      }
       @if (workspaceError(); as err) {
         <div
           role="alert"
@@ -315,7 +337,12 @@
                 variant="primary"
                 size="sm"
                 type="button"
-                [disabled]="isDemo() || !selectedProfileId()"
+                [disabled]="
+                  isDemo() ||
+                  !selectedProfileId() ||
+                  locked() ||
+                  loadingWorkspace()
+                "
                 (click)="toggleCreateForm()"
               >
                 <lucide-icon
@@ -391,6 +418,7 @@
                     [class.bg-accent/10]="selectedDraft()?.id === d.id"
                     [class.border-divider]="selectedDraft()?.id !== d.id"
                     [class.bg-surface-alt]="selectedDraft()?.id !== d.id"
+                    [disabled]="locked()"
                     (click)="selectDraft(d.id)"
                   >
                     <div class="flex items-center justify-between gap-2 mb-1">
@@ -630,7 +658,7 @@
                       variant="secondary"
                       size="sm"
                       type="button"
-                      [disabled]="updatingStatus() || isDemo()"
+                      [disabled]="editorDirty() || updatingStatus() || isDemo()"
                       (click)="transitionStatus(nextStatus)"
                     >
                       {{ getTransitionLabel(nextStatus) }}
@@ -796,6 +824,41 @@
                 </div>
               }
 
+              <app-filing-details
+                [inputs]="draftInputsText()"
+                [year]="selectedTaxYear()"
+                [disabled]="
+                  !canEditSelectedDraft() || savingDraft() || isDemo()
+                "
+                (edited)="onInputsChange($event)"
+              />
+              @if (editorDirty()) {
+                <div class="flex items-center gap-3 mt-3">
+                  <ui-button
+                    type="button"
+                    [disabled]="
+                      savingDraft() || isDemo() || !canEditSelectedDraft()
+                    "
+                    (click)="saveDraftInputs()"
+                  >
+                    Save draft
+                  </ui-button>
+                  <ui-button
+                    type="button"
+                    variant="ghost"
+                    [disabled]="savingDraft()"
+                    (click)="resetInputsToSaved()"
+                  >
+                    Discard edits
+                  </ui-button>
+                  <span class="text-warning text-xs">
+                    Save changes before computing tax or changing draft status.
+                  </span>
+                </div>
+              }
+              @if (editorValidationError(); as message) {
+                <p role="alert" class="text-danger text-sm">{{ message }}</p>
+              }
               <!-- Collapsible Advanced Draft Inputs JSON Editor -->
               <div class="mt-4 pt-3 border-t border-divider space-y-3">
                 <button
@@ -830,14 +893,15 @@
                       rows="10"
                       spellcheck="false"
                       class="w-full rounded-lg border border-border bg-background p-3 font-mono text-xs text-text-primary focus:outline-none focus:border-accent disabled:opacity-60"
-                      [disabled]="!canEditSelectedDraft() || loadingDraft()"
+                      [disabled]="
+                        !canEditSelectedDraft() ||
+                        savingDraft() ||
+                        loadingDraft() ||
+                        isDemo()
+                      "
                       [ngModel]="draftInputsText()"
                       (ngModelChange)="onInputsChange($event)"
                     ></textarea>
-
-                    @if (editorValidationError(); as verr) {
-                      <p role="alert" class="text-xs text-danger">{{ verr }}</p>
-                    }
 
                     <div
                       class="flex items-center justify-between gap-2 flex-wrap pt-2"
@@ -893,12 +957,17 @@
             </ui-card>
 
             <!-- Computation, Regimes, ITR Form, Readiness & PDF Reports (Front & Center) -->
-            <app-itr-computation-panel
-              [profileId]="selectedProfileId()"
-              [draftId]="selectedDraft()?.id ?? null"
-              [draftLabel]="selectedDraft()?.label ?? ''"
-              [draftRevision]="selectedDraft()?.revision ?? 0"
-            />
+            @if (!editorDirty()) {
+              <app-itr-computation-panel
+                [taxYear]="selectedTaxYear()"
+                [filing]="savedFiling()"
+                [election]="draft.regimeElection"
+                [profileId]="selectedProfileId()"
+                [draftId]="selectedDraft()?.id ?? null"
+                [draftLabel]="selectedDraft()?.label ?? ''"
+                [draftRevision]="selectedDraft()?.revision ?? 0"
+              />
+            }
           } @else if (!loadingWorkspace()) {
             <ui-empty-state
               icon="FileText"

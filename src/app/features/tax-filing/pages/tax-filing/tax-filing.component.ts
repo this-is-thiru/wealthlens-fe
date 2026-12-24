@@ -7,6 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject, takeUntil } from 'rxjs';
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
@@ -250,6 +251,8 @@ export class TaxFilingComponent implements OnInit {
             this.selectedProfileId.set(list[0].id);
             this.loadServerCapitalGains();
           } else if (list.length === 0) {
+            this.gainsChanged.next();
+            this.serverCgLoading.set(false);
             this.selectedProfileId.set('');
             this.serverCapitalGains.set(null);
             this.profilesExpanded.set(true);
@@ -266,7 +269,16 @@ export class TaxFilingComponent implements OnInit {
       });
   }
 
+  private readonly gainsChanged = new Subject<void>();
+  changeContext(context: { profileId: string; year: number }) {
+    this.selectedProfileId.set(context.profileId);
+    this.selectedTaxYear.set(context.year);
+    this.resetCgFilters();
+    this.loadServerCapitalGains();
+  }
   loadServerCapitalGains(): void {
+    this.gainsChanged.next();
+    this.serverCapitalGains.set(null);
     const profileId = this.selectedProfileId();
     if (!profileId) {
       return;
@@ -275,7 +287,7 @@ export class TaxFilingComponent implements OnInit {
     this.serverCgError.set(null);
     this.taxFilingService
       .getCapitalGains(profileId, this.selectedTaxYear())
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(this.gainsChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (view) => {
           this.serverCapitalGains.set(view);

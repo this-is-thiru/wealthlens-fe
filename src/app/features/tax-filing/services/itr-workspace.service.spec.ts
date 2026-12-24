@@ -32,7 +32,7 @@ describe('ItrWorkspaceService', () => {
     label: 'Original FY 2025-26',
     status: 'DRAFT',
     revision: 3,
-    regimeElection: 'NEW',
+    regimeElection: 'NEW_TAX_REGIME',
     inputs: { salary: { basic: 100000 } },
     staleness: null,
   };
@@ -106,14 +106,16 @@ describe('ItrWorkspaceService', () => {
 
   it('sends quoted If-Match header on patchDraft and rejects malformed ETags client-side', () => {
     let badErr: Error | undefined;
-    service.patchDraft('draft-1', 'rev-3', {}).subscribe({
+    service.patchDraft('draft-1', 'rev-3', []).subscribe({
       error: (err) => (badErr = err),
     });
     expect(badErr?.message).toContain('"rev-N"');
 
     let updatedEtag: string | undefined;
     service
-      .patchDraft('draft-1', '"rev-3"', { salary: { basic: 120000 } })
+      .patchDraft('draft-1', '"rev-3"', [
+        { op: 'replace', path: '/filing/dueDate', value: '2027-07-31' },
+      ])
       .subscribe((res) => {
         updatedEtag = res.etag;
       });
@@ -121,6 +123,9 @@ describe('ItrWorkspaceService', () => {
       'http://localhost:8080/api/v1/me/tax/drafts/draft-1',
     );
     expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual([
+      { op: 'replace', path: '/filing/dueDate', value: '2027-07-31' },
+    ]);
     expect(req.request.headers.get('If-Match')).toBe('"rev-3"');
     req.flush(
       { ...sampleDraft, revision: 4 },
@@ -131,7 +136,7 @@ describe('ItrWorkspaceService', () => {
 
   it('preserves 409 Conflict DraftConflict body for parseDraftConflict', () => {
     let capturedErr: unknown;
-    service.patchDraft('draft-1', '"rev-3"', { a: 1 }).subscribe({
+    service.patchDraft('draft-1', '"rev-3"', []).subscribe({
       error: (err) => (capturedErr = err),
     });
     const req = httpMock.expectOne(
@@ -183,14 +188,17 @@ describe('ItrWorkspaceService', () => {
     createReq.flush(sampleDraft, { headers: { ETag: '"rev-3"' } });
 
     service
-      .updateDraftStatus('draft-1', { status: 'ACTED_ON', regimeCode: 'NEW' })
+      .updateDraftStatus('draft-1', {
+        status: 'ACTED_ON',
+        regimeCode: 'NEW_TAX_REGIME',
+      })
       .subscribe();
     const statusReq = httpMock.expectOne(
       'http://localhost:8080/api/v1/me/tax/drafts/draft-1/status',
     );
     expect(statusReq.request.body).toEqual({
       status: 'ACTED_ON',
-      regimeCode: 'NEW',
+      regimeCode: 'NEW_TAX_REGIME',
     });
     statusReq.flush(sampleDraft);
 
@@ -218,7 +226,7 @@ describe('ItrWorkspaceService', () => {
       )
       .flush({ salary: {} });
 
-    service.computeDraft('draft-1', { regime: 'NEW' }).subscribe();
+    service.computeDraft('draft-1', { regime: 'NEW_TAX_REGIME' }).subscribe();
     httpMock
       .expectOne('http://localhost:8080/api/v1/me/tax/drafts/draft-1/compute')
       .flush({
@@ -234,17 +242,25 @@ describe('ItrWorkspaceService', () => {
       .expectOne(
         'http://localhost:8080/api/v1/me/tax/drafts/draft-1/compare-regimes',
       )
-      .flush({ chosen: 'NEW', mode: 'DEFAULT', priced: [], coarse: false });
+      .flush({
+        chosen: 'NEW_TAX_REGIME',
+        mode: 'DEFAULT',
+        priced: [],
+        coarse: false,
+      });
 
     service
-      .determineItrForm('draft-1', { regime: 'NEW', returnKind: 'ORIGINAL' })
+      .determineItrForm('draft-1', {
+        regime: 'NEW_TAX_REGIME',
+        returnKind: 'S263_1',
+      })
       .subscribe();
     httpMock
       .expectOne('http://localhost:8080/api/v1/me/tax/drafts/draft-1/itr-form')
       .flush({
         taxYear: '2025-26',
-        regime: 'NEW',
-        returnKind: 'ORIGINAL',
+        regime: 'NEW_TAX_REGIME',
+        returnKind: 'S263_1',
         furnishing: [],
         verdicts: [],
         cells: [],
@@ -257,7 +273,7 @@ describe('ItrWorkspaceService', () => {
       )
       .flush({
         asOf: '2026-03-31',
-        regime: 'NEW',
+        regime: 'NEW_TAX_REGIME',
         revision: 3,
         top: [],
         others: [],
@@ -272,7 +288,7 @@ describe('ItrWorkspaceService', () => {
       )
       .flush({
         asOf: '2026-03-31',
-        regime: 'NEW',
+        regime: 'NEW_TAX_REGIME',
         revision: 3,
         claims: [],
         notIncluded: [],
@@ -332,7 +348,7 @@ describe('ItrWorkspaceService', () => {
 
     const blockedCalls: Observable<unknown>[] = [
       service.createDraft('demo-profile-1', 2025, { label: 'X' }),
-      service.patchDraft('demo-draft-1', '"rev-2"', {}),
+      service.patchDraft('demo-draft-1', '"rev-2"', []),
       service.updateDraftStatus('demo-draft-1', { status: 'READY' }),
       service.setPrimaryDraft('demo-draft-1'),
       service.computeDraft('demo-draft-1'),

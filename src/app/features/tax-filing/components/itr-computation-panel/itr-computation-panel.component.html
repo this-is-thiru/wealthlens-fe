@@ -57,13 +57,14 @@
               for="itr-compute-regime"
               class="block text-xs font-medium text-text-secondary mb-1.5"
             >
-              Regime Override (Optional)
+              Tax regime
             </label>
             <ui-select
               id="itr-compute-regime"
-              [options]="computeRegimeOptions"
+              [options]="regimeOptions()"
+              [disabled]="computing()"
               [ngModel]="computeRegime()"
-              (ngModelChange)="computeRegime.set($event)"
+              (ngModelChange)="computeRegime.set($event); computation.set(null)"
             />
           </div>
           <ui-button
@@ -107,36 +108,103 @@
               }
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div class="p-3 rounded-lg border border-divider bg-surface-alt">
-                <p class="text-xs text-text-muted">Gross / Total Income</p>
-                <p class="text-lg font-semibold text-text-primary mt-1">
-                  ₹{{
-                    toNumber(comp.tax.grossTotalIncome ?? comp.tax.totalIncome)
-                      | number: '1.0-0'
-                  }}
-                </p>
-              </div>
-              <div class="p-3 rounded-lg border border-divider bg-surface-alt">
-                <p class="text-xs text-text-muted">Taxable Income</p>
-                <p class="text-lg font-semibold text-text-primary mt-1">
-                  ₹{{ toNumber(comp.tax.taxableIncome) | number: '1.0-0' }}
-                </p>
-              </div>
-              <div class="p-3 rounded-lg border border-divider bg-surface-alt">
-                <p class="text-xs text-text-muted">Total Tax / Payable</p>
-                <p class="text-lg font-semibold text-accent mt-1">
-                  ₹{{
-                    toNumber(
-                      comp.tax.netTaxPayable ??
-                        comp.tax.taxPayable ??
-                        comp.tax.totalTax
-                    ) | number: '1.0-0'
-                  }}
-                </p>
-              </div>
+            @if (comp.band; as band) {
+              <p class="text-sm text-warning">
+                Estimated bill ₹{{ toNumber(band.lower) | number: '1.0-2' }} –
+                ₹{{ toNumber(band.upper) | number: '1.0-2' }} · {{ band.says }}
+              </p>
+            }
+            <p class="text-sm">
+              {{ comp.tax.taxYear }} · {{ comp.tax.regime }}
+              @if (comp.tax.receipt && !viewedReceiptId()) {
+                · Receipt {{ comp.tax.receipt }}
+              }
+            </p>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              @for (
+                metric of [
+                  { label: 'Total income', value: comp.tax.totalIncome },
+                  { label: 'Tax bill', value: comp.tax.bill },
+                  { label: 'Credits', value: comp.tax.credits },
+                  {
+                    label:
+                      toNumber(comp.tax.finalAmount) < 0
+                        ? 'Refund'
+                        : 'Balance payable',
+                    value: comp.tax.finalAmount,
+                  },
+                ];
+                track metric.label
+              ) {
+                <div
+                  class="p-3 rounded-lg border border-divider bg-surface-alt"
+                >
+                  <p class="text-xs text-text-muted">{{ metric.label }}</p>
+                  <p class="text-lg font-semibold text-text-primary mt-1">
+                    @if (metric.value !== null && metric.value !== undefined) {
+                      ₹{{
+                        (metric.label === 'Refund' ? -1 : 1) *
+                          toNumber(metric.value) | number: '1.0-2'
+                      }}
+                    } @else {
+                      —
+                    }
+                  </p>
+                </div>
+              }
             </div>
-
+            @for (n of comp.tax.notices; track n.sequence) {
+              <p class="text-warning text-sm">
+                {{ n.severity }} · {{ n.message }}
+                {{ n.relatedRules.join(', ') }}
+              </p>
+            }
+            @for (fee of comp.tax.interestAndFees; track $index) {
+              <p class="text-sm">
+                {{ fee.kind }} · {{ fee.rule }} ₹{{
+                  toNumber(fee.amount) | number: '1.0-2'
+                }}
+              </p>
+            }
+            @for (item of comp.tax.interestOnRefund; track $index) {
+              <p class="text-sm">
+                Refund interest · {{ item.rule }} ₹{{
+                  toNumber(item.amount) | number: '1.0-2'
+                }}
+              </p>
+            }
+            @if (comp.tax.advanceTax?.liable) {
+              <details>
+                <summary>Advance tax instalments</summary>
+                @for (item of comp.tax.advanceTax?.instalments; track $index) {
+                  <p class="text-sm">
+                    {{ item.dueOn }} · Due ₹{{
+                      toNumber(item.dueByThen) | number: '1.0-2'
+                    }}
+                    · Paid ₹{{ toNumber(item.paidByThen) | number: '1.0-2' }} ·
+                    Outstanding ₹{{
+                      toNumber(item.stillOwed) | number: '1.0-2'
+                    }}
+                  </p>
+                }
+              </details>
+            }
+            @if (comp.tax.trace?.length) {
+              <details>
+                <summary class="cursor-pointer text-sm font-medium">
+                  Calculation details
+                </summary>
+                @for (step of comp.tax.trace; track $index) {
+                  <div class="border-b border-divider py-2 text-xs">
+                    <strong>{{ step.node }} · {{ step.rule }}</strong>
+                    <p>{{ step.explanation }}</p>
+                    @if (step.out !== null && step.out !== undefined) {
+                      ₹{{ toNumber(step.out) | number: '1.0-2' }}
+                    }
+                  </div>
+                }
+              </details>
+            }
             @if (comp.notIncluded.length > 0) {
               <div
                 class="p-3 rounded-lg border border-warning/40 bg-warning/10 text-xs text-text-primary space-y-1"
@@ -193,6 +261,12 @@
                 <ui-badge tone="warning">Coarse</ui-badge>
               }
             </div>
+            @for (s of cmp.standings; track s.regime) {
+              <p class="text-sm text-text-secondary">
+                <strong>{{ s.regime }} · {{ s.standing }}</strong>
+                {{ s.says }}
+              </p>
+            }
             @if (cmp.says) {
               <p class="text-xs text-text-secondary">{{ cmp.says }}</p>
             }
@@ -202,7 +276,6 @@
                   <tr class="border-b border-divider text-text-muted">
                     <th scope="col" class="py-2 pr-4 font-medium">Regime</th>
                     <th scope="col" class="py-2 pr-4 font-medium">Total Tax</th>
-                    <th scope="col" class="py-2 font-medium">Note</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -212,14 +285,7 @@
                         {{ row.regime }}
                       </td>
                       <td class="py-2 pr-4 text-text-primary">
-                        ₹{{
-                          toNumber(
-                            row.totalTax ?? row.taxPayable ?? row.tax?.totalTax
-                          ) | number: '1.0-0'
-                        }}
-                      </td>
-                      <td class="py-2 text-text-secondary">
-                        {{ row.note || '—' }}
+                        ₹{{ toNumber(row.bill) | number: '1.0-2' }}
                       </td>
                     </tr>
                   }
@@ -244,9 +310,12 @@
             </label>
             <ui-select
               id="itr-form-regime"
-              [options]="itrFormRegimeOptions"
+              [options]="regimeOptions()"
+              [disabled]="determiningForm()"
               [ngModel]="itrFormRegime()"
-              (ngModelChange)="itrFormRegime.set($event)"
+              (ngModelChange)="
+                itrFormRegime.set($event); itrFormChoice.set(null)
+              "
             />
           </div>
           <div>
@@ -259,8 +328,11 @@
             <ui-select
               id="itr-return-kind"
               [options]="itrReturnKindOptions"
+              [disabled]="determiningForm()"
               [ngModel]="itrReturnKind()"
-              (ngModelChange)="itrReturnKind.set($event)"
+              (ngModelChange)="
+                itrReturnKind.set($event); itrFormChoice.set(null)
+              "
             />
           </div>
           <ui-button
@@ -291,7 +363,10 @@
               } @else {
                 <ui-badge tone="warning">No Form Chosen Yet</ui-badge>
               }
-              <ui-badge tone="neutral">{{ choice.taxYear }}</ui-badge>
+              <ui-badge tone="neutral">
+                {{ choice.taxYear }} · {{ choice.regime }} ·
+                {{ choice.returnKind }}
+              </ui-badge>
               @if (choice.furnishing.length > 0) {
                 <span class="text-xs text-text-secondary">
                   Furnishing: {{ choice.furnishing.join(', ') }}
@@ -328,11 +403,13 @@
                       <td class="py-2 text-text-secondary">
                         @if (v.reasons.length > 0) {
                           {{ v.reasons.join('; ') }}
-                        } @else if (v.unanswered.length > 0) {
+                        }
+                        @if (v.unanswered.length > 0) {
                           Unanswered: {{ v.unanswered.join(', ') }}
-                        } @else if (v.excludedBy) {
+                        }
+                        @if (v.excludedBy) {
                           Excluded by {{ v.excludedBy }}
-                        } @else {
+                        } @else if (!v.reasons.length && !v.unanswered.length) {
                           —
                         }
                       </td>
@@ -361,13 +438,16 @@
                     </tr>
                   </thead>
                   <tbody>
-                    @for (cell of choice.cells; track cell.path + cell.cell) {
+                    @for (cell of choice.cells; track $index) {
                       <tr class="border-b border-divider/60">
                         <td class="py-1.5 pr-3 text-text-secondary">
                           {{ cell.schedule }}
                         </td>
                         <td class="py-1.5 pr-3 font-mono text-text-muted">
                           {{ cell.cell }}
+                          <div class="whitespace-normal break-all">
+                            {{ cell.path }}
+                          </div>
                         </td>
                         <td class="py-1.5 pr-3 text-text-primary">
                           {{ cell.label }}
@@ -417,6 +497,9 @@
         }
 
         @if (completeness(); as comp) {
+          @for (note of comp.notIncluded; track $index) {
+            <p class="text-warning text-xs">{{ note }}</p>
+          }
           <div class="space-y-3">
             <p class="text-xs text-text-secondary">
               Top items worth up to
@@ -438,7 +521,7 @@
                   </tr>
                 </thead>
                 <tbody>
-                  @for (item of comp.top; track item.rule) {
+                  @for (item of comp.top.concat(comp.others); track $index) {
                     <tr class="border-b border-divider/60">
                       <td class="py-2 pr-4 font-medium text-text-primary">
                         {{ item.rule }}
@@ -494,6 +577,9 @@
         }
 
         @if (checklist(); as cl) {
+          @for (note of cl.notIncluded; track $index) {
+            <p class="text-warning text-xs">{{ note }}</p>
+          }
           @if (cl.claims.length === 0) {
             <p class="text-xs text-text-muted">
               No claims requiring supporting evidence on this draft yet.
@@ -520,7 +606,22 @@
                         </p>
                         <p class="text-text-secondary">{{ doc.says }}</p>
                         <p class="text-text-muted">
-                          From: {{ doc.from }}
+                          From: {{ doc.from }} · {{ doc.closedBy }}
+                          @if (
+                            doc.outstanding?.amount !== null &&
+                            doc.outstanding?.amount !== undefined
+                          ) {
+                            · Outstanding ₹{{
+                              toNumber(doc.outstanding?.amount)
+                                | number: '1.0-2'
+                            }}
+                          }
+                          @if (
+                            doc.outstanding?.months !== null &&
+                            doc.outstanding?.months !== undefined
+                          ) {
+                            · {{ doc.outstanding?.months }} months
+                          }
                           @if (doc.askFor) {
                             · Ask for: {{ doc.askFor }}
                           }

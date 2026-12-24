@@ -9,7 +9,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { CommonModule, DecimalPipe, JsonPipe } from '@angular/common';
+import { CommonModule, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '@core/services/auth.service';
@@ -54,7 +54,7 @@ export type DiagnosticToolTab =
   imports: [
     CommonModule,
     DecimalPipe,
-    JsonPipe,
+
     FormsModule,
     LucideIconsModule,
     BadgeComponent,
@@ -74,7 +74,7 @@ export class ItrDiagnosticsPanelComponent implements OnChanges {
   @Input() profileId = '';
   @Input() taxYear = 2025;
   @Input() draft: DraftView | null = null;
-  @Output() firstFigureCreated = new EventEmitter<void>();
+  @Output() firstFigureCreated = new EventEmitter<string>();
 
   readonly isDemo = this.authService.isDemo;
   readonly activeTool = signal<DiagnosticToolTab>('planning');
@@ -101,7 +101,7 @@ export class ItrDiagnosticsPanelComponent implements OnChanges {
   readonly declarationsError = signal<string | null>(null);
 
   firstFigureLabel = 'Quick Estimate';
-  firstFigureGrossPay = 1500000;
+  firstFigureGrossPay: number | null = null;
   firstFigureDueDate = '';
   readonly runningFirstFigure = signal<boolean>(false);
   readonly firstFigure = signal<DraftFirstFigure | null>(null);
@@ -111,15 +111,21 @@ export class ItrDiagnosticsPanelComponent implements OnChanges {
   readonly electionComparison = signal<DraftElectionComparison | null>(null);
   readonly electionError = signal<string | null>(null);
 
-  optimiseMovable = 'HRA, LTA';
-  optimiseResidual = 'SPECIAL_ALLOWANCE';
-  optimiseCashFloor = '0';
+  optimiseMovable = '';
+  optimiseResidual = '';
+  optimiseCashFloor = '';
   optimiseMovableFunds = '';
   readonly optimising = signal<boolean>(false);
   readonly optimisation = signal<DraftOptimisation | null>(null);
   readonly optimiseError = signal<string | null>(null);
 
   // Tool 2: Forecast, Employer Estimate, TDS Projection
+  get employmentIds() {
+    const entered = this.draft?.inputs['entered'] as
+      | { employments?: { id: string }[] }
+      | undefined;
+    return entered?.employments?.map((e) => e.id).filter(Boolean) ?? [];
+  }
   employmentId = '';
   employerAsOf = '';
   readonly loadingForecast = signal<boolean>(false);
@@ -165,6 +171,7 @@ export class ItrDiagnosticsPanelComponent implements OnChanges {
       this.loadDeclarations();
     }
     if (changes['draft']) {
+      this.employmentId = '';
       this.resetDraftScopedResults();
       if (this.draft) {
         this.loadActiveToolDefaults();
@@ -221,27 +228,34 @@ export class ItrDiagnosticsPanelComponent implements OnChanges {
     if (this.guardDemoPost()) return;
     const label = this.firstFigureLabel.trim();
     const gross = Number(this.firstFigureGrossPay);
-    if (!this.profileId || !label || !Number.isFinite(gross) || gross <= 0) {
+    if (
+      !this.profileId ||
+      !label ||
+      !this.firstFigureDueDate?.trim() ||
+      !Number.isFinite(gross) ||
+      gross <= 0
+    ) {
       this.firstFigureError.set(
-        'Provide a non-empty label and positive gross pay in rupees.',
+        'Provide a label, due date and positive gross pay in rupees.',
       );
       return;
     }
 
+    this.firstFigure.set(null);
     this.runningFirstFigure.set(true);
     this.firstFigureError.set(null);
     this.diagnostics
       .runFirstFigure(this.profileId, this.taxYear, {
         label,
         grossPay: { amountInRupees: gross },
-        dueDate: this.firstFigureDueDate.trim() || null,
+        dueDate: this.firstFigureDueDate.trim(),
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
           this.runningFirstFigure.set(false);
           this.firstFigure.set(res);
-          this.firstFigureCreated.emit();
+          this.firstFigureCreated.emit(res.draftId);
           this.notifications.addNotification(
             'First figure computed',
             `Draft ${res.draftId} created at rev-${res.revision}.`,

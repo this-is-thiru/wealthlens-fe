@@ -124,23 +124,40 @@ export interface DraftComputeRequest {
 }
 
 export interface ComputationBand {
-  low?: TaxMoney | number | null;
-  high?: TaxMoney | number | null;
-  [key: string]: unknown;
+  lower: TaxMoney;
+  upper: TaxMoney;
+  says: string;
 }
 
 export interface ComputedTaxSummary {
+  trace?: { node: string; rule: string; explanation: string; out?: TaxMoney }[];
+  receipt?: string;
+  taxYear?: string;
+  bill?: TaxMoney;
+  credits?: TaxMoney;
+  finalAmount?: TaxMoney;
+  chapterEight?: TaxMoney;
+  notices?: {
+    sequence: number;
+    severity: string;
+    message: string;
+    relatedRules: string[];
+  }[];
+  interestAndFees?: { rule: string; kind: string; amount: TaxMoney }[];
+  interestOnRefund?: { rule: string; kind: string; amount: TaxMoney }[];
+  advanceTax?: {
+    liable: boolean;
+    amount: TaxMoney;
+    instalments: {
+      dueOn: string;
+      dueByThen: TaxMoney;
+      paidByThen: TaxMoney;
+      stillOwed: TaxMoney;
+    }[];
+  };
+
   regime?: string | null;
-  grossTotalIncome?: TaxMoney | number | null;
-  totalIncome?: TaxMoney | number | null;
-  taxableIncome?: TaxMoney | number | null;
-  totalTax?: TaxMoney | number | null;
-  taxPayable?: TaxMoney | number | null;
-  netTaxPayable?: TaxMoney | number | null;
-  refund?: TaxMoney | number | null;
-  cess?: TaxMoney | number | null;
-  surcharge?: TaxMoney | number | null;
-  [key: string]: unknown;
+  totalIncome?: TaxMoney;
 }
 
 export interface DraftComputationView {
@@ -153,20 +170,20 @@ export interface DraftComputationView {
   notIncluded: string[];
 }
 
+export interface RegimeStanding {
+  regime: string;
+  standing: 'OPEN' | 'CONTINUING' | 'BY_WITHDRAWAL' | 'BARRED';
+  says?: string | null;
+}
 export interface RegimePriced {
   regime: string;
-  totalTax?: TaxMoney | number | null;
-  taxPayable?: TaxMoney | number | null;
-  tax?: ComputedTaxSummary | null;
-  eligible?: boolean;
-  note?: string | null;
-  [key: string]: unknown;
+  bill: TaxMoney;
 }
-
 export interface DraftRegimeComparison {
   chosen: string;
   mode: string;
   priced: RegimePriced[];
+  standings?: RegimeStanding[];
   coarse: boolean;
   says?: string | null;
 }

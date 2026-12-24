@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { AuthService } from '@core/services/auth.service';
 import { NotificationService } from '@services/notification.service';
@@ -73,6 +73,97 @@ describe('ItrComputationPanelComponent', () => {
     fixture.detectChanges();
   });
 
+  it('uses the dated return provision and first regime for revised filings', () => {
+    component.taxYear = 2026;
+    component.filing = {
+      furnishedOn: '2027-07-20',
+      revisedReturn: {
+        furnishedOn: '2027-10-01',
+        firstReturnRegime: { value: 'FIRST_SCHEDULE_RATES' },
+      },
+    };
+    component.ngOnChanges({
+      draftRevision: {
+        previousValue: 3,
+        currentValue: 4,
+        firstChange: false,
+        isFirstChange: () => false,
+      },
+    });
+    workspaceServiceMock.determineItrForm.mockReturnValue(
+      of({ form: 'ITR-3', cells: [], verdicts: [], furnishing: [] }),
+    );
+    component.runDetermineItrForm();
+    expect(workspaceServiceMock.determineItrForm).toHaveBeenCalledWith(
+      'draft-1',
+      { regime: 'FIRST_SCHEDULE_RATES', returnKind: 'S263_5' },
+    );
+  });
+  it('renders actual credits, tax bill, refund and engine notices', () => {
+    workspaceServiceMock.computeDraft.mockReturnValue(
+      of({
+        tax: {
+          totalIncome: { amountInRupees: 99999 },
+          bill: { amountInRupees: 4234 },
+          credits: { amountInRupees: 5000 },
+          finalAmount: { amountInRupees: -766 },
+          notices: [
+            {
+              sequence: 1,
+              severity: 'WARNING',
+              message: 'Check due date',
+              relatedRules: [],
+            },
+          ],
+        },
+        revision: 3,
+        capitalGainsIncluded: true,
+        notIncluded: [],
+      }),
+    );
+    component.runCompute();
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent;
+    for (const value of ['4,234', '5,000', 'Refund', '766', 'Check due date'])
+      expect(text).toContain(value);
+  });
+  it('clears a stale response when a draft changes', () => {
+    const pending = new Subject();
+    workspaceServiceMock.computeDraft.mockReturnValue(pending);
+    component.runCompute();
+    component.ngOnChanges({
+      draftRevision: {
+        previousValue: 3,
+        currentValue: 4,
+        firstChange: false,
+        isFirstChange: () => false,
+      },
+    });
+    pending.next({ revision: 3 });
+    expect(component.computation()).toBeNull();
+    expect(component.computing()).toBe(false);
+  });
+  it('removes barred regimes after comparison', () => {
+    workspaceServiceMock.compareRegimes.mockReturnValue(
+      of({
+        chosen: 'NEW_TAX_REGIME',
+        priced: [{ regime: 'NEW_TAX_REGIME', bill: { amountInRupees: 4000 } }],
+        standings: [
+          {
+            regime: 'FIRST_SCHEDULE_RATES',
+            standing: 'BARRED',
+            says: 'Not available',
+          },
+        ],
+      }),
+    );
+    component.itrFormRegime.set('FIRST_SCHEDULE_RATES');
+    component.runCompareRegimes();
+    expect(component.regimeOptions().map((o) => o.value)).toEqual([
+      'NEW_TAX_REGIME',
+    ]);
+    expect(component.itrFormRegime()).toBe('NEW_TAX_REGIME');
+  });
   it('runs computeDraft and refreshes computation history', () => {
     workspaceServiceMock.computeDraft.mockReturnValue(
       of({
@@ -86,10 +177,9 @@ describe('ItrComputationPanelComponent', () => {
 
     component.runCompute();
 
-    expect(workspaceServiceMock.computeDraft).toHaveBeenCalledWith(
-      'draft-1',
-      {},
-    );
+    expect(workspaceServiceMock.computeDraft).toHaveBeenCalledWith('draft-1', {
+      regime: 'NEW_TAX_REGIME',
+    });
     expect(component.computation()?.capitalGainsIncluded).toBe(true);
     expect(component.history().length).toBe(1);
   });

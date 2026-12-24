@@ -1,4 +1,5 @@
 import {
+  computed,
   Component,
   DestroyRef,
   Input,
@@ -7,6 +8,13 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { Subject, takeUntil } from 'rxjs';
+import {
+  FilingInputs,
+  REGIMES,
+  returnKind,
+  returnOptions,
+} from '../../models/filing-inputs';
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -18,10 +26,7 @@ import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
-import {
-  SelectComponent,
-  SelectOption,
-} from '@shared/ui/select/select.component';
+import { SelectComponent } from '@shared/ui/select/select.component';
 import { moneyToNumber, TaxMoney } from '../../models/tax-filing.model';
 import {
   ChecklistDocumentState,
@@ -63,20 +68,21 @@ export type ComputationSubView =
   templateUrl: './itr-computation-panel.component.html',
 })
 export class ItrComputationPanelComponent implements OnChanges {
-  readonly computeRegimeOptions: SelectOption<string>[] = [
-    { label: 'Draft Default', value: '' },
-    { label: 'NEW', value: 'NEW' },
-    { label: 'OLD', value: 'OLD' },
-  ];
-  readonly itrFormRegimeOptions: SelectOption<string>[] = [
-    { label: 'NEW', value: 'NEW' },
-    { label: 'OLD', value: 'OLD' },
-  ];
-  readonly itrReturnKindOptions: SelectOption<string>[] = [
-    { label: 'ORIGINAL', value: 'ORIGINAL' },
-    { label: 'BELATED', value: 'BELATED' },
-    { label: 'REVISED', value: 'REVISED' },
-  ];
+  @Input() taxYear = 2025;
+  @Input() filing?: FilingInputs;
+  @Input() election?: string | null;
+  private readonly draftChanged = new Subject<void>();
+  get itrReturnKindOptions() {
+    return returnOptions(this.taxYear);
+  }
+  readonly regimeOptions = computed(() =>
+    REGIMES.filter(
+      (option) =>
+        !this.regimeComparison()?.standings?.some(
+          (s) => s.regime === option.value && s.standing === 'BARRED',
+        ),
+    ),
+  );
   private readonly workspaceService = inject(ItrWorkspaceService);
   private readonly authService = inject(AuthService);
   private readonly notifications = inject(NotificationService);
@@ -91,7 +97,7 @@ export class ItrComputationPanelComponent implements OnChanges {
   readonly activeView = signal<ComputationSubView>('compute');
 
   // Compute state
-  readonly computeRegime = signal<string>('');
+  readonly computeRegime = signal<string>('NEW_TAX_REGIME');
   readonly computing = signal<boolean>(false);
   readonly computation = signal<DraftComputationView | null>(null);
   readonly computeError = signal<string | null>(null);
@@ -102,8 +108,8 @@ export class ItrComputationPanelComponent implements OnChanges {
   readonly regimeError = signal<string | null>(null);
 
   // ITR form state
-  readonly itrFormRegime = signal<string>('NEW');
-  readonly itrReturnKind = signal<string>('ORIGINAL');
+  readonly itrFormRegime = signal<string>('NEW_TAX_REGIME');
+  readonly itrReturnKind = signal<string>('S139_1');
   readonly determiningForm = signal<boolean>(false);
   readonly itrFormChoice = signal<ItrFormChoice | null>(null);
   readonly itrFormError = signal<string | null>(null);
@@ -145,7 +151,28 @@ export class ItrComputationPanelComponent implements OnChanges {
         this.loadHistory(0);
       }
     }
-    if (changes['draftId']) {
+    if (
+      changes['draftId'] ||
+      changes['draftRevision'] ||
+      changes['taxYear'] ||
+      changes['filing'] ||
+      changes['election'] ||
+      changes['profileId']
+    ) {
+      this.draftChanged.next();
+      this.computing.set(false);
+      this.comparingRegimes.set(false);
+      this.determiningForm.set(false);
+      this.loadingCompleteness.set(false);
+      this.loadingChecklist.set(false);
+      this.viewedReceiptId.set(null);
+      this.itrReturnKind.set(returnKind(this.taxYear, this.filing));
+      const regime =
+        this.filing?.revisedReturn?.firstReturnRegime.value ||
+        this.election ||
+        REGIMES[0].value;
+      this.computeRegime.set(regime);
+      this.itrFormRegime.set(regime);
       this.computation.set(null);
       this.regimeComparison.set(null);
       this.itrFormChoice.set(null);
@@ -191,11 +218,12 @@ export class ItrComputationPanelComponent implements OnChanges {
     }
     this.computing.set(true);
     this.computeError.set(null);
-    const regime = this.computeRegime().trim() || null;
+    this.computation.set(null);
+    const regime = this.computeRegime();
 
     this.workspaceService
-      .computeDraft(this.draftId, regime ? { regime } : {})
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .computeDraft(this.draftId, { regime })
+      .pipe(takeUntil(this.draftChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
           this.computing.set(false);
@@ -236,11 +264,23 @@ export class ItrComputationPanelComponent implements OnChanges {
 
     this.workspaceService
       .compareRegimes(this.draftId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(this.draftChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
           this.comparingRegimes.set(false);
           this.regimeComparison.set(res);
+          if (
+            !this.regimeOptions().some((o) => o.value === this.computeRegime())
+          ) {
+            this.computeRegime.set(res.chosen);
+            this.computation.set(null);
+          }
+          if (
+            !this.regimeOptions().some((o) => o.value === this.itrFormRegime())
+          ) {
+            this.itrFormRegime.set(res.chosen);
+            this.itrFormChoice.set(null);
+          }
         },
         error: (err) => {
           this.comparingRegimes.set(false);
@@ -263,6 +303,7 @@ export class ItrComputationPanelComponent implements OnChanges {
     if (!this.draftId) {
       return;
     }
+    this.itrFormChoice.set(null);
     this.determiningForm.set(true);
     this.itrFormError.set(null);
 
@@ -271,7 +312,7 @@ export class ItrComputationPanelComponent implements OnChanges {
         regime: this.itrFormRegime().trim() || null,
         returnKind: this.itrReturnKind().trim() || null,
       })
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(this.draftChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
           this.determiningForm.set(false);
@@ -295,7 +336,7 @@ export class ItrComputationPanelComponent implements OnChanges {
 
     this.workspaceService
       .getCompleteness(this.draftId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(this.draftChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
           this.loadingCompleteness.set(false);
@@ -319,7 +360,7 @@ export class ItrComputationPanelComponent implements OnChanges {
 
     this.workspaceService
       .getDocumentChecklist(this.draftId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(this.draftChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
           this.loadingChecklist.set(false);
@@ -366,11 +407,12 @@ export class ItrComputationPanelComponent implements OnChanges {
   viewReceipt(receipt: string): void {
     this.computing.set(true);
     this.computeError.set(null);
+    this.computation.set(null);
     this.activeView.set('compute');
 
     this.workspaceService
       .getComputationByReceipt(receipt)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(this.draftChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (view) => {
           this.computing.set(false);

@@ -24,9 +24,9 @@ import {
 import { ItrWorkspaceM2Service } from '../../services/itr-workspace-m2.service';
 import { ITR_DEMO_MUTATION_ERROR } from '../../services/itr-workspace.service';
 
-const MAX_DOCUMENT_BYTES = 15 * 1024 * 1024;
+const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024;
 
-type FieldDecision = 'accept' | 'correct' | 'reject';
+type FieldDecision = '' | 'accept' | 'correct' | 'reject';
 
 @Component({
   selector: 'app-itr-documents-panel',
@@ -44,6 +44,7 @@ type FieldDecision = 'accept' | 'correct' | 'reject';
 })
 export class ItrDocumentsPanelComponent {
   readonly fieldDecisionOptions: SelectOption<FieldDecision>[] = [
+    { label: 'Review field', value: '' },
     { label: 'Accept', value: 'accept' },
     { label: 'Correct', value: 'correct' },
     { label: 'Reject', value: 'reject' },
@@ -59,13 +60,11 @@ export class ItrDocumentsPanelComponent {
   readonly isDemo = this.authService.isDemo;
 
   readonly documentTypes: { value: DocumentType; label: string }[] = [
-    { value: 'FORM_16', label: 'Form 16 (PDF — Employer TDS Certificate)' },
     {
       value: 'FORM_130',
       label: 'Form 130 (PDF — 2026 Rules Employer Certificate)',
     },
-    { value: 'FORM_122', label: 'Form 122 (PDF — Previous Employer Salary)' },
-    { value: 'FORM_123', label: 'Form 123 (PDF — Perquisites)' },
+
     { value: 'FORM_168', label: 'Form 168 (PDF — AIS, Unencrypted)' },
     {
       value: 'TRACES_STATEMENT',
@@ -73,7 +72,7 @@ export class ItrDocumentsPanelComponent {
     },
   ];
 
-  readonly selectedType = signal<DocumentType>('FORM_16');
+  readonly selectedType = signal<DocumentType>('FORM_130');
   readonly selectedFile = signal<File | null>(null);
   readonly fileError = signal<string | null>(null);
   readonly uploading = signal<boolean>(false);
@@ -127,7 +126,7 @@ export class ItrDocumentsPanelComponent {
     }
     if (file.size === 0 || file.size > MAX_DOCUMENT_BYTES) {
       this.selectedFile.set(null);
-      this.fileError.set('Document file must be non-empty and at most 15 MB.');
+      this.fileError.set('Document file must be non-empty and at most 20 MiB.');
       return;
     }
     this.selectedFile.set(file);
@@ -143,6 +142,13 @@ export class ItrDocumentsPanelComponent {
       return;
     }
     const file = this.selectedFile();
+    if (
+      this.taxYear < 2026 ||
+      !this.documentTypes.some((t) => t.value === this.selectedType())
+    ) {
+      this.fileError.set('No parser is available for this form and year.');
+      return;
+    }
     if (!this.profileId || !file) {
       this.fileError.set('Choose a valid document file first.');
       return;
@@ -196,6 +202,8 @@ export class ItrDocumentsPanelComponent {
       );
       return;
     }
+    if (this.loadingParse() || this.confirming()) return;
+    this.activeParse.set(null);
     this.loadingParse.set(true);
     this.parseError.set(null);
     this.confirmError.set(null);
@@ -240,7 +248,13 @@ export class ItrDocumentsPanelComponent {
     }
     const view = this.activeParse();
     const reading = view?.reading;
-    if (!view || !reading) {
+    if (
+      !view ||
+      !reading ||
+      view.confirmed ||
+      reading.outcome === 'FAILED' ||
+      this.confirming()
+    ) {
       return;
     }
 
@@ -251,7 +265,11 @@ export class ItrDocumentsPanelComponent {
     const rejected: string[] = [];
 
     for (const field of reading.fields) {
-      const dec = decisions[field.path] ?? 'accept';
+      const dec = decisions[field.path];
+      if (!dec) {
+        this.confirmError.set('Review each extracted field before confirming.');
+        return;
+      }
       if (dec === 'accept') {
         accepted.push(field.path);
       } else if (dec === 'reject') {
@@ -315,7 +333,7 @@ export class ItrDocumentsPanelComponent {
     const decisions: Record<string, FieldDecision> = {};
     const corrections: Record<string, string> = {};
     for (const f of view.reading?.fields ?? []) {
-      decisions[f.path] = 'accept';
+      decisions[f.path] = '';
       corrections[f.path] = f.value ?? '';
     }
     this.fieldDecisions.set(decisions);

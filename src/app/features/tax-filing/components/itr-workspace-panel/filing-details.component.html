@@ -1,0 +1,307 @@
+@if (draft()) {
+  @let f = filing();
+  <fieldset
+    [disabled]="disabled()"
+    class="mt-4 border-t border-divider pt-4 text-sm text-text-primary space-y-3"
+  >
+    <h3 class="font-semibold">Return details</h3>
+    <p class="text-xs text-text-secondary">
+      Enter the applicable due date, including any extension. Leave filing dates
+      blank for a return you haven’t submitted. Saving a draft does not submit a
+      return.
+    </p>
+    <div class="grid gap-3 sm:grid-cols-2">
+      <label>
+        Due date
+        <input
+          type="date"
+          [ngModel]="f.dueDate"
+          (ngModelChange)="update({ dueDate: $event || null })"
+          class="block w-full mt-1 rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary"
+        />
+      </label>
+      <label>
+        Tax deducted or collected at source (₹)
+        <input
+          type="number"
+          min="0"
+          step="0.01"
+          [ngModel]="f.taxAtSource?.amountInRupees"
+          (ngModelChange)="
+            update({
+              taxAtSource: $event === null ? null : { amountInRupees: $event },
+            })
+          "
+          class="block w-full mt-1 rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary"
+        />
+      </label>
+      <label>
+        First return filed on
+        <input
+          type="date"
+          [ngModel]="f.furnishedOn"
+          (ngModelChange)="update({ furnishedOn: $event || null })"
+          class="block w-full mt-1 rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary"
+        />
+      </label>
+      <label>
+        Revised return filed on
+        <input
+          type="date"
+          [attr.min]="f.furnishedOn"
+          [ngModel]="f.revisedReturn?.furnishedOn"
+          (ngModelChange)="
+            revise($event, f.revisedReturn?.firstReturnRegime?.value ?? '')
+          "
+          class="block w-full mt-1 rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary"
+        />
+      </label>
+      @if (f.revisedReturn; as revision) {
+        <label>
+          Regime used for the first return
+          <select
+            class="block w-full mt-1 rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary"
+            [ngModel]="revision.firstReturnRegime.value"
+            (ngModelChange)="revise(revision.furnishedOn, $event)"
+          >
+            <option value="">Select regime</option>
+            @for (option of regimes; track option.value) {
+              <option [value]="option.value">{{ option.label }}</option>
+            }
+          </select>
+        </label>
+      }
+    </div>
+
+    <details class="border-t border-divider pt-3">
+      <summary class="cursor-pointer font-medium">
+        Tax payments ({{
+          (f.advanceTaxPaid?.length ?? 0) + (f.selfAssessmentPaid?.length ?? 0)
+        }})
+      </summary>
+      @for (type of paymentTypes; track type.key) {
+        <h4 class="mt-3">{{ type.label }}</h4>
+        @for (row of f[type.key]; track $index) {
+          <p>
+            {{ row.paidOn }} · ₹{{ row.amount.amountInRupees }}
+            <button
+              type="button"
+              class="text-danger"
+              (click)="removePayment(type.key, $index)"
+            >
+              Remove
+            </button>
+          </p>
+        }
+        <div class="flex flex-wrap gap-2 items-end">
+          <label>
+            Paid on
+            <input
+              #paid
+              type="date"
+              class="block w-full mt-1 rounded-lg border border-border bg-surface-alt p-2 text-text-primary"
+            />
+          </label>
+          <label>
+            Amount (₹)
+            <input
+              #amount
+              type="number"
+              step="0.01"
+              min="0.01"
+              class="block w-full mt-1 rounded-lg border border-border bg-surface-alt p-2 text-text-primary"
+            />
+          </label>
+          <button
+            type="button"
+            class="text-accent py-2"
+            (click)="addPayment(type.key, paid, amount)"
+          >
+            Add payment
+          </button>
+        </div>
+      }
+    </details>
+    <details class="border-t border-divider pt-3">
+      <summary class="cursor-pointer font-medium">
+        Futures and options ({{ derivatives().length }} brokers)
+      </summary>
+      <p class="text-xs text-text-muted my-2">
+        Use the annual result before charges from each broker’s tax report.
+        Enter losses as negative amounts. Keep intraday equity trades separate.
+      </p>
+      @for (row of derivatives(); track $index) {
+        <div class="py-2 flex justify-between">
+          <span>
+            {{ row.broker }} · ₹{{ row.resultBeforeCharges.amountInRupees }}
+            @for (charge of row.chargesByCode | keyvalue; track charge.key) {
+              · {{ charge.key }} ₹{{ charge.value.amountInRupees }}
+            }
+          </span>
+          <button
+            type="button"
+            class="text-danger"
+            (click)="removeResult($index)"
+          >
+            Remove
+          </button>
+        </div>
+      }
+      <div class="grid gap-3 sm:grid-cols-2">
+        <label>
+          Broker
+          <input
+            #broker
+            class="block w-full mt-1 rounded-lg border border-border bg-surface-alt p-2 text-text-primary"
+          />
+        </label>
+        <label>
+          Profit or loss before charges (₹)
+          <input
+            #profit
+            type="number"
+            step="0.01"
+            class="block w-full mt-1 rounded-lg border border-border bg-surface-alt p-2 text-text-primary"
+          />
+        </label>
+      </div>
+      <label class="block mt-2">
+        Charges in rupees, one code and amount per line (optional)
+        <textarea
+          #charges
+          placeholder="STT 6000"
+          class="block w-full mt-1 rounded-lg border border-border bg-surface-alt p-2 text-text-primary"
+        ></textarea>
+      </label>
+      <button
+        type="button"
+        class="text-accent py-2"
+        (click)="addResult(broker, profit, charges)"
+      >
+        Add broker result
+      </button>
+    </details>
+    <details class="border-t border-divider pt-3">
+      <summary class="cursor-pointer font-medium">
+        Earlier business-income regime election
+      </summary>
+      <p class="text-xs text-text-muted my-2">
+        Use the start years from your earlier returns or election forms. Leave
+        withdrawal blank if the option was never withdrawn.
+      </p>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <label>
+          Old regime chosen for
+          <input
+            #chosen
+            class="block w-full mt-1 rounded-lg border border-border bg-surface-alt p-2 text-text-primary"
+            type="number"
+            min="1"
+            [max]="year() - 1"
+            [value]="election()?.chosenFor?.startYear ?? ''"
+          />
+        </label>
+        <label>
+          Withdrawn for
+          <input
+            #withdrawn
+            class="block w-full mt-1 rounded-lg border border-border bg-surface-alt p-2 text-text-primary"
+            type="number"
+            min="1"
+            [max]="year() - 1"
+            [value]="election()?.withdrawnFor?.startYear ?? ''"
+          />
+        </label>
+      </div>
+      <button
+        type="button"
+        class="text-accent py-2"
+        (click)="setElection(chosen, withdrawn)"
+      >
+        Apply to draft
+      </button>
+      @if (election()) {
+        <button
+          type="button"
+          class="ml-3 text-danger"
+          (click)="setElection(chosen, withdrawn, true)"
+        >
+          Remove election
+        </button>
+      }
+    </details>
+    @if (entryError()) {
+      <p role="alert" class="text-danger">{{ entryError() }}</p>
+    }
+    <details class="border-t border-divider pt-3">
+      <summary class="cursor-pointer font-medium">
+        Review income and deductions ({{
+          draft()?.onboarding?.answered?.length ?? 0
+        }}
+        of {{ steps.length }})
+      </summary>
+      <p class="text-xs text-text-muted my-2">
+        Mark a section only after checking its entries, including where none
+        apply. The engine uses these answers to flag incomplete estimates.
+      </p>
+      @for (step of steps; track step.code) {
+        <label class="block py-1">
+          <input
+            type="checkbox"
+            [checked]="
+              draft()?.onboarding?.answered?.includes(step.code) ?? false
+            "
+            (change)="setReviewed(step.code, $any($event.target).checked)"
+          />
+          {{ step.label }}
+        </label>
+      }
+    </details>
+    @if (!questions().length) {
+      <button
+        type="button"
+        [disabled]="loading()"
+        class="text-accent font-medium"
+        (click)="loadQuestions()"
+      >
+        {{ loading() ? 'Loading…' : 'Review declarations for this year' }}
+      </button>
+    }
+    @if (error()) {
+      <p role="alert" class="text-danger">{{ error() }}</p>
+    }
+    @for (q of questions(); track q.code) {
+      @if (q.code; as code) {
+        <label [for]="'answer-' + code" class="block">
+          {{ q.question }}
+          <span class="text-xs text-text-muted">{{ code }}</span>
+          @if (q.answerKind === 'YES_NO') {
+            <select
+              class="block w-full mt-1 rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary"
+              [id]="'answer-' + code"
+              [ngModel]="answerValue(code)"
+              (ngModelChange)="answer(code, $event)"
+            >
+              <option value="">Unanswered</option>
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+            </select>
+          } @else if (q.answerKind === 'AMOUNT') {
+            <input
+              class="block w-full mt-1 rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary"
+              type="number"
+              min="0"
+              step="0.01"
+              placeholder="Amount in ₹"
+              [id]="'answer-' + code"
+              [ngModel]="answerValue(code)"
+              (ngModelChange)="answer(code, $event)"
+            />
+          }
+        </label>
+      }
+    }
+  </fieldset>
+} @else {
+  <p role="alert">Fix the draft JSON to edit return details.</p>
+}

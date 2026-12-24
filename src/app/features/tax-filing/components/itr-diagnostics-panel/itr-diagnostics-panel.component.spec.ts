@@ -96,7 +96,15 @@ describe('ItrDiagnosticsPanelComponent', () => {
     fixture.detectChanges();
   });
 
+  it('requires the due date before creating an estimate draft', () => {
+    component.firstFigureGrossPay = 100000;
+    component.runFirstFigure();
+    expect(component.firstFigureError()).toContain('due date');
+    expect(diagnosticsMock.runFirstFigure).not.toHaveBeenCalled();
+  });
   it('validates DraftOptimisationRequest cashFloor before calling optimiseDraft', () => {
+    component.optimiseMovable = 'HRA, LTA';
+    component.optimiseResidual = 'SPECIAL_ALLOWANCE';
     component.optimiseCashFloor = 'not-a-number';
     component.runOptimise();
     expect(component.optimiseError()).toContain('rupee amount');

@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { AuthService } from '@core/services/auth.service';
 import { NotificationService } from '@services/notification.service';
 import { ItrWorkspacePanelComponent } from './itr-workspace-panel.component';
+import { ItrDiagnosticsService } from '../../services/itr-diagnostics.service';
 import { ItrWorkspaceService } from '../../services/itr-workspace.service';
 import { TaxpayerProfileResponse } from '../../models/tax-filing.model';
 import { DraftView } from '../../models/itr-workspace.model';
@@ -33,7 +34,7 @@ describe('ItrWorkspacePanelComponent', () => {
     label: 'Original FY 2025-26',
     status: 'DRAFT',
     revision: 3,
-    regimeElection: 'NEW',
+    regimeElection: 'NEW_TAX_REGIME',
     inputs: { salary: { basic: 100000 } },
     staleness: null,
   };
@@ -95,6 +96,10 @@ describe('ItrWorkspacePanelComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ItrWorkspacePanelComponent],
       providers: [
+        {
+          provide: ItrDiagnosticsService,
+          useValue: { getDeclarations: () => of([]) },
+        },
         { provide: ItrWorkspaceService, useValue: workspaceServiceMock },
         { provide: AuthService, useValue: { isDemo: isDemoSignal } },
         { provide: NotificationService, useValue: notificationsMock },
@@ -115,6 +120,41 @@ describe('ItrWorkspacePanelComponent', () => {
     fixture.detectChanges();
   });
 
+  it('treats an unstarted year as empty without requesting a missing workspace', () => {
+    workspaceServiceMock.getWorkspace.mockClear();
+    workspaceServiceMock.listDrafts.mockReturnValueOnce(of([]));
+    component.onTaxYearChange(2026);
+    expect(workspaceServiceMock.getWorkspace).not.toHaveBeenCalled();
+    expect(component.selectedDraft()).toBeNull();
+    expect(component.workspaceError()).toBeNull();
+  });
+  it('saves only changed input paths at the draft revision', () => {
+    workspaceServiceMock.patchDraft.mockReturnValueOnce(
+      of({ draft: { ...draftRev3, revision: 4 }, etag: '"rev-4"' }),
+    );
+    component.onInputsChange(
+      JSON.stringify({
+        ...draftRev3.inputs,
+        filing: { dueDate: '2026-08-01' },
+      }),
+    );
+    component.saveDraftInputs();
+    expect(workspaceServiceMock.patchDraft).toHaveBeenCalledWith(
+      'draft-1',
+      '"rev-3"',
+      [{ op: 'add', path: '/filing', value: { dueDate: '2026-08-01' } }],
+    );
+  });
+  it('requires the original filing date before a revision', () => {
+    component.onInputsChange(
+      JSON.stringify({
+        filing: { revisedReturn: { furnishedOn: '2026-12-01' } },
+      }),
+    );
+    component.saveDraftInputs();
+    expect(component.editorValidationError()).toContain('first filing date');
+    expect(workspaceServiceMock.patchDraft).not.toHaveBeenCalled();
+  });
   it('loads workspace, drafts, selected draft with ETag, and revision history', () => {
     expect(component.workspace()?.id).toBe('ws-1');
     expect(component.selectedDraft()?.id).toBe('draft-1');
@@ -300,7 +340,7 @@ describe('ItrWorkspacePanelComponent', () => {
 
       expect(workspaceServiceMock.computeDraft).toHaveBeenCalledWith(
         changedDraft.id,
-        {},
+        { regime: 'NEW_TAX_REGIME' },
       );
     });
   });

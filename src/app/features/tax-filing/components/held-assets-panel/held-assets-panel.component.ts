@@ -9,6 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject, takeUntil } from 'rxjs';
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
@@ -143,6 +144,8 @@ export class HeldAssetsPanelComponent {
         this.selectedProfileId.set(list[0].id);
         this.loadHeldAssets();
       } else if (list.length === 0) {
+        this.heldChanged.next();
+        this.loading.set(false);
         this.selectedProfileId.set('');
         this.data.set(null);
       }
@@ -160,7 +163,10 @@ export class HeldAssetsPanelComponent {
     }
   }
 
+  private readonly heldChanged = new Subject<void>();
   loadHeldAssets(): void {
+    this.heldChanged.next();
+    this.data.set(null);
     const profileId = this.selectedProfileId();
     if (!profileId) {
       return;
@@ -176,7 +182,7 @@ export class HeldAssetsPanelComponent {
     this.error.set(null);
     this.taxFilingService
       .getHeldAssets(profileId, asOf, term)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(this.heldChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (view) => {
           this.data.set(view);
