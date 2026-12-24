@@ -24,7 +24,6 @@ import {
 } from '@shared/ui/select/select.component';
 import { TabsComponent } from '@shared/ui/tabs/tabs.component';
 import {
-  CapitalGainsBucket,
   CapitalGainsView,
   HeldAssetTerm,
   moneyToNumber,
@@ -160,49 +159,6 @@ export class TaxFilingComponent implements OnInit {
       );
     });
   });
-
-  /** Summary derived strictly from the server `CapitalGainsView.realised` response (zero extra API calls). */
-  readonly serverCgSummary = computed(() => {
-    const buckets = this.filteredRealisedBuckets();
-    let totalRealised = 0;
-    let shortTerm = 0;
-    let shortTermCount = 0;
-    let longTerm = 0;
-    let longTermCount = 0;
-    let excludedCount = 0;
-
-    for (const b of buckets) {
-      if (b.leftOutBy) {
-        excludedCount += 1;
-        continue;
-      }
-      const gain = moneyToNumber(b.gain);
-      totalRealised += gain;
-      if (b.term === 'SHORT_TERM') {
-        shortTerm += gain;
-        shortTermCount += 1;
-      } else if (b.term === 'LONG_TERM') {
-        longTerm += gain;
-        longTermCount += 1;
-      }
-    }
-
-    return {
-      totalRealised,
-      shortTerm,
-      shortTermCount,
-      longTerm,
-      longTermCount,
-      excludedCount,
-    };
-  });
-
-  bucketChargesTotal(bucket: CapitalGainsBucket): number {
-    return (bucket.charges ?? []).reduce(
-      (sum, c) => sum + moneyToNumber(c.amount),
-      0,
-    );
-  }
 
   ngOnInit(): void {
     if (typeof window !== 'undefined') {

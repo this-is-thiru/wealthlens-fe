@@ -57,11 +57,6 @@
       "count": 1
     }
   },
-  "src/app/features/investments-tracking/components/corporate-action-list/corporate-action-effect.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/app/features/investments-tracking/components/corporate-action-list/corporate-action-list.component.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -72,24 +67,6 @@
       "count": 11
     },
     "@typescript-eslint/no-inferrable-types": {
-      "count": 1
-    }
-  },
-  "src/app/features/portfolio-analytics/pages/portfolio-analytics/portfolio-analytics.component.ts": {
-    "@typescript-eslint/consistent-generic-constructors": {
-      "count": 1
-    }
-  },
-  "src/app/features/portfolio-analytics/services/portfolio-analytics.service.spec.ts": {
-    "@typescript-eslint/array-type": {
-      "count": 2
-    },
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
-    }
-  },
-  "src/app/features/portfolio-analytics/services/portfolio-analytics.service.ts": {
-    "@typescript-eslint/array-type": {
       "count": 1
     }
   },

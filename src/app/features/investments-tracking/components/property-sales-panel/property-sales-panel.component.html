@@ -1020,75 +1020,9 @@
           }
         </fieldset>
 
-        <!-- Live Indicative Summary Strip -->
-        @let summary = draftSummary;
-        @if (summary.effectiveCost > 0 || summary.proceeds > 0) {
-          <div
-            class="rounded-xl border border-divider bg-background p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs"
-          >
-            <div>
-              <span
-                class="text-2xs uppercase tracking-wider text-text-muted block"
-              >
-                Cost + Expenses + Impr.
-              </span>
-              <span class="font-semibold text-text-primary tabular-nums">
-                ₹{{
-                  summary.effectiveCost +
-                    summary.expenses +
-                    summary.improvements | number: '1.0-0'
-                }}
-              </span>
-            </div>
-            <div>
-              <span
-                class="text-2xs uppercase tracking-wider text-text-muted block"
-              >
-                Sale / SDV (Higher)
-              </span>
-              <span class="font-semibold text-text-primary tabular-nums">
-                ₹{{ summary.proceeds | number: '1.0-0' }}
-              </span>
-            </div>
-            <div>
-              <span
-                class="text-2xs uppercase tracking-wider text-text-muted block"
-              >
-                Indicative Gain
-              </span>
-              <span
-                class="font-bold tabular-nums"
-                [class.text-success]="summary.indicativeGain >= 0"
-                [class.text-danger]="summary.indicativeGain < 0"
-              >
-                ₹{{ summary.indicativeGain | number: '1.0-0' }}
-              </span>
-            </div>
-            <div>
-              <span
-                class="text-2xs uppercase tracking-wider text-text-muted block"
-              >
-                Holding Term (Est.)
-              </span>
-              <span class="font-semibold text-text-primary">
-                @if (summary.holdingMonths !== null) {
-                  {{
-                    summary.isLongTerm
-                      ? 'Long-term (>24m)'
-                      : 'Short-term (≤24m)'
-                  }}
-                } @else {
-                  —
-                }
-              </span>
-            </div>
-          </div>
-          <p class="text-2xs text-text-muted -mt-3">
-            Indicative estimate only — final capital gains, indexation, and
-            exemptions are computed in Tax Filing.
-          </p>
-        }
-
+        <p class="text-xs text-text-secondary">
+          Review capital gains in Tax Filing after saving.
+        </p>
         @if (formError(); as ferr) {
           <p role="alert" class="text-xs text-danger">{{ ferr }}</p>
         }
@@ -1193,21 +1127,14 @@
               <tr class="border-b border-divider text-text-muted">
                 <th scope="col" class="py-2 pr-4 font-medium">Property</th>
                 <th scope="col" class="py-2 pr-4 font-medium">Mode / Kind</th>
-                <th scope="col" class="py-2 pr-4 font-medium">
-                  Dates & Holding
-                </th>
+                <th scope="col" class="py-2 pr-4 font-medium">Dates</th>
                 <th scope="col" class="py-2 pr-4 font-medium">Cost</th>
                 <th scope="col" class="py-2 pr-4 font-medium">Sale / SDV</th>
-                <th scope="col" class="py-2 pr-4 font-medium">Expenses</th>
-                <th scope="col" class="py-2 pr-4 font-medium">Improvements</th>
                 <th scope="col" class="py-2 font-medium text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
               @for (s of filteredSales(); track s.id) {
-                @let effCost = effectiveCost(s);
-                @let impr = totalImprovements(s);
-                @let expTotal = totalExpenses(s);
                 <tr class="border-b border-divider/60 align-top">
                   <td class="py-2.5 pr-4 font-medium text-text-primary">
                     {{ s.propertyName }}
@@ -1226,17 +1153,9 @@
                   </td>
                   <td class="py-2.5 pr-4 text-text-secondary whitespace-nowrap">
                     <div>{{ s.acquiredOn }} → {{ s.transferredOn }}</div>
-                    <div class="text-2xs text-text-muted">
-                      Held {{ holdingPeriodLabel(s) }}
-                    </div>
                   </td>
                   <td class="py-2.5 pr-4 text-text-primary tabular-nums">
-                    <div>₹{{ effCost.amount | number: '1.0-0' }}</div>
-                    @if (effCost.note) {
-                      <div class="text-2xs text-text-muted">
-                        {{ effCost.note }}
-                      </div>
-                    }
+                    {{ (s.costRupees | currency: 'INR') ?? '—' }}
                   </td>
                   <td class="py-2.5 pr-4 text-text-primary tabular-nums">
                     <div>₹{{ s.considerationRupees | number: '1.0-0' }}</div>
@@ -1244,20 +1163,6 @@
                       <div class="text-2xs text-text-muted">
                         SDV ₹{{ s.stampDutyValueRupees | number: '1.0-0' }}
                       </div>
-                    }
-                  </td>
-                  <td class="py-2.5 pr-4 text-text-primary tabular-nums">
-                    ₹{{ expTotal | number: '1.0-0' }}
-                  </td>
-                  <td class="py-2.5 pr-4 text-text-primary tabular-nums">
-                    @if (impr.count > 0) {
-                      <div>₹{{ impr.amount | number: '1.0-0' }}</div>
-                      <div class="text-2xs text-text-muted">
-                        {{ impr.count }}
-                        {{ impr.count === 1 ? 'item' : 'items' }}
-                      </div>
-                    } @else {
-                      <span class="text-text-muted">None</span>
                     }
                   </td>
                   <td class="py-2.5 text-right whitespace-nowrap">
@@ -1299,7 +1204,7 @@
 
                 @if (expandedSaleId() === s.id) {
                   <tr class="border-b border-divider bg-surface-alt/70">
-                    <td colspan="8" class="p-4">
+                    <td colspan="6" class="p-4">
                       <div
                         class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs"
                       >

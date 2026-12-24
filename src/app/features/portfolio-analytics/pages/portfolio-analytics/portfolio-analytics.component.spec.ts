@@ -149,10 +149,9 @@ describe('PortfolioAnalyticsComponent', () => {
   it('loads authoritative server summary, surfaces X-Held-Trades, and renders null valuation as unavailable', () => {
     expect(component).toBeTruthy();
     expect(component.isDemo).toBe(false);
-    expect(component.isUsingServerOverview).toBe(true);
-    expect(component.totalInvested).toBe(15000);
-    expect(component.realizedPnl).toBe(3200);
-    expect(component.currentPortfolioValue).toBeNull();
+    expect(txnSpy.getCurrentTransactions).not.toHaveBeenCalled();
+    expect(component.portfolioSummary()?.totalInvested).toBe(15000);
+    expect(component.portfolioSummary()?.totalRealizedProfit).toBe(3200);
     expect(component.heldTradesCount()).toBe(2);
     expect(component.knownAccountHolders()).toEqual(['Self']);
     expect(
@@ -177,18 +176,50 @@ describe('PortfolioAnalyticsComponent', () => {
     expect(component.loadError()).toContain('Backend unavailable');
     expect(component.apiHoldings()).toEqual([]);
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Unable to load portfolio data');
+    expect(text).toContain('Unable to load holdings');
     expect(text).not.toContain('QUANT SMALL CAP');
   });
 
-  it('renders the Estimated (client FIFO) disclaimer on the Tax tab', () => {
-    component.setActiveTab('tax');
+  it('clears stale totals on failure without reconstructing them from trades', () => {
+    apiSpy.getPortfolioSummary.mockReturnValueOnce(
+      throwError(() => new Error('offline')),
+    );
+    component.refresh();
     fixture.detectChanges();
-
-    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Estimated (client FIFO)');
+    expect(component.portfolioSummary()).toBeNull();
+    expect(component.performanceMetrics()).toBeTruthy();
+    expect(txnSpy.getCurrentTransactions).not.toHaveBeenCalled();
+    expect(
+      fixture.nativeElement.querySelector('a[href="/tax-filing"]'),
+    ).toBeTruthy();
   });
-
+  it('renders a zero valuation, exclusions and server weights unchanged', () => {
+    apiSpy.getPortfolioSummary.mockReturnValueOnce(
+      of({
+        ...component.portfolioSummary(),
+        currentPortfolioValue: 0,
+        unknownCostStocks: ['ABC'],
+        movementCredits: 2,
+      }),
+    );
+    apiSpy.getAssetAllocation.mockReturnValueOnce(
+      of([
+        {
+          assetType: 'EQUITY',
+          investedValue: 15000,
+          currentValue: null,
+          percentage: 37.25,
+        },
+      ]),
+    );
+    component.refresh();
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('37.25%');
+    expect(text).toContain('ABC');
+    expect(text).toContain('₹0.00');
+    expect(text).not.toContain('Live price unavailable');
+  });
   it('triggers JWT-scoped Excel export for real users and blocks export in Demo mode', () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);

@@ -107,25 +107,6 @@ export class HeldAssetsPanelComponent {
     );
   });
 
-  /** Summary derived directly from `HeldAssetsView.totals` (zero extra API calls). */
-  readonly heldSummary = computed(() => {
-    const totals = this.filteredTotals();
-    let longTermQty = 0;
-    let shortTermQty = 0;
-    let unclassifiedQty = 0;
-    for (const t of totals) {
-      longTermQty += t.longTermQuantity || 0;
-      shortTermQty += t.shortTermQuantity || 0;
-      unclassifiedQty += t.quantityWithoutTerm || 0;
-    }
-    return {
-      stockCount: totals.length,
-      longTermQty,
-      shortTermQty,
-      unclassifiedQty,
-    };
-  });
-
   constructor() {
     effect(() => {
       const extId = this.externalProfileId();

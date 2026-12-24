@@ -61,11 +61,34 @@ describe('PortfolioStocksComponent', () => {
     component = fixture.componentInstance;
   });
 
+  it('keeps distinct lots and zero cost even when price and quantity are nonzero', () => {
+    const lot = {
+      stockCode: 'INFY',
+      stockName: 'Infosys',
+      assetType: 'EQUITY',
+      quantity: 2,
+      price: 95,
+      totalValue: 0,
+    };
+    mockTransactionService.getAllHoldingsWithMeta.mockReturnValue(
+      of({ holdings: [lot, { ...lot, totalValue: 170 }], heldTradesCount: 0 }),
+    );
+    component.userEmail = 'user@example.com';
+    component.ngOnInit();
+    const rows = component.holdings();
+    expect(rows).toHaveLength(2);
+    expect(rows[0].rowKey).not.toBe(rows[1].rowKey);
+    expect(rows[1]).toMatchObject({
+      totalInvested: 0,
+      avgPrice: 95,
+      quantity: 2,
+    });
+  });
   it('should create', () => {
     expect(component).toBeTruthy();
   });
 
-  it('loads holdings, excludes 0-qty lots, computes totals, and filters by broker server-side', () => {
+  it('loads holdings, excludes 0-qty lots, preserves server values, and filters by broker server-side', () => {
     mockTransactionService.getAllHoldingsWithMeta.mockReturnValue(
       of({
         holdings: [
@@ -111,8 +134,7 @@ describe('PortfolioStocksComponent', () => {
 
     expect(component.holdings()).toHaveLength(2);
     expect(component.heldTradesHeaderCount()).toBe(3);
-    expect(component.totalInvestedSummary).toBe(1500);
-    expect(component.totalChargesSummary).toBe(7);
+    expect(component.holdings()[0].totalInvested).toBe(1000);
 
     // Search matches stock name, code, broker, holder, and asset type
     component.searchQuery = 'apple';
@@ -266,8 +288,6 @@ describe('PortfolioStocksComponent', () => {
       quantity: 10,
       totalInvested: 1000,
       avgPrice: 100,
-      totalCharges: 0,
-      sharePercent: 50,
     };
     const upstoxRow: PortfolioStockRow = {
       ...zerodhaRow,

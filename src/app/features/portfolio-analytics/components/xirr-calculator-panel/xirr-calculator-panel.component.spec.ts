@@ -38,19 +38,7 @@ describe('XirrCalculatorPanelComponent', () => {
       {
         stockCode: 'INFY',
         stockName: 'Infosys Ltd',
-        assetType: 'EQUITY',
-        totalBought: 20,
-        totalSold: 0,
-        netHeld: 20,
-        totalInvested: 28000,
-        totalSoldValue: 0,
-        netInvested: 28000,
-        txnCount: 1,
-        firstDate: '2025-01-01',
-        lastDate: '2025-01-01',
-        avgPrice: 1400,
-        totalCharges: 10,
-        sharePercent: 100,
+        quantity: 20,
       },
     ];
     fixture.detectChanges();

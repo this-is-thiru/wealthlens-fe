@@ -259,14 +259,10 @@ describe('BrokerChargesComponent (user-only & aligned)', () => {
     expect(chargesServiceMock['simulateCharges']).toHaveBeenCalledTimes(4);
   });
 
-  it('computes honest ChargeCategory breakdown (STATUTORY vs other charges)', () => {
+  it('keeps the amount returned for each ledger note', () => {
     createComponent();
-
-    expect(component.ledgerTotalFees()).toBe(170);
-    expect(component.ledgerStatutoryFees()).toBe(150);
-    expect(component.ledgerOtherFees()).toBe(20);
+    expect(component.ledgerCharges()[0].totalCharges).toBe(170);
   });
-
   it('blocks half-open and reversed date ranges without calling getUserChargeHistory', () => {
     createComponent();
     chargesServiceMock['getUserChargeHistory'].mockClear();

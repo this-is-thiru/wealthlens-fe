@@ -28,12 +28,6 @@ import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.componen
 import { ModalComponent } from '@shared/ui/modal/modal.component';
 import { AlertComponent } from '@shared/ui/alert/alert.component';
 import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
-import {
-  ActionEffect,
-  EXAMPLE_COST,
-  EXAMPLE_SHARES,
-  describeEffect,
-} from './corporate-action-effect';
 import { CorporateActionLegDto } from '@models/corporate-action.model';
 
 export interface TimelineStep {
@@ -80,14 +74,11 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
 
   // Detail modal state
   selectedAction: any = null;
-  selectedEffect: ActionEffect | null = null;
   selectedTimeline: TimelineStep[] = [];
   showDetailModal = false;
   readonly isDetailLoading = signal(false);
   readonly detailIsPartial = signal(false);
   readonly isExecutingAction = signal(false);
-  readonly exampleShares = EXAMPLE_SHARES;
-  readonly exampleCost = EXAMPLE_COST;
   private detailRequest?: Subscription;
 
   // Inline priority editing state
@@ -409,7 +400,6 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
 
   private setSelected(action: any): void {
     this.selectedAction = action;
-    this.selectedEffect = describeEffect(action);
     const today = this.todayIso();
     this.selectedTimeline = [
       { label: 'Announced', date: action.announcementDate },
@@ -562,7 +552,6 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
     this.showDetailModal = false;
     this.isDetailLoading.set(false);
     this.selectedAction = null;
-    this.selectedEffect = null;
     this.selectedTimeline = [];
     this.detailIsPartial.set(false);
   }

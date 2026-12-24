@@ -11,7 +11,7 @@ import {
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Observable, Subject, Subscription, of } from 'rxjs';
-import { catchError, debounceTime, map, switchMap } from 'rxjs/operators';
+import { catchError, debounceTime, switchMap } from 'rxjs/operators';
 import { TransactionsResponse } from '@models/transactions-response.model';
 import {
   AssetHoldingResponse,
@@ -47,23 +47,12 @@ export interface PortfolioStockRow {
   quantity: number;
   totalInvested: number;
   avgPrice: number;
-  totalCharges: number;
-  sharePercent: number;
-}
-
-export interface TransactionSummary {
-  buyQty: number;
-  sellQty: number;
-  totalBuyValue: number;
-  totalSellValue: number;
-  avgBuyPrice: number;
-  avgSellPrice: number;
-  totalCharges: number;
+  brokerCharges?: number;
+  miscCharges?: number;
 }
 
 interface FilterRequest {
   source$: Observable<HoldingsWithMeta>;
-  aggregateLots: boolean;
   errorFallback: string;
 }
 
@@ -145,24 +134,11 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
 
   formatHoldingAge(days: number | null | undefined): string {
     if (days == null || !Number.isFinite(days) || days < 0) return '';
-    if (days < 30) return `${days}d`;
-    const months = Math.floor(days / 30);
-    if (months < 12) return `${months}m`;
-    const years = Math.floor(months / 12);
-    const rem = months % 12;
-    return rem > 0 ? `${years}y ${rem}m` : `${years}y`;
+    return `${days}d`;
   }
 
   get isDemoUser(): boolean {
     return this.userEmail === 'demo@wealthlens.com';
-  }
-
-  get totalInvestedSummary(): number {
-    return this.filteredHoldings().reduce((sum, h) => sum + h.totalInvested, 0);
-  }
-
-  get totalChargesSummary(): number {
-    return this.filteredHoldings().reduce((sum, h) => sum + h.totalCharges, 0);
   }
 
   formatAssetType(assetType: string | null | undefined): string {
@@ -179,40 +155,6 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
 
   setExpandedTxnTypeFilter(rowKey: string, type: '' | 'BUY' | 'SELL'): void {
     this.expandedTxnTypeFilter[rowKey] = type;
-  }
-
-  getTransactionSummary(rowKey: string): TransactionSummary {
-    const txns = this.getFilteredTransactions(rowKey);
-    let buyQty = 0;
-    let sellQty = 0;
-    let totalBuyValue = 0;
-    let totalSellValue = 0;
-    let totalCharges = 0;
-
-    txns.forEach((t) => {
-      const charges = (t.brokerCharges || 0) + (t.miscCharges || 0);
-      totalCharges += charges;
-      if (t.transactionType === 'BUY') {
-        buyQty += t.quantity;
-        totalBuyValue += t.totalValue;
-      } else if (t.transactionType === 'SELL') {
-        sellQty += t.quantity;
-        totalSellValue += t.totalValue;
-      }
-    });
-
-    const avgBuyPrice = buyQty > 0 ? totalBuyValue / buyQty : 0;
-    const avgSellPrice = sellQty > 0 ? totalSellValue / sellQty : 0;
-
-    return {
-      buyQty,
-      sellQty,
-      totalBuyValue,
-      totalSellValue,
-      avgBuyPrice,
-      avgSellPrice,
-      totalCharges,
-    };
   }
 
   ngOnInit(): void {
@@ -243,7 +185,6 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
         .pipe(
           switchMap((req) =>
             req.source$.pipe(
-              map((res) => ({ ...res, aggregateLots: req.aggregateLots })),
               catchError((err) => {
                 this.loading.set(false);
                 this.loadError.set(extractErrorMessage(err, req.errorFallback));
@@ -255,10 +196,7 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
         .subscribe((result) => {
           if (!result) return;
           this.heldTradesHeaderCount.set(result.heldTradesCount);
-          const mapped = this.mapHoldingsRows(
-            result.holdings,
-            result.aggregateLots,
-          );
+          const mapped = this.mapHoldingsRows(result.holdings);
           this.filteredHoldings.set(this.applyClientRefinement(mapped));
           this.loading.set(false);
         }),
@@ -309,7 +247,6 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
           startDate,
           endDate,
         ),
-        aggregateLots: false,
         errorFallback: 'Failed to search portfolio stocks by date range.',
       });
       return;
@@ -329,7 +266,6 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
         this.userEmail,
         queryFilters,
       ),
-      aggregateLots: true,
       errorFallback: 'Failed to search portfolio assets.',
     });
   }
@@ -448,12 +384,11 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
       }
       return true;
     });
-    return this.recomputeSharePercent(filtered);
+    return filtered;
   }
 
   private mapHoldingsRows(
     holdings: AssetHoldingResponse[],
-    aggregateLots: boolean,
   ): PortfolioStockRow[] {
     const data = Array.isArray(holdings) ? holdings : [];
     const grouped = new Map<string, PortfolioStockRow>();
@@ -469,56 +404,29 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
       const holderId = (d.accountHolderId || '').trim();
       const holderName = (d.accountHolder || '').trim();
       const baseKey = `${d.stockCode}::${broker}::${holderId || holderName}`;
-      const key = aggregateLots
-        ? baseKey
-        : grouped.has(baseKey)
-          ? `${baseKey}::${grouped.size}`
-          : baseKey;
-
-      const invested = d.totalValue || (d.price || 0) * held;
-      const charges =
-        (d.brokerCharges ?? d.allocatedBuyCharges ?? 0) +
-        (d.miscCharges ?? d.allocatedBuyMiscCharges ?? 0);
-
+      const key = grouped.has(baseKey)
+        ? `${baseKey}::${grouped.size}`
+        : baseKey;
       const oldestDays = this.extractOldestDaysHeld(d.daysHeld);
-      const existing = grouped.get(key);
-      if (existing) {
-        existing.quantity += held;
-        existing.totalInvested += invested;
-        existing.totalCharges += charges;
-        existing.avgPrice =
-          existing.quantity > 0
-            ? existing.totalInvested / existing.quantity
-            : 0;
-        if (
-          oldestDays != null &&
-          (existing.oldestDaysHeld == null ||
-            oldestDays > existing.oldestDaysHeld)
-        ) {
-          existing.oldestDaysHeld = oldestDays;
-        }
-      } else {
-        grouped.set(key, {
-          rowKey: key,
-          stockCode: d.stockCode,
-          stockName: d.stockName,
-          assetType: d.assetType,
-          brokerName: broker,
-          accountHolder: holderName || 'Own',
-          accountHolderId: holderId,
-          exchangeName: d.exchangeName || undefined,
-          segment: d.segment && d.segment !== 'NA' ? d.segment : undefined,
-          oldestDaysHeld: oldestDays,
-          quantity: held,
-          totalInvested: invested,
-          avgPrice: d.price || (held > 0 ? invested / held : 0),
-          totalCharges: charges,
-          sharePercent: 0,
-        });
-      }
+      grouped.set(key, {
+        rowKey: key,
+        stockCode: d.stockCode,
+        stockName: d.stockName,
+        assetType: d.assetType,
+        brokerName: broker,
+        accountHolder: holderName || 'Own',
+        accountHolderId: holderId,
+        exchangeName: d.exchangeName || undefined,
+        segment: d.segment && d.segment !== 'NA' ? d.segment : undefined,
+        oldestDaysHeld: oldestDays,
+        quantity: held,
+        totalInvested: d.totalValue,
+        avgPrice: d.price,
+        brokerCharges: d.brokerCharges,
+        miscCharges: d.miscCharges,
+      });
     }
-
-    const rows = this.recomputeSharePercent(Array.from(grouped.values()));
+    const rows = Array.from(grouped.values());
     rows.sort((a, b) => b.totalInvested - a.totalInvested);
     return rows;
   }
@@ -531,17 +439,6 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
     return values.length > 0 ? Math.max(...values) : null;
   }
 
-  private recomputeSharePercent(
-    rows: PortfolioStockRow[],
-  ): PortfolioStockRow[] {
-    const totalAllInvested = rows.reduce((sum, r) => sum + r.totalInvested, 0);
-    return rows.map((h) => ({
-      ...h,
-      sharePercent:
-        totalAllInvested > 0 ? (h.totalInvested / totalAllInvested) * 100 : 0,
-    }));
-  }
-
   loadHoldings(): void {
     if (!this.userEmail) return;
     this.loading.set(true);
@@ -552,7 +449,7 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
       .subscribe({
         next: ({ holdings, heldTradesCount }) => {
           this.heldTradesHeaderCount.set(heldTradesCount);
-          this.holdings.set(this.mapHoldingsRows(holdings, false));
+          this.holdings.set(this.mapHoldingsRows(holdings));
 
           this.availableAssetTypes.set(
             Array.from(
