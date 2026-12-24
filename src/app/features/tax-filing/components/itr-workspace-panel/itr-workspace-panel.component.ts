@@ -1,6 +1,7 @@
 import {
   Component,
   DestroyRef,
+  ElementRef,
   Input,
   OnChanges,
   Output,
@@ -25,7 +26,7 @@ import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { AlertComponent } from '@shared/ui/alert/alert.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
-import { RadioCardComponent } from '@shared/ui/radio-card/radio-card.component';
+
 import {
   SelectComponent,
   SelectOption,
@@ -57,12 +58,49 @@ import { ItrSalaryImportPanelComponent } from '../itr-salary-import-panel/itr-sa
 import { ItrDocumentsPanelComponent } from '../itr-documents-panel/itr-documents-panel.component';
 import { ItrDiagnosticsPanelComponent } from '../itr-diagnostics-panel/itr-diagnostics-panel.component';
 
-export type WorkspaceSectionTab =
-  | 'drafts'
-  | 'references'
-  | 'salary-import'
-  | 'documents'
-  | 'diagnostics';
+const FILING_STEPS = [
+  {
+    id: 'drafts',
+    label: 'Draft',
+    hint: 'Check the taxpayer and year above. Choose a saved draft or create one to begin.',
+  },
+  {
+    id: 'imports',
+    label: 'Imports',
+    hint: 'Add a salary workbook or review tax documents if applicable. Skip this step if you already have the information.',
+  },
+  {
+    id: 'details',
+    label: 'Return details',
+    hint: 'Check the due date, payments, other income and declarations. Save your changes before reviewing the draft.',
+  },
+  {
+    id: 'completeness',
+    label: 'Review',
+    hint: 'Check missing information and supporting documents. Go back to correct the draft if needed.',
+  },
+  {
+    id: 'regimes',
+    label: 'Regimes',
+    hint: 'Compare the available regimes and review any restrictions before choosing one for calculation.',
+  },
+  {
+    id: 'compute',
+    label: 'Calculate',
+    hint: 'Confirm the regime and calculate tax. Review credits, the balance and any exclusions.',
+  },
+  {
+    id: 'itr-form',
+    label: 'ITR form',
+    hint: 'Check the return type, form eligibility and pre-filled schedules. Resolve unanswered questions in Return details.',
+  },
+  {
+    id: 'history',
+    label: 'Reports',
+    hint: 'Download the computation PDF for the correct draft, year and revision. Reports include all years for this taxpayer. This workspace does not submit a return.',
+  },
+] as const;
+type FilingStep = (typeof FILING_STEPS)[number]['id'];
 
 @Component({
   selector: 'app-itr-workspace-panel',
@@ -76,7 +114,7 @@ export type WorkspaceSectionTab =
     AlertComponent,
     ButtonComponent,
     CardComponent,
-    RadioCardComponent,
+
     SelectComponent,
     EmptyStateComponent,
     SampleDataNoticeComponent,
@@ -118,45 +156,108 @@ export class ItrWorkspacePanelComponent implements OnChanges {
 
   readonly isDemo = this.authService.isDemo;
 
-  readonly activeSection = signal<WorkspaceSectionTab>('drafts');
-  readonly importSubMode = signal<'salary' | 'documents'>('salary');
-  readonly sectionTabs: {
-    id: WorkspaceSectionTab;
-    label: string;
-    icon: string;
-  }[] = [
-    { id: 'drafts', label: 'Drafts & Compute', icon: 'Layers' },
-    { id: 'references', label: 'Profile References', icon: 'Users' },
-    { id: 'salary-import', label: 'Salary Import', icon: 'FileSpreadsheet' },
-    { id: 'documents', label: 'Documents', icon: 'FileText' },
-    { id: 'diagnostics', label: 'Diagnostics & Planning', icon: 'Sliders' },
-  ];
-
-  readonly isImportStep = computed(
-    () =>
-      this.activeSection() === 'salary-import' ||
-      this.activeSection() === 'documents',
+  readonly importModes = [
+    { id: 'salary', label: 'Salary workbook' },
+    { id: 'documents', label: 'Tax documents' },
+  ] as const;
+  readonly steps = FILING_STEPS;
+  readonly step = signal<FilingStep>('drafts');
+  readonly position = computed(() =>
+    this.steps.findIndex((item) => item.id === this.step()),
   );
-
-  selectWorkflowStep(
-    step: 'drafts' | 'references' | 'imports' | 'diagnostics',
-  ): void {
-    if (step === 'imports') {
-      this.activeSection.set(
-        this.importSubMode() === 'documents' ? 'documents' : 'salary-import',
-      );
-    } else {
-      this.activeSection.set(step);
-    }
+  readonly current = computed(() => this.steps[this.position()]);
+  readonly next = computed(() => this.steps[this.position() + 1]);
+  readonly previous = computed(() => this.steps[this.position() - 1]);
+  readonly tool = signal<'references' | 'diagnostics' | null>(null);
+  readonly importsVisited = signal(false);
+  get hasComparison() {
+    return !!this.computationPanel?.regimeComparison();
   }
-
-  setImportSubMode(mode: 'salary' | 'documents'): void {
-    this.importSubMode.set(mode);
-    this.activeSection.set(
-      mode === 'documents' ? 'documents' : 'salary-import',
+  get needsAction() {
+    if (this.isDemo()) return false;
+    if (this.step() === 'compute') return !this.computationPanel?.computation();
+    if (this.step() === 'itr-form')
+      return !this.computationPanel?.itrFormChoice();
+    return false;
+  }
+  readonly importSubMode = signal<'salary' | 'documents'>('salary');
+  readonly calculationView = computed(() => {
+    const step = this.step();
+    return step === 'drafts' || step === 'imports' || step === 'details'
+      ? null
+      : step;
+  });
+  @ViewChild('stepHeading') private stepHeading?: ElementRef<HTMLElement>;
+  @ViewChild(ItrSalaryImportPanelComponent)
+  salaryPanel?: ItrSalaryImportPanelComponent;
+  @ViewChild(ItrDocumentsPanelComponent)
+  documentPanel?: ItrDocumentsPanelComponent;
+  @ViewChild(ItrProfileReferencesPanelComponent)
+  referencePanel?: ItrProfileReferencesPanelComponent;
+  @ViewChild(ItrDiagnosticsPanelComponent)
+  diagnosticsPanel?: ItrDiagnosticsPanelComponent;
+  get busy() {
+    return (
+      this.loadingWorkspace() ||
+      this.loadingDraft() ||
+      this.savingDraft() ||
+      this.creatingDraft() ||
+      this.updatingStatus() ||
+      this.settingPrimary() ||
+      !!(
+        this.salaryPanel?.applying() ||
+        this.salaryPanel?.previewing() ||
+        this.documentPanel?.uploading() ||
+        this.documentPanel?.confirming() ||
+        this.referencePanel?.saving() ||
+        this.diagnosticsPanel?.runningFirstFigure() ||
+        this.computationPanel?.computing() ||
+        this.computationPanel?.comparingRegimes() ||
+        this.computationPanel?.determiningForm()
+      )
     );
   }
+  canVisit(step: FilingStep) {
+    if (this.busy || this.editorDirty()) return false;
+    if (step === 'drafts' || step === 'history') return true;
+    if (!this.selectedDraft()) return false;
+    return (
+      step === 'imports' ||
+      step === 'details' ||
+      this.isDemo() ||
+      !!this.savedFiling()?.dueDate
+    );
+  }
+  goTo(step: FilingStep) {
+    if (!this.canVisit(step)) return;
+    if (step === 'drafts' && this.step() !== 'drafts') {
+      this.showDangerZone.set(false);
+      this.showCreateForm.set(false);
+    }
 
+    this.tool.set(null);
+    if (step === 'imports') this.importsVisited.set(true);
+    this.step.set(step);
+    this.stepHeading?.nativeElement.focus({ preventScroll: true });
+    this.stepHeading?.nativeElement.scrollIntoView?.({ block: 'start' });
+  }
+  advance() {
+    const next = this.next();
+    if (!next || this.busy || this.needsAction) return;
+    if (this.step() === 'details' && this.editorDirty()) {
+      this.saveDraftInputs(true);
+      return;
+    }
+    this.goTo(next.id);
+  }
+  toggleTool(tool: 'references' | 'diagnostics') {
+    if (!this.busy && !this.editorDirty())
+      this.tool.update((current) => (current === tool ? null : tool));
+  }
+  onEstimateCreated(id: string) {
+    this.step.set('drafts');
+    this.loadWorkspaceAndDrafts(id);
+  }
   readonly availableTaxYears: SelectOption<number>[] = [
     { value: 2026, label: 'TY 2026–27' },
     { value: 2025, label: 'TY 2025–26' },
@@ -353,6 +454,7 @@ export class ItrWorkspacePanelComponent implements OnChanges {
   }
 
   selectDraft(draftId: string): void {
+    this.importsVisited.set(false);
     this.draftChanged.next();
     this.selectedDraft.set(null);
     this.selectedDraftEtag.set('');
@@ -478,7 +580,7 @@ export class ItrWorkspacePanelComponent implements OnChanges {
     this.saveError.set(null);
   }
 
-  saveDraftInputs(): void {
+  saveDraftInputs(continueToReview = false): void {
     if (this.isDemo()) {
       this.notifications.addNotification(
         'Demo mode',
@@ -496,6 +598,10 @@ export class ItrWorkspacePanelComponent implements OnChanges {
     try {
       parsedInputs = this.parseJsonObject(this.draftInputsText());
       const f = parsedInputs['filing'] as FilingInputs | undefined;
+      if (continueToReview && !f?.dueDate)
+        throw new Error(
+          'Enter the return due date before continuing to review.',
+        );
       if (
         f?.revisedReturn &&
         (!f.furnishedOn ||
@@ -520,6 +626,7 @@ export class ItrWorkspacePanelComponent implements OnChanges {
     const changes = diffInputs(draft.inputs, parsedInputs);
     if (!changes.length) {
       this.resetInputsToSaved();
+      if (continueToReview) this.goTo('completeness');
       return;
     }
     const etag =
@@ -542,6 +649,7 @@ export class ItrWorkspacePanelComponent implements OnChanges {
           this.applyLoadedDraft(updated, nextEtag);
           this.upsertDraftInList(updated);
           this.loadRevisions(updated.id, 0);
+          if (continueToReview) this.goTo('completeness');
           this.notifications.addNotification(
             'Draft saved',
             `Saved "${updated.label}" at rev-${updated.revision}.`,
@@ -727,19 +835,8 @@ export class ItrWorkspacePanelComponent implements OnChanges {
   }
 
   jumpToComputationHistory(): void {
-    this.activeSection.set('drafts');
-    this.computationPanel?.openHistoryView();
-    if (typeof document !== 'undefined') {
-      document
-        .getElementById('itr-computation-history')
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    this.goTo('history');
   }
-
-  setActiveSection(section: WorkspaceSectionTab): void {
-    this.activeSection.set(section);
-  }
-
   /** True while the embedded computation panel's own compute call is in flight. */
   get isRecalculatingForHoldingsChange(): boolean {
     return this.computationPanel?.computing() ?? false;
@@ -750,6 +847,12 @@ export class ItrWorkspacePanelComponent implements OnChanges {
   }
 
   recalculateForHoldingsChange(): void {
+    if (this.editorDirty() || this.busy) return;
+    if (!this.savedFiling()?.dueDate && !this.isDemo()) {
+      this.goTo('details');
+      return;
+    }
+    this.goTo('compute');
     this.computationPanel?.runCompute();
   }
 
@@ -811,6 +914,7 @@ export class ItrWorkspacePanelComponent implements OnChanges {
   }
 
   private applyLoadedDraft(draft: DraftView, etag: string): void {
+    if (this.selectedDraft()?.id !== draft.id) this.importsVisited.set(false);
     this.actedOnRegimeCode.set(draft.regimeElection || REGIMES[0].value);
     this.selectedDraft.set(draft);
     this.selectedDraftEtag.set(etag);
@@ -834,6 +938,10 @@ export class ItrWorkspacePanelComponent implements OnChanges {
   }
 
   private resetWorkspaceState(): void {
+    this.step.set('drafts');
+    this.tool.set(null);
+    this.importsVisited.set(false);
+    this.importSubMode.set('salary');
     this.loadingRevisions.set(false);
     this.loadingSnapshot.set(false);
     this.settingPrimary.set(false);

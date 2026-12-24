@@ -88,6 +88,8 @@ export class ItrComputationPanelComponent implements OnChanges {
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
+  @Input() guidedView: ComputationSubView | null = 'compute';
+
   @Input() profileId = '';
   @Input() draftId: string | null = null;
   @Input() draftLabel = '';
@@ -142,14 +144,17 @@ export class ItrComputationPanelComponent implements OnChanges {
     { id: 'history', label: 'Computation History & PDF' },
   ];
 
+  readonly reviewViews = this.subViews.filter(
+    (v) => v.id === 'completeness' || v.id === 'checklist',
+  );
+  readonly viewTitle = computed(
+    () => this.subViews.find((v) => v.id === this.activeView())?.label,
+  );
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['profileId']) {
       this.history.set([]);
       this.historyPage.set(0);
       this.viewedReceiptId.set(null);
-      if (this.profileId) {
-        this.loadHistory(0);
-      }
     }
     if (
       changes['draftId'] ||
@@ -184,9 +189,31 @@ export class ItrComputationPanelComponent implements OnChanges {
       this.completenessError.set(null);
       this.checklistError.set(null);
     }
+    if (
+      this.guidedView &&
+      (changes['guidedView'] ||
+        changes['profileId'] ||
+        changes['draftRevision'] ||
+        changes['draftId'])
+    )
+      this.selectSubView(this.guidedView);
+  }
+  chooseRegime(regime: string) {
+    if (this.computeRegime() !== regime) {
+      this.computeRegime.set(regime);
+      this.computation.set(null);
+      this.viewedReceiptId.set(null);
+    }
+    this.itrFormRegime.set(regime);
+    this.itrFormChoice.set(null);
   }
 
   selectSubView(view: ComputationSubView): void {
+    if (this.viewedReceiptId()) {
+      this.computation.set(null);
+      this.computeError.set(null);
+      this.viewedReceiptId.set(null);
+    }
     this.activeView.set(view);
     if (view === 'completeness' && this.draftId && !this.completeness()) {
       this.loadCompleteness();
@@ -198,10 +225,8 @@ export class ItrComputationPanelComponent implements OnChanges {
   }
 
   openHistoryView(): void {
-    this.activeView.set('history');
-    if (this.profileId) {
-      this.loadHistory(0);
-    }
+    this.historyPage.set(0);
+    this.selectSubView('history');
   }
 
   runCompute(): void {
@@ -228,6 +253,8 @@ export class ItrComputationPanelComponent implements OnChanges {
         next: (res) => {
           this.computing.set(false);
           this.computation.set(res);
+          this.itrFormRegime.set(regime);
+          this.itrFormChoice.set(null);
           this.viewedReceiptId.set(null);
           if (this.profileId) {
             this.loadHistory(0);
@@ -384,7 +411,7 @@ export class ItrComputationPanelComponent implements OnChanges {
 
     this.workspaceService
       .listComputations(this.profileId, page, 10)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(this.draftChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
           this.loadingHistory.set(false);
@@ -409,6 +436,7 @@ export class ItrComputationPanelComponent implements OnChanges {
     this.computeError.set(null);
     this.computation.set(null);
     this.activeView.set('compute');
+    this.viewedReceiptId.set(receipt);
 
     this.workspaceService
       .getComputationByReceipt(receipt)

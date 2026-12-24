@@ -38,7 +38,7 @@
               </label>
               <ui-select
                 id="itr-workspace-profile"
-                [disabled]="locked()"
+                [disabled]="locked() || busy"
                 [options]="profileOptions"
                 [ngModel]="selectedProfileId()"
                 (ngModelChange)="onProfileChange($event)"
@@ -54,7 +54,7 @@
               </label>
               <ui-select
                 id="itr-workspace-fy"
-                [disabled]="locked()"
+                [disabled]="locked() || busy"
                 [options]="
                   externalYears.length ? externalYears : availableTaxYears
                 "
@@ -69,7 +69,7 @@
               variant="secondary"
               size="sm"
               type="button"
-              [disabled]="loadingWorkspace() || locked()"
+              [disabled]="busy || locked()"
               (click)="loadWorkspaceAndDrafts()"
             >
               <lucide-icon
@@ -85,208 +85,104 @@
       </ui-card>
     }
 
-    <!-- Guided 3-Step ITR Workflow Chooser (modelled on Investments Tracking) -->
-    <div class="space-y-2.5">
-      <div class="flex items-center justify-between gap-2">
-        <p class="text-xs font-medium text-text-secondary">
-          Create or select a draft, review income and declarations, then compare
-          regimes and check the return form. Use Diagnostics to start with a
-          salary estimate.
-        </p>
-        @if (embedded) {
-          <ui-button
-            variant="ghost"
-            size="sm"
+    <section
+      class="rounded-xl border border-divider bg-surface-alt p-4 sm:p-5 space-y-4"
+    >
+      <nav
+        aria-label="Return preparation"
+        class="grid grid-cols-4 lg:grid-cols-8 gap-2"
+      >
+        @for (item of steps; track item.id; let i = $index) {
+          <button
             type="button"
-            [disabled]="loadingWorkspace() || locked()"
-            (click)="loadWorkspaceAndDrafts()"
+            (click)="goTo(item.id)"
+            [disabled]="!canVisit(item.id)"
+            [attr.aria-current]="step() === item.id ? 'step' : null"
+            class="flex flex-col gap-1 text-left text-xs py-2 font-medium border-t-2 disabled:opacity-50 hover:text-accent"
+            [class.border-accent]="position() === i"
+            [class.border-divider]="position() !== i"
+            [class.text-accent]="step() === item.id"
+            [class.text-text-secondary]="step() !== item.id"
           >
-            <lucide-icon
-              name="RotateCw"
-              class="w-3.5 h-3.5"
-              [class.animate-spin]="loadingWorkspace()"
-              aria-hidden="true"
-            ></lucide-icon>
-            Refresh Workspace
-          </ui-button>
+            <span class="text-2xs tabular-nums">0{{ i + 1 }}</span>
+            {{ item.label }}
+          </button>
+        }
+      </nav>
+      <div class="flex justify-between gap-3 flex-wrap items-start">
+        <div class="max-w-2xl">
+          <h2
+            #stepHeading
+            tabindex="-1"
+            class="scroll-mt-32 text-lg font-semibold text-text-primary outline-none"
+            aria-live="polite"
+          >
+            Step {{ position() + 1 }} of {{ steps.length }} ·
+            {{ current().label }}
+          </h2>
+          <p class="mt-1 text-sm text-text-secondary">{{ current().hint }}</p>
+          @if (selectedDraft(); as draft) {
+            <p class="text-xs text-text-muted mt-2">
+              {{ draft.label }} · Revision {{ draft.revision }} ·
+              {{ draft.status }}
+            </p>
+          }
+        </div>
+        @if (step() === 'drafts') {
+          <button
+            type="button"
+            class="text-sm text-accent"
+            [disabled]="busy"
+            (click)="jumpToComputationHistory()"
+          >
+            View saved reports
+          </button>
         }
       </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-        <ui-radio-card
-          [selected]="activeSection() === 'drafts'"
-          (click)="selectWorkflowStep('drafts')"
-        >
-          <div>
-            <p class="text-sm font-semibold text-text-primary">
-              Drafts &amp; Compute
-            </p>
-            <p class="text-xs text-text-muted mt-0.5">
-              Edit drafts, compare regimes, and download PDF reports.
-            </p>
-          </div>
-        </ui-radio-card>
-
-        <ui-radio-card
-          [selected]="activeSection() === 'references'"
-          (click)="selectWorkflowStep('references')"
-        >
-          <div>
-            <p class="text-sm font-semibold text-text-primary">
-              Profile References
-            </p>
-            <p class="text-xs text-text-muted mt-0.5">
-              Manage family, employers, landlords, lenders, and bank accounts.
-            </p>
-          </div>
-        </ui-radio-card>
-
-        <ui-radio-card
-          [selected]="isImportStep()"
-          (click)="selectWorkflowStep('imports')"
-        >
-          <div>
-            <p class="text-sm font-semibold text-text-primary">
-              Salary &amp; Documents
-            </p>
-            <p class="text-xs text-text-muted mt-0.5">
-              Import salary workbooks and review supported tax documents.
-            </p>
-          </div>
-        </ui-radio-card>
-
-        <ui-radio-card
-          [selected]="activeSection() === 'diagnostics'"
-          (click)="selectWorkflowStep('diagnostics')"
-        >
-          <div>
-            <p class="text-sm font-semibold text-text-primary">
-              Diagnostics &amp; Planning
-            </p>
-            <p class="text-xs text-text-muted mt-0.5">
-              Declarations, TDS projection, optimisation, and calendar.
-            </p>
-          </div>
-        </ui-radio-card>
-      </div>
-    </div>
-
-    <!-- Compact Active-Draft Context Pill on Steps 3–4 -->
-    @if (
-      (isImportStep() || activeSection() === 'diagnostics') && selectedDraft();
-      as activeDraft
-    ) {
-      <div
-        class="px-3.5 py-2 rounded-xl border border-border bg-surface-alt flex flex-wrap items-center justify-between gap-2 text-xs"
-      >
-        <div class="flex items-center gap-2 flex-wrap">
-          <lucide-icon
-            name="FileText"
-            class="w-3.5 h-3.5 text-accent shrink-0"
-            aria-hidden="true"
-          ></lucide-icon>
-          <span class="text-text-muted">Active Draft:</span>
-          <span class="font-semibold text-text-primary">
-            {{ activeDraft.label }}
-          </span>
-          <ui-badge [tone]="getStatusTone(activeDraft.status)">
-            {{ activeDraft.status }}
-          </ui-badge>
-          <span class="text-text-muted font-mono">
-            v{{ activeDraft.revision }}
-          </span>
-        </div>
-        <button
-          type="button"
-          (click)="selectWorkflowStep('drafts')"
-          class="text-accent hover:underline font-medium"
-        >
-          Switch Draft
-        </button>
+    </section>
+    @if (step() === 'imports') {
+      <div class="flex flex-wrap gap-2">
+        @for (mode of importModes; track mode.id) {
+          <button
+            type="button"
+            class="rounded-lg border border-divider px-3 py-2 text-sm"
+            [class.text-accent]="importSubMode() === mode.id"
+            [attr.aria-pressed]="importSubMode() === mode.id"
+            [disabled]="busy"
+            (click)="importSubMode.set(mode.id)"
+          >
+            {{ mode.label }}
+          </button>
+        }
       </div>
     }
-
-    @if (isImportStep()) {
-      <div class="flex items-center gap-2 border-b border-divider pb-3">
-        <button
-          type="button"
-          (click)="setImportSubMode('salary')"
-          [ngClass]="
-            activeSection() === 'salary-import'
-              ? 'bg-accent text-white font-semibold border-accent'
-              : 'bg-surface text-text-secondary border-border hover:text-white'
-          "
-          class="px-3 py-1.5 rounded-lg text-xs border transition-colors inline-flex items-center gap-1.5"
-        >
-          <lucide-icon
-            name="FileSpreadsheet"
-            class="w-3.5 h-3.5"
-            aria-hidden="true"
-          ></lucide-icon>
-          Salary Workbook Import
-        </button>
-        <button
-          type="button"
-          (click)="setImportSubMode('documents')"
-          [ngClass]="
-            activeSection() === 'documents'
-              ? 'bg-accent text-white font-semibold border-accent'
-              : 'bg-surface text-text-secondary border-border hover:text-white'
-          "
-          class="px-3 py-1.5 rounded-lg text-xs border transition-colors inline-flex items-center gap-1.5"
-        >
-          <lucide-icon
-            name="FileText"
-            class="w-3.5 h-3.5"
-            aria-hidden="true"
-          ></lucide-icon>
-          Tax documents
-        </button>
-      </div>
-    }
-
     @for (
-      context of [selectedProfileId() + ':' + selectedTaxYear()];
+      context of [
+        selectedProfileId() +
+          ':' +
+          selectedTaxYear() +
+          ':' +
+          selectedDraft()?.id,
+      ];
       track context
     ) {
-      @if (activeSection() === 'references') {
-        <app-itr-profile-references-panel [profileId]="selectedProfileId()" />
-      }
-
-      @if (
-        editorDirty() && (isImportStep() || activeSection() === 'diagnostics')
-      ) {
-        <p role="alert" class="text-warning text-sm">
-          Save or discard your edits in Drafts &amp; Compute before importing
-          data or running diagnostics.
-        </p>
-      } @else {
-        @if (activeSection() === 'salary-import') {
+      @if (importsVisited()) {
+        <div [hidden]="step() !== 'imports'">
           <app-itr-salary-import-panel
+            [hidden]="importSubMode() !== 'salary'"
             [draft]="selectedDraft()"
             [etag]="selectedDraftEtag()"
             (draftApplied)="onExternalDraftApplied($event)"
           />
-        }
-
-        @if (activeSection() === 'documents') {
           <app-itr-documents-panel
+            [hidden]="importSubMode() !== 'documents'"
             [profileId]="selectedProfileId()"
             [taxYear]="selectedTaxYear()"
           />
-        }
-
-        @if (activeSection() === 'diagnostics') {
-          <app-itr-diagnostics-panel
-            [profileId]="selectedProfileId()"
-            [taxYear]="selectedTaxYear()"
-            [draft]="selectedDraft()"
-            (firstFigureCreated)="loadWorkspaceAndDrafts($event)"
-          />
-        }
+        </div>
       }
     }
-    @if (activeSection() === 'drafts') {
+    @if (step() === 'drafts' || step() === 'details') {
       @if (!selectedDraft() && saveError(); as message) {
         <p role="alert" class="text-danger">{{ message }}</p>
       }
@@ -319,284 +215,291 @@
         class="grid grid-cols-1 lg:grid-cols-12 gap-6"
         [attr.aria-busy]="loadingWorkspace()"
       >
-        <!-- Left Column: Drafts List + Revision History -->
-        <div class="lg:col-span-4 space-y-6">
-          <ui-card>
-            <div class="flex items-center justify-between gap-2 mb-4">
-              <h2
-                class="text-base font-semibold text-text-primary flex items-center gap-2"
-              >
-                <lucide-icon
-                  name="Layers"
-                  class="w-4 h-4 text-accent"
-                  aria-hidden="true"
-                ></lucide-icon>
-                Filing Drafts ({{ drafts().length }})
-              </h2>
-              <ui-button
-                variant="primary"
-                size="sm"
-                type="button"
-                [disabled]="
-                  isDemo() ||
-                  !selectedProfileId() ||
-                  locked() ||
-                  loadingWorkspace()
-                "
-                (click)="toggleCreateForm()"
-              >
-                <lucide-icon
-                  name="Plus"
-                  class="w-3.5 h-3.5 mr-1"
-                  aria-hidden="true"
-                ></lucide-icon>
-                New Draft
-              </ui-button>
-            </div>
-
-            @if (showCreateForm()) {
-              <div
-                class="mb-4 p-3 rounded-lg border border-border bg-surface-alt space-y-3"
-              >
-                <div>
-                  <label
-                    for="itr-new-draft-label"
-                    class="block text-xs font-medium text-text-secondary mb-1"
-                  >
-                    Draft Label
-                  </label>
-                  <input
-                    id="itr-new-draft-label"
-                    type="text"
-                    maxlength="120"
-                    placeholder="e.g. Original FY 2025-26"
-                    class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary focus:outline-none focus:border-accent"
-                    [ngModel]="newDraftLabel()"
-                    (ngModelChange)="newDraftLabel.set($event)"
-                  />
-                </div>
-                @if (createError(); as cerr) {
-                  <p role="alert" class="text-xs text-danger">{{ cerr }}</p>
-                }
-                <div class="flex items-center justify-end gap-2">
-                  <ui-button
-                    variant="ghost"
-                    size="sm"
-                    type="button"
-                    (click)="toggleCreateForm()"
-                  >
-                    Cancel
-                  </ui-button>
-                  <ui-button
-                    variant="primary"
-                    size="sm"
-                    type="button"
-                    [disabled]="creatingDraft() || isDemo()"
-                    (click)="createDraft()"
-                  >
-                    {{ creatingDraft() ? 'Creating…' : 'Create' }}
-                  </ui-button>
-                </div>
-              </div>
-            }
-
-            @if (loadingWorkspace()) {
-              <p class="text-sm text-text-muted py-4">Loading drafts…</p>
-            } @else if (drafts().length === 0) {
-              <ui-empty-state
-                icon="FileText"
-                title="No drafts yet"
-                description="Create your first filing draft for this financial year to begin editing and computing tax."
-              />
-            } @else {
-              <div class="space-y-2">
-                @for (d of drafts(); track d.id) {
-                  <button
-                    type="button"
-                    class="w-full text-left p-3 rounded-lg border transition-colors"
-                    [class.border-accent]="selectedDraft()?.id === d.id"
-                    [class.bg-accent/10]="selectedDraft()?.id === d.id"
-                    [class.border-divider]="selectedDraft()?.id !== d.id"
-                    [class.bg-surface-alt]="selectedDraft()?.id !== d.id"
-                    [disabled]="locked()"
-                    (click)="selectDraft(d.id)"
-                  >
-                    <div class="flex items-center justify-between gap-2 mb-1">
-                      <span
-                        class="text-sm font-medium text-text-primary truncate"
-                      >
-                        {{ d.label }}
-                      </span>
-                      <ui-badge [tone]="getStatusTone(d.status)">
-                        {{ d.status }}
-                      </ui-badge>
-                    </div>
-                    <div
-                      class="flex items-center gap-2 text-xs text-text-muted flex-wrap"
-                    >
-                      <span>rev-{{ d.revision }}</span>
-                      @if (workspace()?.primaryDraftId === d.id) {
-                        <ui-badge tone="success">Primary</ui-badge>
-                      }
-                      @if (d.regimeElection) {
-                        <span>· {{ d.regimeElection }}</span>
-                      }
-                    </div>
-                  </button>
-                }
-              </div>
-            }
-          </ui-card>
-
-          <!-- Revision History Card (Collapsed by default) -->
-          @if (selectedDraft(); as active) {
+        @if (step() === 'drafts') {
+          <!-- Left Column: Drafts List + Revision History -->
+          <div class="lg:col-span-4 space-y-6">
             <ui-card>
-              <button
-                type="button"
-                class="w-full flex items-center justify-between gap-2 text-left"
-                (click)="showRevisionHistory.set(!showRevisionHistory())"
-                [attr.aria-expanded]="showRevisionHistory()"
-              >
-                <span
-                  class="text-sm font-semibold text-text-primary flex items-center gap-2"
+              <div class="flex items-center justify-between gap-2 mb-4">
+                <h2
+                  class="text-base font-semibold text-text-primary flex items-center gap-2"
                 >
                   <lucide-icon
-                    name="GitBranch"
+                    name="Layers"
                     class="w-4 h-4 text-accent"
                     aria-hidden="true"
                   ></lucide-icon>
-                  Revision History
-                </span>
-                <span
-                  class="inline-flex items-center gap-2 text-xs text-text-muted"
+                  Filing Drafts ({{ drafts().length }})
+                </h2>
+                <ui-button
+                  variant="primary"
+                  size="sm"
+                  type="button"
+                  [disabled]="
+                    isDemo() ||
+                    !selectedProfileId() ||
+                    locked() ||
+                    loadingWorkspace()
+                  "
+                  (click)="toggleCreateForm()"
                 >
-                  <span class="font-mono">v{{ active.revision }}</span>
                   <lucide-icon
-                    name="ChevronDown"
-                    class="w-4 h-4 transition-transform"
-                    [class.rotate-180]="showRevisionHistory()"
+                    name="Plus"
+                    class="w-3.5 h-3.5 mr-1"
                     aria-hidden="true"
                   ></lucide-icon>
-                </span>
-              </button>
+                  New Draft
+                </ui-button>
+              </div>
 
-              @if (showRevisionHistory()) {
-                <div class="mt-3 pt-3 border-t border-divider">
-                  @if (loadingRevisions()) {
-                    <p class="text-xs text-text-muted py-2">
-                      Loading revisions…
-                    </p>
-                  } @else if (revisions().length === 0) {
-                    <p class="text-xs text-text-muted py-2">
-                      No revision entries recorded yet.
-                    </p>
-                  } @else {
-                    <div class="space-y-2">
-                      @for (rev of revisions(); track rev.revisionNumber) {
-                        <div
-                          class="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-divider bg-surface-alt text-xs"
-                        >
-                          <div class="min-w-0">
-                            <div class="flex items-center gap-1.5">
-                              <span class="font-semibold text-text-primary">
-                                rev-{{ rev.revisionNumber }}
-                              </span>
-                              @if (rev.reopened) {
-                                <ui-badge tone="warning">Reopened</ui-badge>
-                              }
-                            </div>
-                            <p class="text-text-muted truncate">
-                              {{ rev.changedBy }}
-                            </p>
-                          </div>
-                          <ui-button
-                            variant="ghost"
-                            size="sm"
-                            type="button"
-                            (click)="viewRevisionSnapshot(rev.revisionNumber)"
-                          >
-                            <lucide-icon
-                              name="Eye"
-                              class="w-3.5 h-3.5 mr-1"
-                              aria-hidden="true"
-                            ></lucide-icon>
-                            View
-                          </ui-button>
-                        </div>
-                      }
-                    </div>
-
-                    @if (revisionsTotalPages() > 1) {
-                      <div
-                        class="flex items-center justify-between mt-3 text-xs"
-                      >
-                        <ui-button
-                          variant="ghost"
-                          size="sm"
-                          type="button"
-                          [disabled]="revisionsPage() <= 0"
-                          (click)="
-                            loadRevisions(active.id, revisionsPage() - 1)
-                          "
-                        >
-                          Prev
-                        </ui-button>
-                        <span class="text-text-muted">
-                          Page {{ revisionsPage() + 1 }} of
-                          {{ revisionsTotalPages() }}
-                        </span>
-                        <ui-button
-                          variant="ghost"
-                          size="sm"
-                          type="button"
-                          [disabled]="
-                            revisionsPage() + 1 >= revisionsTotalPages()
-                          "
-                          (click)="
-                            loadRevisions(active.id, revisionsPage() + 1)
-                          "
-                        >
-                          Next
-                        </ui-button>
-                      </div>
-                    }
-                  }
-
-                  @if (snapshotRevision() !== null) {
-                    <div
-                      class="mt-4 p-3 rounded-lg border border-border bg-background space-y-2"
+              @if (showCreateForm()) {
+                <div
+                  class="mb-4 p-3 rounded-lg border border-border bg-surface-alt space-y-3"
+                >
+                  <div>
+                    <label
+                      for="itr-new-draft-label"
+                      class="block text-xs font-medium text-text-secondary mb-1"
                     >
-                      <div class="flex items-center justify-between">
-                        <span class="text-xs font-semibold text-text-primary">
-                          Snapshot: rev-{{ snapshotRevision() }}
+                      Draft Label
+                    </label>
+                    <input
+                      id="itr-new-draft-label"
+                      type="text"
+                      maxlength="120"
+                      placeholder="e.g. Original return"
+                      class="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-text-primary focus:outline-none focus:border-accent"
+                      [ngModel]="newDraftLabel()"
+                      (ngModelChange)="newDraftLabel.set($event)"
+                    />
+                  </div>
+                  @if (createError(); as cerr) {
+                    <p role="alert" class="text-xs text-danger">{{ cerr }}</p>
+                  }
+                  <div class="flex items-center justify-end gap-2">
+                    <ui-button
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      (click)="toggleCreateForm()"
+                    >
+                      Cancel
+                    </ui-button>
+                    <ui-button
+                      variant="primary"
+                      size="sm"
+                      type="button"
+                      [disabled]="creatingDraft() || isDemo()"
+                      (click)="createDraft()"
+                    >
+                      {{ creatingDraft() ? 'Creating…' : 'Create' }}
+                    </ui-button>
+                  </div>
+                </div>
+              }
+
+              @if (loadingWorkspace()) {
+                <p class="text-sm text-text-muted py-4">Loading drafts…</p>
+              } @else if (drafts().length === 0) {
+                <ui-empty-state
+                  icon="FileText"
+                  title="No drafts yet"
+                  description="Create your first filing draft for this financial year to begin editing and computing tax."
+                />
+              } @else {
+                <div class="space-y-2">
+                  @for (d of drafts(); track d.id) {
+                    <button
+                      type="button"
+                      class="w-full text-left p-3 rounded-lg border transition-colors"
+                      [class.border-accent]="selectedDraft()?.id === d.id"
+                      [class.bg-accent/10]="selectedDraft()?.id === d.id"
+                      [class.border-divider]="selectedDraft()?.id !== d.id"
+                      [class.bg-surface-alt]="selectedDraft()?.id !== d.id"
+                      [disabled]="locked() || busy"
+                      (click)="selectDraft(d.id)"
+                    >
+                      <div class="flex items-center justify-between gap-2 mb-1">
+                        <span
+                          class="text-sm font-medium text-text-primary truncate"
+                        >
+                          {{ d.label }}
                         </span>
-                        <ui-button
-                          variant="ghost"
-                          size="sm"
-                          type="button"
-                          (click)="closeSnapshot()"
-                        >
-                          Close
-                        </ui-button>
+                        <ui-badge [tone]="getStatusTone(d.status)">
+                          {{ d.status }}
+                        </ui-badge>
                       </div>
-                      @if (loadingSnapshot()) {
-                        <p class="text-xs text-text-muted">Loading snapshot…</p>
-                      } @else {
-                        <pre
-                          class="text-xs text-text-secondary overflow-x-auto max-h-56 p-2 rounded bg-surface-alt"
-                          >{{ snapshotContent() }}</pre
-                        >
-                      }
-                    </div>
+                      <div
+                        class="flex items-center gap-2 text-xs text-text-muted flex-wrap"
+                      >
+                        <span>rev-{{ d.revision }}</span>
+                        @if (workspace()?.primaryDraftId === d.id) {
+                          <ui-badge tone="success">Primary</ui-badge>
+                        }
+                        @if (d.regimeElection) {
+                          <span>· {{ d.regimeElection }}</span>
+                        }
+                      </div>
+                    </button>
                   }
                 </div>
               }
             </ui-card>
-          }
-        </div>
 
+            <!-- Revision History Card (Collapsed by default) -->
+            @if (selectedDraft(); as active) {
+              <ui-card>
+                <button
+                  type="button"
+                  class="w-full flex items-center justify-between gap-2 text-left"
+                  (click)="showRevisionHistory.set(!showRevisionHistory())"
+                  [attr.aria-expanded]="showRevisionHistory()"
+                >
+                  <span
+                    class="text-sm font-semibold text-text-primary flex items-center gap-2"
+                  >
+                    <lucide-icon
+                      name="GitBranch"
+                      class="w-4 h-4 text-accent"
+                      aria-hidden="true"
+                    ></lucide-icon>
+                    Revision History
+                  </span>
+                  <span
+                    class="inline-flex items-center gap-2 text-xs text-text-muted"
+                  >
+                    <span class="font-mono">v{{ active.revision }}</span>
+                    <lucide-icon
+                      name="ChevronDown"
+                      class="w-4 h-4 transition-transform"
+                      [class.rotate-180]="showRevisionHistory()"
+                      aria-hidden="true"
+                    ></lucide-icon>
+                  </span>
+                </button>
+
+                @if (showRevisionHistory()) {
+                  <div class="mt-3 pt-3 border-t border-divider">
+                    @if (loadingRevisions()) {
+                      <p class="text-xs text-text-muted py-2">
+                        Loading revisions…
+                      </p>
+                    } @else if (revisions().length === 0) {
+                      <p class="text-xs text-text-muted py-2">
+                        No revision entries recorded yet.
+                      </p>
+                    } @else {
+                      <div class="space-y-2">
+                        @for (rev of revisions(); track rev.revisionNumber) {
+                          <div
+                            class="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-divider bg-surface-alt text-xs"
+                          >
+                            <div class="min-w-0">
+                              <div class="flex items-center gap-1.5">
+                                <span class="font-semibold text-text-primary">
+                                  rev-{{ rev.revisionNumber }}
+                                </span>
+                                @if (rev.reopened) {
+                                  <ui-badge tone="warning">Reopened</ui-badge>
+                                }
+                              </div>
+                              <p class="text-text-muted truncate">
+                                {{ rev.changedBy }}
+                              </p>
+                            </div>
+                            <ui-button
+                              variant="ghost"
+                              size="sm"
+                              type="button"
+                              (click)="viewRevisionSnapshot(rev.revisionNumber)"
+                            >
+                              <lucide-icon
+                                name="Eye"
+                                class="w-3.5 h-3.5 mr-1"
+                                aria-hidden="true"
+                              ></lucide-icon>
+                              View
+                            </ui-button>
+                          </div>
+                        }
+                      </div>
+
+                      @if (revisionsTotalPages() > 1) {
+                        <div
+                          class="flex items-center justify-between mt-3 text-xs"
+                        >
+                          <ui-button
+                            variant="ghost"
+                            size="sm"
+                            type="button"
+                            [disabled]="revisionsPage() <= 0"
+                            (click)="
+                              loadRevisions(active.id, revisionsPage() - 1)
+                            "
+                          >
+                            Prev
+                          </ui-button>
+                          <span class="text-text-muted">
+                            Page {{ revisionsPage() + 1 }} of
+                            {{ revisionsTotalPages() }}
+                          </span>
+                          <ui-button
+                            variant="ghost"
+                            size="sm"
+                            type="button"
+                            [disabled]="
+                              revisionsPage() + 1 >= revisionsTotalPages()
+                            "
+                            (click)="
+                              loadRevisions(active.id, revisionsPage() + 1)
+                            "
+                          >
+                            Next
+                          </ui-button>
+                        </div>
+                      }
+                    }
+
+                    @if (snapshotRevision() !== null) {
+                      <div
+                        class="mt-4 p-3 rounded-lg border border-border bg-background space-y-2"
+                      >
+                        <div class="flex items-center justify-between">
+                          <span class="text-xs font-semibold text-text-primary">
+                            Snapshot: rev-{{ snapshotRevision() }}
+                          </span>
+                          <ui-button
+                            variant="ghost"
+                            size="sm"
+                            type="button"
+                            (click)="closeSnapshot()"
+                          >
+                            Close
+                          </ui-button>
+                        </div>
+                        @if (loadingSnapshot()) {
+                          <p class="text-xs text-text-muted">
+                            Loading snapshot…
+                          </p>
+                        } @else {
+                          <pre
+                            class="text-xs text-text-secondary overflow-x-auto max-h-56 p-2 rounded bg-surface-alt"
+                            >{{ snapshotContent() }}</pre
+                          >
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+              </ui-card>
+            }
+          </div>
+        }
         <!-- Right Column: Active Draft Editor & Concurrency Controls -->
-        <div class="lg:col-span-8 space-y-6">
+        <div
+          class="space-y-6"
+          [class.lg:col-span-8]="step() === 'drafts'"
+          [class.lg:col-span-12]="step() === 'details'"
+        >
           @if (selectedDraft(); as draft) {
             <ui-card>
               <div
@@ -622,47 +525,64 @@
                         {{ draft.regimeElection }}
                       </strong>
                     } @else {
-                      Ready to edit inputs, import salary/documents, or compute
-                      tax.
+                      @if (step() === 'drafts') {
+                        Continue to imports or go straight to Return details.
+                      } @else {
+                        Changes apply to this draft only.
+                      }
                     }
                   </p>
                 </div>
 
                 <div class="flex items-center gap-2 flex-wrap">
-                  @if (workspace()?.primaryDraftId !== draft.id) {
-                    <ui-button
-                      variant="secondary"
-                      size="sm"
-                      type="button"
-                      [disabled]="settingPrimary() || isDemo()"
-                      (click)="setPrimaryDraft(draft.id)"
-                    >
-                      Set as Primary
-                    </ui-button>
-                  }
+                  @if (step() === 'drafts') {
+                    <details>
+                      <summary class="cursor-pointer text-sm text-accent">
+                        Manage draft status
+                      </summary>
+                      <div class="flex flex-wrap gap-2 mt-3">
+                        @if (workspace()?.primaryDraftId !== draft.id) {
+                          <ui-button
+                            variant="secondary"
+                            size="sm"
+                            type="button"
+                            [disabled]="settingPrimary() || isDemo()"
+                            (click)="setPrimaryDraft(draft.id)"
+                          >
+                            Set as Primary
+                          </ui-button>
+                        }
 
-                  @if (draft.status === 'READY') {
-                    <label for="itr-acted-on-regime" class="sr-only">
-                      Regime for Acted On
-                    </label>
-                    <ui-select
-                      id="itr-acted-on-regime"
-                      [options]="actedOnRegimeOptions"
-                      [ngModel]="actedOnRegimeCode()"
-                      (ngModelChange)="actedOnRegimeCode.set($event)"
-                    />
-                  }
+                        @if (draft.status === 'READY') {
+                          <label for="itr-acted-on-regime" class="sr-only">
+                            Regime for Acted On
+                          </label>
+                          <ui-select
+                            id="itr-acted-on-regime"
+                            [options]="actedOnRegimeOptions"
+                            [ngModel]="actedOnRegimeCode()"
+                            (ngModelChange)="actedOnRegimeCode.set($event)"
+                          />
+                        }
 
-                  @for (nextStatus of allowedTransitions(); track nextStatus) {
-                    <ui-button
-                      variant="secondary"
-                      size="sm"
-                      type="button"
-                      [disabled]="editorDirty() || updatingStatus() || isDemo()"
-                      (click)="transitionStatus(nextStatus)"
-                    >
-                      {{ getTransitionLabel(nextStatus) }}
-                    </ui-button>
+                        @for (
+                          nextStatus of allowedTransitions();
+                          track nextStatus
+                        ) {
+                          <ui-button
+                            variant="secondary"
+                            size="sm"
+                            type="button"
+                            [disabled]="
+                              editorDirty() || updatingStatus() || isDemo()
+                            "
+                            (click)="transitionStatus(nextStatus)"
+                          >
+                            {{ getTransitionLabel(nextStatus) }}
+                          </ui-button>
+                        }
+                      </div>
+                    </details>
                   }
                 </div>
               </div>
@@ -824,150 +744,116 @@
                 </div>
               }
 
-              <app-filing-details
-                [inputs]="draftInputsText()"
-                [year]="selectedTaxYear()"
-                [disabled]="
-                  !canEditSelectedDraft() || savingDraft() || isDemo()
-                "
-                (edited)="onInputsChange($event)"
-              />
-              @if (editorDirty()) {
-                <div class="flex items-center gap-3 mt-3">
-                  <ui-button
-                    type="button"
-                    [disabled]="
-                      savingDraft() || isDemo() || !canEditSelectedDraft()
-                    "
-                    (click)="saveDraftInputs()"
-                  >
-                    Save draft
-                  </ui-button>
-                  <ui-button
-                    type="button"
-                    variant="ghost"
-                    [disabled]="savingDraft()"
-                    (click)="resetInputsToSaved()"
-                  >
-                    Discard edits
-                  </ui-button>
-                  <span class="text-warning text-xs">
-                    Save changes before computing tax or changing draft status.
-                  </span>
-                </div>
-              }
-              @if (editorValidationError(); as message) {
-                <p role="alert" class="text-danger text-sm">{{ message }}</p>
-              }
-              <!-- Collapsible Advanced Draft Inputs JSON Editor -->
-              <div class="mt-4 pt-3 border-t border-divider space-y-3">
-                <button
-                  type="button"
-                  class="w-full flex items-center justify-between gap-2 text-left group"
-                  (click)="showRawJsonEditor.set(!showRawJsonEditor())"
-                  [attr.aria-expanded]="showRawJsonEditor()"
-                >
-                  <span
-                    class="text-xs font-semibold text-text-secondary group-hover:text-text-primary transition-colors flex items-center gap-2"
-                  >
-                    <span>Edit Raw Draft Inputs (Advanced)</span>
-                    @if (editorDirty()) {
-                      <ui-badge tone="warning">Unsaved changes</ui-badge>
-                    }
-                  </span>
-                  <lucide-icon
-                    name="ChevronDown"
-                    class="w-4 h-4 text-text-muted transition-transform"
-                    [class.rotate-180]="showRawJsonEditor()"
-                    aria-hidden="true"
-                  ></lucide-icon>
-                </button>
-
-                @if (showRawJsonEditor()) {
-                  <div class="space-y-2">
-                    <label for="itr-draft-inputs-json" class="sr-only">
-                      Draft Inputs JSON
-                    </label>
-                    <textarea
-                      id="itr-draft-inputs-json"
-                      rows="10"
-                      spellcheck="false"
-                      class="w-full rounded-lg border border-border bg-background p-3 font-mono text-xs text-text-primary focus:outline-none focus:border-accent disabled:opacity-60"
+              @if (step() === 'details') {
+                <app-filing-details
+                  [inputs]="draftInputsText()"
+                  [year]="selectedTaxYear()"
+                  [disabled]="
+                    !canEditSelectedDraft() || savingDraft() || isDemo()
+                  "
+                  (edited)="onInputsChange($event)"
+                />
+                @if (editorDirty()) {
+                  <div class="flex flex-wrap items-center gap-3 mt-3">
+                    <ui-button
+                      type="button"
                       [disabled]="
-                        !canEditSelectedDraft() ||
-                        savingDraft() ||
-                        loadingDraft() ||
-                        isDemo()
+                        savingDraft() || isDemo() || !canEditSelectedDraft()
                       "
-                      [ngModel]="draftInputsText()"
-                      (ngModelChange)="onInputsChange($event)"
-                    ></textarea>
-
-                    <div
-                      class="flex items-center justify-between gap-2 flex-wrap pt-2"
+                      (click)="saveDraftInputs()"
                     >
-                      <div class="flex items-center gap-2">
-                        <ui-button
-                          variant="ghost"
-                          size="sm"
-                          type="button"
-                          [disabled]="!canEditSelectedDraft()"
-                          (click)="formatInputsJson()"
-                        >
-                          Format JSON
-                        </ui-button>
-                        <ui-button
-                          variant="ghost"
-                          size="sm"
-                          type="button"
-                          [disabled]="!editorDirty()"
-                          (click)="resetInputsToSaved()"
-                        >
-                          Reset
-                        </ui-button>
-                      </div>
+                      Save draft
+                    </ui-button>
+                    <ui-button
+                      type="button"
+                      variant="ghost"
+                      [disabled]="savingDraft()"
+                      (click)="resetInputsToSaved()"
+                    >
+                      Discard edits
+                    </ui-button>
+                    <span class="text-warning text-xs">
+                      Save changes before computing tax or changing draft
+                      status.
+                    </span>
+                  </div>
+                }
+                @if (editorValidationError(); as message) {
+                  <p role="alert" class="text-danger text-sm">{{ message }}</p>
+                }
+                <!-- Collapsible Advanced Draft Inputs JSON Editor -->
+                <div class="mt-4 pt-3 border-t border-divider space-y-3">
+                  <button
+                    type="button"
+                    class="w-full flex items-center justify-between gap-2 text-left group"
+                    (click)="showRawJsonEditor.set(!showRawJsonEditor())"
+                    [attr.aria-expanded]="showRawJsonEditor()"
+                  >
+                    <span
+                      class="text-xs font-semibold text-text-secondary group-hover:text-text-primary transition-colors flex items-center gap-2"
+                    >
+                      <span>Edit Raw Draft Inputs (Advanced)</span>
+                      @if (editorDirty()) {
+                        <ui-badge tone="warning">Unsaved changes</ui-badge>
+                      }
+                    </span>
+                    <lucide-icon
+                      name="ChevronDown"
+                      class="w-4 h-4 text-text-muted transition-transform"
+                      [class.rotate-180]="showRawJsonEditor()"
+                      aria-hidden="true"
+                    ></lucide-icon>
+                  </button>
 
-                      <ui-button
-                        variant="primary"
-                        size="sm"
-                        type="button"
+                  @if (showRawJsonEditor()) {
+                    <div class="space-y-2">
+                      <label for="itr-draft-inputs-json" class="sr-only">
+                        Draft Inputs JSON
+                      </label>
+                      <textarea
+                        id="itr-draft-inputs-json"
+                        rows="10"
+                        spellcheck="false"
+                        class="w-full rounded-lg border border-border bg-background p-3 font-mono text-xs text-text-primary focus:outline-none focus:border-accent disabled:opacity-60"
                         [disabled]="
                           !canEditSelectedDraft() ||
                           savingDraft() ||
                           loadingDraft() ||
                           isDemo()
                         "
-                        (click)="saveDraftInputs()"
-                      >
-                        <lucide-icon
-                          name="Check"
-                          class="w-4 h-4 mr-1.5"
-                          aria-hidden="true"
-                        ></lucide-icon>
-                        {{
-                          savingDraft()
-                            ? 'Saving…'
-                            : 'Save Draft (v' + draft.revision + ')'
-                        }}
-                      </ui-button>
-                    </div>
-                  </div>
-                }
-              </div>
-            </ui-card>
+                        [ngModel]="draftInputsText()"
+                        (ngModelChange)="onInputsChange($event)"
+                      ></textarea>
 
-            <!-- Computation, Regimes, ITR Form, Readiness & PDF Reports (Front & Center) -->
-            @if (!editorDirty()) {
-              <app-itr-computation-panel
-                [taxYear]="selectedTaxYear()"
-                [filing]="savedFiling()"
-                [election]="draft.regimeElection"
-                [profileId]="selectedProfileId()"
-                [draftId]="selectedDraft()?.id ?? null"
-                [draftLabel]="selectedDraft()?.label ?? ''"
-                [draftRevision]="selectedDraft()?.revision ?? 0"
-              />
-            }
+                      <div
+                        class="flex items-center justify-between gap-2 flex-wrap pt-2"
+                      >
+                        <div class="flex items-center gap-2">
+                          <ui-button
+                            variant="ghost"
+                            size="sm"
+                            type="button"
+                            [disabled]="!canEditSelectedDraft()"
+                            (click)="formatInputsJson()"
+                          >
+                            Format JSON
+                          </ui-button>
+                          <ui-button
+                            variant="ghost"
+                            size="sm"
+                            type="button"
+                            [disabled]="!editorDirty()"
+                            (click)="resetInputsToSaved()"
+                          >
+                            Reset
+                          </ui-button>
+                        </div>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </ui-card>
           } @else if (!loadingWorkspace()) {
             <ui-empty-state
               icon="FileText"
@@ -977,7 +863,120 @@
           }
         </div>
       </div>
-
+    }
+    @if (!editorDirty()) {
+      <div [hidden]="!calculationView()">
+        <app-itr-computation-panel
+          [guidedView]="calculationView()"
+          [taxYear]="selectedTaxYear()"
+          [filing]="savedFiling()"
+          [election]="selectedDraft()?.regimeElection"
+          [profileId]="selectedProfileId()"
+          [draftId]="selectedDraft()?.id ?? null"
+          [draftLabel]="selectedDraft()?.label ?? ''"
+          [draftRevision]="selectedDraft()?.revision ?? 0"
+        />
+      </div>
+    }
+    @if (
+      step() === 'details' &&
+      !isDemo() &&
+      !editorDirty() &&
+      !savedFiling()?.dueDate
+    ) {
+      <p class="text-sm text-warning">
+        Enter and save a due date to continue. You can still open previous
+        reports.
+      </p>
+    }
+    @if (needsAction && !busy) {
+      <p class="text-xs text-text-muted">
+        {{
+          step() === 'compute'
+            ? 'Calculate tax above to continue with this regime.'
+            : 'Check the form above to review eligibility. You can also open saved reports directly.'
+        }}
+      </p>
+    }
+    <div
+      class="flex flex-wrap items-center justify-between gap-3 border-t border-divider pt-4"
+    >
+      @if (previous(); as back) {
+        <ui-button
+          type="button"
+          variant="secondary"
+          [disabled]="busy || editorDirty()"
+          (click)="goTo(canVisit(back.id) ? back.id : 'drafts')"
+        >
+          Back to {{ canVisit(back.id) ? back.label : 'Draft' }}
+        </ui-button>
+      } @else {
+        <span></span>
+      }
+      @if (next(); as target) {
+        <ui-button
+          type="button"
+          variant="primary"
+          [disabled]="
+            busy || (!editorDirty() && !canVisit(target.id)) || needsAction
+          "
+          (click)="advance()"
+        >
+          {{
+            editorDirty()
+              ? 'Save and continue'
+              : step() === 'regimes' && !hasComparison
+                ? 'Skip comparison'
+                : step() === 'imports'
+                  ? 'Continue to return details'
+                  : 'Continue to ' + target.label
+          }}
+        </ui-button>
+      } @else {
+        <ui-button
+          type="button"
+          variant="primary"
+          [disabled]="busy"
+          (click)="goTo('drafts')"
+        >
+          Return to drafts
+        </ui-button>
+      }
+    </div>
+    @if (step() === 'drafts' || step() === 'completeness') {
+      <div class="flex flex-wrap gap-4 text-sm text-accent">
+        @if (step() === 'drafts') {
+          <button
+            type="button"
+            [disabled]="busy"
+            [attr.aria-expanded]="tool() === 'references'"
+            (click)="toggleTool('references')"
+          >
+            Manage family, employers and accounts
+          </button>
+        }
+        <button
+          type="button"
+          [disabled]="busy"
+          [attr.aria-expanded]="tool() === 'diagnostics'"
+          (click)="toggleTool('diagnostics')"
+        >
+          Salary estimate and planning tools
+        </button>
+      </div>
+      @if (tool() === 'references') {
+        <app-itr-profile-references-panel [profileId]="selectedProfileId()" />
+      }
+      @if (tool() === 'diagnostics') {
+        <app-itr-diagnostics-panel
+          [profileId]="selectedProfileId()"
+          [taxYear]="selectedTaxYear()"
+          [draft]="selectedDraft()"
+          (firstFigureCreated)="onEstimateCreated($event)"
+        />
+      }
+    }
+    @if (step() === 'drafts') {
       <!-- Collapsible Danger Zone: Profile Erasure Safeguard -->
       <div class="border border-divider rounded-xl bg-surface-alt/50 p-3.5">
         <button

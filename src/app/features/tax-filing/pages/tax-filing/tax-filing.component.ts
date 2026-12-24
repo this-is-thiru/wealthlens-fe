@@ -1,5 +1,6 @@
 import {
   Component,
+  ViewChild,
   DestroyRef,
   OnInit,
   computed,
@@ -128,10 +129,11 @@ export class TaxFilingComponent implements OnInit {
     })),
   );
 
+  readonly activeProfile = computed(() =>
+    this.profiles().find((p) => p.id === this.selectedProfileId()),
+  );
   readonly selectedProfileSummary = computed(() => {
-    const active = this.profiles().find(
-      (p) => p.id === this.selectedProfileId(),
-    );
+    const active = this.activeProfile();
     if (!active) {
       return 'Step 1 — Create a Taxpayer Profile linked to an Account Holder to unlock capital gains, held assets, and ITR filing';
     }
@@ -216,9 +218,25 @@ export class TaxFilingComponent implements OnInit {
     this.loadProfiles();
   }
 
+  @ViewChild(ItrWorkspacePanelComponent) workspace?: ItrWorkspacePanelComponent;
+  readonly navigationMessage = signal('');
   setActiveTab(tab: string): void {
+    this.navigationMessage.set('');
+    if (
+      tab === 'overview' &&
+      (this.workspace?.editorDirty() || this.workspace?.busy)
+    ) {
+      this.navigationMessage.set(
+        'Finish the current action or save or discard draft edits before leaving the workspace.',
+      );
+      return;
+    }
     if (tab === 'overview' || tab === 'workspace') {
       this.activeTab.set(tab);
+      if (tab === 'workspace')
+        document
+          .getElementById('tax-sections')
+          ?.scrollIntoView?.({ block: 'start' });
     }
   }
 

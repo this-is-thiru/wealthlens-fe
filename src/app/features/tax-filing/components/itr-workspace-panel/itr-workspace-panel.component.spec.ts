@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { AuthService } from '@core/services/auth.service';
 import { NotificationService } from '@services/notification.service';
 import { ItrWorkspacePanelComponent } from './itr-workspace-panel.component';
+import { ItrWorkspaceM2Service } from '../../services/itr-workspace-m2.service';
 import { ItrDiagnosticsService } from '../../services/itr-diagnostics.service';
 import { ItrWorkspaceService } from '../../services/itr-workspace.service';
 import { TaxpayerProfileResponse } from '../../models/tax-filing.model';
@@ -51,6 +52,9 @@ describe('ItrWorkspacePanelComponent', () => {
     getRevisionSnapshot: vi.fn(),
     listComputations: vi.fn(),
     computeDraft: vi.fn(),
+    getCompleteness: vi.fn(),
+    determineItrForm: vi.fn(),
+    compareRegimes: vi.fn(),
   };
 
   const notificationsMock = {
@@ -96,6 +100,7 @@ describe('ItrWorkspacePanelComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ItrWorkspacePanelComponent],
       providers: [
+        { provide: ItrWorkspaceM2Service, useValue: {} },
         {
           provide: ItrDiagnosticsService,
           useValue: { getDeclarations: () => of([]) },
@@ -223,17 +228,123 @@ describe('ItrWorkspacePanelComponent', () => {
     );
   });
 
-  it('exposes the five section sub-tabs and syncs external draft updates', () => {
-    expect(component.sectionTabs.map((s) => s.id)).toEqual([
-      'drafts',
-      'references',
-      'salary-import',
-      'documents',
-      'diagnostics',
-    ]);
-    component.setActiveSection('diagnostics');
-    expect(component.activeSection()).toBe('diagnostics');
-
+  it('guides a selected draft through optional imports and return details', () => {
+    expect(component.step()).toBe('drafts');
+    component.advance();
+    expect(component.step()).toBe('imports');
+    component.advance();
+    expect(component.step()).toBe('details');
+    component.advance();
+    expect(component.step()).toBe('details');
+    component.onInputsChange(
+      JSON.stringify({ filing: { dueDate: '2026-07-31' } }),
+    );
+    component.goTo('drafts');
+    expect(component.step()).toBe('details');
+    workspaceServiceMock.patchDraft.mockReturnValueOnce(
+      of({
+        draft: {
+          ...draftRev3,
+          revision: 4,
+          inputs: { filing: { dueDate: '2026-07-31' } },
+        },
+        etag: '"rev-4"',
+      }),
+    );
+    component.advance();
+    expect(component.step()).toBe('completeness');
+    expect(component.editorDirty()).toBe(false);
+  });
+  it('renders one stage at a time and carries the chosen regime through calculation and form review', () => {
+    const root: HTMLElement = fixture.nativeElement;
+    function click(label: string) {
+      const button = Array.from(root.querySelectorAll('button')).find(
+        (b) => b.textContent.trim() === label && !b.closest('[hidden]'),
+      );
+      expect(button?.disabled, label).toBe(false);
+      button?.click();
+      fixture.detectChanges();
+    }
+    workspaceServiceMock.getCompleteness.mockReturnValue(
+      of({ revision: 3, top: [], others: [], notIncluded: [] }),
+    );
+    workspaceServiceMock.compareRegimes.mockReturnValue(
+      of({
+        chosen: 'FIRST_SCHEDULE_RATES',
+        priced: [
+          { regime: 'FIRST_SCHEDULE_RATES', bill: { amountInRupees: 1000 } },
+        ],
+      }),
+    );
+    workspaceServiceMock.computeDraft.mockReturnValue(
+      of({
+        revision: 3,
+        tax: { regime: 'FIRST_SCHEDULE_RATES', bill: { amountInRupees: 1000 } },
+        notIncluded: [],
+      }),
+    );
+    workspaceServiceMock.determineItrForm.mockReturnValue(
+      of({
+        form: 'ITR-3',
+        taxYear: '2025-26',
+        verdicts: [],
+        cells: [],
+        furnishing: [],
+      }),
+    );
+    component.onExternalDraftApplied({
+      draft: {
+        ...draftRev3,
+        inputs: {
+          filing: { dueDate: '2026-07-31', furnishedOn: '2026-07-20' },
+        },
+      },
+      etag: '"rev-3"',
+    });
+    fixture.detectChanges();
+    expect(root.querySelector('app-filing-details')).toBeNull();
+    expect(workspaceServiceMock.listComputations).not.toHaveBeenCalled();
+    click('Continue to Imports');
+    click('Continue to return details');
+    expect(root.querySelector('app-filing-details')).toBeTruthy();
+    click('Continue to Review');
+    expect(workspaceServiceMock.getCompleteness).toHaveBeenCalledWith(
+      'draft-1',
+    );
+    click('Continue to Regimes');
+    click('Compare Regimes');
+    click('Use this regime');
+    click('Continue to Calculate');
+    expect(component.needsAction).toBe(true);
+    click('Compute Tax');
+    expect(workspaceServiceMock.computeDraft).toHaveBeenCalledWith('draft-1', {
+      regime: 'FIRST_SCHEDULE_RATES',
+    });
+    click('Continue to ITR form');
+    click('Determine ITR Form');
+    expect(workspaceServiceMock.determineItrForm).toHaveBeenCalledWith(
+      'draft-1',
+      { regime: 'FIRST_SCHEDULE_RATES', returnKind: 'S139_1' },
+    );
+    click('Continue to Reports');
+    expect(component.step()).toBe('history');
+    click('Return to drafts');
+    expect(component.step()).toBe('drafts');
+  });
+  it('keeps the editor open on a failed save and allows direct report access after discarding', () => {
+    component.goTo('details');
+    component.onInputsChange('{"filing":{"dueDate":"2026-08-01"}}');
+    workspaceServiceMock.patchDraft.mockReturnValueOnce(
+      throwError(() => new Error('Save failed')),
+    );
+    component.advance();
+    expect(component.step()).toBe('details');
+    expect(component.editorDirty()).toBe(true);
+    component.resetInputsToSaved();
+    component.jumpToComputationHistory();
+    expect(component.step()).toBe('history');
+  });
+  it('syncs external draft updates', () => {
     component.onExternalDraftApplied({
       draft: { ...draftRev3, revision: 5 },
       etag: '"rev-5"',
@@ -320,7 +431,10 @@ describe('ItrWorkspacePanelComponent', () => {
 
     it("recalculateForHoldingsChange() delegates to the embedded computation panel's runCompute()", () => {
       component.onExternalDraftApplied({
-        draft: changedDraft,
+        draft: {
+          ...changedDraft,
+          inputs: { filing: { dueDate: '2026-07-31' } },
+        },
         etag: '"rev-3"',
       });
       fixture.detectChanges();
