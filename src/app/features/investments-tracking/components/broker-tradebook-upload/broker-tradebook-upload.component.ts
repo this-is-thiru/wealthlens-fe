@@ -43,6 +43,7 @@ import {
 } from '../upload-transactions/upload-validation.util';
 import {
   ParsedBrokerTradebookPreview,
+  findUpstoxIpoScripCodes,
   parseBrokerTradebookFile,
 } from '../upload-transactions/broker-tradebook-preview.util';
 import {
@@ -58,6 +59,8 @@ interface UploadResultState {
 }
 
 const MAX_PREVIEW_ROWS = 100;
+
+import { ImportPeriodRequest } from '../../models/portfolio-workflows.model';
 
 @Component({
   selector: 'app-broker-tradebook-upload',
@@ -77,6 +80,16 @@ const MAX_PREVIEW_ROWS = 100;
 })
 export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
   @Input() hasUploadBlockers = false;
+  /** A missing period chosen in coverage: picks its broker and holder, and fills in the dates. */
+  @Input() set importPeriod(period: ImportPeriodRequest | null) {
+    if (!period || this.isBrokerImporting()) return;
+    this.onBrokerChange(period.brokerName);
+    if (period.accountHolderId) {
+      this.onAccountHolderChange(period.accountHolderId);
+    }
+    this.coversFrom = period.coversFrom;
+    this.coversTo = period.coversTo;
+  }
   @Input() showToast?: (message: string, type: ToastType) => void;
   @Output() importComplete = new EventEmitter<void>();
   @Output() blockersRefreshRequested = new EventEmitter<void>();
@@ -121,6 +134,9 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
   /** `W-540e` — non-blocking Excel-resave warnings for FYERS; upload stays enabled regardless. */
   readonly fyersResaveWarnings = signal<FyersResaveWarning[]>([]);
   ipoCreditRows: { symbol: string; creditDate: string }[] = [];
+  /** The period the file covers, when the user states it; both dates or neither. */
+  coversFrom = '';
+  coversTo = '';
 
   // Step 3 — Import
   readonly isBrokerImporting = signal(false);
@@ -232,7 +248,31 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
     }
     if (!this.brokerFile || !this.brokerName) return false;
     if (this.brokerName === 'FYERS' && !this.brokerExchangeName) return false;
-    return true;
+    return !this.coveredPeriodProblem && !this.ipoDatesProblem;
+  }
+
+  get acceptsIpoCreditDates(): boolean {
+    return this.brokerName === 'ZERODHA' || this.brokerName === 'UPSTOX';
+  }
+
+  get coveredPeriodProblem(): string | null {
+    if (Boolean(this.coversFrom) !== Boolean(this.coversTo)) {
+      return 'Enter both dates of the period, or neither.';
+    }
+    if (this.coversFrom && this.coversFrom > this.coversTo) {
+      return 'The period must start on or before the day it ends.';
+    }
+    return null;
+  }
+
+  get ipoDatesProblem(): string | null {
+    if (this.brokerName !== 'UPSTOX') return null;
+    const missing = this.ipoCreditRows
+      .filter((r) => r.symbol.trim() && !r.creditDate.trim())
+      .map((r) => r.symbol.trim());
+    return missing.length
+      ? `Enter the credit date for ${missing.join(', ')}.`
+      : null;
   }
 
   get canSaveImportStart(): boolean {
@@ -415,6 +455,13 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
       const parsed = await parseBrokerTradebookFile(file, broker);
       // Guard against stale async parse if user cleared or switched file
       if (this.brokerFile === file && this.brokerName === broker) {
+        this.ipoCreditRows =
+          broker === 'UPSTOX'
+            ? findUpstoxIpoScripCodes(parsed).map((symbol) => ({
+                symbol,
+                creditDate: '',
+              }))
+            : [];
         this.preview.set(parsed);
       }
     } catch {
@@ -436,6 +483,8 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
     this.previewSearch = '';
     this.fyersResaveWarnings.set([]);
     this.ipoCreditRows = [];
+    this.coversFrom = '';
+    this.coversTo = '';
     this.brokerProgress.set(0);
     this.isBrokerImporting.set(false);
     this.brokerResult.set(null);
@@ -467,11 +516,12 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
   }
 
   private buildIpoCreditDates(): string[] | undefined {
-    if (this.brokerName !== 'ZERODHA' && this.brokerName !== 'UPSTOX')
-      return undefined;
+    if (!this.acceptsIpoCreditDates) return undefined;
+    const isZerodha = this.brokerName === 'ZERODHA';
     const entries = this.ipoCreditRows
       .map((r) => ({
-        symbol: r.symbol.trim().toUpperCase(),
+        // An Upstox scrip code must reach the backend exactly as the file writes it.
+        symbol: isZerodha ? r.symbol.trim().toUpperCase() : r.symbol.trim(),
         creditDate: r.creditDate.trim(),
       }))
       .filter((r) => r.symbol && r.creditDate)
@@ -577,6 +627,9 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
         exchangeName:
           this.brokerName === 'FYERS' ? this.brokerExchangeName : undefined,
         ipoCreditDates: this.buildIpoCreditDates(),
+        ...(this.coversFrom && this.coversTo
+          ? { coversFrom: this.coversFrom, coversTo: this.coversTo }
+          : {}),
       })
       .subscribe({
         next: (event: HttpEvent<string>) => {

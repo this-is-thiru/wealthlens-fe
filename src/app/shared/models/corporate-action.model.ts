@@ -110,7 +110,8 @@ export type HoldingRebuildStatus =
   | 'REBUILT'
   | 'UNCHANGED'
   | 'REFUSED_NOT_REPLAYED'
-  | 'REFUSED_V1_FLOW';
+  | 'REFUSED_V1_FLOW'
+  | 'REFUSED_MOVED_LOTS';
 
 export interface HoldingOutcome {
   stockCode: string;

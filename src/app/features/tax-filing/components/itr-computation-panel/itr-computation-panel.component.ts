@@ -8,13 +8,9 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { taxYearCodes } from '../../models/tax-year-codes.model';
 import { Subject, takeUntil } from 'rxjs';
-import {
-  FilingInputs,
-  REGIMES,
-  returnKind,
-  returnOptions,
-} from '../../models/filing-inputs';
+import { FilingInputs, REGIMES, returnKind } from '../../models/filing-inputs';
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -73,7 +69,15 @@ export class ItrComputationPanelComponent implements OnChanges {
   @Input() election?: string | null;
   private readonly draftChanged = new Subject<void>();
   get itrReturnKindOptions() {
-    return returnOptions(this.taxYear);
+    return taxYearCodes(this.taxYear).returnKinds;
+  }
+  get returnKindNote() {
+    return taxYearCodes(this.taxYear).returnKindNote;
+  }
+  get formSupported() {
+    return this.itrReturnKindOptions.some(
+      (option) => option.value === this.itrReturnKind(),
+    );
   }
   readonly regimeOptions = computed(() =>
     REGIMES.filter(
@@ -330,6 +334,7 @@ export class ItrComputationPanelComponent implements OnChanges {
     if (!this.draftId) {
       return;
     }
+    if (!this.formSupported) return;
     this.itrFormChoice.set(null);
     this.determiningForm.set(true);
     this.itrFormError.set(null);

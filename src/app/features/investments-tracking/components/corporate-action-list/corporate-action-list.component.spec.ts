@@ -7,6 +7,7 @@ import { MessageService } from 'primeng/api';
 
 import { CorporateActionListComponent } from './corporate-action-list.component';
 import { CorporateActionService } from '../../services/corporate-action.service';
+import { AdminCorporateActionService } from '@features/admin/services/admin-corporate-action.service';
 import { AuthService } from '@services/auth.service';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
@@ -16,7 +17,10 @@ import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.s
 describe('CorporateActionListComponent', () => {
   let component: CorporateActionListComponent;
   let fixture: ComponentFixture<CorporateActionListComponent>;
-  let mockCorporateActionService: MockedObject<CorporateActionService>;
+  let mockCorporateActionService: MockedObject<
+    Pick<CorporateActionService, keyof CorporateActionService> &
+      Pick<AdminCorporateActionService, keyof AdminCorporateActionService>
+  >;
   let mockAuthService: MockedObject<AuthService>;
   let mockConfirmDialog: MockedObject<ConfirmDialogService>;
 
@@ -37,7 +41,10 @@ describe('CorporateActionListComponent', () => {
       performSingleCorporateAction: vi
         .fn()
         .mockName('CorporateActionService.performSingleCorporateAction'),
-    } as unknown as MockedObject<CorporateActionService>;
+    } as unknown as MockedObject<
+      Pick<CorporateActionService, keyof CorporateActionService> &
+        Pick<AdminCorporateActionService, keyof AdminCorporateActionService>
+    >;
     mockCorporateActionService.getAllCorporateActions.mockReturnValue(
       of([
         {
@@ -96,6 +103,10 @@ describe('CorporateActionListComponent', () => {
       providers: [
         {
           provide: CorporateActionService,
+          useValue: mockCorporateActionService,
+        },
+        {
+          provide: AdminCorporateActionService,
           useValue: mockCorporateActionService,
         },
         { provide: AuthService, useValue: mockAuthService },

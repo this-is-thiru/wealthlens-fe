@@ -73,7 +73,7 @@ describe('ItrComputationPanelComponent', () => {
     fixture.detectChanges();
   });
 
-  it('uses the dated return provision and first regime for revised filings', () => {
+  it('keeps the first regime and prevents unsupported revised forms', () => {
     component.taxYear = 2026;
     component.filing = {
       furnishedOn: '2027-07-20',
@@ -94,10 +94,10 @@ describe('ItrComputationPanelComponent', () => {
       of({ form: 'ITR-3', cells: [], verdicts: [], furnishing: [] }),
     );
     component.runDetermineItrForm();
-    expect(workspaceServiceMock.determineItrForm).toHaveBeenCalledWith(
-      'draft-1',
-      { regime: 'FIRST_SCHEDULE_RATES', returnKind: 'S263_5' },
-    );
+    expect(component.itrFormRegime()).toBe('FIRST_SCHEDULE_RATES');
+    expect(component.itrReturnKind()).toBe('S263_5');
+    expect(component.formSupported).toBe(false);
+    expect(workspaceServiceMock.determineItrForm).not.toHaveBeenCalled();
   });
   it('renders actual credits, tax bill, refund and engine notices', () => {
     workspaceServiceMock.computeDraft.mockReturnValue(

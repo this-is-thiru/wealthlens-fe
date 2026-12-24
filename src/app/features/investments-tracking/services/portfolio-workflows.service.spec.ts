@@ -57,7 +57,7 @@ describe('PortfolioWorkflowsService', () => {
     req.flush({ kind: 'MOVEMENT', id: 'movement/42' });
   });
   it('pages through the signed-in holding ledger and keeps demo local', () => {
-    service.getHoldingEntries(2).subscribe();
+    service.getHoldingEntries(2, 10).subscribe();
     const req = httpMock.expectOne(
       'http://localhost:8080/api/v1/me/portfolio/holding-entries?page=2&size=10',
     );
@@ -66,7 +66,7 @@ describe('PortfolioWorkflowsService', () => {
     isDemoSignal.set(true);
     service
       .getHoldingEntries()
-      .subscribe((result) => expect(result.content).toEqual([]));
+      .subscribe((result) => expect(result.content[0].id).toBe('demo-entry-1'));
   });
 
   afterEach(() => {

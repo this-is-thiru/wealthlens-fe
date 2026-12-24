@@ -67,6 +67,9 @@ export interface StockCodeFold {
   recordedCharges: number;
   corporateActions: number;
   guards: number;
+  maturities: number;
+  securityMovements: number;
+  custodyTransfers: number;
 }
 
 export interface InstrumentBondFactsRequest {
@@ -109,9 +112,44 @@ export interface InstrumentFundSharesResponse {
   debtFundUnitsBasisPoints: number;
 }
 
-export interface RegistrationReport {
-  created: string[];
-  skipped: string[];
+export interface RegistrationReport<T = string> {
+  created: T[];
+  skipped: T[];
+}
+
+export interface InstrumentMaturity {
+  stockCode: string;
+  /** `yyyy-MM-dd` */
+  maturesOn: string;
+}
+
+export type BusinessTrustKind = 'REIT' | 'INVIT';
+
+export interface InstrumentBusinessTrust {
+  stockCode: string;
+  kind: BusinessTrustKind;
+}
+
+export type ValuationBasis = 'QUOTED_HIGH' | 'NAV' | 'NOT_LISTED';
+
+export interface InstrumentValuation {
+  stockCode: string;
+  /** `yyyy-MM-dd` */
+  valuedOn: string;
+  /** Left out for `NOT_LISTED`; required for the others. */
+  valuePerUnitRupees?: number;
+  basis: ValuationBasis;
+  exchange?: string;
+  quotedOn?: string;
+}
+
+export interface ValuationSeedReport {
+  created: number;
+  skipped: number;
+  /** Stock codes whose hand-entered value was kept. */
+  handEntered: string[];
+  /** ISINs that no registered instrument has. */
+  unregistered: number;
 }
 
 const FINANCIAL_YEAR_RE = /^(\d{4})-(\d{4})$/;
@@ -146,8 +184,4 @@ export function isValidDateRange(
     return true;
   }
   return validFrom <= validTo;
-}
-export interface InstrumentMaturity {
-  stockCode: string;
-  maturesOn: string;
 }

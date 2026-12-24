@@ -7,9 +7,6 @@
     (valueChange)="onSubTabChange($event)"
   ></ui-tabs>
 
-  @if (activeSubTab() === 'maturities') {
-    <app-maturities />
-  }
   <!-- ==================== 1. USER HOLDINGS ==================== -->
   @if (activeSubTab() === 'holdings') {
     <ui-card variant="default" padding="lg">
@@ -964,6 +961,10 @@
     </div>
   }
 
+  @if (activeSubTab() === 'registers') {
+    <app-admin-registers-panel></app-admin-registers-panel>
+  }
+
   <!-- ==================== 5. STOCK CODE FOLD (W-532) ==================== -->
   @if (activeSubTab() === 'fold') {
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -1052,7 +1053,7 @@
 
       <ui-card variant="default" padding="lg" class="lg:col-span-7">
         <h2 class="text-lg font-semibold text-text-primary mb-4">
-          Fold Move Receipt (11 Tables)
+          Fold Move Receipt
         </h2>
 
         <div role="status" aria-live="polite">
@@ -1129,6 +1130,24 @@
                 <p class="text-text-muted">Guards</p>
                 <p class="text-lg font-bold text-text-primary">
                   {{ res.counts.guards }}
+                </p>
+              </div>
+              <div class="rounded-lg border border-border bg-surface-alt p-3">
+                <p class="text-text-muted">Maturities</p>
+                <p class="text-lg font-bold text-text-primary">
+                  {{ res.counts.maturities }}
+                </p>
+              </div>
+              <div class="rounded-lg border border-border bg-surface-alt p-3">
+                <p class="text-text-muted">Security Movements</p>
+                <p class="text-lg font-bold text-text-primary">
+                  {{ res.counts.securityMovements }}
+                </p>
+              </div>
+              <div class="rounded-lg border border-border bg-surface-alt p-3">
+                <p class="text-text-muted">Custody Transfers</p>
+                <p class="text-lg font-bold text-text-primary">
+                  {{ res.counts.custodyTransfers }}
                 </p>
               </div>
             </div>

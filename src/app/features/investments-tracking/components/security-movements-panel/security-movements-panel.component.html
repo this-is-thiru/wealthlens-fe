@@ -1,10 +1,65 @@
 <div class="space-y-5">
+  @if (suggestionsError(); as err) {
+    <ui-alert tone="warning" title="Suggested openings not loaded">
+      {{ err }}
+    </ui-alert>
+  }
+  @if (suggestions().length > 0) {
+    <section
+      class="bg-surface-alt border border-border rounded-xl p-4 sm:p-5 space-y-3"
+      aria-labelledby="sm-suggestions-title"
+    >
+      <div class="space-y-1">
+        <h3 id="sm-suggestions-title" class="text-sm font-semibold text-white">
+          Suggested openings ({{ suggestions().length }})
+        </h3>
+        <p class="text-xs text-text-secondary">
+          These sales are waiting because we have no record of you owning the
+          shares first. Add what you held before, and they can go through.
+        </p>
+      </div>
+      <ul class="divide-y divide-divider">
+        @for (
+          s of suggestions();
+          track s.stockCode + s.brokerName + s.accountHolderId
+        ) {
+          <li class="py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs text-text-secondary">
+              <p class="text-sm font-semibold text-white">
+                {{ s.stockCode }} · {{ s.brokerName }} ·
+                {{ holderName(s.accountHolderId) }}
+              </p>
+              <p>
+                Opening on {{ s.openOn }}
+                @if (s.atLeast) {
+                  , at least {{ s.atLeast | number: '1.0-4' }}
+                }
+                · {{ s.pendingTradeIds.length }} sale(s) waiting
+              </p>
+              @if (s.reason) {
+                <p class="text-warning">{{ s.reason }}</p>
+              }
+            </div>
+            <ui-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              (click)="useSuggestion(s)"
+            >
+              Use this
+            </ui-button>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
   <div
     class="bg-surface-alt border border-border rounded-xl p-4 sm:p-5 space-y-4"
   >
     <div class="space-y-1">
       <h3 class="text-sm font-semibold text-white uppercase tracking-wider">
-        Record Security Movement (IPO, ESOP, Gift &amp; Family Transfer)
+        Record Security Movement (Opening, IPO, ESOP, Gift)
       </h3>
       <p class="text-xs text-text-secondary">
         Record non-trade share movements with depository reason codes, ESOP
@@ -21,6 +76,9 @@
       >
         {{ res.message }}
       </ui-alert>
+    }
+    @for (w of warnings(); track $index) {
+      <ui-alert tone="warning" title="Please check">{{ w }}</ui-alert>
     }
 
     @if (isDemo) {
@@ -54,7 +112,9 @@
           <ui-select
             id="sm-direction"
             [options]="directionOptions"
-            [(ngModel)]="direction"
+            [ngModel]="effectiveDirection"
+            (ngModelChange)="direction = $event"
+            [disabled]="!isGiftOrFamily"
             ariaLabel="Movement direction"
           />
         </div>
@@ -145,11 +205,63 @@
             for="sm-date"
             class="block text-xs font-medium text-text-secondary mb-1"
           >
-            Movement / Credit Date *
+            {{ isOpening ? 'Opening Date *' : 'Movement / Credit Date *' }}
           </label>
           <ui-date-picker id="sm-date" [(ngModel)]="movementDate" />
         </div>
       </div>
+
+      @if (isOpening) {
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label
+              for="sm-acquired-on"
+              class="block text-xs font-medium text-text-secondary mb-1"
+            >
+              Acquired On *
+            </label>
+            <ui-date-picker id="sm-acquired-on" [(ngModel)]="acquisitionDate" />
+          </div>
+          <div>
+            <label
+              for="sm-date-bound"
+              class="block text-xs font-medium text-text-secondary mb-1"
+            >
+              How Sure Is The Date? *
+            </label>
+            <ui-select
+              id="sm-date-bound"
+              [options]="dateBoundOptions"
+              [(ngModel)]="acquisitionDateBound"
+              ariaLabel="How sure is the date"
+            />
+          </div>
+          <div>
+            <label
+              for="sm-acquisition-mode"
+              class="block text-xs font-medium text-text-secondary mb-1"
+            >
+              How Acquired *
+            </label>
+            <ui-select
+              id="sm-acquisition-mode"
+              [options]="acquisitionModeOptions"
+              [(ngModel)]="acquisitionMode"
+              ariaLabel="How acquired"
+            />
+          </div>
+          <div class="flex items-end gap-2 pb-2">
+            <ui-toggle
+              id="sm-cost-unknown"
+              [ngModel]="costUnknown"
+              (ngModelChange)="onCostUnknownChange($event)"
+            />
+            <label for="sm-cost-unknown" class="text-xs text-text-secondary">
+              I don't know the cost
+            </label>
+          </div>
+        </div>
+      }
 
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
@@ -157,7 +269,7 @@
             for="sm-unit-cost"
             class="block text-xs font-medium text-text-secondary mb-1"
           >
-            Unit Cost (₹, optional)
+            Unit Cost (₹)
           </label>
           <input
             id="sm-unit-cost"
@@ -165,6 +277,7 @@
             step="any"
             min="0"
             [(ngModel)]="unitCost"
+            [disabled]="isOpening && costUnknown"
             placeholder="e.g. 1450.00"
             class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
           />
@@ -175,7 +288,7 @@
             for="sm-total-cost"
             class="block text-xs font-medium text-text-secondary mb-1"
           >
-            Total Cost (₹, optional)
+            Total Cost (₹)
           </label>
           <input
             id="sm-total-cost"
@@ -183,7 +296,8 @@
             step="any"
             min="0"
             [(ngModel)]="totalCost"
-            placeholder="Optional total cost"
+            [disabled]="isOpening && costUnknown"
+            placeholder="Instead of unit cost"
             class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
           />
         </div>
@@ -258,13 +372,32 @@
         </div>
       }
 
+      @if (asksPreviousOwnerRoute) {
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label
+              for="sm-prev-route"
+              class="block text-xs font-medium text-text-secondary mb-1"
+            >
+              How The Previous Owner Got It
+            </label>
+            <ui-select
+              id="sm-prev-route"
+              [options]="previousOwnerOptions"
+              [(ngModel)]="previousOwnerAcquisition"
+              ariaLabel="How the previous owner got it"
+            />
+          </div>
+        </div>
+      }
+
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label
             for="sm-isin"
             class="block text-xs font-medium text-text-secondary mb-1"
           >
-            ISIN (optional)
+            ISIN *
           </label>
           <input
             id="sm-isin"

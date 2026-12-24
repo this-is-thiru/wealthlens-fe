@@ -73,7 +73,98 @@
     <!-- ============================================================== -->
     <!-- SUMMARY KPI RIBBON                                              -->
     <!-- ============================================================== -->
-    <section>
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <!-- Total Charges Incurred -->
+      <div
+        class="bg-surface-alt border border-border border-l-4 border-l-warning rounded-lg p-3.5 flex flex-col gap-1 hover:border-border-hover transition-colors"
+      >
+        <div class="flex items-center justify-between">
+          <span
+            class="text-2xs text-text-secondary font-semibold uppercase tracking-wider"
+          >
+            Total Charges Incurred
+          </span>
+          <lucide-icon
+            name="CreditCard"
+            class="w-3.5 h-3.5 text-warning"
+          ></lucide-icon>
+        </div>
+        <div class="text-xl font-bold text-white font-mono">
+          ₹{{ ledgerTotalFees() | number: '1.2-2' }}
+        </div>
+        <div class="text-2xs text-text-muted">
+          across all recorded trade notes
+        </div>
+      </div>
+
+      <!-- Broker, Exchange & Other Charges -->
+      <div
+        class="bg-surface-alt border border-border border-l-4 border-l-accent rounded-lg p-3.5 flex flex-col gap-1 hover:border-border-hover transition-colors"
+      >
+        <div class="flex items-center justify-between">
+          <span
+            class="text-2xs text-text-secondary font-semibold uppercase tracking-wider"
+          >
+            Broker, Exchange &amp; Other Charges
+          </span>
+          <lucide-icon
+            name="TrendingUp"
+            class="w-3.5 h-3.5 text-accent"
+          ></lucide-icon>
+        </div>
+        <div
+          class="text-xl font-bold text-accent font-mono"
+          [title]="
+            ledgerOtherFees() === null
+              ? 'Category breakdown unavailable without charge catalogue'
+              : ''
+          "
+        >
+          @if (ledgerOtherFees() !== null) {
+            ₹{{ ledgerOtherFees() | number: '1.2-2' }}
+          } @else {
+            <span class="text-text-muted">—</span>
+          }
+        </div>
+        <div class="text-2xs text-text-muted">
+          brokerage, exchange, SEBI, DP &amp; GST
+        </div>
+      </div>
+
+      <!-- Statutory Levies (STT & Stamp) -->
+      <div
+        class="bg-surface-alt border border-border border-l-4 border-l-danger rounded-lg p-3.5 flex flex-col gap-1 hover:border-border-hover transition-colors"
+      >
+        <div class="flex items-center justify-between">
+          <span
+            class="text-2xs text-text-secondary font-semibold uppercase tracking-wider"
+          >
+            Statutory Levies (STT / Stamp)
+          </span>
+          <lucide-icon
+            name="AlertTriangle"
+            class="w-3.5 h-3.5 text-danger"
+          ></lucide-icon>
+        </div>
+        <div
+          class="text-xl font-bold text-danger font-mono"
+          [title]="
+            ledgerStatutoryFees() === null
+              ? 'Category breakdown unavailable without charge catalogue'
+              : ''
+          "
+        >
+          @if (ledgerStatutoryFees() !== null) {
+            ₹{{ ledgerStatutoryFees() | number: '1.2-2' }}
+          } @else {
+            <span class="text-text-muted">—</span>
+          }
+        </div>
+        <div class="text-2xs text-text-muted">
+          government statutory levies (STATUTORY)
+        </div>
+      </div>
+
       <!-- Linked Demat Accounts -->
       <div
         class="bg-surface-alt border border-border border-l-4 border-l-blue-accent rounded-lg p-3.5 flex flex-col gap-1 hover:border-border-hover transition-colors"
@@ -103,7 +194,7 @@
       <!-- PANEL 1: PRE-TRADE FEE SIMULATOR -->
       <app-expansion-panel
         [title]="'Pre-Trade Fee Simulator'"
-        [subtitle]="'Review the charge estimate and itemized fees returned for your trade'"
+        [subtitle]="'Calculate exact itemized trading friction, break-even price, and statutory breakdown before placing an order'"
         [titleIcon]="'Zap'"
         [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover'"
         [(isExpanded)]="simulatorExpanded"
@@ -425,14 +516,41 @@
 
           <!-- Right: Simulated Contract Note Breakdown -->
           <div class="lg:col-span-7 space-y-4">
-            <div class="p-3 bg-surface-alt border border-border rounded-lg">
-              <span class="text-2xs text-text-muted uppercase font-medium">
-                Charges &amp; Taxes
-              </span>
-              <div class="text-base font-bold text-warning font-mono mt-0.5">
-                {{
-                  (simulationResult()?.totalCharges | currency: 'INR') ?? '—'
-                }}
+            <!-- Result KPI Summary -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div class="p-3 bg-surface-alt border border-border rounded-lg">
+                <span class="text-2xs text-text-muted uppercase font-medium">
+                  Turnover
+                </span>
+                <div class="text-base font-bold text-white font-mono mt-0.5">
+                  ₹{{ simGrossTurnover() | number: '1.2-2' }}
+                </div>
+              </div>
+              <div class="p-3 bg-surface-alt border border-border rounded-lg">
+                <span class="text-2xs text-text-muted uppercase font-medium">
+                  Charges &amp; Taxes
+                </span>
+                <div class="text-base font-bold text-warning font-mono mt-0.5">
+                  ₹{{ simulationResult()?.totalCharges || 0 | number: '1.2-2' }}
+                </div>
+              </div>
+              <div class="p-3 bg-surface-alt border border-border rounded-lg">
+                <span class="text-2xs text-text-muted uppercase font-medium">
+                  Net Settlement
+                </span>
+                <div class="text-base font-bold text-accent font-mono mt-0.5">
+                  ₹{{ simNetTotal() | number: '1.2-2' }}
+                </div>
+              </div>
+              <div class="p-3 bg-surface-alt border border-border rounded-lg">
+                <span class="text-2xs text-text-muted uppercase font-medium">
+                  Break-Even / Unit
+                </span>
+                <div
+                  class="text-base font-bold text-blue-accent font-mono mt-0.5"
+                >
+                  +₹{{ simBreakEven() | number: '1.2-2' }}
+                </div>
               </div>
             </div>
 
@@ -468,6 +586,54 @@
                 </div>
               </div>
             }
+
+            <!-- Honest ChargeCategory Sub-banner -->
+            <div
+              class="p-3 rounded-lg bg-surface-alt border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+            >
+              <div
+                class="flex items-center gap-2"
+                [title]="
+                  !simCategorySummary().classified
+                    ? 'Category breakdown unavailable without charge catalogue'
+                    : ''
+                "
+              >
+                <span class="w-2 h-2 rounded-full bg-accent"></span>
+                <span class="text-text-secondary">
+                  Broker, Exchange &amp; Other Charges:
+                </span>
+                @if (simCategorySummary().otherCharges !== null) {
+                  <span class="font-semibold text-accent font-mono">
+                    ₹{{ simCategorySummary().otherCharges | number: '1.2-2' }}
+                  </span>
+                } @else {
+                  <span class="font-semibold text-text-muted font-mono">—</span>
+                }
+              </div>
+              <div
+                class="flex items-center gap-2"
+                [title]="
+                  !simCategorySummary().classified
+                    ? 'Category breakdown unavailable without charge catalogue'
+                    : ''
+                "
+              >
+                <span class="w-2 h-2 rounded-full bg-danger"></span>
+                <span class="text-text-secondary">
+                  Statutory Levies (STT / Stamp):
+                </span>
+                @if (simCategorySummary().statutoryCharges !== null) {
+                  <span class="font-semibold text-danger font-mono">
+                    ₹{{
+                      simCategorySummary().statutoryCharges | number: '1.2-2'
+                    }}
+                  </span>
+                } @else {
+                  <span class="font-semibold text-text-muted font-mono">—</span>
+                }
+              </div>
+            </div>
 
             <!-- Lines Table -->
             <div
@@ -577,9 +743,9 @@
                       <td
                         class="py-2.5 px-4 text-right text-accent font-mono text-sm"
                       >
-                        {{
-                          (simulationResult()?.totalCharges
-                            | currency: 'INR') ?? '—'
+                        ₹{{
+                          simulationResult()?.totalCharges || 0
+                            | number: '1.2-2'
                         }}
                       </td>
                     </tr>
@@ -1073,7 +1239,7 @@
                           }
                         </td>
                         <td class="py-2.5 px-3 text-text-muted italic">
-                          {{ row.note || '—' }}
+                          {{ row.note || 'Exact Match' }}
                         </td>
                         <td class="py-2.5 px-4 text-right">
                           <ui-button
@@ -1498,15 +1664,35 @@
           </div>
         }
 
-        <div class="p-3 bg-surface-alt rounded-lg border border-border text-xs">
+        <div
+          class="grid grid-cols-2 gap-3 p-3 bg-surface-alt rounded-lg border border-border text-xs"
+        >
           <div>
             <span class="text-2xs text-text-muted uppercase">
-              Total charges
+              Statutory Levies (STT / Stamp)
             </span>
+            <div
+              class="text-sm font-bold text-danger font-mono"
+              [title]="
+                !contractNoteCategorySummary().classified
+                  ? 'Category breakdown unavailable without charge catalogue'
+                  : ''
+              "
+            >
+              @if (contractNoteCategorySummary().statutoryCharges !== null) {
+                ₹{{
+                  contractNoteCategorySummary().statutoryCharges
+                    | number: '1.2-2'
+                }}
+              } @else {
+                <span class="text-text-muted">—</span>
+              }
+            </div>
+          </div>
+          <div>
+            <span class="text-2xs text-text-muted uppercase">Total Outlay</span>
             <div class="text-sm font-bold text-white font-mono">
-              {{
-                (selectedContractNote()?.totalCharges | currency: 'INR') ?? '—'
-              }}
+              ₹{{ selectedContractNote()?.totalCharges || 0 | number: '1.2-2' }}
             </div>
           </div>
         </div>

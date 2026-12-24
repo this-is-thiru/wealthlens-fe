@@ -334,6 +334,7 @@ describe('PortfolioStocksComponent', () => {
       quantity: 10,
       totalInvested: 1000,
       avgPrice: 100,
+      lots: [],
     };
     const upstoxRow: PortfolioStockRow = {
       ...zerodhaRow,

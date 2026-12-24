@@ -3,7 +3,7 @@ import {
   Component,
   DestroyRef,
   Input,
-  output,
+  OnInit,
   inject,
   signal,
 } from '@angular/core';
@@ -18,7 +18,7 @@ import {
   XirrResponse,
 } from '../../models/portfolio-analytics-api.models';
 import { PortfolioAnalyticsApiService } from '../../services/portfolio-analytics-api.service';
-import { AssetHoldingResponse } from '@models/asset-request.model';
+import { HoldingRow } from '../../services/portfolio-analytics.service';
 
 @Component({
   selector: 'app-xirr-calculator-panel',
@@ -74,40 +74,26 @@ import { AssetHoldingResponse } from '@models/asset-request.model';
         </div>
 
         <div class="flex items-center gap-2">
-          @if (!showPriceEditor) {
+          @if (openHoldings.length > 0) {
             <ui-button
+              variant="secondary"
               size="sm"
-              [disabled]="loading()"
-              (click)="resetToRealizedOnly()"
+              (click)="showPriceEditor = !showPriceEditor"
             >
-              Calculate realized XIRR
+              <lucide-icon
+                [name]="showPriceEditor ? 'X' : 'Sliders'"
+                class="w-3.5 h-3.5"
+              ></lucide-icon>
+              {{
+                showPriceEditor
+                  ? 'Hide current prices'
+                  : 'Include open positions'
+              }}
             </ui-button>
           }
-          <ui-button variant="secondary" size="sm" (click)="togglePrices()">
-            <lucide-icon
-              [name]="showPriceEditor ? 'X' : 'Sliders'"
-              class="w-3.5 h-3.5"
-            ></lucide-icon>
-            {{
-              showPriceEditor ? 'Hide current prices' : 'Include open positions'
-            }}
-          </ui-button>
         </div>
       </div>
-      @if (showPriceEditor) {
-        @if (holdingsLoading) {
-          <p role="status">Loading open positions…</p>
-        } @else if (holdingsError) {
-          <p role="alert">
-            {{ holdingsError }}
-            <button type="button" (click)="requestHoldings.emit()">
-              Retry holdings
-            </button>
-          </p>
-        } @else if (!openHoldings.length) {
-          <p>No open positions available.</p>
-        }
-      }
+
       @if (loading()) {
         <div
           class="flex items-center gap-2 text-xs text-text-secondary py-2"
@@ -219,6 +205,8 @@ import { AssetHoldingResponse } from '@models/asset-request.model';
               <thead class="bg-surface text-text-muted uppercase text-2xs">
                 <tr>
                   <th scope="col" class="px-3 py-2">Holding</th>
+                  <th scope="col" class="px-3 py-2 text-right">Net Qty</th>
+                  <th scope="col" class="px-3 py-2 text-right">Avg Buy (₹)</th>
                   <th scope="col" class="px-3 py-2 text-right">
                     Current Price (₹)
                   </th>
@@ -234,6 +222,16 @@ import { AssetHoldingResponse } from '@models/asset-request.model';
                       <div class="text-2xs text-text-muted font-mono uppercase">
                         {{ h.stockCode }}
                       </div>
+                    </td>
+                    <td
+                      class="px-3 py-2 text-right text-text-secondary tabular-nums"
+                    >
+                      {{ h.netHeld | number: '1.0-4' }}
+                    </td>
+                    <td
+                      class="px-3 py-2 text-right text-text-secondary tabular-nums"
+                    >
+                      ₹{{ h.avgPrice | number: '1.2-2' }}
                     </td>
                     <td class="px-3 py-2 text-right">
                       <label [for]="'xirr-price-' + i" class="sr-only">
@@ -260,17 +258,11 @@ import { AssetHoldingResponse } from '@models/asset-request.model';
     </section>
   `,
 })
-export class XirrCalculatorPanelComponent {
+export class XirrCalculatorPanelComponent implements OnInit {
   private readonly api = inject(PortfolioAnalyticsApiService);
   private readonly destroyRef = inject(DestroyRef);
 
-  @Input() holdings: Pick<
-    AssetHoldingResponse,
-    'stockCode' | 'stockName' | 'quantity'
-  >[] = [];
-  readonly requestHoldings = output<void>();
-  @Input() holdingsLoading = false;
-  @Input() holdingsError = '';
+  @Input() holdings: HoldingRow[] = [];
   @Input() isDemo = false;
 
   readonly loading = signal(false);
@@ -282,17 +274,11 @@ export class XirrCalculatorPanelComponent {
 
   private lastRequestPrices: MarketPriceEntry[] = [];
 
-  get openHoldings(): Pick<
-    AssetHoldingResponse,
-    'stockCode' | 'stockName' | 'quantity'
-  >[] {
+  get openHoldings(): HoldingRow[] {
     const seen = new Set<string>();
-    const unique: Pick<
-      AssetHoldingResponse,
-      'stockCode' | 'stockName' | 'quantity'
-    >[] = [];
+    const unique: HoldingRow[] = [];
     for (const h of this.holdings) {
-      if (h.quantity > 0 && h.stockCode && !seen.has(h.stockCode)) {
+      if (h.netHeld > 0 && h.stockCode && !seen.has(h.stockCode)) {
         seen.add(h.stockCode);
         unique.push(h);
       }
@@ -300,9 +286,8 @@ export class XirrCalculatorPanelComponent {
     return unique;
   }
 
-  togglePrices() {
-    this.showPriceEditor = !this.showPriceEditor;
-    if (this.showPriceEditor) this.requestHoldings.emit();
+  ngOnInit(): void {
+    this.fetchXirr([]);
   }
 
   onPriceChange(stockCode: string, value: string | number | null): void {
@@ -348,8 +333,6 @@ export class XirrCalculatorPanelComponent {
   }
 
   private fetchXirr(currentPrices: MarketPriceEntry[]): void {
-    if (this.loading()) return;
-    this.result.set(null);
     this.lastRequestPrices = currentPrices;
     this.loading.set(true);
     this.errorMessage.set(null);

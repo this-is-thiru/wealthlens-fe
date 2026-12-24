@@ -2,6 +2,7 @@ import * as XLSX from 'xlsx';
 import {
   parseBrokerTradebookCsv,
   parseBrokerTradebookWorkbook,
+  findUpstoxIpoScripCodes,
 } from './broker-tradebook-preview.util';
 
 describe('broker-tradebook-preview.util', () => {
@@ -154,5 +155,26 @@ describe('broker-tradebook-preview.util', () => {
     expect(matched.suggestedBroker).toBeNull();
     expect(matched.buyCount).toBe(2);
     expect(matched.sellCount).toBe(1);
+  });
+
+  it('finds Upstox IPO rows by a blank trade number and time, and ignores fund rows', () => {
+    const row = (over: Record<string, string>) => ({
+      Segment: 'EQ',
+      Side: 'Buy',
+      'Trade Num': '',
+      'Trade Time': '',
+      'Scrip Code': '543210',
+      ...over,
+    });
+    const preview = {
+      rows: [
+        row({}),
+        row({}),
+        row({ Segment: 'MF', 'Scrip Code': 'INF1' }),
+        row({ Side: 'Sell', 'Scrip Code': '1' }),
+        row({ 'Trade Num': '77', 'Scrip Code': '2' }),
+      ],
+    } as unknown as Parameters<typeof findUpstoxIpoScripCodes>[0];
+    expect(findUpstoxIpoScripCodes(preview)).toEqual(['543210']);
   });
 });

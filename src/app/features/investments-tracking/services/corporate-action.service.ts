@@ -31,11 +31,6 @@ export class CorporateActionService {
   private http = inject(HttpClient);
   private BASE_URL = inject(BaseurlService);
 
-  addCorporateAction(payload: CorporateActionDto): Observable<string> {
-    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/admin/corporate-actions`;
-    return this.http.post(url, payload, { responseType: 'text' });
-  }
-
   getCorporateActionsPage(
     page: number,
     size: number,
@@ -58,20 +53,6 @@ export class CorporateActionService {
   getCorporateActionById(id: string): Observable<CorporateActionDto> {
     const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/corporate-actions/${encodeURIComponent(id)}`;
     return this.http.get<CorporateActionDto>(url);
-  }
-
-  getCorporateActions(ids: string[]): Observable<CorporateActionDto[]> {
-    return fetchAllPages((page, size) =>
-      this.getCorporateActionsPage(page, size, ids),
-    );
-  }
-
-  updateCorporateActionPriority(
-    id: string,
-    priority: number,
-  ): Observable<string> {
-    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/admin/corporate-actions/${encodeURIComponent(id)}`;
-    return this.http.patch(url, { priority }, { responseType: 'text' });
   }
 
   /**
@@ -102,27 +83,5 @@ export class CorporateActionService {
     return this.http.put<CorporateActionPerformResult>(url, payload, {
       params,
     });
-  }
-
-  performCorporateAction(
-    email: string,
-    payload: CorporateActionPerformDto,
-    allBrokers = false,
-  ): Observable<CorporateActionPerformResult> {
-    return this.performBatchCorporateActions(email, payload, allBrokers);
-  }
-
-  performSingleCorporateAction(
-    idOrAction: string | CorporateActionDto,
-  ): Observable<string> {
-    const id =
-      typeof idOrAction === 'string' ? idOrAction : (idOrAction.id ?? '');
-    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/admin/corporate-actions/${encodeURIComponent(id)}/perform`;
-    return this.http.put(url, null, { responseType: 'text' });
-  }
-
-  deleteCorporateAction(id: string): Observable<void> {
-    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/admin/corporate-actions/${encodeURIComponent(id)}`;
-    return this.http.delete<void>(url);
   }
 }

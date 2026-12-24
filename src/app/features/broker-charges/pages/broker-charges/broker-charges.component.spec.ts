@@ -259,10 +259,14 @@ describe('BrokerChargesComponent (user-only & aligned)', () => {
     expect(chargesServiceMock['simulateCharges']).toHaveBeenCalledTimes(4);
   });
 
-  it('keeps the amount returned for each ledger note', () => {
+  it('computes honest ChargeCategory breakdown (STATUTORY vs other charges)', () => {
     createComponent();
-    expect(component.ledgerCharges()[0].totalCharges).toBe(170);
+
+    expect(component.ledgerTotalFees()).toBe(170);
+    expect(component.ledgerStatutoryFees()).toBe(150);
+    expect(component.ledgerOtherFees()).toBe(20);
   });
+
   it('blocks half-open and reversed date ranges without calling getUserChargeHistory', () => {
     createComponent();
     chargesServiceMock['getUserChargeHistory'].mockClear();
@@ -401,5 +405,41 @@ describe('BrokerChargesComponent (user-only & aligned)', () => {
     component.isAddDematModalOpen.set(true);
     component.onEscapeKey();
     expect(component.isAddDematModalOpen()).toBe(false);
+  });
+
+  it('sends a fund sale lot dated back from the trade date', () => {
+    createComponent();
+    component.simAssetType.set('MUTUAL_FUND');
+    component.simEvent.set('SELL');
+    component.simQuantity.set(10);
+    component.simPrice.set(50);
+    component.simTransactionDate.set('2026-03-31');
+    component.simHoldingDays.set(30);
+    chargesServiceMock['simulateCharges'].mockClear();
+
+    component.runSimulation();
+
+    expect(chargesServiceMock['simulateCharges']).toHaveBeenCalledWith(
+      expect.objectContaining({
+        quantity: 10,
+        transactionDate: '2026-03-31',
+        lots: [{ quantity: 10, price: 50, acquisitionDate: '2026-03-01' }],
+      }),
+    );
+  });
+
+  it('does not simulate with a zero quantity or a part-day holding period', () => {
+    createComponent();
+    component.simAssetType.set('MUTUAL_FUND');
+    component.simEvent.set('SELL');
+    chargesServiceMock['simulateCharges'].mockClear();
+
+    component.simQuantity.set(0);
+    component.runSimulation();
+    component.simQuantity.set(10);
+    component.simHoldingDays.set(1.5);
+    component.runSimulation();
+
+    expect(chargesServiceMock['simulateCharges']).not.toHaveBeenCalled();
   });
 });

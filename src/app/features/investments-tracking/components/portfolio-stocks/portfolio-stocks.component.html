@@ -425,6 +425,43 @@
                       }
                     </div>
                   </div>
+                  @if (h.lots.length > 0) {
+                    <div class="mb-4">
+                      <h5
+                        class="text-xs font-semibold text-text-secondary mb-2"
+                      >
+                        Lots You Hold
+                      </h5>
+                      <ul class="flex flex-wrap gap-2">
+                        @for (lot of h.lots; track $index) {
+                          <li
+                            class="flex items-center gap-2 rounded-lg border border-divider px-3 py-1.5 text-xs text-text-primary"
+                          >
+                            <span>
+                              {{ lot.quantity | number: '1.0-4' }} from
+                              {{
+                                lot.acquisitionDateBound === 'ON_OR_BEFORE'
+                                  ? 'on or before '
+                                  : ''
+                              }}{{ lot.buyDate }}
+                            </span>
+                            <ui-badge
+                              [tone]="
+                                lot.costEvidence === 'UNKNOWN_COST'
+                                  ? 'warning'
+                                  : lot.costEvidence === 'COMPLETE'
+                                    ? 'success'
+                                    : 'info'
+                              "
+                            >
+                              {{ formatEvidence(lot.costEvidence) }}
+                            </ui-badge>
+                          </li>
+                        }
+                      </ul>
+                    </div>
+                  }
+
                   @let hasLinks = h.acquisitions?.length && !isDemoUser;
                   @if (hasLinks) {
                     <app-holding-ledger [acquisitions]="h.acquisitions" />

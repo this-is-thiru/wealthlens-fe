@@ -6,7 +6,7 @@ import { AssetHoldingResponse } from '@models/asset-request.model';
 import { CurrencyPipe, NgTemplateOutlet } from '@angular/common';
 import { extractErrorMessage } from '@core/utils/http-error.util';
 import { PortfolioWorkflowsService } from '../../services/portfolio-workflows.service';
-import { HoldingEntry } from '../../models/portfolio-workflows.model';
+import { HoldingEntryResponse as HoldingEntry } from '../../models/holding-entry.model';
 
 @Component({
   selector: 'app-holding-ledger',

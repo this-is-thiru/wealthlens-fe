@@ -1,4 +1,3 @@
-import { HoldingLedgerComponent } from '../../components/holding-ledger/holding-ledger.component';
 import { ChangeDetectorRef, Component, ViewChild, inject } from '@angular/core';
 import { MessageService } from 'primeng/api';
 import { UploadTransactionsComponent } from '../../components/upload-transactions/upload-transactions.component';
@@ -12,11 +11,12 @@ import { FooterComponent } from '@shared/components/footer/footer.component';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { AuthService } from '@services/auth.service';
 
+import { ImportPeriodRequest } from '../../models/portfolio-workflows.model';
+
 @Component({
   selector: 'app-investments',
   standalone: true,
   imports: [
-    HoldingLedgerComponent,
     UploadTransactionsComponent,
     TempCorporateTabsComponent,
     PortfolioStocksComponent,
@@ -48,11 +48,17 @@ export class InvestmentsComponent {
   uploadExpanded = true;
   importMode: 'tradebook' | 'openings' = 'tradebook';
   showCoverage = false;
+  importPeriod: ImportPeriodRequest | null = null;
   private initialHoldingsChecked = false;
 
   setImportMode(mode: 'tradebook' | 'openings'): void {
     this.importMode = mode;
     this.cdr.markForCheck();
+  }
+
+  onImportRequested(period: ImportPeriodRequest): void {
+    this.importPeriod = period;
+    this.setImportMode('tradebook');
   }
 
   toggleCoverage(): void {

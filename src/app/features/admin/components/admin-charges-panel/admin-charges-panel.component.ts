@@ -34,6 +34,7 @@ import {
   isUnresolvedResolution,
 } from '@features/broker-charges/models/broker-charges.model';
 import { BrokerChargesService } from '@features/broker-charges/services/broker-charges.service';
+import { AdminChargesService } from '../../services/admin-charges.service';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
@@ -84,6 +85,7 @@ const DEFAULT_PUBLISH_RULES_JSON = `[
 })
 export class AdminChargesPanelComponent implements OnInit {
   private readonly brokerChargesService = inject(BrokerChargesService);
+  private readonly adminChargesService = inject(AdminChargesService);
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -334,7 +336,7 @@ export class AdminChargesPanelComponent implements OnInit {
     this.isSeeding.set(true);
     this.seedError.set(null);
 
-    this.brokerChargesService
+    this.adminChargesService
       .seedCharges()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -398,7 +400,7 @@ export class AdminChargesPanelComponent implements OnInit {
     this.retireLoading.set(true);
     this.retireError.set(null);
 
-    this.brokerChargesService
+    this.adminChargesService
       .closeSchedule(code, endDate)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -490,7 +492,7 @@ export class AdminChargesPanelComponent implements OnInit {
     this.publishLoading.set(true);
     this.publishError.set(null);
 
-    this.brokerChargesService
+    this.adminChargesService
       .publishSchedule(payload)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -520,7 +522,7 @@ export class AdminChargesPanelComponent implements OnInit {
     this.driftLoading.set(true);
     this.driftError.set(null);
 
-    this.brokerChargesService
+    this.adminChargesService
       .getScheduleDrift()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -550,7 +552,7 @@ export class AdminChargesPanelComponent implements OnInit {
     this.applyingScheduleCode.set(scheduleCode);
     this.driftError.set(null);
 
-    this.brokerChargesService
+    this.adminChargesService
       .applyShippedSchedule(scheduleCode)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -575,7 +577,7 @@ export class AdminChargesPanelComponent implements OnInit {
     this.instrumentDriftLoading.set(true);
     this.instrumentDriftError.set(null);
 
-    this.brokerChargesService
+    this.adminChargesService
       .getInstrumentProfileDrift()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -615,7 +617,7 @@ export class AdminChargesPanelComponent implements OnInit {
     this.applyingInstrumentKey.set(key);
     this.instrumentDriftError.set(null);
 
-    this.brokerChargesService
+    this.adminChargesService
       .applyShippedInstrumentProfile(row.stockCode, row.startDate)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -649,7 +651,7 @@ export class AdminChargesPanelComponent implements OnInit {
     this.amcError.set(null);
     this.amcBilledResult.set(null);
 
-    this.brokerChargesService
+    this.adminChargesService
       .getAmcDue(this.amcFrequency(), billedThrough)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -691,7 +693,7 @@ export class AdminChargesPanelComponent implements OnInit {
     this.isImposingAmc.set(true);
     this.amcError.set(null);
 
-    this.brokerChargesService
+    this.adminChargesService
       .imposeAmc(this.amcFrequency(), billedThrough)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -723,7 +725,7 @@ export class AdminChargesPanelComponent implements OnInit {
     this.gapsResult.set(null);
     this.contractNoteResult.set(null);
 
-    this.brokerChargesService
+    this.adminChargesService
       .getAdminUserChargeReconciliation(email)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -752,7 +754,7 @@ export class AdminChargesPanelComponent implements OnInit {
     this.reconciliationResult.set(null);
     this.contractNoteResult.set(null);
 
-    this.brokerChargesService
+    this.adminChargesService
       .getAdminUserChargeGaps(email)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -790,7 +792,7 @@ export class AdminChargesPanelComponent implements OnInit {
     this.reconciliationResult.set(null);
     this.gapsResult.set(null);
 
-    this.brokerChargesService
+    this.adminChargesService
       .getAdminUserChargeContractNote(email, txId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({

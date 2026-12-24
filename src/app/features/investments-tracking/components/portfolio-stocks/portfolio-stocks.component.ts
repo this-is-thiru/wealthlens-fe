@@ -34,6 +34,9 @@ import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 
+import { HoldingLotEvidence } from '@models/asset-request.model';
+import { formatCostEvidence } from '../../models/portfolio-workflows.model';
+
 export interface PortfolioStockRow {
   rowKey: string;
   stockCode: string;
@@ -52,6 +55,7 @@ export interface PortfolioStockRow {
   avgPrice: number;
   brokerCharges?: number;
   miscCharges?: number;
+  lots: HoldingLotEvidence[];
 }
 
 interface FilterRequest {
@@ -108,6 +112,7 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
   /** Count from backend `X-Held-Trades` response header; non-blocking warning when > 0 (`P3`, `Q3`). */
   readonly heldTradesHeaderCount = signal(0);
 
+  readonly formatEvidence = formatCostEvidence;
   expandedRows: Record<string, boolean> = {};
   readonly stockTransactions = signal<Record<string, TransactionsResponse[]>>(
     {},
@@ -425,6 +430,7 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
         exchangeName: d.exchangeName || undefined,
         segment: d.segment && d.segment !== 'NA' ? d.segment : undefined,
         acquisitions: d.acquisitions,
+        lots: d.lotEvidence ?? [],
         maturityDate: d.maturityDate,
         oldestDaysHeld: oldestDays,
         quantity: held,

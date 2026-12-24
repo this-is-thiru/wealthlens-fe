@@ -346,7 +346,7 @@
               <ui-select
                 id="itr-return-kind"
                 [options]="itrReturnKindOptions"
-                [disabled]="determiningForm()"
+                [disabled]="determiningForm() || !formSupported"
                 [ngModel]="itrReturnKind()"
                 (ngModelChange)="
                   itrReturnKind.set($event); itrFormChoice.set(null)
@@ -357,13 +357,18 @@
               variant="primary"
               size="sm"
               type="button"
-              [disabled]="!draftId || determiningForm() || isDemo()"
+              [disabled]="
+                !draftId || determiningForm() || isDemo() || !formSupported
+              "
               (click)="runDetermineItrForm()"
             >
               {{ determiningForm() ? 'Checking…' : 'Determine ITR Form' }}
             </ui-button>
           </div>
 
+          @if (returnKindNote) {
+            <p class="text-xs text-text-secondary">{{ returnKindNote }}</p>
+          }
           @if (itrFormError(); as err) {
             <div
               role="alert"

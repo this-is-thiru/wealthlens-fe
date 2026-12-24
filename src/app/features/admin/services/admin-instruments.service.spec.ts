@@ -13,7 +13,7 @@ import {
 } from '../models/admin-instruments.model';
 import { AdminInstrumentsService } from './admin-instruments.service';
 
-describe('AdminInstrumentsService (10 Holdings & Instruments @AdminApi endpoints)', () => {
+describe('AdminInstrumentsService (8 Holdings & Instruments @AdminApi endpoints)', () => {
   let service: AdminInstrumentsService;
   let http: HttpTestingController;
   const BASE = 'http://api.test';
@@ -28,18 +28,6 @@ describe('AdminInstrumentsService (10 Holdings & Instruments @AdminApi endpoints
     });
     service = TestBed.inject(AdminInstrumentsService);
     http = TestBed.inject(HttpTestingController);
-  });
-
-  it('registers maturity dates as a list and pages the registry', () => {
-    const url = BASE + '/api/v1/admin/portfolio/instrument-maturities';
-    const maturity = { stockCode: 'SGB-1', maturesOn: '2032-02-28' };
-    service.registerMaturity(maturity).subscribe();
-    const req = http.expectOne(url);
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ maturities: [maturity] });
-    req.flush({ created: ['SGB-1'], skipped: [] });
-    service.getMaturities(1).subscribe();
-    http.expectOne(url + '?page=1&size=10').flush({ content: [maturity] });
   });
 
   afterEach(() => http.verify());

@@ -4,13 +4,42 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { providePrimeNG } from 'primeng/config';
-import { Subject, of, throwError } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AccountHolderService } from '@core/services/account-holder.service';
 import { AuthService } from '@services/auth.service';
 import { NotificationService } from '@services/notification.service';
 import { TransactionService } from '@services/transaction.service';
 import { PortfolioAnalyticsApiService } from '../../services/portfolio-analytics-api.service';
 import { PortfolioAnalyticsComponent } from './portfolio-analytics.component';
+
+const REPORT = {
+  purchaseAmount: 10000,
+  sellAmount: 13250,
+  profit: 3200,
+  brokerage: 20,
+  miscCharges: 30,
+};
+const PROFIT = {
+  financialYear: '2026-2027',
+  accountHolderId: 'h-own',
+  accountHolder: 'Asha',
+  realisedProfits: {
+    gainsByAssetAndSegment: {
+      EQUITY: { DELIVERY: { ...REPORT, monthlyReport: { MAY: REPORT } } },
+    },
+  },
+  heldTrades: 0,
+  unknownCostSales: [
+    {
+      id: 's-1',
+      stockCode: 'GIFTCO',
+      sellDate: '2026-05-04',
+      quantity: 3,
+      saleValue: 900,
+    },
+  ],
+};
 
 describe('PortfolioAnalyticsComponent', () => {
   let component: PortfolioAnalyticsComponent;
@@ -30,6 +59,7 @@ describe('PortfolioAnalyticsComponent', () => {
     calculateXirr: ReturnType<typeof vi.fn>;
     exportPortfolio: ReturnType<typeof vi.fn>;
     reconcileHoldings: ReturnType<typeof vi.fn>;
+    getProfitAndLoss: ReturnType<typeof vi.fn>;
   };
   let notificationSpy: { addNotification: ReturnType<typeof vi.fn> };
 
@@ -72,6 +102,8 @@ describe('PortfolioAnalyticsComponent', () => {
           buyTrades: 3,
           sellTrades: 2,
           holdingCount: 1,
+          movementCredits: 2,
+          unknownCostStocks: ['GIFTCO'],
           lastUpdated: '2026-12-06T00:00:00',
         }),
       ),
@@ -123,6 +155,7 @@ describe('PortfolioAnalyticsComponent', () => {
         }),
       ),
       reconcileHoldings: vi.fn(),
+      getProfitAndLoss: vi.fn().mockReturnValue(of(PROFIT)),
     };
     notificationSpy = { addNotification: vi.fn() };
 
@@ -137,6 +170,16 @@ describe('PortfolioAnalyticsComponent', () => {
         { provide: AuthService, useValue: authSpy },
         { provide: TransactionService, useValue: txnSpy },
         { provide: PortfolioAnalyticsApiService, useValue: apiSpy },
+        {
+          provide: AccountHolderService,
+          useValue: {
+            getAccountHolders: () =>
+              of([
+                { id: 'h-own', name: 'Asha', own: true },
+                { id: 'h-2', name: 'Ravi', own: false },
+              ]),
+          },
+        },
         { provide: NotificationService, useValue: notificationSpy },
       ],
     }).compileComponents();
@@ -149,16 +192,10 @@ describe('PortfolioAnalyticsComponent', () => {
   it('loads authoritative server summary, surfaces X-Held-Trades, and renders null valuation as unavailable', () => {
     expect(component).toBeTruthy();
     expect(component.isDemo).toBe(false);
-    expect(txnSpy.getCurrentTransactions).not.toHaveBeenCalled();
-    expect(component.portfolioSummary()?.totalInvested).toBe(15000);
-    expect(component.portfolioSummary()?.totalRealizedProfit).toBe(3200);
-    expect(txnSpy.getAllHoldingsWithMeta).not.toHaveBeenCalled();
-    expect(apiSpy.calculateXirr).not.toHaveBeenCalled();
-    expect(fixture.nativeElement.textContent).toContain(
-      'Live price unavailable',
-    );
-    component.selectTab('holdings');
-    fixture.detectChanges();
+    expect(component.isUsingServerOverview).toBe(true);
+    expect(component.totalInvested).toBe(15000);
+    expect(component.realizedPnl).toBe(3200);
+    expect(component.currentPortfolioValue).toBeNull();
     expect(component.heldTradesCount()).toBe(2);
     expect(component.knownAccountHolders()).toEqual(['Self']);
     expect(
@@ -168,7 +205,7 @@ describe('PortfolioAnalyticsComponent', () => {
     ).toBe('Infosys Ltd');
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-
+    expect(text).toContain('Live price unavailable');
     expect(text).toContain('2 trade(s) are currently held');
   });
 
@@ -176,92 +213,39 @@ describe('PortfolioAnalyticsComponent', () => {
     txnSpy.getAllHoldingsWithMeta.mockReturnValueOnce(
       throwError(() => ({ error: { detail: 'Backend unavailable' } })),
     );
-    component.selectTab('holdings');
+    component.refresh();
     fixture.detectChanges();
 
     expect(component.isDemo).toBe(false);
-    expect(component.holdings.error()).toContain('Backend unavailable');
+    expect(component.loadError()).toContain('Backend unavailable');
     expect(component.apiHoldings()).toEqual([]);
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Unable to load holdings');
+    expect(text).toContain('Unable to load portfolio data');
     expect(text).not.toContain('QUANT SMALL CAP');
   });
 
-  it('shows the summary while performance is pending and retries only the failed request', () => {
-    const slow = new Subject<unknown>();
-    apiSpy.getPerformanceMetrics.mockReturnValueOnce(slow);
-    const fresh = TestBed.createComponent(PortfolioAnalyticsComponent);
-    fresh.detectChanges();
-    const root: HTMLElement = fresh.nativeElement;
-    expect(root.textContent).toContain('15,000.00');
-    expect(root.textContent).toContain('Loading performance metrics');
-    expect(root.textContent).toContain('100%');
-    slow.error(new Error('offline'));
-    fresh.detectChanges();
-    root
-      .querySelector<HTMLButtonElement>(
-        'button[aria-label="Retry performance metrics"]',
-      )!
-      .click();
-    fresh.detectChanges();
-    expect(root.textContent).toContain('2 closed outcome');
-    expect(apiSpy.getPortfolioSummary).toHaveBeenCalledTimes(2);
-    expect(apiSpy.getAssetAllocation).toHaveBeenCalledTimes(2);
-    expect(apiSpy.getPerformanceMetrics).toHaveBeenCalledTimes(3);
-    expect(txnSpy.getAllHoldingsWithMeta).not.toHaveBeenCalled();
-  });
-  it('loads holdings once when opening the price editor and shares them with both tabs', () => {
-    const root: HTMLElement = fixture.nativeElement;
-    Array.from(root.querySelectorAll('button'))
-      .find((b) => b.textContent.includes('Include open positions'))!
-      .click();
+  it('shows the server profit on the Realised Profit tab, with unknown-cost sales apart', () => {
+    component.setActiveTab('tax');
     fixture.detectChanges();
-    expect(root.querySelector('#xirr-price-0')).toBeTruthy();
-    component.selectTab('holdings');
-    component.selectTab('reconcile');
-    expect(txnSpy.getAllHoldingsWithMeta).toHaveBeenCalledTimes(1);
-    expect(apiSpy.calculateXirr).not.toHaveBeenCalled();
-  });
-  it('clears stale totals on failure without reconstructing them from trades', () => {
-    apiSpy.getPortfolioSummary.mockReturnValueOnce(
-      throwError(() => new Error('offline')),
+
+    expect(apiSpy.getProfitAndLoss).toHaveBeenCalledWith(
+      expect.stringMatching(/^\d{4}-\d{4}$/),
+      undefined,
     );
-    component.refresh();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('3,200.00');
+    expect(text).toContain('Equity · Delivery');
+    expect(text).toContain('Sales with unknown cost');
+    expect(text).toContain('See your tax in Tax Filing');
+    expect(text).not.toContain('client FIFO');
+  });
+
+  it('shows no realised profit figure for a date range', () => {
+    component.setDatePreset('30d');
     fixture.detectChanges();
-    expect(component.portfolioSummary()).toBeNull();
-    expect(component.performanceMetrics()).toBeTruthy();
-    expect(txnSpy.getCurrentTransactions).not.toHaveBeenCalled();
-    expect(
-      fixture.nativeElement.querySelector('a[href="/tax-filing"]'),
-    ).toBeTruthy();
+    expect(component.realizedPnl).toBeNull();
   });
-  it('renders a zero valuation, exclusions and server weights unchanged', () => {
-    apiSpy.getPortfolioSummary.mockReturnValueOnce(
-      of({
-        ...component.portfolioSummary(),
-        currentPortfolioValue: 0,
-        unknownCostStocks: ['ABC'],
-        movementCredits: 2,
-      }),
-    );
-    apiSpy.getAssetAllocation.mockReturnValueOnce(
-      of([
-        {
-          assetType: 'EQUITY',
-          investedValue: 15000,
-          currentValue: null,
-          percentage: 37.25,
-        },
-      ]),
-    );
-    component.refresh();
-    fixture.detectChanges();
-    const text = fixture.nativeElement.textContent;
-    expect(text).toContain('37.25%');
-    expect(text).toContain('ABC');
-    expect(text).toContain('₹0.00');
-    expect(text).not.toContain('Live price unavailable');
-  });
+
   it('triggers JWT-scoped Excel export for real users and blocks export in Demo mode', () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);

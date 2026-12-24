@@ -77,23 +77,6 @@ describe('CorporateActionService (API v1)', () => {
     expect(items.map((a) => a.id)).toEqual(['ca-1', 'ca-2']);
   });
 
-  it('uses PATCH /api/v1/admin/corporate-actions/{id} with { priority } body and text responseType', () => {
-    let text = '';
-    service
-      .updateCorporateActionPriority('ca-1', 5)
-      .subscribe((r) => (text = r));
-
-    const req = httpMock.expectOne(
-      `${BASE}/api/v1/admin/corporate-actions/ca-1`,
-    );
-    expect(req.request.method).toBe('PATCH');
-    expect(req.request.body).toEqual({ priority: 5 });
-    expect(req.request.responseType).toBe('text');
-    req.flush('Priority updated');
-
-    expect(text).toBe('Priority updated');
-  });
-
   it('PUTs /api/v1/me/corporate-actions/perform?allBrokers=true and parses the structured result', () => {
     const payload: CorporateActionPerformDto = { month: 'JANUARY', year: 2026 };
     const result: CorporateActionPerformResult = {
@@ -125,21 +108,6 @@ describe('CorporateActionService (API v1)', () => {
     expect(res).toEqual(result);
   });
 
-  it('DELETEs /api/v1/admin/corporate-actions/{id} returning void', () => {
-    let completed = false;
-    service
-      .deleteCorporateAction('ca-9')
-      .subscribe({ complete: () => (completed = true) });
-
-    const req = httpMock.expectOne(
-      `${BASE}/api/v1/admin/corporate-actions/ca-9`,
-    );
-    expect(req.request.method).toBe('DELETE');
-    req.flush(null);
-
-    expect(completed).toBe(true);
-  });
-
   it('describeHttpError extracts RFC 9457 ProblemDetail.detail', () => {
     const err = new HttpErrorResponse({
       status: 400,
@@ -151,36 +119,5 @@ describe('CorporateActionService (API v1)', () => {
     expect(describeHttpError(err, 'Fallback')).toBe(
       'Duplicate priority for type',
     );
-  });
-
-  it('PUTs /api/v1/admin/corporate-actions/{id}/perform for both string ID and CorporateActionDto', () => {
-    let text1 = '';
-    service.performSingleCorporateAction('ca-42').subscribe((r) => (text1 = r));
-    const req1 = httpMock.expectOne(
-      `${BASE}/api/v1/admin/corporate-actions/ca-42/perform`,
-    );
-    expect(req1.request.method).toBe('PUT');
-    expect(req1.request.body).toBeNull();
-    expect(req1.request.responseType).toBe('text');
-    req1.flush('Performed ca-42');
-    expect(text1).toBe('Performed ca-42');
-
-    let text2 = '';
-    service
-      .performSingleCorporateAction({
-        id: 'ca-99',
-        stockCode: 'INFY',
-        type: 'BONUS',
-        exDate: '2026-01-01',
-        recordDate: '2026-01-02',
-      })
-      .subscribe((r) => (text2 = r));
-    const req2 = httpMock.expectOne(
-      `${BASE}/api/v1/admin/corporate-actions/ca-99/perform`,
-    );
-    expect(req2.request.method).toBe('PUT');
-    expect(req2.request.body).toBeNull();
-    req2.flush('Performed ca-99');
-    expect(text2).toBe('Performed ca-99');
   });
 });

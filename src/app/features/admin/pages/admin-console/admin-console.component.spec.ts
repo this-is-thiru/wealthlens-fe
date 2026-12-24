@@ -3,6 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { BrokerChargesService } from '@features/broker-charges/services/broker-charges.service';
+import { AdminChargesService } from '@features/admin/services/admin-charges.service';
 import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
 import { AdminInstrumentsService } from '../../services/admin-instruments.service';
 import { AdminOperationsService } from '../../services/admin-operations.service';
@@ -89,6 +90,7 @@ describe('AdminConsoleComponent', () => {
           },
         },
         { provide: BrokerChargesService, useValue: brokerChargesMock },
+        { provide: AdminChargesService, useValue: brokerChargesMock },
         { provide: HoldingRebuildService, useValue: holdingRebuildMock },
         { provide: ConfirmDialogService, useValue: confirmDialogMock },
         { provide: ActivatedRoute, useValue: { snapshot: {} } },

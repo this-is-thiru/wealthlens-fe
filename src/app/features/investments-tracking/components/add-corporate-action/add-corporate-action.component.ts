@@ -7,6 +7,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { AdminCorporateActionService } from '@features/admin/services/admin-corporate-action.service';
 import { Subscription } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { CommonModule } from '@angular/common';
@@ -51,6 +52,9 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
   @Output() viewActions = new EventEmitter<void>();
 
   private corporateActionService = inject(CorporateActionService);
+  private readonly adminCorporateActionService = inject(
+    AdminCorporateActionService,
+  );
   private notificationService = inject(NotificationService);
   private readonly subscriptions = new Subscription();
 
@@ -578,7 +582,7 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
     }
 
     this.isLoading.set(true);
-    const sub = this.corporateActionService
+    const sub = this.adminCorporateActionService
       .addCorporateAction(payload)
       .pipe(
         finalize(() => {

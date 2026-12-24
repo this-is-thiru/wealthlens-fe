@@ -1,4 +1,3 @@
-import { MaturitiesComponent } from './maturities.component';
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -31,21 +30,21 @@ import {
   isValidDateRange,
   isValidFinancialYear,
 } from '../../models/admin-instruments.model';
+import { AdminRegistersPanelComponent } from '../admin-registers-panel/admin-registers-panel.component';
 import { AdminInstrumentsService } from '../../services/admin-instruments.service';
 
 export type InstrumentsSubTab =
   | 'holdings'
   | 'aliases'
-  | 'maturities'
   | 'bonds'
   | 'funds'
+  | 'registers'
   | 'fold';
 
 @Component({
   selector: 'app-admin-instruments-panel',
   standalone: true,
   imports: [
-    MaturitiesComponent,
     CommonModule,
     FormsModule,
     LucideIconsModule,
@@ -56,6 +55,7 @@ export type InstrumentsSubTab =
     TabsComponent,
     EmptyStateComponent,
     SelectComponent,
+    AdminRegistersPanelComponent,
   ],
   templateUrl: './admin-instruments-panel.component.html',
 })
@@ -67,9 +67,9 @@ export class AdminInstrumentsPanelComponent {
   readonly subTabs: TabItem[] = [
     { label: 'User Holdings', value: 'holdings', icon: 'Briefcase' },
     { label: 'Aliases', value: 'aliases', icon: 'FileText' },
-    { label: 'Maturities', value: 'maturities', icon: 'Calendar' },
     { label: 'Bond Facts', value: 'bonds', icon: 'Database' },
     { label: 'Fund Shares', value: 'funds', icon: 'Layers' },
+    { label: 'Registers', value: 'registers', icon: 'Database' },
     { label: 'Stock Code Fold', value: 'fold', icon: 'GitBranch' },
   ];
 
@@ -192,9 +192,9 @@ export class AdminInstrumentsPanelComponent {
     if (
       tab === 'holdings' ||
       tab === 'aliases' ||
-      tab === 'maturities' ||
       tab === 'bonds' ||
       tab === 'funds' ||
+      tab === 'registers' ||
       tab === 'fold'
     ) {
       this.activeSubTab.set(tab);
