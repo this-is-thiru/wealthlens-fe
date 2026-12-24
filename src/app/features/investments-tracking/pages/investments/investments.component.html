@@ -98,6 +98,7 @@
         @if (importMode === 'tradebook') {
           <app-upload-transactions
             [embedded]="true"
+            [importPeriod]="importPeriod"
             (uploadComplete)="onUploadComplete()"
           ></app-upload-transactions>
         } @else {
@@ -138,6 +139,8 @@
             <app-holdings-opening-panel
               [embedded]="true"
               section="coverage"
+              (importRequested)="onImportRequested($event)"
+              (brokerDataReset)="onOpeningsConfirmed()"
             ></app-holdings-opening-panel>
           }
         </div>

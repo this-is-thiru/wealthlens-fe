@@ -5,6 +5,7 @@ import {
   Input,
   OnInit,
   Output,
+  computed,
   inject,
   signal,
 } from '@angular/core';
@@ -16,6 +17,7 @@ import {
   AccountHolderResponse,
   AccountHolderService,
 } from '@core/services/account-holder.service';
+import { BrokerImportStartStateService } from '@core/services/broker-import-start-state.service';
 import { NotificationService } from '@services/notification.service';
 import { extractErrorMessage } from '@core/utils/http-error.util';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
@@ -28,9 +30,13 @@ import {
   SelectComponent,
   SelectOption,
 } from '@shared/ui/select/select.component';
+import { ModalComponent } from '@shared/ui/modal/modal.component';
 import { ToggleComponent } from '@shared/ui/toggle/toggle.component';
 import {
   BrokerName,
+  BrokerResetResponse,
+  CoverageRange,
+  ImportPeriodRequest,
   CostEvidence,
   CoverageTimeline,
   HoldingsOpeningResponse,
@@ -56,6 +62,7 @@ import {
     DatePickerComponent,
     SelectComponent,
     ToggleComponent,
+    ModalComponent,
   ],
   templateUrl: './holdings-opening-panel.component.html',
 })
@@ -64,11 +71,14 @@ export class HoldingsOpeningPanelComponent implements OnInit {
   @Input() embedded = false;
   @Input() section: 'all' | 'openings' | 'coverage' = 'all';
   @Output() openingsConfirmed = new EventEmitter<void>();
+  @Output() importRequested = new EventEmitter<ImportPeriodRequest>();
+  @Output() brokerDataReset = new EventEmitter<void>();
 
   private readonly workflows = inject(PortfolioWorkflowsService);
   private readonly holderService = inject(AccountHolderService);
   private readonly authService = inject(AuthService);
   private readonly notifications = inject(NotificationService);
+  private readonly startState = inject(BrokerImportStartStateService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly isDemo = this.authService.isDemo;
@@ -120,6 +130,27 @@ export class HoldingsOpeningPanelComponent implements OnInit {
   readonly loadingCoverage = signal(false);
   readonly coverageError = signal<string | null>(null);
   readonly coverage = signal<CoverageTimeline | null>(null);
+
+  /** Who the coverage on screen belongs to; the pickers may have moved on since. */
+  private coverageFor: { brokerName: BrokerName; accountHolderId: string } = {
+    brokerName: 'ZERODHA',
+    accountHolderId: '',
+  };
+
+  // Broker reset: the target is fixed when the dialog opens.
+  readonly resetTarget = signal<{
+    holder: AccountHolderResponse;
+    broker: BrokerName;
+  } | null>(null);
+  readonly resetName = signal('');
+  readonly resetting = signal(false);
+  readonly resetError = signal<string | null>(null);
+  readonly resetResult = signal<BrokerResetResponse | null>(null);
+  readonly canConfirmReset = computed(
+    () =>
+      !this.resetting() &&
+      this.resetName() === (this.resetTarget()?.holder.name ?? null),
+  );
 
   readonly formatEvidence = formatCostEvidence;
 
@@ -311,7 +342,66 @@ export class HoldingsOpeningPanelComponent implements OnInit {
       });
   }
 
+  openReset(): void {
+    const holder =
+      this.holders().find((h) => h.id === this.accountHolderId()) ??
+      this.holders().find((h) => h.own);
+    if (this.isDemo() || !holder) return;
+    this.resetName.set('');
+    this.resetError.set(null);
+    this.resetResult.set(null);
+    this.resetTarget.set({ holder, broker: this.brokerName });
+  }
+
+  closeReset(): void {
+    if (this.resetting()) return;
+    this.resetTarget.set(null);
+  }
+
+  confirmReset(): void {
+    const target = this.resetTarget();
+    if (!target || !this.canConfirmReset()) return;
+    this.resetting.set(true);
+    this.resetError.set(null);
+    this.workflows
+      .resetBrokerData(target.holder.id, target.broker, this.resetName())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => {
+          this.resetting.set(false);
+          this.resetTarget.set(null);
+          this.resetResult.set(res);
+          this.coverage.set(null);
+          // The reset also deleted the import start date, so it must be asked for again.
+          this.startState.clearEntry(
+            this.authService.getUserEmail(),
+            target.broker,
+            target.holder.id,
+          );
+          this.brokerDataReset.emit();
+        },
+        error: (err) => {
+          this.resetting.set(false);
+          this.resetError.set(
+            extractErrorMessage(err, 'Could not reset this broker.'),
+          );
+        },
+      });
+  }
+
+  importPeriod(gap: CoverageRange): void {
+    this.importRequested.emit({
+      ...this.coverageFor,
+      coversFrom: gap.coversFrom,
+      coversTo: gap.coversTo,
+    });
+  }
+
   loadCoverage(): void {
+    this.coverageFor = {
+      brokerName: this.brokerName,
+      accountHolderId: this.accountHolderId(),
+    };
     this.loadingCoverage.set(true);
     this.coverageError.set(null);
     this.workflows

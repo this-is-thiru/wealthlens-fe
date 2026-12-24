@@ -5,7 +5,7 @@ export interface AuditMetadata {
   updatedBy: string;
 }
 
-export type TransactionStatus = 'TEMPORARY' | 'PROCESSED';
+export type TransactionStatus = 'TEMPORARY' | 'PROCESSED' | 'FAILED';
 
 export interface TransactionsResponse {
   id: string | number;

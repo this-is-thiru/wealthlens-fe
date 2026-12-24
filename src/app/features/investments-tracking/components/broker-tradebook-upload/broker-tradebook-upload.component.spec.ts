@@ -520,4 +520,37 @@ describe('BrokerTradebookUploadComponent', () => {
     expect(component.brokerUploadPhase()).toBe('idle');
     expect(component.brokerProgress()).toBe(0);
   });
+
+  it('needs a date for each Upstox IPO scrip code and both ends of a covered period', () => {
+    component.onBrokerChange('UPSTOX');
+    component.confirmStep1();
+    component.brokerFile = new File(['x'], 'upstox.xlsx');
+    component.ipoCreditRows = [{ symbol: '543210', creditDate: '' }];
+    expect(component.ipoDatesProblem).toContain('543210');
+    expect(component.canSubmitBrokerImport).toBe(false);
+
+    component.ipoCreditRows = [{ symbol: '543210', creditDate: '2025-05-02' }];
+    component.coversFrom = '2025-04-01';
+    expect(component.coveredPeriodProblem).toContain('both dates');
+    component.coversTo = '2025-03-01';
+    expect(component.coveredPeriodProblem).toContain('on or before');
+    component.coversTo = '2026-03-31';
+    expect(component.coveredPeriodProblem).toBeNull();
+    expect(component.ipoDatesProblem).toBeNull();
+  });
+
+  it('fills in the broker, holder and dates of a missing period', () => {
+    fixture.componentRef.setInput('importPeriod', {
+      brokerName: 'UPSTOX',
+      accountHolderId: 'holder-spouse',
+      coversFrom: '2024-04-01',
+      coversTo: '2024-06-30',
+    });
+    expect(component.brokerName).toBe('UPSTOX');
+    expect(component.brokerAccountHolderId()).toBe('holder-spouse');
+    expect([component.coversFrom, component.coversTo]).toEqual([
+      '2024-04-01',
+      '2024-06-30',
+    ]);
+  });
 });

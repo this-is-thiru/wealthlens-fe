@@ -12,6 +12,7 @@
 
     <app-broker-tradebook-upload
       [hasUploadBlockers]="hasUploadBlockers"
+      [importPeriod]="importPeriod"
       [showToast]="showToast"
       (fileSelectedChange)="onFileSelectedChange($event)"
       (blockersRefreshRequested)="checkPreUploadBlockers()"
@@ -50,6 +51,7 @@
 
       <app-broker-tradebook-upload
         [hasUploadBlockers]="hasUploadBlockers"
+        [importPeriod]="importPeriod"
         [showToast]="showToast"
         (fileSelectedChange)="onFileSelectedChange($event)"
         (blockersRefreshRequested)="checkPreUploadBlockers()"

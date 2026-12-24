@@ -74,6 +74,20 @@
           >
             Holding Rebuild History
           </button>
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="fixesSubView === 'entries'"
+            (click)="fixesSubView = 'entries'"
+            class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
+            [ngClass]="
+              fixesSubView === 'entries'
+                ? 'bg-accent/20 text-white border border-accent/30'
+                : 'text-text-secondary hover:text-white'
+            "
+          >
+            Holding History
+          </button>
         </div>
 
         @if (fixesSubView === 'amendments') {
@@ -81,6 +95,8 @@
             [userEmail]="userEmail"
             (amendmentApplied)="onTradeResolved()"
           ></app-trade-amendments-panel>
+        } @else if (fixesSubView === 'entries') {
+          <app-holding-entries-panel></app-holding-entries-panel>
         } @else {
           <app-holding-corrections-list></app-holding-corrections-list>
         }

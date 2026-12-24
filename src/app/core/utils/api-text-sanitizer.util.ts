@@ -11,6 +11,11 @@ interface EndpointRewriteRule {
 const KNOWN_ENDPOINT_REWRITES: readonly EndpointRewriteRule[] = [
   {
     pattern:
+      /(?:\bat\s+)?(?:GET\s+)?\/api\/v\d+\/me\/portfolio\/opening-suggestions/gi,
+    replacement: 'the suggested openings in Movements & Transfers',
+  },
+  {
+    pattern:
       /(?:\bat\s+)?(?:(?:GET|POST|PUT|PATCH|DELETE)\s+)?\/api\/v\d+\/me\/portfolio\/pending-trades(?:\/[^\s,;.()'"`]+)?/gi,
     replacement: 'in the Pending Trades tab',
   },
@@ -21,7 +26,7 @@ const KNOWN_ENDPOINT_REWRITES: readonly EndpointRewriteRule[] = [
   },
   {
     pattern:
-      /(?:\bat\s+)?(?:(?:GET|POST|PUT|PATCH|DELETE)\s+)?\/api\/v\d+\/admin\/portfolio\/instrument-(?:aliases(?:\/[^\s,;.()'"`]+)?|fund-shares|bond-facts)/gi,
+      /(?:\bat\s+)?(?:(?:GET|POST|PUT|PATCH|DELETE)\s+)?\/api\/v\d+\/admin\/portfolio\/instrument-(?:aliases(?:\/[^\s,;.()'"`]+)?|fund-shares|bond-facts|maturities|business-trusts(?:\/[^\s,;.()'"`]+)?|valuations(?:\/seed)?)/gi,
     replacement: 'in Admin Portal → Holdings & Instruments',
   },
   {

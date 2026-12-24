@@ -16,11 +16,6 @@ import {
   ChargeAccount,
   ChargeAccountRequest,
   ChargeSchedule,
-  ChargeScheduleRequest,
-  ChargeScheduleDrift,
-  ChargeInstrumentDrift,
-  ChargeSeedReport,
-  AmcChargeFrequency,
 } from '../models/broker-charges.model';
 
 @Injectable({
@@ -126,29 +121,6 @@ export class BrokerChargesService {
     );
   }
 
-  getAdminUserChargeReconciliation(
-    email: string,
-  ): Observable<ChargeReconciliationResponse> {
-    return this.http.get<ChargeReconciliationResponse>(
-      `${this.apiUrl}/api/v1/admin/charges/user-charges/users/${encodeURIComponent(email)}/reconciliation`,
-    );
-  }
-
-  getAdminUserChargeGaps(email: string): Observable<UserCharge[]> {
-    return this.http.get<UserCharge[]>(
-      `${this.apiUrl}/api/v1/admin/charges/user-charges/users/${encodeURIComponent(email)}/gaps`,
-    );
-  }
-
-  getAdminUserChargeContractNote(
-    email: string,
-    transactionId: string,
-  ): Observable<ChargeBreakdownResponse> {
-    return this.http.get<ChargeBreakdownResponse>(
-      `${this.apiUrl}/api/v1/admin/charges/user-charges/users/${encodeURIComponent(email)}/transaction/${encodeURIComponent(transactionId)}`,
-    );
-  }
-
   // --- 4. Demat Accounts ---
   getUserDematAccounts(email: string): Observable<ChargeAccount[]> {
     if (this.isDemoSession()) {
@@ -199,7 +171,7 @@ export class BrokerChargesService {
     );
   }
 
-  // --- 5. Rate Cards & Schedules (@MeApi reads, @AdminApi writes) ---
+  // --- 5. Rate Cards & Schedules (reads only) ---
   getChargeSchedulesByBroker(broker: string): Observable<ChargeSchedule[]> {
     if (this.isDemoSession()) {
       return of(this.getMockSchedules(broker));
@@ -211,156 +183,12 @@ export class BrokerChargesService {
     );
   }
 
-  getChargeScheduleByCode(code: string): Observable<ChargeSchedule> {
-    if (this.isDemoSession()) {
-      return of(this.getMockSchedules('ZERODHA')[0]);
-    }
-    return this.http.get<ChargeSchedule>(
-      `${this.apiUrl}/api/v1/me/charges/charge-schedules/${encodeURIComponent(code)}`,
-    );
-  }
-
   getUnverifiedSchedules(): Observable<ChargeSchedule[]> {
     if (this.isDemoSession()) {
       return of(this.getMockUnverifiedSchedules());
     }
     return this.http.get<ChargeSchedule[]>(
       `${this.apiUrl}/api/v1/me/charges/charge-schedules/unverified`,
-    );
-  }
-
-  closeSchedule(code: string, endDate: string): Observable<ChargeSchedule> {
-    if (this.isDemoSession()) {
-      const s = this.getMockSchedules('ZERODHA')[0];
-      s.endDate = endDate;
-      return of(s);
-    }
-    const params = new HttpParams().set('endDate', endDate);
-    return this.http.patch<ChargeSchedule>(
-      `${this.apiUrl}/api/v1/admin/charges/charge-schedules/${encodeURIComponent(code)}/close`,
-      {},
-      { params },
-    );
-  }
-
-  seedCharges(): Observable<ChargeSeedReport> {
-    if (this.isDemoSession()) {
-      return of({
-        seededBy: 'demo@wealthlens.com',
-        catalogueCreated: ['BROKERAGE', 'STT', 'GST'],
-        schedulesCreated: ['ZERODHA-EQUITY-DELIVERY-2025-04-01'],
-        schedulesSkipped: [],
-        instrumentsCreated: [],
-        instrumentsSkipped: [],
-        drift: [],
-        instrumentDrift: [],
-      });
-    }
-    return this.http.post<ChargeSeedReport>(
-      `${this.apiUrl}/api/v1/admin/charges/seed`,
-      {},
-    );
-  }
-
-  getScheduleDrift(): Observable<ChargeScheduleDrift[]> {
-    if (this.isDemoSession()) {
-      return of(this.getMockDrift());
-    }
-    return this.http.get<ChargeScheduleDrift[]>(
-      `${this.apiUrl}/api/v1/admin/charges/charge-schedules/drift`,
-    );
-  }
-
-  applyShippedSchedule(scheduleCode: string): Observable<ChargeScheduleDrift> {
-    return this.http.put<ChargeScheduleDrift>(
-      `${this.apiUrl}/api/v1/admin/charges/charge-schedules/${encodeURIComponent(scheduleCode)}/shipped`,
-      null,
-    );
-  }
-
-  getInstrumentProfileDrift(): Observable<ChargeInstrumentDrift[]> {
-    if (this.isDemoSession()) {
-      return of([]);
-    }
-    return this.http.get<ChargeInstrumentDrift[]>(
-      `${this.apiUrl}/api/v1/admin/charges/instrument-profiles/drift`,
-    );
-  }
-
-  applyShippedInstrumentProfile(
-    stockCode: string,
-    startDate: string,
-  ): Observable<ChargeInstrumentDrift> {
-    const params = new HttpParams().set('startDate', startDate);
-    return this.http.put<ChargeInstrumentDrift>(
-      `${this.apiUrl}/api/v1/admin/charges/instrument-profiles/${encodeURIComponent(stockCode)}/shipped`,
-      null,
-      { params },
-    );
-  }
-
-  publishSchedule(schedule: ChargeScheduleRequest): Observable<ChargeSchedule> {
-    const payload: ChargeScheduleRequest = {
-      scheduleCode: schedule.scheduleCode,
-      brokerName: schedule.brokerName,
-      startDate: schedule.startDate,
-      rules: schedule.rules,
-      ...(schedule.assetType ? { assetType: schedule.assetType } : {}),
-      ...(schedule.segment ? { segment: schedule.segment } : {}),
-      ...(schedule.exchange ? { exchange: schedule.exchange } : {}),
-      ...(schedule.planCode ? { planCode: schedule.planCode } : {}),
-      ...(schedule.endDate ? { endDate: schedule.endDate } : {}),
-      ...(schedule.status ? { status: schedule.status } : {}),
-      ...(schedule.requiresInstrumentProfile !== undefined
-        ? { requiresInstrumentProfile: schedule.requiresInstrumentProfile }
-        : {}),
-      ...(schedule.verifiedOn ? { verifiedOn: schedule.verifiedOn } : {}),
-      ...(schedule.sourceUrl ? { sourceUrl: schedule.sourceUrl } : {}),
-    };
-
-    if (this.isDemoSession()) {
-      return of(payload);
-    }
-
-    return this.http.post<ChargeSchedule>(
-      `${this.apiUrl}/api/v1/admin/charges/charge-schedules`,
-      payload,
-    );
-  }
-
-  // --- 6. Admin: Demat AMC Billing ---
-  getAmcDue(
-    frequency: AmcChargeFrequency | string,
-    billedThrough: string,
-  ): Observable<ChargeAccount[]> {
-    if (this.isDemoSession()) {
-      return of(this.getMockAmcDueAccounts(frequency, billedThrough));
-    }
-    const params = new HttpParams()
-      .set('frequency', frequency)
-      .set('billedThrough', billedThrough);
-
-    return this.http.get<ChargeAccount[]>(
-      `${this.apiUrl}/api/v1/admin/charges/charge-accounts/due`,
-      { params },
-    );
-  }
-
-  imposeAmc(
-    frequency: AmcChargeFrequency | string,
-    billedThrough: string,
-  ): Observable<ChargeAccount[]> {
-    if (this.isDemoSession()) {
-      return of(this.getMockAmcDueAccounts(frequency, billedThrough));
-    }
-    const params = new HttpParams()
-      .set('frequency', frequency)
-      .set('billedThrough', billedThrough);
-
-    return this.http.post<ChargeAccount[]>(
-      `${this.apiUrl}/api/v1/admin/charges/amc/impose`,
-      {},
-      { params },
     );
   }
 
@@ -1052,35 +880,6 @@ export class BrokerChargesService {
         startDate: '2026-03-01',
         verifiedOn: undefined,
         rules: [],
-      },
-    ];
-  }
-
-  private getMockDrift(): ChargeScheduleDrift[] {
-    return [
-      {
-        scheduleCode: 'ZERODHA-EQUITY-DELIVERY-2025-04-01',
-        fileName: 'zerodha-equity-delivery.json',
-        differingFields: ['rules[DP].flatAmount'],
-      },
-    ];
-  }
-
-  private getMockAmcDueAccounts(
-    frequency: string,
-    billedThrough: string,
-  ): ChargeAccount[] {
-    return [
-      {
-        email: 'demo@wealthlens.com',
-        accountHolderId: 'demo-holder-primary',
-        dematAccountId: '1208160012345678',
-        brokerName: 'ZERODHA',
-        accountHolder: 'Thiru (Primary)',
-        openedOn: '2023-01-15',
-        amcFrequency: frequency === 'ANNUALLY' ? 'ANNUALLY' : 'QUARTERLY',
-        planCode: 'STANDARD',
-        lastBilledThrough: billedThrough || '2025-12-31',
       },
     ];
   }

@@ -4,10 +4,11 @@ import {
   Input,
   OnChanges,
   SimpleChanges,
+  computed,
   inject,
   signal,
 } from '@angular/core';
-import { CommonModule, DecimalPipe } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '@core/services/auth.service';
@@ -22,7 +23,22 @@ import {
   SelectComponent,
   SelectOption,
 } from '@shared/ui/select/select.component';
-import { moneyToNumber, TaxMoney } from '../../models/tax-filing.model';
+import {
+  formatRupees,
+  moneyOrNull,
+  TaxMoney,
+} from '../../models/tax-filing.model';
+import {
+  humanizeCode,
+  regimeLabel,
+  TaxYearCodes,
+  taxYearCodes,
+} from '../../models/tax-year-codes.model';
+import {
+  regimeStandingLabel,
+  regimeStandingTone,
+} from '../../models/regime-standing.model';
+import { NotIncludedListComponent } from '../not-included-list/not-included-list.component';
 import {
   ChecklistDocumentState,
   ComputationListing,
@@ -32,6 +48,7 @@ import {
   DraftRegimeComparison,
   ItrFormChoice,
   ItrFormStanding,
+  RegimeStanding,
 } from '../../models/itr-workspace.model';
 import {
   ITR_DEMO_MUTATION_ERROR,
@@ -51,7 +68,6 @@ export type ComputationSubView =
   standalone: true,
   imports: [
     CommonModule,
-    DecimalPipe,
     FormsModule,
     LucideIconsModule,
     BadgeComponent,
@@ -59,30 +75,40 @@ export type ComputationSubView =
     CardComponent,
     EmptyStateComponent,
     SelectComponent,
+    NotIncludedListComponent,
   ],
   templateUrl: './itr-computation-panel.component.html',
 })
 export class ItrComputationPanelComponent implements OnChanges {
-  readonly computeRegimeOptions: SelectOption<string>[] = [
+  private readonly yearCodes = signal<TaxYearCodes>(taxYearCodes(2025));
+
+  /** Regimes the last comparison said cannot be chosen for this draft. */
+  private readonly barredRegimes = computed(
+    () =>
+      new Set(
+        (this.regimeComparison()?.standings ?? [])
+          .filter((s) => s.standing === 'BARRED')
+          .map((s) => s.regime),
+      ),
+  );
+
+  readonly itrFormRegimeOptions = computed(() =>
+    this.yearCodes().regimes.filter((r) => !this.barredRegimes().has(r.value)),
+  );
+  readonly computeRegimeOptions = computed<SelectOption<string>[]>(() => [
     { label: 'Draft Default', value: '' },
-    { label: 'NEW', value: 'NEW' },
-    { label: 'OLD', value: 'OLD' },
-  ];
-  readonly itrFormRegimeOptions: SelectOption<string>[] = [
-    { label: 'NEW', value: 'NEW' },
-    { label: 'OLD', value: 'OLD' },
-  ];
-  readonly itrReturnKindOptions: SelectOption<string>[] = [
-    { label: 'ORIGINAL', value: 'ORIGINAL' },
-    { label: 'BELATED', value: 'BELATED' },
-    { label: 'REVISED', value: 'REVISED' },
-  ];
+    ...this.itrFormRegimeOptions(),
+  ]);
+  readonly itrReturnKindOptions = computed(() => this.yearCodes().returnKinds);
+  readonly returnKindNote = computed(() => this.yearCodes().returnKindNote);
+
   private readonly workspaceService = inject(ItrWorkspaceService);
   private readonly authService = inject(AuthService);
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
   @Input() profileId = '';
+  @Input() taxYear = 2025;
   @Input() draftId: string | null = null;
   @Input() draftLabel = '';
   @Input() draftRevision = 0;
@@ -102,8 +128,8 @@ export class ItrComputationPanelComponent implements OnChanges {
   readonly regimeError = signal<string | null>(null);
 
   // ITR form state
-  readonly itrFormRegime = signal<string>('NEW');
-  readonly itrReturnKind = signal<string>('ORIGINAL');
+  readonly itrFormRegime = signal<string>('NEW_TAX_REGIME');
+  readonly itrReturnKind = signal<string>('S139_1');
   readonly determiningForm = signal<boolean>(false);
   readonly itrFormChoice = signal<ItrFormChoice | null>(null);
   readonly itrFormError = signal<string | null>(null);
@@ -137,6 +163,14 @@ export class ItrComputationPanelComponent implements OnChanges {
   ];
 
   ngOnChanges(changes: SimpleChanges): void {
+    if (changes['taxYear']) {
+      const codes = taxYearCodes(this.taxYear);
+      this.yearCodes.set(codes);
+      this.computeRegime.set('');
+      this.itrFormRegime.set(codes.regimes[0]?.value ?? '');
+      this.itrReturnKind.set(codes.returnKinds[0]?.value ?? '');
+      this.itrFormChoice.set(null);
+    }
     if (changes['profileId']) {
       this.history.set([]);
       this.historyPage.set(0);
@@ -241,6 +275,7 @@ export class ItrComputationPanelComponent implements OnChanges {
         next: (res) => {
           this.comparingRegimes.set(false);
           this.regimeComparison.set(res);
+          this.dropBarredChoices();
         },
         error: (err) => {
           this.comparingRegimes.set(false);
@@ -263,14 +298,19 @@ export class ItrComputationPanelComponent implements OnChanges {
     if (!this.draftId) {
       return;
     }
+    const regime = this.itrFormRegime();
+    const returnKind = this.itrReturnKind();
+    if (!regime || !returnKind) {
+      this.itrFormError.set(
+        this.returnKindNote() ?? 'Choose a regime and a return kind.',
+      );
+      return;
+    }
     this.determiningForm.set(true);
     this.itrFormError.set(null);
 
     this.workspaceService
-      .determineItrForm(this.draftId, {
-        regime: this.itrFormRegime().trim() || null,
-        returnKind: this.itrReturnKind().trim() || null,
-      })
+      .determineItrForm(this.draftId, { regime, returnKind })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
@@ -284,6 +324,17 @@ export class ItrComputationPanelComponent implements OnChanges {
           );
         },
       });
+  }
+
+  /** A regime picked before the comparison may turn out to be barred. */
+  private dropBarredChoices(): void {
+    const barred = this.barredRegimes();
+    if (barred.has(this.computeRegime())) {
+      this.computeRegime.set('');
+    }
+    if (barred.has(this.itrFormRegime())) {
+      this.itrFormRegime.set(this.itrFormRegimeOptions()[0]?.value ?? '');
+    }
   }
 
   loadCompleteness(): void {
@@ -426,8 +477,29 @@ export class ItrComputationPanelComponent implements OnChanges {
       });
   }
 
-  toNumber(value: TaxMoney | number | string | null | undefined): number {
-    return moneyToNumber(value);
+  readonly rupees = formatRupees;
+  readonly regimeLabel = regimeLabel;
+  readonly humanizeCode = humanizeCode;
+  readonly standingLabel = regimeStandingLabel;
+  readonly standingTone = regimeStandingTone;
+
+  /** The headline: what is still payable, or coming back, after credits. */
+  finalAmountLabel(amount: TaxMoney | null | undefined): string {
+    const value = moneyOrNull(amount);
+    return value !== null && value < 0 ? 'Refund due' : 'Tax payable';
+  }
+
+  /** The amount without its sign, since the label already says payable or refund. */
+  finalAmountText(amount: TaxMoney | null | undefined): string {
+    const value = moneyOrNull(amount);
+    return formatRupees(value === null ? null : Math.abs(value));
+  }
+
+  standingOf(regime: string): RegimeStanding | null {
+    return (
+      this.regimeComparison()?.standings?.find((s) => s.regime === regime) ??
+      null
+    );
   }
 
   getStandingTone(

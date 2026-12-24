@@ -411,7 +411,7 @@
                         <ui-badge tone="success">Primary</ui-badge>
                       }
                       @if (d.regimeElection) {
-                        <span>· {{ d.regimeElection }}</span>
+                        <span>· {{ regimeLabel(d.regimeElection) }}</span>
                       }
                     </div>
                   </button>
@@ -591,7 +591,7 @@
                     @if (draft.regimeElection) {
                       Selected regime:
                       <strong class="text-text-secondary">
-                        {{ draft.regimeElection }}
+                        {{ regimeLabel(draft.regimeElection) }}
                       </strong>
                     } @else {
                       Ready to edit inputs, import salary/documents, or compute
@@ -619,7 +619,7 @@
                     </label>
                     <ui-select
                       id="itr-acted-on-regime"
-                      [options]="actedOnRegimeOptions"
+                      [options]="actedOnRegimeOptions()"
                       [ngModel]="actedOnRegimeCode()"
                       (ngModelChange)="actedOnRegimeCode.set($event)"
                     />
@@ -895,6 +895,7 @@
             <!-- Computation, Regimes, ITR Form, Readiness & PDF Reports (Front & Center) -->
             <app-itr-computation-panel
               [profileId]="selectedProfileId()"
+              [taxYear]="selectedTaxYear()"
               [draftId]="selectedDraft()?.id ?? null"
               [draftLabel]="selectedDraft()?.label ?? ''"
               [draftRevision]="selectedDraft()?.revision ?? 0"

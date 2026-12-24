@@ -30,6 +30,7 @@ import {
   isValidDateRange,
   isValidFinancialYear,
 } from '../../models/admin-instruments.model';
+import { AdminRegistersPanelComponent } from '../admin-registers-panel/admin-registers-panel.component';
 import { AdminInstrumentsService } from '../../services/admin-instruments.service';
 
 export type InstrumentsSubTab =
@@ -37,6 +38,7 @@ export type InstrumentsSubTab =
   | 'aliases'
   | 'bonds'
   | 'funds'
+  | 'registers'
   | 'fold';
 
 @Component({
@@ -53,6 +55,7 @@ export type InstrumentsSubTab =
     TabsComponent,
     EmptyStateComponent,
     SelectComponent,
+    AdminRegistersPanelComponent,
   ],
   templateUrl: './admin-instruments-panel.component.html',
 })
@@ -66,6 +69,7 @@ export class AdminInstrumentsPanelComponent {
     { label: 'Aliases', value: 'aliases', icon: 'FileText' },
     { label: 'Bond Facts', value: 'bonds', icon: 'Database' },
     { label: 'Fund Shares', value: 'funds', icon: 'Layers' },
+    { label: 'Registers', value: 'registers', icon: 'Database' },
     { label: 'Stock Code Fold', value: 'fold', icon: 'GitBranch' },
   ];
 
@@ -190,6 +194,7 @@ export class AdminInstrumentsPanelComponent {
       tab === 'aliases' ||
       tab === 'bonds' ||
       tab === 'funds' ||
+      tab === 'registers' ||
       tab === 'fold'
     ) {
       this.activeSubTab.set(tab);

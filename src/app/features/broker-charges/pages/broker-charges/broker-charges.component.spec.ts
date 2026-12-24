@@ -406,4 +406,40 @@ describe('BrokerChargesComponent (user-only & aligned)', () => {
     component.onEscapeKey();
     expect(component.isAddDematModalOpen()).toBe(false);
   });
+
+  it('sends a fund sale lot dated back from the trade date', () => {
+    createComponent();
+    component.simAssetType.set('MUTUAL_FUND');
+    component.simEvent.set('SELL');
+    component.simQuantity.set(10);
+    component.simPrice.set(50);
+    component.simTransactionDate.set('2026-03-31');
+    component.simHoldingDays.set(30);
+    chargesServiceMock['simulateCharges'].mockClear();
+
+    component.runSimulation();
+
+    expect(chargesServiceMock['simulateCharges']).toHaveBeenCalledWith(
+      expect.objectContaining({
+        quantity: 10,
+        transactionDate: '2026-03-31',
+        lots: [{ quantity: 10, price: 50, acquisitionDate: '2026-03-01' }],
+      }),
+    );
+  });
+
+  it('does not simulate with a zero quantity or a part-day holding period', () => {
+    createComponent();
+    component.simAssetType.set('MUTUAL_FUND');
+    component.simEvent.set('SELL');
+    chargesServiceMock['simulateCharges'].mockClear();
+
+    component.simQuantity.set(0);
+    component.runSimulation();
+    component.simQuantity.set(10);
+    component.simHoldingDays.set(1.5);
+    component.runSimulation();
+
+    expect(chargesServiceMock['simulateCharges']).not.toHaveBeenCalled();
+  });
 });

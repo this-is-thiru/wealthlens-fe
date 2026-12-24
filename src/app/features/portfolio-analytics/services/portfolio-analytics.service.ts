@@ -70,37 +70,8 @@ export interface RealizedGain {
   buyValue: number;
   /** sellValue − buyValue; negative for short-sell residual. */
   gain: number;
-  holdingPeriod: 'ST' | 'LT' | 'UNKNOWN';
   /** Indian FY of the SELL date. */
   financialYear: string;
-}
-
-export interface RealizedGainByFy {
-  financialYear: string;
-  sellValue: number;
-  gain: number;
-  stcg: number;
-  ltcg: number;
-  count: number;
-}
-
-export interface RealizedGainByAsset {
-  assetType: string;
-  sellValue: number;
-  gain: number;
-  stcg: number;
-  ltcg: number;
-  count: number;
-}
-
-export interface CapitalGainsSummary {
-  totalGain: number;
-  stcg: number;
-  ltcg: number;
-  totalSellValue: number;
-  totalCharges: number;
-  byFy: RealizedGainByFy[];
-  byAssetType: RealizedGainByAsset[];
 }
 
 export interface AllocationSlice {
@@ -144,14 +115,6 @@ export interface PerStockPnl {
   /** Sum of realized gains across all SELLs of this stock. */
   gain: number;
   sellValue: number;
-}
-
-export interface AccrualSummaryRow {
-  category: 'Short Term' | 'Long Term';
-  label: string;
-  section: string;
-  periods: number[];
-  total: number;
 }
 
 // =============================================================================
@@ -515,57 +478,6 @@ export class PortfolioAnalyticsService {
     return `${year - 1}-${String(year % 100).padStart(2, '0')}`;
   }
 
-  /**
-   * Distinct Indian financial years present in the rows, sorted ascending.
-   * Returns `[]` for an empty input.
-   */
-  deriveFinancialYears(rows: TransactionsResponse[]): string[] {
-    if (!rows || rows.length === 0) return [];
-    const set = new Set<string>();
-    for (const r of rows) {
-      const fy = this.getFinancialYearOf(r.transactionDate);
-      if (fy) set.add(fy);
-    }
-    return Array.from(set).sort();
-  }
-
-  // ---------------------------------------------------------------------------
-  // Holding-period classification
-  // ---------------------------------------------------------------------------
-
-  /**
-   * ST vs LT per Indian tax convention:
-   *   - Equity / MF / ETF / OTHER: < 12 calendar months → ST, ≥ 12 → LT
-   *   - DEBT:                       < 36 calendar months → ST, ≥ 36 → LT
-   *
-   * Returns `'UNKNOWN'` if either date is missing / unparseable.
-   *
-   * Implementation note: uses calendar-month delta (sell.year*12+sell.month −
-   * buy.year*12−buy.month, then −1 if sell.day < buy.day) so the boundary is
-   * a complete calendar-month count rather than a days-count threshold.
-   * This matches the spec test cases (364/365-day, 1000/1100-day for DEBT)
-   * exactly.
-   */
-  classifyHoldingPeriod(
-    buyDateIso: string,
-    sellDateIso: string,
-    assetType: string,
-  ): 'ST' | 'LT' | 'UNKNOWN' {
-    if (!buyDateIso || !sellDateIso) return 'UNKNOWN';
-    const buy = new Date(buyDateIso);
-    const sell = new Date(sellDateIso);
-    if (Number.isNaN(buy.getTime()) || Number.isNaN(sell.getTime()))
-      return 'UNKNOWN';
-
-    let months =
-      (sell.getFullYear() - buy.getFullYear()) * 12 +
-      (sell.getMonth() - buy.getMonth());
-    if (sell.getDate() < buy.getDate()) months -= 1;
-
-    const threshold = assetType === 'DEBT' ? 36 : 12;
-    return months >= threshold ? 'LT' : 'ST';
-  }
-
   // ---------------------------------------------------------------------------
   // FIFO realized gains
   // ---------------------------------------------------------------------------
@@ -652,11 +564,6 @@ export class PortfolioAnalyticsService {
               buyQty: take,
               buyValue: consumedCost,
               gain,
-              holdingPeriod: this.classifyHoldingPeriod(
-                lot.buyDate,
-                sellDate,
-                lot.assetType,
-              ),
               financialYear: fy,
             });
             lot.qtyRemaining -= take;
@@ -679,7 +586,6 @@ export class PortfolioAnalyticsService {
               buyQty: 0,
               buyValue: 0,
               gain: -consumedSellValue,
-              holdingPeriod: 'UNKNOWN',
               financialYear: fy,
             });
           }
@@ -688,120 +594,6 @@ export class PortfolioAnalyticsService {
     }
 
     return out;
-  }
-
-  // ---------------------------------------------------------------------------
-  // Capital-gains summary
-  // ---------------------------------------------------------------------------
-
-  /**
-   * Aggregates `computeFifoRealizedGains` into totals + by-FY + by-asset-type
-   * breakdowns. If `fy` is given, only rows whose transactionDate falls in
-   * that FY are considered.
-   */
-  computeCapitalGainsSummary(
-    rows: TransactionsResponse[],
-    fy?: string,
-  ): CapitalGainsSummary {
-    let inScope: TransactionsResponse[];
-    if (fy) {
-      // For FY-filtered gains we need all BUYs for FIFO cost basis, plus
-      // only SELLs that fall in the requested FY.
-      const sellsInFy = rows.filter(
-        (r) =>
-          r.transactionType === 'SELL' &&
-          this.getFinancialYearOf(r.transactionDate) === fy,
-      );
-      const allBuys = rows.filter((r) => r.transactionType === 'BUY');
-      inScope = [...allBuys, ...sellsInFy];
-    } else {
-      inScope = rows;
-    }
-
-    const gains = this.computeFifoRealizedGains(inScope);
-
-    let totalGain = 0;
-    let stcg = 0;
-    let ltcg = 0;
-    let totalSellValue = 0;
-    for (const g of gains) {
-      totalGain += g.gain;
-      totalSellValue += g.sellValue;
-      if (g.holdingPeriod === 'ST') stcg += g.gain;
-      else if (g.holdingPeriod === 'LT') ltcg += g.gain;
-    }
-
-    // Charges for every row in scope (BUYs + SELLs), matching how the rest of
-    // the app reports charges per FY.
-    let totalCharges = 0;
-    for (const r of inScope) {
-      totalCharges +=
-        this.safeNum(r.brokerCharges) + this.safeNum(r.miscCharges);
-    }
-
-    // byFy
-    const byFyMap = new Map<string, RealizedGainByFy>();
-    for (const g of gains) {
-      let e = byFyMap.get(g.financialYear);
-      if (!e) {
-        e = {
-          financialYear: g.financialYear,
-          sellValue: 0,
-          gain: 0,
-          stcg: 0,
-          ltcg: 0,
-          count: 0,
-        };
-        byFyMap.set(g.financialYear, e);
-      }
-      e.sellValue += g.sellValue;
-      e.gain += g.gain;
-      e.count += 1;
-      if (g.holdingPeriod === 'ST') e.stcg += g.gain;
-      else if (g.holdingPeriod === 'LT') e.ltcg += g.gain;
-    }
-    const byFy = Array.from(byFyMap.values()).sort((a, b) =>
-      a.financialYear < b.financialYear
-        ? -1
-        : a.financialYear > b.financialYear
-          ? 1
-          : 0,
-    );
-
-    // byAssetType
-    const byAssetMap = new Map<string, RealizedGainByAsset>();
-    for (const g of gains) {
-      let e = byAssetMap.get(g.assetType);
-      if (!e) {
-        e = {
-          assetType: g.assetType,
-          sellValue: 0,
-          gain: 0,
-          stcg: 0,
-          ltcg: 0,
-          count: 0,
-        };
-        byAssetMap.set(g.assetType, e);
-      }
-      e.sellValue += g.sellValue;
-      e.gain += g.gain;
-      e.count += 1;
-      if (g.holdingPeriod === 'ST') e.stcg += g.gain;
-      else if (g.holdingPeriod === 'LT') e.ltcg += g.gain;
-    }
-    const byAssetType = Array.from(byAssetMap.values()).sort(
-      (a, b) => b.gain - a.gain,
-    );
-
-    return {
-      totalGain,
-      stcg,
-      ltcg,
-      totalSellValue,
-      totalCharges,
-      byFy,
-      byAssetType,
-    };
   }
 
   // ---------------------------------------------------------------------------
@@ -950,6 +742,8 @@ export class PortfolioAnalyticsService {
     const gains = this.computeFifoRealizedGains(rows);
     const map = new Map<string, PerStockPnl>();
     for (const g of gains) {
+      // No known buy (an allotment, say) means no known cost, so there is no gain to rank.
+      if (!g.buyDate) continue;
       let p = map.get(g.stockCode);
       if (!p) {
         p = {
@@ -969,165 +763,5 @@ export class PortfolioAnalyticsService {
     // Bottom-N in ascending order (most negative first).
     const losers = arr.slice(-limit).reverse();
     return { winners, losers };
-  }
-
-  /**
-   * Maps an ISO date (YYYY-MM-DD) within the Indian FY to one of the 5 advance tax periods:
-   *   0: Upto 15/6 (April 1 to June 15)
-   *   1: 16/6 to 15/9 (June 16 to September 15)
-   *   2: 16/9 to 15/12 (September 16 to December 15)
-   *   3: 16/12 to 15/3 (December 16 to March 15)
-   *   4: 16/3 to 31/3 (March 16 to March 31)
-   * Returns -1 if date is invalid or missing.
-   */
-  getAccrualPeriod(isoDate: string): number {
-    if (!isoDate || typeof isoDate !== 'string') return -1;
-    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate);
-    if (!m) return -1;
-    const month = parseInt(m[2], 10);
-    const day = parseInt(m[3], 10);
-    if (!Number.isFinite(month) || !Number.isFinite(day)) return -1;
-
-    // Period 0: April 1 to June 15
-    if (month === 4 || month === 5 || (month === 6 && day <= 15)) {
-      return 0;
-    }
-    // Period 1: June 16 to Sept 15
-    if (
-      (month === 6 && day >= 16) ||
-      month === 7 ||
-      month === 8 ||
-      (month === 9 && day <= 15)
-    ) {
-      return 1;
-    }
-    // Period 2: Sept 16 to Dec 15
-    if (
-      (month === 9 && day >= 16) ||
-      month === 10 ||
-      month === 11 ||
-      (month === 12 && day <= 15)
-    ) {
-      return 2;
-    }
-    // Period 3: Dec 16 to Mar 15
-    if (
-      (month === 12 && day >= 16) ||
-      month === 1 ||
-      month === 2 ||
-      (month === 3 && day <= 15)
-    ) {
-      return 3;
-    }
-    // Period 4: Mar 16 to Mar 31
-    if (month === 3 && day >= 16) {
-      return 4;
-    }
-    return -1;
-  }
-
-  private accrualRow(
-    category: 'Short Term' | 'Long Term',
-    label: string,
-    section: string,
-  ): AccrualSummaryRow {
-    return { category, label, section, periods: [0, 0, 0, 0, 0], total: 0 };
-  }
-
-  /**
-   * Aggregates realized gains for a financial year into Table F accrual periods and tax rows.
-   */
-  computeAccrualSummary(
-    rows: TransactionsResponse[],
-    fy: string,
-  ): AccrualSummaryRow[] {
-    const sellsInFy = rows.filter(
-      (r) =>
-        r.transactionType === 'SELL' &&
-        this.getFinancialYearOf(r.transactionDate) === fy,
-    );
-    const allBuys = rows.filter((r) => r.transactionType === 'BUY');
-    const inScope = [...allBuys, ...sellsInFy];
-
-    const gains = this.computeFifoRealizedGains(inScope);
-
-    const resultRows: AccrualSummaryRow[] = [
-      this.accrualRow(
-        'Short Term',
-        'Taxed at 15% / 20% (Section 111A)',
-        '111A',
-      ),
-      this.accrualRow(
-        'Short Term',
-        'Taxed at 30% (Section 115AD(1)(b)(ii) / VDA)',
-        '115AD/VDA',
-      ),
-      this.accrualRow('Short Term', 'Taxed at applicable rates (Slab)', 'Slab'),
-      this.accrualRow(
-        'Long Term',
-        'Taxed at 10% / 12.5% (Section 112A)',
-        '112A',
-      ),
-      this.accrualRow(
-        'Long Term',
-        'Taxed at 20% (Section 112 with indexation)',
-        '112 (20%)',
-      ),
-      this.accrualRow(
-        'Long Term',
-        'Taxed at 10% (Section 112 without indexation)',
-        '112 (10%)',
-      ),
-      this.accrualRow(
-        'Long Term',
-        'Taxed at 12.5% (Section 112 / Other)',
-        '112 (12.5%)',
-      ),
-      this.accrualRow('Long Term', 'Taxed at DTAA rates', 'DTAA'),
-      this.accrualRow('Long Term', 'Taxed at other rates', 'Other'),
-    ];
-
-    const EQUITY_LIKE = new Set(['EQUITY', 'MUTUAL_FUND', 'ETF']);
-    for (const g of gains) {
-      if (g.financialYear !== fy) continue;
-
-      const periodIndex = this.getAccrualPeriod(g.sellDate);
-      if (periodIndex < 0 || periodIndex > 4) continue;
-
-      let rowIndex = -1;
-      const isEquityLike = EQUITY_LIKE.has(g.assetType);
-
-      if (g.holdingPeriod === 'ST' || g.holdingPeriod === 'UNKNOWN') {
-        if (isEquityLike) {
-          rowIndex = 0;
-        } else {
-          rowIndex = 2;
-        }
-      } else if (g.holdingPeriod === 'LT') {
-        if (isEquityLike) {
-          rowIndex = 3;
-        } else if (g.assetType === 'DEBT') {
-          rowIndex = 4;
-        } else if (g.assetType === 'OTHER') {
-          rowIndex = 5;
-        } else {
-          rowIndex = 8;
-        }
-      }
-
-      if (rowIndex >= 0) {
-        resultRows[rowIndex].periods[periodIndex] += g.gain;
-        resultRows[rowIndex].total += g.gain;
-      }
-    }
-
-    for (const r of resultRows) {
-      r.total = this.round2(r.total);
-      for (let i = 0; i < 5; i++) {
-        r.periods[i] = this.round2(r.periods[i]);
-      }
-    }
-
-    return resultRows;
   }
 }

@@ -19,7 +19,6 @@ import {
   ALLOWED_FYERS_EXCHANGES,
   ALLOWED_UPLOAD_QUARTERS,
   AssetHoldingResponse,
-  AssetRequest,
   BrokerImportRequest,
   BrokerImportStartRequest,
   HoldingsWithMeta,
@@ -164,37 +163,6 @@ export class TransactionService {
   }
 
   /**
-   * Uses `POST /api/v1/me/portfolio/transaction/v2` for authoritative server-side
-   * broker-charge calculation. Supports optional `transactionData.idempotencyKey`
-   * (exact deduplication; when omitted, backend applies a 60s fingerprint window).
-   * Returns raw `text/plain`.
-   */
-  addTransaction(
-    email: string,
-    transactionData: AssetRequest,
-  ): Observable<string> {
-    if (email === 'demo@wealthlens.com') {
-      return throwError(
-        () =>
-          new HttpErrorResponse({
-            status: 403,
-            error: {
-              message:
-                'Adding transactions is disabled in read-only guest session.',
-            },
-          }),
-      );
-    }
-    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/portfolio/transaction/v2`;
-    return this.http.post(url, transactionData, { responseType: 'text' }).pipe(
-      catchError((error) => {
-        console.error('Error adding transaction:', error);
-        return throwError(() => error);
-      }),
-    );
-  }
-
-  /**
    * D5: `quarter` is required by backend (`Q1` | `Q2` | `Q3` | `Q4`) and response is `text/plain`.
    */
   uploadTransactions(
@@ -301,7 +269,11 @@ export class TransactionService {
     if (request.brokerName === 'FYERS' && request.exchangeName) {
       formData.append('exchangeName', request.exchangeName);
     }
-    // Repeatable `ipoCreditDate=SYMBOL:yyyy-MM-dd` for Zerodha IPO rows (W-540l2).
+    if (request.coversFrom && request.coversTo) {
+      formData.append('coversFrom', request.coversFrom);
+      formData.append('coversTo', request.coversTo);
+    }
+    // Repeatable `ipoCreditDate=CODE:yyyy-MM-dd` for Zerodha and Upstox IPO rows (W-540l2).
     if (request.ipoCreditDates?.length) {
       for (const entry of request.ipoCreditDates) {
         const trimmed = entry.trim();
@@ -664,15 +636,6 @@ export class TransactionService {
       );
   }
 
-  /**
-   * Fetches the official list of Excel template column headers from
-   * `GET /api/v1/public/templates/fields` (stateless `@PublicApi`).
-   */
-  getTemplateFields(): Observable<string[]> {
-    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/public/templates/fields`;
-    return this.http.get<string[]>(url);
-  }
-
   private extractFilename(
     contentDisposition: string | null,
     fallback: string,
@@ -720,15 +683,6 @@ export class TransactionService {
     return fetchAllPages((page, size) =>
       this.searchTransactionsPage(queryFilters, page, size),
     );
-  }
-
-  /** Fetch holdings */
-  getAllHoldings(email: string): Observable<Record<string, unknown>[]> {
-    if (email === 'demo@wealthlens.com') {
-      return of(this.mockApiHoldingsData());
-    }
-    const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/portfolio/stocks`;
-    return this.http.get<Record<string, unknown>[]>(url);
   }
 
   /**

@@ -19,6 +19,7 @@ import { TradeAmendmentsPanelComponent } from '../trade-amendments-panel/trade-a
 import { CorporateActionListComponent } from '../corporate-action-list/corporate-action-list.component';
 import { SecurityMovementsPanelComponent } from '../security-movements-panel/security-movements-panel.component';
 import { CustodyTransfersPanelComponent } from '../custody-transfers-panel/custody-transfers-panel.component';
+import { HoldingEntriesPanelComponent } from '../holding-entries-panel/holding-entries-panel.component';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { TabItem, TabsComponent } from '@shared/ui/tabs/tabs.component';
@@ -39,6 +40,7 @@ type Tab = 'pending' | 'list-actions' | 'amendments' | 'movements';
     CorporateActionListComponent,
     SecurityMovementsPanelComponent,
     CustodyTransfersPanelComponent,
+    HoldingEntriesPanelComponent,
     ExpansionPanelComponent,
     LucideIconsModule,
     TabsComponent,
@@ -66,11 +68,14 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
   @ViewChild(SecurityMovementsPanelComponent)
   securityMovementsPanel?: SecurityMovementsPanelComponent;
 
+  @ViewChild(HoldingEntriesPanelComponent)
+  holdingEntriesPanel?: HoldingEntriesPanelComponent;
+
   @ViewChild(CustodyTransfersPanelComponent)
   custodyTransfersPanel?: CustodyTransfersPanelComponent;
 
   readonly activeTab = signal<Tab>('pending');
-  fixesSubView: 'amendments' | 'corrections' = 'amendments';
+  fixesSubView: 'amendments' | 'corrections' | 'entries' = 'amendments';
   movementsSubView: 'movements' | 'transfers' = 'movements';
 
   private readonly pendingTradeService = inject(PendingTradeService);
@@ -166,6 +171,8 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
     this.listActionsComponent?.refresh();
     this.holdingCorrectionsList?.refresh();
     this.tradeAmendmentsPanel?.refresh();
+    this.holdingEntriesPanel?.refresh();
+    this.securityMovementsPanel?.loadSuggestions();
     this.securityMovementsPanel?.refresh();
     this.custodyTransfersPanel?.refresh();
   }

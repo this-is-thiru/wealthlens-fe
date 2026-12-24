@@ -25,7 +25,7 @@
   },
   "src/app/core/services/transaction.service.ts": {
     "no-console": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/features/auth/components/change-password/change-password.component.ts": {
@@ -82,7 +82,7 @@
   },
   "src/app/features/portfolio-analytics/services/portfolio-analytics.service.spec.ts": {
     "@typescript-eslint/array-type": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/no-explicit-any": {
       "count": 3

@@ -54,7 +54,7 @@ export type ChargeResolution =
   | 'CORPORATE_ACTION_EXEMPT';
 
 export type AmcChargeFrequency = 'QUARTERLY' | 'ANNUALLY';
-export type EntityStatus = 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
+export type EntityStatus = 'ACTIVE' | 'INACTIVE' | 'SUPERSEDED';
 
 export const CHARGE_RESOLUTION_DESCRIPTIONS: Record<ChargeResolution, string> =
   {
@@ -83,8 +83,12 @@ export function isUnresolvedResolution(resolution?: ChargeResolution): boolean {
 
 export interface LotSlice {
   quantity: number;
-  date: string;
+  /** `yyyy-MM-dd`, on or before the trade date */
+  acquisitionDate: string;
   price: number;
+  /** Units of the original allotment; the lot's quantity when left out. */
+  unitsAllotted?: number;
+  unitsSoldBefore?: number;
 }
 
 export interface ChargeSimulationRequest {
@@ -230,8 +234,8 @@ export interface ChargeAccount {
 }
 
 export interface ChargeSlab {
-  fromAmount: number;
-  toAmount?: number;
+  fromValue: number;
+  toValue?: number;
   rate?: number;
   flatAmount?: number;
 }
@@ -248,6 +252,8 @@ export interface ChargeRule {
   rate?: number;
   flatAmount?: number;
   perUnitAmount?: number;
+  /** Share of the original allotment that can be sold without this charge. */
+  freeUnitsPercent?: number;
   slabs?: ChargeSlab[];
   slabBandBasis?: string;
   baseCodes?: string[];

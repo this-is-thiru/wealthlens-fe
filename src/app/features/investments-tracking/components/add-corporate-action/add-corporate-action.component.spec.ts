@@ -8,6 +8,7 @@ import { MessageService } from 'primeng/api';
 
 import { AddCorporateActionComponent } from './add-corporate-action.component';
 import { CorporateActionService } from '../../services/corporate-action.service';
+import { AdminCorporateActionService } from '@features/admin/services/admin-corporate-action.service';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { PrimeNgModule } from '@core/prime-ng.module';
@@ -15,7 +16,10 @@ import { PrimeNgModule } from '@core/prime-ng.module';
 describe('AddCorporateActionComponent', () => {
   let component: AddCorporateActionComponent;
   let fixture: ComponentFixture<AddCorporateActionComponent>;
-  let mockCorporateActionService: MockedObject<CorporateActionService>;
+  let mockCorporateActionService: MockedObject<
+    Pick<CorporateActionService, keyof CorporateActionService> &
+      Pick<AdminCorporateActionService, keyof AdminCorporateActionService>
+  >;
 
   beforeEach(async () => {
     mockCorporateActionService = {
@@ -25,7 +29,10 @@ describe('AddCorporateActionComponent', () => {
       getAllCorporateActions: vi
         .fn()
         .mockName('CorporateActionService.getAllCorporateActions'),
-    } as unknown as MockedObject<CorporateActionService>;
+    } as unknown as MockedObject<
+      Pick<CorporateActionService, keyof CorporateActionService> &
+        Pick<AdminCorporateActionService, keyof AdminCorporateActionService>
+    >;
     mockCorporateActionService.addCorporateAction.mockReturnValue(of('ok'));
     mockCorporateActionService.getAllCorporateActions.mockReturnValue(of([]));
 
@@ -41,6 +48,10 @@ describe('AddCorporateActionComponent', () => {
       providers: [
         {
           provide: CorporateActionService,
+          useValue: mockCorporateActionService,
+        },
+        {
+          provide: AdminCorporateActionService,
           useValue: mockCorporateActionService,
         },
         MessageService,

@@ -8,6 +8,10 @@ export interface PortfolioSummaryResponse {
   buyTrades: number;
   sellTrades: number;
   holdingCount: number;
+  /** Holdings that arrived by a movement (gift, IPO, opening) rather than a buy. */
+  movementCredits: number;
+  /** Stocks whose cost is not known, so profit figures leave them out. */
+  unknownCostStocks: string[];
   lastUpdated: string;
 }
 

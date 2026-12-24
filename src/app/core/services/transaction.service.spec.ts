@@ -11,23 +11,10 @@ import {
 import { firstValueFrom } from 'rxjs';
 import { TransactionService } from './transaction.service';
 import { BaseurlService } from './baseurl.service';
-import { AssetRequest } from '../../shared/models/asset-request.model';
 
 const DEMO_EMAIL = 'demo@wealthlens.com';
 const USER_EMAIL = 'investor@wealthlens.com';
 const BASE = 'http://api.test';
-
-const SAMPLE_ASSET_REQUEST: AssetRequest = {
-  stockCode: 'RELIANCE',
-  stockName: 'Reliance Industries',
-  exchangeName: 'NSE',
-  brokerName: 'ZERODHA',
-  assetType: 'EQUITY',
-  price: 2500,
-  quantity: 10,
-  transactionType: 'BUY',
-  transactionDate: '2026-03-15',
-};
 
 describe('TransactionService (demo account)', () => {
   let service: TransactionService;
@@ -55,16 +42,6 @@ describe('TransactionService (demo account)', () => {
     }
     throw new Error('expected the call to be refused');
   }
-
-  it('refuses adding a transaction with 403 when the user is the demo account', async () => {
-    const error = await refusal(
-      firstValueFrom(service.addTransaction(DEMO_EMAIL, SAMPLE_ASSET_REQUEST)),
-    );
-    expect(error.status).toBe(403);
-    expect(error.error.message).toBe(
-      'Adding transactions is disabled in read-only guest session.',
-    );
-  });
 
   it('refuses a file import with 403 when the user is the demo account', async () => {
     const file = new File(['x'], 'transactions.xlsx');
@@ -164,21 +141,6 @@ describe('TransactionService (API v1 contracts)', () => {
     });
 
     expect(rows).toHaveLength(1);
-  });
-
-  it('D1: POSTs addTransaction to /api/v1/me/portfolio/transaction/v2 with text responseType', () => {
-    let text = '';
-    service
-      .addTransaction(USER_EMAIL, SAMPLE_ASSET_REQUEST)
-      .subscribe((r) => (text = r));
-
-    const req = http.expectOne(`${BASE}/api/v1/me/portfolio/transaction/v2`);
-    expect(req.request.method).toBe('POST');
-    expect(req.request.responseType).toBe('text');
-    expect(req.request.body).toEqual(SAMPLE_ASSET_REQUEST);
-    req.flush('Transaction recorded');
-
-    expect(text).toBe('Transaction recorded');
   });
 
   it('D5: POSTs uploadTransactions to /api/v1/me/portfolio/transactions/uploads?quarter=Q2 as text', () => {
@@ -477,22 +439,6 @@ describe('TransactionService (API v1 contracts)', () => {
     expect(
       service.classifyUploadError({ category: 'too-large' }).message,
     ).toContain('20 MB');
-  });
-
-  it('fetches official template columns from GET /api/v1/public/templates/fields', () => {
-    let fields: string[] = [];
-    service.getTemplateFields().subscribe((res) => (fields = res));
-
-    const req = http.expectOne(`${BASE}/api/v1/public/templates/fields`);
-    expect(req.request.method).toBe('GET');
-    req.flush(['Stock Name', 'Stock Code', 'Asset Type', 'Broker']);
-
-    expect(fields).toEqual([
-      'Stock Name',
-      'Stock Code',
-      'Asset Type',
-      'Broker',
-    ]);
   });
 
   it('POSTs dateRange to /api/v1/me/portfolio/stocks/search and reads X-Held-Trades', () => {

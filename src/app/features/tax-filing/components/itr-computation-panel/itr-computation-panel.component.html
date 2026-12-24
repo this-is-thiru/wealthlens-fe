@@ -61,7 +61,7 @@
             </label>
             <ui-select
               id="itr-compute-regime"
-              [options]="computeRegimeOptions"
+              [options]="computeRegimeOptions()"
               [ngModel]="computeRegime()"
               (ngModelChange)="computeRegime.set($event)"
             />
@@ -107,48 +107,108 @@
               }
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div class="p-3 rounded-lg border border-divider bg-surface-alt">
-                <p class="text-xs text-text-muted">Gross / Total Income</p>
-                <p class="text-lg font-semibold text-text-primary mt-1">
-                  ₹{{
-                    toNumber(comp.tax.grossTotalIncome ?? comp.tax.totalIncome)
-                      | number: '1.0-0'
-                  }}
+                <p class="text-xs text-text-muted">
+                  {{ finalAmountLabel(comp.tax.finalAmount) }}
                 </p>
-              </div>
-              <div class="p-3 rounded-lg border border-divider bg-surface-alt">
-                <p class="text-xs text-text-muted">Taxable Income</p>
-                <p class="text-lg font-semibold text-text-primary mt-1">
-                  ₹{{ toNumber(comp.tax.taxableIncome) | number: '1.0-0' }}
-                </p>
-              </div>
-              <div class="p-3 rounded-lg border border-divider bg-surface-alt">
-                <p class="text-xs text-text-muted">Total Tax / Payable</p>
                 <p class="text-lg font-semibold text-accent mt-1">
-                  ₹{{
-                    toNumber(
-                      comp.tax.netTaxPayable ??
-                        comp.tax.taxPayable ??
-                        comp.tax.totalTax
-                    ) | number: '1.0-0'
-                  }}
+                  {{ finalAmountText(comp.tax.finalAmount) }}
+                </p>
+              </div>
+              <div class="p-3 rounded-lg border border-divider bg-surface-alt">
+                <p class="text-xs text-text-muted">Total tax</p>
+                <p class="text-lg font-semibold text-text-primary mt-1">
+                  {{ rupees(comp.tax.bill) }}
+                </p>
+              </div>
+              <div class="p-3 rounded-lg border border-divider bg-surface-alt">
+                <p class="text-xs text-text-muted">Already paid (credits)</p>
+                <p class="text-lg font-semibold text-text-primary mt-1">
+                  {{ rupees(comp.tax.credits) }}
+                </p>
+              </div>
+              <div class="p-3 rounded-lg border border-divider bg-surface-alt">
+                <p class="text-xs text-text-muted">Total income</p>
+                <p class="text-lg font-semibold text-text-primary mt-1">
+                  {{ rupees(comp.tax.totalIncome) }}
                 </p>
               </div>
             </div>
+            <p class="text-xs text-text-secondary">
+              Regime: {{ regimeLabel(comp.tax.regime) }} · Chapter VIII
+              deductions: {{ rupees(comp.tax.chapterEight) }}
+            </p>
 
-            @if (comp.notIncluded.length > 0) {
-              <div
-                class="p-3 rounded-lg border border-warning/40 bg-warning/10 text-xs text-text-primary space-y-1"
-              >
-                <p class="font-semibold text-warning">Not yet included:</p>
-                <ul class="list-disc pl-5 space-y-0.5">
-                  @for (note of comp.notIncluded; track note) {
-                    <li>{{ note }}</li>
-                  }
-                </ul>
+            @if (comp.band; as band) {
+              <p class="text-xs text-warning">
+                Between {{ rupees(band.lower) }} and {{ rupees(band.upper) }}.
+                {{ band.says }}
+              </p>
+            }
+
+            @for (notice of comp.tax.notices; track $index) {
+              <p class="text-xs text-warning">{{ notice.message }}</p>
+            }
+
+            @if (
+              comp.tax.interestAndFees.length ||
+              comp.tax.interestOnRefund.length
+            ) {
+              <div class="text-xs space-y-1">
+                <h3 class="font-semibold text-text-primary">
+                  Interest and fees
+                </h3>
+                @for (owed of comp.tax.interestAndFees; track $index) {
+                  <p class="text-text-secondary">
+                    {{ humanizeCode(owed.kind) }}: {{ rupees(owed.amount) }}
+                  </p>
+                }
+                @for (owed of comp.tax.interestOnRefund; track $index) {
+                  <p class="text-text-secondary">
+                    Interest on your refund: {{ rupees(owed.amount) }} (not in
+                    the figure above)
+                  </p>
+                }
               </div>
             }
+
+            @if (comp.tax.advanceTax?.liable) {
+              <div class="overflow-x-auto">
+                <h3 class="text-xs font-semibold text-text-primary mb-2">
+                  Advance tax: {{ rupees(comp.tax.advanceTax?.amount) }}
+                </h3>
+                <table class="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr class="border-b border-divider text-text-muted">
+                      <th scope="col" class="py-2 pr-4 font-medium">Due on</th>
+                      <th scope="col" class="py-2 pr-4 font-medium">
+                        Due by then
+                      </th>
+                      <th scope="col" class="py-2 pr-4 font-medium">
+                        Paid by then
+                      </th>
+                      <th scope="col" class="py-2 font-medium">Still owed</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (
+                      row of comp.tax.advanceTax?.instalments;
+                      track row.dueOn
+                    ) {
+                      <tr class="border-b border-divider/60 text-text-primary">
+                        <td class="py-2 pr-4">{{ row.dueOn }}</td>
+                        <td class="py-2 pr-4">{{ rupees(row.dueByThen) }}</td>
+                        <td class="py-2 pr-4">{{ rupees(row.paidByThen) }}</td>
+                        <td class="py-2">{{ rupees(row.stillOwed) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+
+            <app-not-included-list [items]="comp.notIncluded" />
           </div>
         } @else if (!computing()) {
           <p class="text-xs text-text-muted">
@@ -187,8 +247,10 @@
         @if (regimeComparison(); as cmp) {
           <div class="space-y-3">
             <div class="flex items-center gap-2 flex-wrap">
-              <ui-badge tone="success">Chosen: {{ cmp.chosen }}</ui-badge>
-              <ui-badge tone="neutral">Mode: {{ cmp.mode }}</ui-badge>
+              <ui-badge tone="success">
+                Chosen: {{ regimeLabel(cmp.chosen) }}
+              </ui-badge>
+              <ui-badge tone="neutral">{{ humanizeCode(cmp.mode) }}</ui-badge>
               @if (cmp.coarse) {
                 <ui-badge tone="warning">Coarse</ui-badge>
               }
@@ -202,24 +264,31 @@
                   <tr class="border-b border-divider text-text-muted">
                     <th scope="col" class="py-2 pr-4 font-medium">Regime</th>
                     <th scope="col" class="py-2 pr-4 font-medium">Total Tax</th>
-                    <th scope="col" class="py-2 font-medium">Note</th>
+                    <th scope="col" class="py-2 font-medium">
+                      Can you choose it?
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   @for (row of cmp.priced; track row.regime) {
                     <tr class="border-b border-divider/60">
                       <td class="py-2 pr-4 font-medium text-text-primary">
-                        {{ row.regime }}
+                        {{ regimeLabel(row.regime) }}
                       </td>
                       <td class="py-2 pr-4 text-text-primary">
-                        ₹{{
-                          toNumber(
-                            row.totalTax ?? row.taxPayable ?? row.tax?.totalTax
-                          ) | number: '1.0-0'
-                        }}
+                        {{ rupees(row.bill) }}
                       </td>
                       <td class="py-2 text-text-secondary">
-                        {{ row.note || '—' }}
+                        @if (standingOf(row.regime); as st) {
+                          <ui-badge [tone]="standingTone(st.standing)">
+                            {{ standingLabel(st.standing) }}
+                          </ui-badge>
+                          @if (st.says) {
+                            <p class="mt-1">{{ st.says }}</p>
+                          }
+                        } @else {
+                          —
+                        }
                       </td>
                     </tr>
                   }
@@ -244,7 +313,7 @@
             </label>
             <ui-select
               id="itr-form-regime"
-              [options]="itrFormRegimeOptions"
+              [options]="itrFormRegimeOptions()"
               [ngModel]="itrFormRegime()"
               (ngModelChange)="itrFormRegime.set($event)"
             />
@@ -258,7 +327,7 @@
             </label>
             <ui-select
               id="itr-return-kind"
-              [options]="itrReturnKindOptions"
+              [options]="itrReturnKindOptions()"
               [ngModel]="itrReturnKind()"
               (ngModelChange)="itrReturnKind.set($event)"
             />
@@ -267,12 +336,21 @@
             variant="primary"
             size="sm"
             type="button"
-            [disabled]="!draftId || determiningForm() || isDemo()"
+            [disabled]="
+              !draftId ||
+              determiningForm() ||
+              isDemo() ||
+              itrReturnKindOptions().length === 0
+            "
             (click)="runDetermineItrForm()"
           >
             {{ determiningForm() ? 'Checking…' : 'Determine ITR Form' }}
           </ui-button>
         </div>
+
+        @if (returnKindNote(); as note) {
+          <p class="text-xs text-text-muted">{{ note }}</p>
+        }
 
         @if (itrFormError(); as err) {
           <div
@@ -376,7 +454,7 @@
                           @if (
                             cell.amount !== null && cell.amount !== undefined
                           ) {
-                            ₹{{ toNumber(cell.amount) | number: '1.0-0' }}
+                            {{ rupees(cell.amount) }}
                           } @else {
                             <span class="text-text-muted">
                               {{ cell.unavailableBecause || '—' }}
@@ -421,9 +499,9 @@
             <p class="text-xs text-text-secondary">
               Top items worth up to
               <strong class="text-accent">
-                ₹{{ toNumber(comp.topWorth) | number: '1.0-0' }}
+                {{ rupees(comp.topWorth) }}
               </strong>
-              ({{ comp.regime }}, rev-{{ comp.revision }}, as of
+              ({{ regimeLabel(comp.regime) }}, rev-{{ comp.revision }}, as of
               {{ comp.asOf }})
             </p>
             <div class="overflow-x-auto">
@@ -453,13 +531,13 @@
                         </ui-badge>
                       </td>
                       <td class="py-2 pr-4">
-                        ₹{{ toNumber(item.counted) | number: '1.0-0' }}
+                        {{ rupees(item.counted) }}
                       </td>
                       <td class="py-2 pr-4">
-                        ₹{{ toNumber(item.room) | number: '1.0-0' }}
+                        {{ rupees(item.room) }}
                       </td>
                       <td class="py-2 font-semibold text-accent">
-                        ₹{{ toNumber(item.worth) | number: '1.0-0' }}
+                        {{ rupees(item.worth) }}
                       </td>
                     </tr>
                   }
@@ -588,7 +666,9 @@
                       rev-{{ item.revision }}
                     </td>
                     <td class="py-2 pr-4">
-                      <ui-badge tone="neutral">{{ item.regime }}</ui-badge>
+                      <ui-badge tone="neutral">
+                        {{ regimeLabel(item.regime) }}
+                      </ui-badge>
                     </td>
                     <td class="py-2">
                       <div class="flex items-center gap-2">

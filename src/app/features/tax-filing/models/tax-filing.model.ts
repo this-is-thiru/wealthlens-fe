@@ -1,3 +1,5 @@
+import { formatNumber } from '@angular/common';
+
 export type AssesseeKind = 'INDIVIDUAL' | 'HUF';
 export type ResidentialStatus = 'RESIDENT' | 'RNOR' | 'NON_RESIDENT';
 export type DisabilitySeverity = 'DISABILITY' | 'SEVERE_DISABILITY';
@@ -25,6 +27,31 @@ export function moneyToNumber(
   }
   const raw = Number(value.amountInRupees);
   return Number.isFinite(raw) ? raw : 0;
+}
+
+/** The rupee amount, or `null` when the backend sent none. A missing amount is never zero. */
+export function moneyOrNull(
+  value: TaxMoney | number | string | null | undefined,
+): number | null {
+  const raw =
+    value !== null && typeof value === 'object' ? value.amountInRupees : value;
+  if (raw === null || raw === undefined || raw === '') {
+    return null;
+  }
+  const amount = Number(raw);
+  return Number.isFinite(amount) ? amount : null;
+}
+
+/** Whole rupees for display; `—` when the backend sent no amount. */
+export function formatRupees(
+  value: TaxMoney | number | string | null | undefined,
+): string {
+  const amount = moneyOrNull(value);
+  if (amount === null) {
+    return '—';
+  }
+  const text = formatNumber(Math.abs(amount), 'en-US', '1.0-0');
+  return amount < 0 ? `-₹${text}` : `₹${text}`;
 }
 
 export interface TaxpayerProfileRequest {

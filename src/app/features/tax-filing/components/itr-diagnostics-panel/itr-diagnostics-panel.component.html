@@ -146,10 +146,49 @@
                 @if (ec.says) {
                   <p class="text-text-secondary">{{ ec.says }}</p>
                 }
-                <pre
-                  class="p-2 rounded bg-surface-alt overflow-x-auto max-h-48 text-text-secondary"
-                  >{{ ec.elections | json }}</pre
-                >
+                @for (el of ec.elections; track el.election) {
+                  <div class="overflow-x-auto">
+                    <h4 class="font-semibold text-text-primary mb-1">
+                      {{ electionLabel(el.election) }}
+                    </h4>
+                    <table class="w-full text-left border-collapse">
+                      <thead>
+                        <tr class="border-b border-divider text-text-muted">
+                          <th scope="col" class="py-1.5 pr-4 font-medium">
+                            Choice
+                          </th>
+                          <th scope="col" class="py-1.5 font-medium">
+                            Total tax
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (p of el.priced; track p.choice) {
+                          <tr
+                            class="border-b border-divider/60 text-text-primary"
+                          >
+                            <td class="py-1.5 pr-4">
+                              {{ regimeLabel(p.choice) }}
+                              @if (p.choice === el.chosen) {
+                                <ui-badge tone="success">Chosen</ui-badge>
+                              }
+                            </td>
+                            <td class="py-1.5">{{ rupees(p.bill) }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                }
+                @for (st of ec.standings; track st.regime) {
+                  <p class="text-text-secondary">
+                    {{ regimeLabel(st.regime) }}
+                    <ui-badge [tone]="standingTone(st.standing)">
+                      {{ standingLabel(st.standing) }}
+                    </ui-badge>
+                    {{ st.says }}
+                  </p>
+                }
               </div>
             }
           </div>
@@ -365,7 +404,7 @@
                 >
                   <span class="text-text-muted">Projected Liability</span>
                   <p class="text-base font-semibold text-text-primary mt-1">
-                    ₹{{ toNumber(fc.liability) | number: '1.0-0' }}
+                    {{ rupees(fc.liability) }}
                   </p>
                 </div>
                 <div
@@ -373,7 +412,7 @@
                 >
                   <span class="text-text-muted">Tax by Employer</span>
                   <p class="text-base font-semibold text-accent mt-1">
-                    ₹{{ toNumber(fc.byEmployer) | number: '1.0-0' }}
+                    {{ rupees(fc.byEmployer) }}
                   </p>
                 </div>
                 <div
@@ -381,10 +420,38 @@
                 >
                   <span class="text-text-muted">Basis</span>
                   <p class="text-sm font-medium text-text-primary mt-1">
-                    {{ fc.byEmployerBasis || '—' }}
+                    {{ humanizeCode(fc.byEmployerBasis) }}
                   </p>
                 </div>
               </div>
+              <p class="text-xs text-text-primary">
+                {{ settlementLabel(fc) }}
+                @if (fc.payableBy) {
+                  Pay by {{ fc.payableBy }}.
+                }
+              </p>
+              <p class="text-xs text-text-secondary">
+                Other credits: {{ rupees(fc.otherCredits) }}
+              </p>
+              @for (owed of fc.interestOnRefund; track $index) {
+                <p class="text-xs text-text-secondary">
+                  Interest on your refund: {{ rupees(owed.amount) }}
+                </p>
+              }
+              @for (d of fc.drivers; track d.employmentId) {
+                <div class="text-xs text-text-secondary">
+                  <p class="font-semibold text-text-primary">
+                    Why {{ d.employmentId }} differs from your return
+                  </p>
+                  @for (r of d.rules; track $index) {
+                    <p>
+                      {{ r.rule }}: {{ rupees(r.onReturn) }} on the return,
+                      {{ rupees(r.inEmployersView) }} with the employer
+                    </p>
+                  }
+                </div>
+              }
+              <app-not-included-list [items]="fc.notIncluded" />
             }
           </div>
         </ui-card>
@@ -453,7 +520,7 @@
               >
                 <div>
                   <span class="text-text-muted block">Regime</span>
-                  <strong>{{ est.regime }}</strong>
+                  <strong>{{ regimeLabel(est.regime) }}</strong>
                 </div>
                 <div>
                   <span class="text-text-muted block">As Of</span>
@@ -462,13 +529,13 @@
                 <div>
                   <span class="text-text-muted block">Salary As Known</span>
                   <strong>
-                    ₹{{ toNumber(est.salaryAsKnown) | number: '1.0-0' }}
+                    {{ rupees(est.salaryAsKnown) }}
                   </strong>
                 </div>
                 <div>
                   <span class="text-text-muted block">Tax For Year</span>
                   <strong class="text-accent">
-                    ₹{{ toNumber(est.taxForYear) | number: '1.0-0' }}
+                    {{ rupees(est.taxForYear) }}
                   </strong>
                 </div>
               </div>
@@ -480,12 +547,14 @@
             @if (tdsProjection(); as tds) {
               <div class="space-y-3 text-xs">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <ui-badge tone="neutral">Regime: {{ tds.regime }}</ui-badge>
+                  <ui-badge tone="neutral">
+                    Regime: {{ regimeLabel(tds.regime) }}
+                  </ui-badge>
                   <ui-badge tone="success">
-                    Deducted: ₹{{ toNumber(tds.deducted) | number: '1.0-0' }}
+                    Deducted: {{ rupees(tds.deducted) }}
                   </ui-badge>
                   <ui-badge tone="warning">
-                    Projected: ₹{{ toNumber(tds.projected) | number: '1.0-0' }}
+                    Projected: {{ rupees(tds.projected) }}
                   </ui-badge>
                 </div>
                 <div class="overflow-x-auto">
@@ -518,12 +587,10 @@
                             <ui-badge tone="neutral">{{ r.source }}</ui-badge>
                           </td>
                           <td class="py-1.5 pr-3">
-                            ₹{{
-                              toNumber(r.deductibleForYear) | number: '1.0-0'
-                            }}
+                            {{ rupees(r.deductibleForYear) }}
                           </td>
                           <td class="py-1.5">
-                            ₹{{ toNumber(r.deductedBefore) | number: '1.0-0' }}
+                            {{ rupees(r.deductedBefore) }}
                           </td>
                         </tr>
                       }
@@ -696,9 +763,10 @@
                       <th scope="col" class="py-1.5 pr-3 font-medium">Date</th>
                       <th scope="col" class="py-1.5 pr-3 font-medium">Kind</th>
                       <th scope="col" class="py-1.5 pr-3 font-medium">Rule</th>
-                      <th scope="col" class="py-1.5 font-medium">
+                      <th scope="col" class="py-1.5 pr-3 font-medium">
                         Amount To Pay
                       </th>
+                      <th scope="col" class="py-1.5 font-medium">If missed</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -706,24 +774,29 @@
                       <tr class="border-b border-divider/60">
                         <td class="py-1.5 pr-3 font-mono">{{ e.on }}</td>
                         <td class="py-1.5 pr-3">
-                          <ui-badge tone="neutral">{{ e.kind }}</ui-badge>
+                          <ui-badge tone="neutral">
+                            {{ humanizeCode(e.kind) }}
+                          </ui-badge>
                         </td>
-                        <td class="py-1.5 pr-3">{{ e.rule }}</td>
-                        <td class="py-1.5">
-                          @if (
-                            e.amountToPay !== null &&
-                            e.amountToPay !== undefined
-                          ) {
-                            ₹{{ toNumber(e.amountToPay) | number: '1.0-0' }}
-                          } @else {
-                            —
+                        <td class="py-1.5 pr-3">
+                          {{ e.rule }}
+                          @if (e.furnishedOn) {
+                            <p class="text-text-muted">
+                              Filed on {{ e.furnishedOn }}
+                            </p>
+                          }
+                          @if (e.note) {
+                            <p class="text-text-muted">{{ e.note }}</p>
                           }
                         </td>
+                        <td class="py-1.5 pr-3">{{ rupees(e.amountToPay) }}</td>
+                        <td class="py-1.5">{{ rupees(e.costOfMissing) }}</td>
                       </tr>
                     }
                   </tbody>
                 </table>
               </div>
+              <app-not-included-list [items]="cal.notIncluded" />
             }
           </div>
         </ui-card>
@@ -807,7 +880,7 @@
                   @for (c of cl.claimed; track $index) {
                     <p class="text-text-primary">
                       {{ c.playbook?.plainName || c.playbook?.rule || 'Claim' }}
-                      — ₹{{ toNumber(c.allowed) | number: '1.0-0' }}
+                      — {{ rupees(c.allowed) }}
                     </p>
                   }
                 </div>
@@ -824,6 +897,7 @@
                   }
                 </div>
               </div>
+              <app-not-included-list [items]="cl.notIncluded" />
             }
 
             @if (claimIntegrityError(); as err) {
@@ -850,22 +924,26 @@
                       <tr class="border-b border-divider/60">
                         <td class="py-1.5 pr-3 font-mono">{{ r.rule }}</td>
                         <td class="py-1.5 pr-3">
-                          ₹{{ toNumber(r.allowed) | number: '1.0-0' }}
+                          {{ rupees(r.allowed) }}
                         </td>
                         <td class="py-1.5 pr-3">
-                          ₹{{ toNumber(r.evidenced) | number: '1.0-0' }}
+                          {{ rupees(r.evidenced) }}
                         </td>
                         <td class="py-1.5 pr-3 font-semibold text-warning">
-                          ₹{{ toNumber(r.gap) | number: '1.0-0' }}
+                          {{ rupees(r.gap) }}
                         </td>
                         <td class="py-1.5 text-text-muted">
                           {{ r.limitedBy || '—' }}
+                          @for (line of r.says; track $index) {
+                            <p>{{ line }}</p>
+                          }
                         </td>
                       </tr>
                     }
                   </tbody>
                 </table>
               </div>
+              <app-not-included-list [items]="ci.notIncluded" />
             }
           </div>
         </ui-card>

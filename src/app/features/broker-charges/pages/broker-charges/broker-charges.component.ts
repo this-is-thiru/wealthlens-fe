@@ -54,6 +54,13 @@ import {
 const DEMO_MUTATION_BLOCK_MSG =
   'Changes cannot be saved in Demo mode. Sign in with your account to perform this action.';
 
+/** The `yyyy-MM-dd` date a number of days before another, with no time-zone shift. */
+function daysBefore(isoDate: string, days: number): string {
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - days);
+  return date.toISOString().split('T')[0];
+}
+
 @Component({
   selector: 'app-broker-charges',
   standalone: true,
@@ -472,6 +479,23 @@ export class BrokerChargesComponent implements OnInit {
       return;
     }
 
+    const quantity = Number(this.simQuantity());
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+      this.showToast('Enter a quantity above zero.', 'warning');
+      return;
+    }
+    const price = Math.max(0, Number(this.simPrice()) || 0);
+    const isFundSale =
+      this.simAssetType() === 'MUTUAL_FUND' && this.simEvent() === 'SELL';
+    const holdingDays = Number(this.simHoldingDays());
+    if (isFundSale && (!Number.isInteger(holdingDays) || holdingDays < 0)) {
+      this.showToast(
+        'Enter the holding days as a whole number, 0 or more.',
+        'warning',
+      );
+      return;
+    }
+
     const txDate =
       this.simTransactionDate() || new Date().toISOString().split('T')[0];
     this.isSimulating.set(true);
@@ -488,29 +512,25 @@ export class BrokerChargesComponent implements OnInit {
       exchange: this.simExchange(),
       event: this.simEvent(),
       stockCode: trimmedCode || undefined,
-      quantity: Math.max(1, Number(this.simQuantity()) || 1),
-      price: Math.max(0, Number(this.simPrice()) || 0),
+      quantity,
+      price,
       transactionDate: txDate,
       ...(holderId ? { accountHolderId: holderId } : {}),
       ...(planCode ? { planCode } : {}),
       ...(isDerivative
         ? { lotSize: Math.max(1, Number(this.simLotSize()) || 1) }
         : {}),
-      lots:
-        this.simAssetType() === 'MUTUAL_FUND'
-          ? [
+      ...(isFundSale
+        ? {
+            lots: [
               {
-                quantity: Math.max(1, Number(this.simQuantity()) || 1),
-                price: Math.max(0, Number(this.simPrice()) || 0),
-                date: new Date(
-                  Date.now() -
-                    Math.max(0, Number(this.simHoldingDays()) || 0) * 86400000,
-                )
-                  .toISOString()
-                  .split('T')[0],
+                quantity,
+                price,
+                acquisitionDate: daysBefore(txDate, holdingDays),
               },
-            ]
-          : undefined,
+            ],
+          }
+        : {}),
     };
 
     this.chargesService

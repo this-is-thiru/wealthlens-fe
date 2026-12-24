@@ -2,11 +2,9 @@ import { BrokerName } from '@models/corporate-action.model';
 
 export type HoldingDifferenceKind = 'LOT' | 'OUTCOME' | 'NOT_REPLAYED';
 
-export type HoldingRebuildStatus =
-  | 'REBUILT'
-  | 'UNCHANGED'
-  | 'REFUSED_NOT_REPLAYED'
-  | 'REFUSED_V1_FLOW';
+import { HoldingRebuildStatus } from '@models/corporate-action.model';
+
+export type { HoldingRebuildStatus };
 
 /** One row of `GET /api/v1/admin/portfolio/users/{email}/holding-rebuild/differences` (the non-mutating dry-run). */
 export interface HoldingDifference {
