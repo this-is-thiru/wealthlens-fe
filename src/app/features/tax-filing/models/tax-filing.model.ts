@@ -84,10 +84,20 @@ export interface CapitalGainsBucketCharge {
   limb: string;
 }
 
+/** `LEVIED_NIL`: the tax was charged and rounded to ₹0, which is not the same as not paid. */
+export type SttEvidence = 'PAID' | 'LEVIED_NIL' | 'NOT_PAID' | 'UNKNOWN';
+
+export const STT_LABELS: Record<SttEvidence, string> = {
+  PAID: 'paid',
+  LEVIED_NIL: '₹0 after rounding',
+  NOT_PAID: 'not paid',
+  UNKNOWN: 'not known',
+};
+
 export interface CapitalGainsBucketFacts {
   assetKind: string;
-  sttOnAcquisition: string;
-  sttOnTransfer: string;
+  sttOnAcquisition: SttEvidence;
+  sttOnTransfer: SttEvidence;
   acquisitionMode: string;
   corporateAction?: string | null;
   disposalAction?: string | null;
@@ -114,12 +124,35 @@ export interface CapitalGainsHeldLot {
   termRow: string | null;
   monthsRead: number | null;
   refusal: string | null;
+  estimatedFromYear: string | null;
+}
+
+/** A sale left out of `realised`, because a fact its tax turns on is not registered. */
+export interface SaleWithoutFacts {
+  assetType: string;
+  stockCode: string;
+  /** `yyyy-MM-dd` */
+  soldOn: string;
+  quantity: number;
+  /** What is not registered, as a sentence. */
+  missing: string;
 }
 
 export interface CapitalGainsView {
   realised: CapitalGainsBucket[];
+  /** While this is not empty the year is incomplete and has no total. */
+  salesWithoutFacts: SaleWithoutFacts[];
   heldAsOf: string | null;
   held: CapitalGainsHeldLot[];
+}
+
+/** The term one way of leaving the holder gives. */
+export interface SaleRouteTerm {
+  term: string | null;
+  termRow: string | null;
+  monthsRead: number | null;
+  longTermFrom: string | null;
+  note: string | null;
 }
 
 export interface HeldAssetLot {
@@ -133,6 +166,13 @@ export interface HeldAssetLot {
   monthsRead: number | null;
   longTermFrom: string | null;
   note: string | null;
+  /** The earlier year whose fund figures were read, such as `2025-2026`: the term is an estimate. */
+  estimatedFromYear: string | null;
+  /** A gold bond's only. */
+  saleRoutes: {
+    onExchange: SaleRouteTerm;
+    offExchange: SaleRouteTerm;
+  } | null;
 }
 
 export interface HeldAssetStockTotal {

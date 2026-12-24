@@ -83,6 +83,7 @@ describe('TaxFilingComponent (server-side aligned)', () => {
               leftOutBy: null,
             },
           ],
+          salesWithoutFacts: [],
           heldAsOf: null,
           held: [],
         }),
@@ -177,6 +178,51 @@ describe('TaxFilingComponent (server-side aligned)', () => {
     expect(text).not.toContain('SUPER_USER');
     expect(text).not.toContain('Client FIFO');
     expect(text).not.toContain('Tax Loss Harvesting');
+  });
+
+  it('says the year is incomplete while a sale lacks its facts, and shows a nil STT as rounded', async () => {
+    taxServiceMock.getCapitalGains.mockReturnValue(
+      of({
+        realised: [
+          {
+            facts: {
+              assetKind: 'LISTED_EQUITY',
+              sttOnAcquisition: 'PAID',
+              sttOnTransfer: 'LEVIED_NIL',
+              acquisitionMode: 'PURCHASE',
+              acquiredOn: '2025-04-15',
+              transferredOn: '2025-09-20',
+            },
+            gain: { amountInRupees: 5 },
+            charges: [],
+            term: 'SHORT_TERM',
+            termRow: null,
+            monthsRead: null,
+            leftOutBy: null,
+          },
+        ],
+        salesWithoutFacts: [
+          {
+            assetType: 'EQUITY',
+            stockCode: 'NIFTYBEES',
+            soldOn: '2025-08-01',
+            quantity: 5,
+            missing:
+              'Its shares are not registered; register them at POST /api/v1/admin/portfolio/instrument-fund-shares',
+          },
+        ],
+        heldAsOf: null,
+        held: [],
+      }),
+    );
+    createComponent();
+    await fixture.whenStable();
+    const text = (fixture.nativeElement as HTMLElement).textContent;
+    expect(text).toContain('This year is incomplete');
+    expect(text).toContain('NIFTYBEES');
+    expect(text).not.toContain('/api/v1');
+    expect(text).toContain('₹0 after rounding');
+    expect(text).not.toContain('not paid');
   });
 
   it('renders server capital gains as soon as the API responds, with no further interaction', async () => {

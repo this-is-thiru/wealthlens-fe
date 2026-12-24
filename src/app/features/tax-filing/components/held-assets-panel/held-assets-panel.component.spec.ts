@@ -51,6 +51,8 @@ describe('HeldAssetsPanelComponent', () => {
               monthsRead: 12,
               longTermFrom: '2025-04-02',
               note: null,
+              estimatedFromYear: null,
+              saleRoutes: null,
             },
           ],
           totals: [
@@ -107,6 +109,49 @@ describe('HeldAssetsPanelComponent', () => {
     component.loadHeldAssets();
     expect(component.error()).toBeNull();
     expect(component.data()?.lots.length).toBe(1);
+  });
+
+  it('marks an estimated term and shows both ways a gold bond can be sold', () => {
+    const lot = {
+      stockCode: 'SGB',
+      broker: 'ZERODHA',
+      accountHolder: 'Self',
+      quantity: 2,
+      acquiredOn: '2025-01-01',
+      term: 'LONG_TERM',
+      termRow: 'R',
+      monthsRead: 12,
+      longTermFrom: '2026-01-02',
+      note: null,
+      estimatedFromYear: '2025-2026',
+      saleRoutes: {
+        onExchange: {
+          term: 'LONG_TERM',
+          termRow: 'R',
+          monthsRead: 12,
+          longTermFrom: '2026-01-02',
+          note: null,
+        },
+        offExchange: {
+          term: 'SHORT_TERM',
+          termRow: 'S',
+          monthsRead: 24,
+          longTermFrom: '2027-01-02',
+          note: null,
+        },
+      },
+    };
+    taxServiceMock.getHeldAssets.mockReturnValue(
+      of({ asOf: '2026-03-31', lots: [lot], totals: [] }),
+    );
+    fixture.componentRef.setInput('profiles', sampleProfiles);
+    fixture.detectChanges();
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent;
+    expect(text).toContain('Estimate, from 2025-2026');
+    expect(text).toContain('2026-01-02');
+    expect(text).toContain('2027-01-02');
+    expect(text).toContain('24 months');
   });
 
   it('blocks Excel workbook download in Demo mode with zero API calls', () => {

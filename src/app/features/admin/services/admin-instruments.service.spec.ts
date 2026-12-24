@@ -6,6 +6,7 @@ import {
 } from '@angular/common/http/testing';
 import { BaseurlService } from '@core/services/baseurl.service';
 import {
+  InstrumentConfirmation,
   isValidBasisPoints,
   isValidDateRange,
   isValidFinancialYear,
@@ -13,7 +14,7 @@ import {
 } from '../models/admin-instruments.model';
 import { AdminInstrumentsService } from './admin-instruments.service';
 
-describe('AdminInstrumentsService (8 Holdings & Instruments @AdminApi endpoints)', () => {
+describe('AdminInstrumentsService (Holdings & Instruments @AdminApi endpoints)', () => {
   let service: AdminInstrumentsService;
   let http: HttpTestingController;
   const BASE = 'http://api.test';
@@ -67,59 +68,42 @@ describe('AdminInstrumentsService (8 Holdings & Instruments @AdminApi endpoints)
     mReq.flush([]);
   });
 
-  it('calls InstrumentAliasAdminController endpoints (GET paginated & POST with null brokerName for ISIN)', () => {
-    service.getAliases(1, 20).subscribe();
-    const gReq = http.expectOne(
-      `${BASE}/api/v1/admin/portfolio/instrument-aliases?page=1&size=20`,
-    );
-    expect(gReq.request.method).toBe('GET');
-    gReq.flush({
-      content: [],
-      page: { size: 20, number: 1, totalElements: 0, totalPages: 0 },
-    });
+  it('pages instruments, sends lists as repeated files and confirms as one batch', () => {
+    service.getInstruments(1).subscribe();
+    http
+      .expectOne(`${BASE}/api/v1/admin/portfolio/instruments?page=1&size=200`)
+      .flush({ content: [], page: { number: 1, totalPages: 2 } });
 
-    service
-      .registerAliases({
-        aliases: [
-          {
-            kind: 'ISIN',
-            brokerName: null,
-            value: 'INE009A01021',
-            stockCode: 'INFY',
-          },
-        ],
-      })
-      .subscribe();
-    const pReq = http.expectOne(
-      `${BASE}/api/v1/admin/portfolio/instrument-aliases`,
+    const lists = [new File(['a'], 'nse.csv'), new File(['b'], 'amfi.txt')];
+    service.proposeInstruments(lists).subscribe();
+    const proposals = http.expectOne(
+      `${BASE}/api/v1/admin/portfolio/instruments/proposals`,
     );
-    expect(pReq.request.method).toBe('POST');
-    expect(pReq.request.body.aliases[0].brokerName).toBeNull();
-    pReq.flush({ created: ['ISIN INE009A01021 -> INFY'], skipped: [] });
+    expect(proposals.request.method).toBe('POST');
+    expect((proposals.request.body as FormData).getAll('files')).toHaveLength(
+      2,
+    );
+    proposals.flush({ proposals: [], unsettled: [], unchanged: 0 });
 
-    service
-      .setIsinValidity('INE009A01021', {
-        validFrom: '2024-01-01',
-        validTo: null,
-      })
-      .subscribe();
-    const vReq = http.expectOne(
-      `${BASE}/api/v1/admin/portfolio/instrument-aliases/isins/INE009A01021/validity`,
-    );
-    expect(vReq.request.method).toBe('PUT');
-    expect(vReq.request.body).toEqual({
-      validFrom: '2024-01-01',
-      validTo: null,
-    });
-    vReq.flush({
-      kind: 'ISIN',
-      brokerName: null,
-      value: 'INE009A01021',
+    const row: InstrumentConfirmation = {
       stockCode: 'INFY',
-      validFrom: '2024-01-01',
-      validTo: null,
-    });
+      name: 'Infosys Limited',
+      kind: 'COMPANY_SHARE',
+      category: null,
+      identifiers: [],
+      bondFacts: null,
+      maturesOn: null,
+    };
+    service.confirmInstruments([row]).subscribe();
+    const confirmed = http.expectOne(
+      `${BASE}/api/v1/admin/portfolio/instruments/confirmations`,
+    );
+    expect(confirmed.request.method).toBe('POST');
+    expect(confirmed.request.body).toEqual({ instruments: [row] });
+    confirmed.flush([]);
+  });
 
+  it('calls StockCodeAdminController fold with an encoded code', () => {
     service
       .foldStockCode('INFY/OLD', {
         toStockCode: 'INFY',
@@ -141,7 +125,6 @@ describe('AdminInstrumentsService (8 Holdings & Instruments @AdminApi endpoints)
       saleOutcomes: 1,
       aliases: 1,
       fundShares: 0,
-      bondFacts: 0,
       chargeProfiles: 0,
       recordedCharges: 4,
       corporateActions: 1,
@@ -149,28 +132,7 @@ describe('AdminInstrumentsService (8 Holdings & Instruments @AdminApi endpoints)
     });
   });
 
-  it('calls InstrumentBondFactsAdminController & InstrumentFundSharesAdminController endpoints', () => {
-    service.getBondFacts(0, 10).subscribe();
-    http
-      .expectOne(
-        `${BASE}/api/v1/admin/portfolio/instrument-bond-facts?page=0&size=10`,
-      )
-      .flush({
-        content: [],
-        page: { size: 10, number: 0, totalElements: 0, totalPages: 0 },
-      });
-
-    service
-      .registerBondFacts({
-        bonds: [{ stockCode: 'BOND1', listed: true, marketLinked: false }],
-      })
-      .subscribe();
-    const bReq = http.expectOne(
-      `${BASE}/api/v1/admin/portfolio/instrument-bond-facts`,
-    );
-    expect(bReq.request.method).toBe('POST');
-    bReq.flush({ created: ['BOND1'], skipped: [] });
-
+  it('calls InstrumentFundSharesAdminController endpoints', () => {
     service.getFundShares(0, 10).subscribe();
     http
       .expectOne(

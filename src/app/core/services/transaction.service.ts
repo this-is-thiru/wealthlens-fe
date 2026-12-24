@@ -372,7 +372,7 @@ export class TransactionService {
       }
       if (heldForAnswerCount > 0) {
         details.push(
-          `${heldForAnswerCount} trade${heldForAnswerCount === 1 ? ' is' : 's are'} held for your answer (resembles an existing hand-entered trade or waits behind one). Resolve held trades before your next import.`,
+          `${heldForAnswerCount} trade${heldForAnswerCount === 1 ? ' is' : 's are'} held for your answer (resembles an existing hand-entered trade, waits behind one, or is of a stock not on file yet). Resolve held trades before your next import.`,
         );
       }
       return {

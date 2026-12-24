@@ -54,6 +54,7 @@ const DEMO_CAPITAL_GAINS: CapitalGainsView = {
       leftOutBy: null,
     },
   ],
+  salesWithoutFacts: [],
   heldAsOf: null,
   held: [],
 };
@@ -72,6 +73,8 @@ const DEMO_HELD_ASSETS: HeldAssetsView = {
       monthsRead: 12,
       longTermFrom: '2025-04-16',
       note: null,
+      estimatedFromYear: null,
+      saleRoutes: null,
     },
     {
       stockCode: 'RELIANCE',
@@ -84,6 +87,8 @@ const DEMO_HELD_ASSETS: HeldAssetsView = {
       monthsRead: 12,
       longTermFrom: '2026-11-11',
       note: null,
+      estimatedFromYear: null,
+      saleRoutes: null,
     },
   ],
   totals: [

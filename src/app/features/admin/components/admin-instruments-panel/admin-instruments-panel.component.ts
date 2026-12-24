@@ -4,41 +4,29 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { extractErrorMessage } from '@core/utils/http-error.util';
-import { ALLOWED_BROKERS, BrokerName } from '@models/asset-request.model';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
 import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
-import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
-import {
-  SelectComponent,
-  SelectOption,
-} from '@shared/ui/select/select.component';
 import { TabItem, TabsComponent } from '@shared/ui/tabs/tabs.component';
 import {
   AdminHoldingAsset,
-  INSTRUMENT_ALIAS_KINDS,
-  InstrumentAliasKind,
-  InstrumentAliasRequest,
-  InstrumentAliasResponse,
-  InstrumentBondFactsResponse,
   InstrumentFundSharesResponse,
   RegistrationReport,
   StockCodeFold,
   isValidBasisPoints,
-  isValidDateRange,
   isValidFinancialYear,
 } from '../../models/admin-instruments.model';
-import { AdminRegistersPanelComponent } from '../admin-registers-panel/admin-registers-panel.component';
+import { AdminInstrumentRegistryComponent } from '../admin-instrument-registry/admin-instrument-registry.component';
+import { AdminValuationsPanelComponent } from '../admin-valuations-panel/admin-valuations-panel.component';
 import { AdminInstrumentsService } from '../../services/admin-instruments.service';
 
 export type InstrumentsSubTab =
   | 'holdings'
-  | 'aliases'
-  | 'bonds'
+  | 'instruments'
   | 'funds'
-  | 'registers'
+  | 'valuations'
   | 'fold';
 
 @Component({
@@ -51,11 +39,10 @@ export type InstrumentsSubTab =
     CardComponent,
     ButtonComponent,
     BadgeComponent,
-    DatePickerComponent,
     TabsComponent,
     EmptyStateComponent,
-    SelectComponent,
-    AdminRegistersPanelComponent,
+    AdminInstrumentRegistryComponent,
+    AdminValuationsPanelComponent,
   ],
   templateUrl: './admin-instruments-panel.component.html',
 })
@@ -66,20 +53,11 @@ export class AdminInstrumentsPanelComponent {
 
   readonly subTabs: TabItem[] = [
     { label: 'User Holdings', value: 'holdings', icon: 'Briefcase' },
-    { label: 'Aliases', value: 'aliases', icon: 'FileText' },
-    { label: 'Bond Facts', value: 'bonds', icon: 'Database' },
+    { label: 'Instruments', value: 'instruments', icon: 'Database' },
     { label: 'Fund Shares', value: 'funds', icon: 'Layers' },
-    { label: 'Registers', value: 'registers', icon: 'Database' },
+    { label: 'Valuations', value: 'valuations', icon: 'FileText' },
     { label: 'Stock Code Fold', value: 'fold', icon: 'GitBranch' },
   ];
-
-  readonly aliasKinds: readonly InstrumentAliasKind[] = INSTRUMENT_ALIAS_KINDS;
-  readonly aliasKindOptions: SelectOption<InstrumentAliasKind>[] =
-    INSTRUMENT_ALIAS_KINDS.map((kind) => ({ label: kind, value: kind }));
-  readonly brokers: readonly BrokerName[] = ALLOWED_BROKERS;
-  readonly brokerOptions: SelectOption<BrokerName>[] = ALLOWED_BROKERS.map(
-    (broker) => ({ label: broker, value: broker }),
-  );
 
   activeSubTab = signal<InstrumentsSubTab>('holdings');
 
@@ -89,38 +67,6 @@ export class AdminInstrumentsPanelComponent {
   holdingsRows = signal<AdminHoldingAsset[]>([]);
   holdingsLoading = signal(false);
   holdingsError = signal<string | null>(null);
-
-  // --- 2. Aliases ---
-  readonly aliasForm = signal<{
-    kind: InstrumentAliasKind;
-    brokerName: BrokerName;
-    value: string;
-    stockCode: string;
-    validFrom: string;
-    validTo: string;
-  }>({
-    kind: 'ISIN' as InstrumentAliasKind,
-    brokerName: 'ZERODHA' as BrokerName,
-    value: '',
-    stockCode: '',
-    validFrom: '',
-    validTo: '',
-  });
-  aliasRows = signal<InstrumentAliasResponse[]>([]);
-  aliasPage = signal(0);
-  aliasTotalPages = signal(0);
-  aliasLoading = signal(false);
-  aliasError = signal<string | null>(null);
-  aliasSubmitting = signal(false);
-  aliasSubmitError = signal<string | null>(null);
-  aliasReport = signal<RegistrationReport | null>(null);
-  private aliasesLoadedOnce = false;
-
-  editingIsin = signal<string | null>(null);
-  editValidFrom = '';
-  editValidTo = '';
-  validitySaving = signal(false);
-  validityError = signal<string | null>(null);
 
   // --- 5. Stock Code Fold ---
   readonly foldForm = signal<{
@@ -139,26 +85,6 @@ export class AdminInstrumentsPanelComponent {
     toCode: string;
     counts: StockCodeFold;
   } | null>(null);
-
-  // --- 3. Bond Facts ---
-  readonly bondForm = signal<{
-    stockCode: string;
-    listed: boolean;
-    marketLinked: boolean;
-  }>({
-    stockCode: '',
-    listed: true,
-    marketLinked: false,
-  });
-  bondRows = signal<InstrumentBondFactsResponse[]>([]);
-  bondPage = signal(0);
-  bondTotalPages = signal(0);
-  bondLoading = signal(false);
-  bondError = signal<string | null>(null);
-  bondSubmitting = signal(false);
-  bondSubmitError = signal<string | null>(null);
-  bondReport = signal<RegistrationReport | null>(null);
-  private bondsLoadedOnce = false;
 
   // --- 4. Fund Shares ---
   readonly fundForm = signal<{
@@ -191,19 +117,12 @@ export class AdminInstrumentsPanelComponent {
   onSubTabChange(tab: string): void {
     if (
       tab === 'holdings' ||
-      tab === 'aliases' ||
-      tab === 'bonds' ||
+      tab === 'instruments' ||
       tab === 'funds' ||
-      tab === 'registers' ||
+      tab === 'valuations' ||
       tab === 'fold'
     ) {
       this.activeSubTab.set(tab);
-      if (tab === 'aliases' && !this.aliasesLoadedOnce) {
-        this.loadAliases(0);
-      }
-      if (tab === 'bonds' && !this.bondsLoadedOnce) {
-        this.loadBondFacts(0);
-      }
       if (tab === 'funds' && !this.fundsLoadedOnce) {
         this.loadFundShares(0);
       }
@@ -243,145 +162,6 @@ export class AdminInstrumentsPanelComponent {
     });
   }
 
-  // ==================== 2. Aliases ====================
-
-  loadAliases(page = this.aliasPage()): void {
-    this.aliasesLoadedOnce = true;
-    this.aliasLoading.set(true);
-    this.aliasError.set(null);
-
-    this.instrumentsService
-      .getAliases(page, 10)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (res) => {
-          this.aliasRows.set(res.content ?? []);
-          this.aliasPage.set(res.page?.number ?? page);
-          this.aliasTotalPages.set(res.page?.totalPages ?? 0);
-          this.aliasLoading.set(false);
-        },
-        error: (err: unknown) => {
-          this.aliasError.set(
-            extractErrorMessage(err, 'Failed to load instrument aliases.'),
-          );
-          this.aliasLoading.set(false);
-        },
-      });
-  }
-
-  async registerAlias(): Promise<void> {
-    const value = this.aliasForm().value.trim();
-    const stockCode = this.aliasForm().stockCode.trim();
-    const kind = this.aliasForm().kind;
-    const brokerName: BrokerName | null =
-      kind === 'ISIN' ? null : this.aliasForm().brokerName;
-
-    if (!value || !stockCode) {
-      this.aliasSubmitError.set('Alias value and stock code are required.');
-      return;
-    }
-    if (kind !== 'ISIN' && !brokerName) {
-      this.aliasSubmitError.set(
-        `Broker name is required when alias kind is ${kind}.`,
-      );
-      return;
-    }
-
-    const validFrom =
-      kind === 'ISIN' ? this.aliasForm().validFrom.trim() || null : null;
-    const validTo =
-      kind === 'ISIN' ? this.aliasForm().validTo.trim() || null : null;
-    if (kind === 'ISIN' && !isValidDateRange(validFrom, validTo)) {
-      this.aliasSubmitError.set('Valid From date cannot be after Valid To.');
-      return;
-    }
-
-    const confirmed = await this.confirmDialog.confirm({
-      title: 'Register Instrument Alias',
-      message: `Register ${kind}${brokerName ? ` (${brokerName})` : ''} "${value}" -> ${stockCode}? Existing conflicting aliases will refuse the batch.`,
-      tone: 'accent',
-      confirmLabel: 'Register Alias',
-      cancelLabel: 'Cancel',
-    });
-    if (!confirmed) return;
-
-    this.aliasSubmitting.set(true);
-    this.aliasSubmitError.set(null);
-
-    const aliasPayload: InstrumentAliasRequest =
-      kind === 'ISIN'
-        ? { kind, brokerName, value, stockCode, validFrom, validTo }
-        : { kind, brokerName, value, stockCode };
-
-    this.instrumentsService
-      .registerAliases({
-        aliases: [aliasPayload],
-      })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (report) => {
-          this.aliasReport.set(report);
-          this.aliasForm.update((form) => ({
-            ...form,
-            value: '',
-            stockCode: '',
-            validFrom: '',
-            validTo: '',
-          }));
-          this.aliasSubmitting.set(false);
-          this.loadAliases(0);
-        },
-        error: (err: unknown) => {
-          this.aliasSubmitError.set(
-            extractErrorMessage(err, 'Failed to register instrument alias.'),
-          );
-          this.aliasSubmitting.set(false);
-        },
-      });
-  }
-
-  startEditIsinValidity(row: InstrumentAliasResponse): void {
-    this.editingIsin.set(row.value);
-    this.editValidFrom = row.validFrom ?? '';
-    this.editValidTo = row.validTo ?? '';
-    this.validityError.set(null);
-  }
-
-  cancelEditIsinValidity(): void {
-    this.editingIsin.set(null);
-    this.validityError.set(null);
-  }
-
-  saveIsinValidity(isin: string): void {
-    const validFrom = this.editValidFrom.trim() || null;
-    const validTo = this.editValidTo.trim() || null;
-
-    if (!isValidDateRange(validFrom, validTo)) {
-      this.validityError.set('Valid From date cannot be after Valid To.');
-      return;
-    }
-
-    this.validitySaving.set(true);
-    this.validityError.set(null);
-
-    this.instrumentsService
-      .setIsinValidity(isin, { validFrom, validTo })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.validitySaving.set(false);
-          this.editingIsin.set(null);
-          this.loadAliases(this.aliasPage());
-        },
-        error: (err: unknown) => {
-          this.validityError.set(
-            extractErrorMessage(err, 'Failed to update ISIN validity dates.'),
-          );
-          this.validitySaving.set(false);
-        },
-      });
-  }
-
   // ==================== 5. Stock Code Fold ====================
 
   async foldStockCode(): Promise<void> {
@@ -402,7 +182,7 @@ export class AdminInstrumentsPanelComponent {
 
     const confirmed = await this.confirmDialog.confirm({
       title: `Fold "${stockCode}" into "${toStockCode}"?`,
-      message: `Permanently fold stock code "${stockCode}" into "${toStockCode}" (${toStockName}) across all 11 tables (lots, transactions, held trades, sale outcomes, aliases, fund shares, bond facts, charge profiles, recorded charges, corporate actions, and guards). This cannot be undone.`,
+      message: `Permanently fold stock code "${stockCode}" into "${toStockCode}" (${toStockName}) everywhere it is used, including lots, trades, movements, charges and corporate actions. This cannot be undone.`,
       tone: 'danger',
       confirmLabel: 'Fold Stock Code',
       cancelLabel: 'Cancel',
@@ -436,78 +216,6 @@ export class AdminInstrumentsPanelComponent {
             extractErrorMessage(err, 'Failed to fold stock code.'),
           );
           this.foldSubmitting.set(false);
-        },
-      });
-  }
-
-  // ==================== 3. Bond Facts ====================
-
-  loadBondFacts(page = this.bondPage()): void {
-    this.bondsLoadedOnce = true;
-    this.bondLoading.set(true);
-    this.bondError.set(null);
-
-    this.instrumentsService
-      .getBondFacts(page, 10)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (res) => {
-          this.bondRows.set(res.content ?? []);
-          this.bondPage.set(res.page?.number ?? page);
-          this.bondTotalPages.set(res.page?.totalPages ?? 0);
-          this.bondLoading.set(false);
-        },
-        error: (err: unknown) => {
-          this.bondError.set(
-            extractErrorMessage(err, 'Failed to load bond facts.'),
-          );
-          this.bondLoading.set(false);
-        },
-      });
-  }
-
-  async registerBondFacts(): Promise<void> {
-    const stockCode = this.bondForm().stockCode.trim();
-    if (!stockCode) {
-      this.bondSubmitError.set('Stock code is required.');
-      return;
-    }
-
-    const confirmed = await this.confirmDialog.confirm({
-      title: 'Register Bond Facts',
-      message: `Register bond facts for ${stockCode} (listed=${this.bondForm().listed}, marketLinked=${this.bondForm().marketLinked})?`,
-      tone: 'accent',
-      confirmLabel: 'Register Bond',
-      cancelLabel: 'Cancel',
-    });
-    if (!confirmed) return;
-
-    this.bondSubmitting.set(true);
-    this.bondSubmitError.set(null);
-
-    this.instrumentsService
-      .registerBondFacts({
-        bonds: [
-          {
-            stockCode,
-            listed: this.bondForm().listed,
-            marketLinked: this.bondForm().marketLinked,
-          },
-        ],
-      })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (report) => {
-          this.bondReport.set(report);
-          this.bondForm.update((form) => ({ ...form, stockCode: '' }));
-          this.bondSubmitting.set(false);
-          this.loadBondFacts(0);
-        },
-        error: (err: unknown) => {
-          this.bondSubmitError.set(
-            extractErrorMessage(err, 'Failed to register bond facts.'),
-          );
-          this.bondSubmitting.set(false);
         },
       });
   }

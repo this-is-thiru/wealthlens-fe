@@ -47,7 +47,7 @@ const REASON_LABELS: Record<PendingReasonCode, string> = {
   EXCEEDS_HOLDING:
     'Sale exceeds held units — upload earlier trades or open holdings',
   UNKNOWN_INSTRUMENT:
-    'Instrument symbol not registered yet — add an alias in Admin',
+    'Stock not on file yet — confirm it in Admin Portal → Holdings & Instruments',
   BEFORE_OPENING:
     'Trade predates an opening position — upload full history or resolve',
   REBUILD_REFUSED: 'Holding rebuild refused during backfill — review manually',

@@ -261,7 +261,13 @@ export class StagedCorporateActionsPanelComponent implements OnInit, OnDestroy {
     this.subscriptions.add(sub);
   }
 
+  /** The stock on file, else what the exchange calls it. */
+  stockLabel(row: StagedCorporateActionResponse): string {
+    return row.stockCode ?? row.exchangeCode;
+  }
+
   openPromote(row: StagedCorporateActionResponse): void {
+    if (!row.stockCode) return;
     this.feedback.set(null);
     this.activeRow = row;
     this.reviewMode = 'promote';
@@ -277,13 +283,9 @@ export class StagedCorporateActionsPanelComponent implements OnInit, OnDestroy {
       }
     }
     this.promoteRawPayload = parsed;
-    this.promoteStockCode = (
-      parsed.stockCode ||
-      row.stockCode ||
-      ''
-    ).toUpperCase();
+    this.promoteStockCode = row.stockCode;
     this.promoteStockName =
-      parsed.stockName || row.companyName || row.stockCode || '';
+      parsed.stockName || row.companyName || row.stockCode;
     this.promoteType = parsed.type || row.proposedType || 'BONUS';
     this.promoteAssetType = (parsed.assetType as AssetType) || 'EQUITY';
     this.promoteExDate = parsed.exDate || row.exDate || '';
@@ -317,15 +319,8 @@ export class StagedCorporateActionsPanelComponent implements OnInit, OnDestroy {
 
   submitPromote(): void {
     if (!this.activeRow || this.processingId()) return;
-    const stockCode = this.promoteStockCode.trim().toUpperCase();
-    if (!stockCode) {
-      this.feedback.set({
-        tone: 'danger',
-        title: 'Check the promotion form',
-        message: 'Stock code is required.',
-      });
-      return;
-    }
+    // The server refuses any other stock than the row's own
+    const stockCode = this.promoteStockCode;
     const recordDate = this.promoteRecordDate || this.promoteExDate;
     if (!recordDate) {
       this.feedback.set({
@@ -382,7 +377,7 @@ export class StagedCorporateActionsPanelComponent implements OnInit, OnDestroy {
           this.feedback.set({
             tone: 'success',
             title: 'Staged action promoted',
-            message: `${updated.stockCode} (${this.promoteType}) has been promoted to the global corporate actions registry.`,
+            message: `${this.stockLabel(updated)} (${this.promoteType}) has been promoted to the global corporate actions registry.`,
           });
           this.closeReview();
           this.loadQueue();
@@ -417,7 +412,7 @@ export class StagedCorporateActionsPanelComponent implements OnInit, OnDestroy {
     const row = this.activeRow;
     const confirmed = await this.confirmDialog.confirm({
       title: 'Reject staged corporate action?',
-      message: `Mark ${row.stockCode} (${row.rawPurpose || 'staged filing'}) as REJECTED? It will not be promoted to the global registry.`,
+      message: `Mark ${this.stockLabel(row)} (${row.rawPurpose || 'staged filing'}) as REJECTED? It will not be promoted to the global registry.`,
       confirmLabel: 'Reject Filing',
       cancelLabel: 'Cancel',
       tone: 'danger',
@@ -437,7 +432,7 @@ export class StagedCorporateActionsPanelComponent implements OnInit, OnDestroy {
           this.feedback.set({
             tone: 'success',
             title: 'Staged action rejected',
-            message: `${updated.stockCode} was marked as rejected.`,
+            message: `${this.stockLabel(updated)} was marked as rejected.`,
           });
           this.closeReview();
           this.loadQueue();

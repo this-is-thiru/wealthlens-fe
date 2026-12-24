@@ -5,16 +5,12 @@ import { BaseurlService } from '@core/services/baseurl.service';
 import { PagedAdminResponse } from '../models/admin-operations.model';
 import {
   AdminHoldingAsset,
-  InstrumentAliasResponse,
-  InstrumentAliasesRequest,
-  InstrumentBondFactsListRequest,
-  InstrumentBondFactsResponse,
-  InstrumentBusinessTrust,
+  Instrument,
+  InstrumentConfirmation,
   InstrumentFundSharesListRequest,
   InstrumentFundSharesResponse,
-  InstrumentMaturity,
+  InstrumentProposals,
   InstrumentValuation,
-  IsinValidityRequest,
   RegistrationReport,
   StockCodeFold,
   StockCodeFoldRequest,
@@ -50,37 +46,37 @@ export class AdminInstrumentsService {
     );
   }
 
-  // --- InstrumentAliasAdminController (2 endpoints) ---
+  // --- InstrumentAdminController (3 endpoints) ---
 
-  getAliases(
+  /** A page by stock code; the server allows at most 200 to a page. */
+  getInstruments(
     page = 0,
-    size = 10,
-  ): Observable<PagedAdminResponse<InstrumentAliasResponse>> {
-    const params = new HttpParams()
-      .set('page', String(page))
-      .set('size', String(size));
-    return this.http.get<PagedAdminResponse<InstrumentAliasResponse>>(
-      `${this.portfolioAdminBase}/instrument-aliases`,
+    size = 200,
+  ): Observable<PagedAdminResponse<Instrument>> {
+    const params = new HttpParams().set('page', page).set('size', size);
+    return this.http.get<PagedAdminResponse<Instrument>>(
+      `${this.portfolioAdminBase}/instruments`,
       { params },
     );
   }
 
-  registerAliases(
-    request: InstrumentAliasesRequest,
-  ): Observable<RegistrationReport> {
-    return this.http.post<RegistrationReport>(
-      `${this.portfolioAdminBase}/instrument-aliases`,
-      request,
+  /** What NSE's, BSE's and AMFI's lists say of the instruments on file; stores nothing. */
+  proposeInstruments(files: File[]): Observable<InstrumentProposals> {
+    const form = new FormData();
+    files.forEach((file) => form.append('files', file, file.name));
+    return this.http.post<InstrumentProposals>(
+      `${this.portfolioAdminBase}/instruments/proposals`,
+      form,
     );
   }
 
-  setIsinValidity(
-    isin: string,
-    request: IsinValidityRequest,
-  ): Observable<InstrumentAliasResponse> {
-    return this.http.put<InstrumentAliasResponse>(
-      `${this.portfolioAdminBase}/instrument-aliases/isins/${encodeURIComponent(isin)}/validity`,
-      request,
+  /** Stores every instrument sent, or none. */
+  confirmInstruments(
+    instruments: InstrumentConfirmation[],
+  ): Observable<Instrument[]> {
+    return this.http.post<Instrument[]>(
+      `${this.portfolioAdminBase}/instruments/confirmations`,
+      { instruments },
     );
   }
 
@@ -92,30 +88,6 @@ export class AdminInstrumentsService {
   ): Observable<StockCodeFold> {
     return this.http.post<StockCodeFold>(
       `${this.portfolioAdminBase}/stock-codes/${encodeURIComponent(stockCode)}/fold`,
-      request,
-    );
-  }
-
-  // --- InstrumentBondFactsAdminController (2 endpoints) ---
-
-  getBondFacts(
-    page = 0,
-    size = 10,
-  ): Observable<PagedAdminResponse<InstrumentBondFactsResponse>> {
-    const params = new HttpParams()
-      .set('page', String(page))
-      .set('size', String(size));
-    return this.http.get<PagedAdminResponse<InstrumentBondFactsResponse>>(
-      `${this.portfolioAdminBase}/instrument-bond-facts`,
-      { params },
-    );
-  }
-
-  registerBondFacts(
-    request: InstrumentBondFactsListRequest,
-  ): Observable<RegistrationReport> {
-    return this.http.post<RegistrationReport>(
-      `${this.portfolioAdminBase}/instrument-bond-facts`,
       request,
     );
   }
@@ -144,53 +116,7 @@ export class AdminInstrumentsService {
     );
   }
 
-  // --- Registers: a save is all or nothing ---
-
-  getMaturities(
-    page = 0,
-    size = 10,
-  ): Observable<PagedAdminResponse<InstrumentMaturity>> {
-    const params = new HttpParams().set('page', page).set('size', size);
-    return this.http.get<PagedAdminResponse<InstrumentMaturity>>(
-      `${this.portfolioAdminBase}/instrument-maturities`,
-      { params },
-    );
-  }
-
-  registerMaturities(
-    maturities: InstrumentMaturity[],
-  ): Observable<RegistrationReport> {
-    return this.http.post<RegistrationReport>(
-      `${this.portfolioAdminBase}/instrument-maturities`,
-      { maturities },
-    );
-  }
-
-  getBusinessTrusts(
-    page = 0,
-    size = 10,
-  ): Observable<PagedAdminResponse<InstrumentBusinessTrust>> {
-    const params = new HttpParams().set('page', page).set('size', size);
-    return this.http.get<PagedAdminResponse<InstrumentBusinessTrust>>(
-      `${this.portfolioAdminBase}/instrument-business-trusts`,
-      { params },
-    );
-  }
-
-  registerBusinessTrusts(
-    trusts: InstrumentBusinessTrust[],
-  ): Observable<RegistrationReport> {
-    return this.http.post<RegistrationReport>(
-      `${this.portfolioAdminBase}/instrument-business-trusts`,
-      { trusts },
-    );
-  }
-
-  removeBusinessTrust(stockCode: string): Observable<void> {
-    return this.http.delete<void>(
-      `${this.portfolioAdminBase}/instrument-business-trusts/${encodeURIComponent(stockCode)}`,
-    );
-  }
+  // --- InstrumentValuationAdminController (2 endpoints): a save is all or nothing ---
 
   registerValuations(
     valuations: InstrumentValuation[],

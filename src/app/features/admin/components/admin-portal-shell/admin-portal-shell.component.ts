@@ -30,7 +30,7 @@ const ADMIN_NAV_ENTRIES: readonly (readonly [
     'holdings-instruments',
     'Holdings & Instruments',
     'Layers',
-    'Aliases, ISINs, fold & facts',
+    'Kinds, identifiers & fold',
   ],
   [
     'holding-rebuild',
