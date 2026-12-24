@@ -218,6 +218,16 @@ export class PortfolioWorkflowsService {
   }
 
   /** Every change to the user's holdings, newest first. */
+  getHoldingEntry(id: string): Observable<HoldingEntryResponse> {
+    if (this.authService.isDemo())
+      return throwError(
+        () => new Error('Holding details are unavailable in demo mode.'),
+      );
+    return this.http.get<HoldingEntryResponse>(
+      `${this.baseUrl}/holding-entries/${encodeURIComponent(id)}`,
+    );
+  }
+
   getHoldingEntries(
     page = 0,
     size = 25,

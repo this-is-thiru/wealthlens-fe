@@ -31,7 +31,7 @@
       <ui-empty-state
         icon="FileSpreadsheet"
         title="No active draft selected"
-        description="Select or create a filing draft in Drafts & Compute before importing a salary workbook."
+        description="Select or create a filing draft in the Draft step before importing a salary workbook."
       />
     } @else {
       @if (!canApply) {
@@ -65,13 +65,15 @@
             for="salary-import-file"
             class="block text-xs font-medium text-text-secondary mb-1.5"
           >
-            Salary Workbook (.xlsx, .xls, .csv — max 10 MB)
+            Salary workbook (.xlsx, up to 1 MiB). Use Component and Annual
+            Amount on the first sheet, with optional Monthly Amount. Maximum 200
+            rows.
           </label>
           <input
             id="salary-import-file"
             type="file"
-            accept=".xlsx,.xls,.csv"
-            [disabled]="isDemo()"
+            accept=".xlsx"
+            [disabled]="isDemo() || previewing() || applying()"
             class="block w-full text-xs text-text-secondary file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-border file:bg-surface-alt file:text-text-primary"
             (change)="onFileSelected($event)"
           />
@@ -80,7 +82,7 @@
           variant="primary"
           size="sm"
           type="button"
-          [disabled]="!selectedFile() || previewing() || isDemo()"
+          [disabled]="!selectedFile() || applying() || previewing() || isDemo()"
           (click)="runPreview()"
         >
           <lucide-icon
@@ -244,24 +246,55 @@
           }
 
           <div class="space-y-1.5">
-            <label
-              for="salary-import-employment-json"
-              class="block text-xs font-medium text-text-secondary"
-            >
-              Employment Metadata (JSON object required by
-              <code>SalaryImportDecisions.employment</code>
-              )
-            </label>
-            <textarea
-              id="salary-import-employment-json"
-              rows="4"
-              spellcheck="false"
-              class="w-full rounded-lg border border-border bg-background p-2.5 font-mono text-xs text-text-primary"
-              [ngModel]="employmentJson()"
-              (ngModelChange)="employmentJson.set($event)"
-            ></textarea>
+            <fieldset class="space-y-2 text-sm" [disabled]="applying()">
+              <legend class="font-semibold">Employment details</legend>
+              <p class="text-text-muted">
+                Applying adds one employment to this draft. Check these details
+                before saving.
+              </p>
+              <label>
+                Employer type
+                <select
+                  class="rounded-lg border border-border bg-surface-alt p-2"
+                  [(ngModel)]="employerKind"
+                >
+                  <option value="">Choose employer type</option>
+                  <option value="GOVERNMENT">
+                    Central or state government
+                  </option>
+                  <option value="OTHER">Other employer</option>
+                </select>
+              </label>
+              <label class="block">
+                <input
+                  type="checkbox"
+                  [(ngModel)]="termsIncludeDearnessAllowance"
+                />
+                Employment terms include dearness allowance
+              </label>
+              <label class="block">
+                <input
+                  type="checkbox"
+                  [(ngModel)]="dearnessAllowanceCountsForRetirement"
+                />
+                Dearness allowance counts towards retirement benefits
+              </label>
+              <label class="block">
+                <input type="checkbox" [(ngModel)]="company" />
+                The employer is a company
+              </label>
+              @if (company) {
+                <label class="block">
+                  <input type="checkbox" [(ngModel)]="director" />
+                  I am a director of this company
+                </label>
+                <label class="block">
+                  <input type="checkbox" [(ngModel)]="substantialInterest" />
+                  I have a substantial interest in this company
+                </label>
+              }
+            </fieldset>
           </div>
-
           @if (applyError(); as aerr) {
             <p role="alert" class="text-xs text-danger">{{ aerr }}</p>
           }

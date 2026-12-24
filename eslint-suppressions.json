@@ -57,11 +57,6 @@
       "count": 1
     }
   },
-  "src/app/features/investments-tracking/components/corporate-action-list/corporate-action-effect.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/app/features/investments-tracking/components/corporate-action-list/corporate-action-list.component.spec.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1

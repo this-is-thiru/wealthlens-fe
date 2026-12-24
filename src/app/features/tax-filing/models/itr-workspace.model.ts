@@ -124,60 +124,40 @@ export interface DraftComputeRequest {
 }
 
 export interface ComputationBand {
-  upper: TaxMoney;
   lower: TaxMoney;
+  upper: TaxMoney;
   says: string;
 }
 
-export interface AdvanceTaxInstalment {
-  /** `yyyy-MM-dd` */
-  dueOn: string;
-  dueByThen: TaxMoney;
-  paidByThen: TaxMoney;
-  stillOwed: TaxMoney;
-}
-
-export interface AdvanceTax {
-  liable: boolean;
-  amount: TaxMoney;
-  instalments: AdvanceTaxInstalment[];
-  reliefPaidBy?: string | null;
-}
-
-export interface OwedAmount {
-  rule: string;
-  kind: string;
-  amount: TaxMoney;
-}
-
-export interface TaxNotice {
-  sequence: number;
-  severity: string;
-  message: string;
-  relatedRules: string[];
-}
-
-/** One computation's figures, as the backend's `ComputedTax` sends them. */
 export interface ComputedTaxSummary {
-  computationId: string;
-  receipt: string;
-  taxYear: string;
-  regime: string;
-  totalIncome: TaxMoney;
-  /** Tax, surcharge and cess, before anything already paid. */
-  bill: TaxMoney;
-  /** Tax already paid for the year. */
-  credits: TaxMoney;
-  /** Bill less credits, with interest and fees: above zero payable, below zero refundable. */
-  finalAmount: TaxMoney;
-  /** Chapter VIII deductions allowed in all. */
-  chapterEight: TaxMoney;
-  /** House-property and other-sources heads, before set-off. */
-  otherHeads: TaxMoney;
-  advanceTax?: AdvanceTax | null;
-  interestAndFees: OwedAmount[];
-  interestOnRefund: OwedAmount[];
-  notices: TaxNotice[];
+  trace?: { node: string; rule: string; explanation: string; out?: TaxMoney }[];
+  receipt?: string;
+  taxYear?: string;
+  bill?: TaxMoney;
+  credits?: TaxMoney;
+  finalAmount?: TaxMoney;
+  chapterEight?: TaxMoney;
+  notices?: {
+    sequence: number;
+    severity: string;
+    message: string;
+    relatedRules: string[];
+  }[];
+  interestAndFees?: { rule: string; kind: string; amount: TaxMoney }[];
+  interestOnRefund?: { rule: string; kind: string; amount: TaxMoney }[];
+  advanceTax?: {
+    liable: boolean;
+    amount: TaxMoney;
+    instalments: {
+      dueOn: string;
+      dueByThen: TaxMoney;
+      paidByThen: TaxMoney;
+      stillOwed: TaxMoney;
+    }[];
+  };
+
+  regime?: string | null;
+  totalIncome?: TaxMoney;
 }
 
 export interface DraftComputationView {
@@ -190,36 +170,27 @@ export interface DraftComputationView {
   notIncluded: string[];
 }
 
+export interface RegimeStanding {
+  regime: string;
+  standing: 'OPEN' | 'CONTINUING' | 'BY_WITHDRAWAL' | 'BARRED';
+  says?: string | null;
+}
 export interface RegimePriced {
   regime: string;
   bill: TaxMoney;
 }
-
-export type RegimeStandingKind =
-  | 'OPEN'
-  | 'CONTINUING'
-  | 'BY_WITHDRAWAL'
-  | 'BARRED';
-
-/** Whether a regime can be chosen for the year, and why not where it cannot. */
-export interface RegimeStanding {
-  regime: string;
-  standing: RegimeStandingKind;
-  says?: string | null;
-}
-
 export interface DraftRegimeComparison {
   chosen: string;
   mode: string;
   priced: RegimePriced[];
-  standings: RegimeStanding[];
+  standings?: RegimeStanding[];
   coarse: boolean;
   says?: string | null;
 }
 
 export interface ItrFormRequest {
-  regime: string;
-  returnKind: string;
+  regime?: string | null;
+  returnKind?: string | null;
 }
 
 export interface ItrFormVerdict {

@@ -3,7 +3,7 @@
 } @else {
   <app-expansion-panel
     [title]="'Held Assets by Term'"
-    [subtitle]="'Server-classified open lots (Short-Term vs Long-Term) with official Excel export'"
+    [subtitle]="'Server-classified open lots (Short-Term vs Long-Term) with Excel export'"
     [titleIcon]="'Layers'"
     [iconBgClass]="'bg-gradient-to-br from-accent to-accent-hover p-2 rounded-lg text-white'"
     [isExpanded]="true"
@@ -184,50 +184,6 @@
           </ui-button>
         </div>
       } @else if (data(); as view) {
-        <!-- Server-Response Held Summary Strip -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div class="bg-surface-alt border border-border rounded-lg p-3">
-            <div
-              class="text-2xs text-text-muted uppercase font-semibold tracking-wider"
-            >
-              Stocks Tracked
-            </div>
-            <div class="text-lg font-bold font-mono text-white mt-0.5">
-              {{ heldSummary().stockCount }}
-            </div>
-          </div>
-          <div class="bg-surface-alt border border-border rounded-lg p-3">
-            <div
-              class="text-2xs text-text-muted uppercase font-semibold tracking-wider"
-            >
-              Long-Term Units
-            </div>
-            <div class="text-lg font-bold font-mono text-accent mt-0.5">
-              {{ heldSummary().longTermQty | number: '1.0-4' }}
-            </div>
-          </div>
-          <div class="bg-surface-alt border border-border rounded-lg p-3">
-            <div
-              class="text-2xs text-text-muted uppercase font-semibold tracking-wider"
-            >
-              Short-Term Units
-            </div>
-            <div class="text-lg font-bold font-mono text-warning mt-0.5">
-              {{ heldSummary().shortTermQty | number: '1.0-4' }}
-            </div>
-          </div>
-          <div class="bg-surface-alt border border-border rounded-lg p-3">
-            <div
-              class="text-2xs text-text-muted uppercase font-semibold tracking-wider"
-            >
-              Unclassified Units
-            </div>
-            <div class="text-lg font-bold font-mono text-text-secondary mt-0.5">
-              {{ heldSummary().unclassifiedQty | number: '1.0-4' }}
-            </div>
-          </div>
-        </div>
-
         <!-- Per-Stock Totals Table -->
         <section
           class="border border-border rounded-xl bg-surface-alt overflow-hidden"

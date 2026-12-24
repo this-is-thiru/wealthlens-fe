@@ -171,65 +171,6 @@ export class PropertySalesPanelComponent implements OnInit {
     return count;
   }
 
-  get draftSummary(): {
-    effectiveCost: number;
-    expenses: number;
-    improvements: number;
-    proceeds: number;
-    indicativeGain: number;
-    holdingMonths: number | null;
-    isLongTerm: boolean;
-  } {
-    const baseCost = this.needsPreviousOwner
-      ? Number(this.prevCostRupees || this.prevFmvRupees || 0)
-      : Number(this.costRupees || 0);
-    const acqExp = this.needsPreviousOwner
-      ? (this.prevAcqStampDuty || 0) +
-        (this.prevAcqRegistration || 0) +
-        (this.prevAcqBrokerage || 0) +
-        (this.prevAcqLegalFee || 0)
-      : (this.acqStampDuty || 0) +
-        (this.acqRegistration || 0) +
-        (this.acqBrokerage || 0) +
-        (this.acqLegalFee || 0);
-    const trfExp =
-      (this.trfStampDuty || 0) +
-      (this.trfRegistration || 0) +
-      (this.trfBrokerage || 0) +
-      (this.trfLegalFee || 0);
-    const impr = [
-      ...this.improvements,
-      ...(this.needsPreviousOwner ? this.prevImprovements : []),
-    ].reduce((sum, i) => sum + Number(i.costRupees || 0), 0);
-    const proceeds = Math.max(
-      Number(this.considerationRupees || 0),
-      Number(this.stampDutyValueRupees || 0),
-    );
-    const taxed = Number(this.taxedOnReceiptRupees || 0);
-    const effectiveCost = baseCost + taxed;
-    const indicativeGain = proceeds - trfExp - (effectiveCost + acqExp + impr);
-
-    let holdingMonths: number | null = null;
-    const startStr = this.needsPreviousOwner
-      ? this.prevAcquiredOn || this.acquiredOn
-      : this.acquiredOn;
-    if (startStr && this.transferredOn && this.transferredOn > startStr) {
-      const start = new Date(startStr + 'T00:00:00Z').getTime();
-      const end = new Date(this.transferredOn + 'T00:00:00Z').getTime();
-      holdingMonths = Math.floor((end - start) / (1000 * 60 * 60 * 24 * 30.44));
-    }
-
-    return {
-      effectiveCost,
-      expenses: acqExp + trfExp,
-      improvements: impr,
-      proceeds,
-      indicativeGain,
-      holdingMonths,
-      isLongTerm: holdingMonths !== null && holdingMonths > 24,
-    };
-  }
-
   toggleOptional(): void {
     this.showOptional.update((v) => !v);
   }
@@ -856,61 +797,6 @@ export class PropertySalesPanelComponent implements OnInit {
       });
   }
 
-  holdingPeriodLabel(sale: PropertySaleResponse): string {
-    const startDate = sale.previousOwner?.acquiredOn ?? sale.acquiredOn;
-    const days = this.daysBetween(startDate, sale.transferredOn);
-    if (days === null) return '—';
-    if (days >= 365) {
-      const years = Math.floor(days / 365);
-      const months = Math.floor((days % 365) / 30);
-      return months > 0 ? `${years}y ${months}m` : `${years}y`;
-    }
-    if (days >= 30) {
-      const months = Math.floor(days / 30);
-      return `${months}m (${days}d)`;
-    }
-    return `${days}d`;
-  }
-
-  effectiveCost(sale: PropertySaleResponse): { amount: number; note: string } {
-    if (sale.previousOwner) {
-      if (sale.previousOwner.costRupees != null) {
-        return {
-          amount: sale.previousOwner.costRupees,
-          note: 'Prev. owner cost',
-        };
-      }
-      if (sale.previousOwner.fairMarketValueRupees != null) {
-        return {
-          amount: sale.previousOwner.fairMarketValueRupees,
-          note: 'Prev. owner FMV',
-        };
-      }
-    }
-    return { amount: sale.costRupees ?? 0, note: '' };
-  }
-
-  totalExpenses(sale: PropertySaleResponse): number {
-    return (
-      this.sumExpenseMap(sale.acquisitionExpenses) +
-      this.sumExpenseMap(sale.transferExpenses) +
-      this.sumExpenseMap(sale.previousOwner?.acquisitionExpenses)
-    );
-  }
-
-  totalImprovements(sale: PropertySaleResponse): {
-    count: number;
-    amount: number;
-  } {
-    const own = sale.improvements ?? [];
-    const prev = sale.previousOwner?.improvements ?? [];
-    const all = [...own, ...prev];
-    return {
-      count: all.length,
-      amount: all.reduce((sum, item) => sum + (item.costRupees || 0), 0),
-    };
-  }
-
   expenseEntries(
     map: Record<string, number> | null | undefined,
   ): { label: string; amount: number }[] {
@@ -921,21 +807,6 @@ export class PropertySalesPanelComponent implements OnInit {
         label: formatPropertyExpense(code),
         amount: Number(amount),
       }));
-  }
-
-  private sumExpenseMap(
-    map: Record<string, number> | null | undefined,
-  ): number {
-    if (!map) return 0;
-    return Object.values(map).reduce((sum, v) => sum + (Number(v) || 0), 0);
-  }
-
-  private daysBetween(fromIso: string, toIso: string): number | null {
-    if (!fromIso || !toIso) return null;
-    const from = Date.parse(`${fromIso}T00:00:00Z`);
-    const to = Date.parse(`${toIso}T00:00:00Z`);
-    if (Number.isNaN(from) || Number.isNaN(to) || to < from) return null;
-    return Math.round((to - from) / 86_400_000);
   }
 
   private validateExpenses(

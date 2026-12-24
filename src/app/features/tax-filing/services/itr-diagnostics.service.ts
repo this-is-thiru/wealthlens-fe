@@ -38,21 +38,7 @@ const DEMO_DECLARATIONS: DeclarationQuestion[] = [
 const DEMO_FORECAST: DraftForecast = {
   liability: { amountInRupees: 106600 },
   byEmployer: { amountInRupees: 98000 },
-  byEmployerBasis: 'PROJECTED',
-  byEmployment: [
-    { employmentId: 'demo-emp-1', amount: { amountInRupees: 98000 } },
-  ],
-  otherCredits: { amountInRupees: 0 },
-  rounding: { amountInRupees: 0 },
-  net: { amountInRupees: 8600 },
-  settlement: 'PAYABLE_NOW',
-  payableBy: '2026-07-31',
-  interestOnRefund: [],
-  regime: 'NEW_TAX_REGIME',
-  asOf: '2026-03-01',
-  revision: 2,
-  notIncluded: ['Interest income not yet entered (demo)'],
-  drivers: [],
+  byEmployerBasis: 'PROJECTED_TDS',
 };
 
 const DEMO_EMPLOYER_ESTIMATE: EmployerEstimate = {
@@ -110,23 +96,19 @@ const DEMO_CALENDAR: DraftCalendar = {
   entries: [
     {
       on: '2026-03-15',
-      kind: 'ADVANCE_TAX_INSTALMENT',
+      kind: 'ADVANCE_TAX',
       rule: 'Advance Tax Q4 (100%)',
       amountToPay: { amountInRupees: 8600 },
       paidByThen: { amountInRupees: 98000 },
-      costOfMissing: { amountInRupees: 86 },
     },
     {
       on: '2026-07-31',
-      kind: 'RETURN_DUE',
+      kind: 'FILING_DUE',
       rule: 'Original ITR Filing Due Date',
       amountToPay: null,
       paidByThen: null,
-      costOfMissing: { amountInRupees: 5000 },
-      note: 'Sample date. The Department can extend it.',
     },
   ],
-  notIncluded: [],
 };
 
 const DEMO_ONBOARDING: DraftOnboarding = {
@@ -159,7 +141,6 @@ const DEMO_CLAIMS: DraftClaims = {
       allowed: { amountInRupees: 0 },
     },
   ],
-  notIncluded: [],
 };
 
 const DEMO_CLAIM_INTEGRITY: DraftClaimIntegrity = {
@@ -173,7 +154,6 @@ const DEMO_CLAIM_INTEGRITY: DraftClaimIntegrity = {
       evidenced: { amountInRupees: 75000 },
       gap: { amountInRupees: 0 },
       limitedBy: null,
-      says: [],
     },
   ],
   notIncluded: ['Demo sample integrity preview'],

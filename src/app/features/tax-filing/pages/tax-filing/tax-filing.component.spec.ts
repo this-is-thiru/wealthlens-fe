@@ -130,9 +130,7 @@ describe('TaxFilingComponent (server-side aligned)', () => {
       'overview',
       'workspace',
     ]);
-    expect(component.serverCgSummary().longTerm).toBe(42500);
-    expect(component.serverCgSummary().totalRealised).toBe(42500);
-
+    expect(component.filteredRealisedBuckets()).toHaveLength(1);
     component.setActiveTab('workspace');
     expect(component.activeTab()).toBe('workspace');
 

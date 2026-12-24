@@ -1,5 +1,6 @@
 import {
   Component,
+  ViewChild,
   DestroyRef,
   OnInit,
   computed,
@@ -7,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject, takeUntil } from 'rxjs';
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
@@ -24,7 +26,6 @@ import {
 } from '@shared/ui/select/select.component';
 import { TabsComponent } from '@shared/ui/tabs/tabs.component';
 import {
-  CapitalGainsBucket,
   CapitalGainsView,
   HeldAssetTerm,
   moneyToNumber,
@@ -127,10 +128,11 @@ export class TaxFilingComponent implements OnInit {
     })),
   );
 
+  readonly activeProfile = computed(() =>
+    this.profiles().find((p) => p.id === this.selectedProfileId()),
+  );
   readonly selectedProfileSummary = computed(() => {
-    const active = this.profiles().find(
-      (p) => p.id === this.selectedProfileId(),
-    );
+    const active = this.activeProfile();
     if (!active) {
       return 'Step 1 — Create a Taxpayer Profile linked to an Account Holder to unlock capital gains, held assets, and ITR filing';
     }
@@ -161,49 +163,6 @@ export class TaxFilingComponent implements OnInit {
     });
   });
 
-  /** Summary derived strictly from the server `CapitalGainsView.realised` response (zero extra API calls). */
-  readonly serverCgSummary = computed(() => {
-    const buckets = this.filteredRealisedBuckets();
-    let totalRealised = 0;
-    let shortTerm = 0;
-    let shortTermCount = 0;
-    let longTerm = 0;
-    let longTermCount = 0;
-    let excludedCount = 0;
-
-    for (const b of buckets) {
-      if (b.leftOutBy) {
-        excludedCount += 1;
-        continue;
-      }
-      const gain = moneyToNumber(b.gain);
-      totalRealised += gain;
-      if (b.term === 'SHORT_TERM') {
-        shortTerm += gain;
-        shortTermCount += 1;
-      } else if (b.term === 'LONG_TERM') {
-        longTerm += gain;
-        longTermCount += 1;
-      }
-    }
-
-    return {
-      totalRealised,
-      shortTerm,
-      shortTermCount,
-      longTerm,
-      longTermCount,
-      excludedCount,
-    };
-  });
-
-  bucketChargesTotal(bucket: CapitalGainsBucket): number {
-    return (bucket.charges ?? []).reduce(
-      (sum, c) => sum + moneyToNumber(c.amount),
-      0,
-    );
-  }
-
   ngOnInit(): void {
     if (typeof window !== 'undefined') {
       window.scrollTo({
@@ -215,9 +174,25 @@ export class TaxFilingComponent implements OnInit {
     this.loadProfiles();
   }
 
+  @ViewChild(ItrWorkspacePanelComponent) workspace?: ItrWorkspacePanelComponent;
+  readonly navigationMessage = signal('');
   setActiveTab(tab: string): void {
+    this.navigationMessage.set('');
+    if (
+      tab === 'overview' &&
+      (this.workspace?.editorDirty() || this.workspace?.busy)
+    ) {
+      this.navigationMessage.set(
+        'Finish the current action or save or discard draft edits before leaving the workspace.',
+      );
+      return;
+    }
     if (tab === 'overview' || tab === 'workspace') {
       this.activeTab.set(tab);
+      if (tab === 'workspace')
+        document
+          .getElementById('tax-sections')
+          ?.scrollIntoView?.({ block: 'start' });
     }
   }
 
@@ -250,6 +225,8 @@ export class TaxFilingComponent implements OnInit {
             this.selectedProfileId.set(list[0].id);
             this.loadServerCapitalGains();
           } else if (list.length === 0) {
+            this.gainsChanged.next();
+            this.serverCgLoading.set(false);
             this.selectedProfileId.set('');
             this.serverCapitalGains.set(null);
             this.profilesExpanded.set(true);
@@ -266,7 +243,16 @@ export class TaxFilingComponent implements OnInit {
       });
   }
 
+  private readonly gainsChanged = new Subject<void>();
+  changeContext(context: { profileId: string; year: number }) {
+    this.selectedProfileId.set(context.profileId);
+    this.selectedTaxYear.set(context.year);
+    this.resetCgFilters();
+    this.loadServerCapitalGains();
+  }
   loadServerCapitalGains(): void {
+    this.gainsChanged.next();
+    this.serverCapitalGains.set(null);
     const profileId = this.selectedProfileId();
     if (!profileId) {
       return;
@@ -275,7 +261,7 @@ export class TaxFilingComponent implements OnInit {
     this.serverCgError.set(null);
     this.taxFilingService
       .getCapitalGains(profileId, this.selectedTaxYear())
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(this.gainsChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (view) => {
           this.serverCapitalGains.set(view);

@@ -60,6 +60,7 @@
     <div class="w-full max-w-[1760px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12">
       <ui-tabs
         variant="underline"
+        id="tax-sections"
         ariaLabel="Tax filing sections"
         [items]="tabItems"
         [value]="activeTab()"
@@ -82,6 +83,9 @@
       />
     }
 
+    @if (navigationMessage() && (workspace?.busy || workspace?.editorDirty())) {
+      <p class="text-warning text-sm" role="alert">{{ navigationMessage() }}</p>
+    }
     @if (profilesError()) {
       <div
         role="alert"
@@ -273,74 +277,6 @@
                   </ui-button>
                 </div>
               } @else if (serverCapitalGains()) {
-                <!-- Server-Response Summary Strip (derived directly from CapitalGainsView.realised) -->
-                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                  <div
-                    class="bg-surface-alt border border-border rounded-lg p-3"
-                  >
-                    <div
-                      class="text-2xs text-text-muted uppercase font-semibold tracking-wider"
-                    >
-                      Net Realised Gain
-                    </div>
-                    <div
-                      class="text-lg font-bold font-mono mt-0.5"
-                      [ngClass]="
-                        serverCgSummary().totalRealised >= 0
-                          ? 'text-success'
-                          : 'text-danger'
-                      "
-                    >
-                      ₹{{ serverCgSummary().totalRealised | number: '1.2-2' }}
-                    </div>
-                  </div>
-                  <div
-                    class="bg-surface-alt border border-border rounded-lg p-3"
-                  >
-                    <div
-                      class="text-2xs text-text-muted uppercase font-semibold tracking-wider"
-                    >
-                      Short-Term ({{ serverCgSummary().shortTermCount }})
-                    </div>
-                    <div
-                      class="text-lg font-bold font-mono text-warning mt-0.5"
-                    >
-                      ₹{{ serverCgSummary().shortTerm | number: '1.2-2' }}
-                    </div>
-                  </div>
-                  <div
-                    class="bg-surface-alt border border-border rounded-lg p-3"
-                  >
-                    <div
-                      class="text-2xs text-text-muted uppercase font-semibold tracking-wider"
-                    >
-                      Long-Term ({{ serverCgSummary().longTermCount }})
-                    </div>
-                    <div class="text-lg font-bold font-mono text-accent mt-0.5">
-                      ₹{{ serverCgSummary().longTerm | number: '1.2-2' }}
-                    </div>
-                  </div>
-                  <div
-                    class="bg-surface-alt border border-border rounded-lg p-3"
-                  >
-                    <div
-                      class="text-2xs text-text-muted uppercase font-semibold tracking-wider"
-                    >
-                      Excluded Buckets
-                    </div>
-                    <div
-                      class="text-lg font-bold font-mono mt-0.5"
-                      [ngClass]="
-                        serverCgSummary().excludedCount > 0
-                          ? 'text-warning'
-                          : 'text-text-secondary'
-                      "
-                    >
-                      {{ serverCgSummary().excludedCount }}
-                    </div>
-                  </div>
-                </div>
-
                 <!-- Realised Capital Gains Table (with Server Charges Breakdown) -->
                 <div
                   class="border border-border rounded-xl bg-surface-alt overflow-hidden"
@@ -384,6 +320,17 @@
                               </div>
                               <div class="text-2xs text-text-muted">
                                 {{ bucket.facts.acquisitionMode }}
+                                @if (bucket.facts.corporateAction) {
+                                  · {{ bucket.facts.corporateAction }}
+                                }
+                                @if (bucket.facts.disposalAction) {
+                                  · {{ bucket.facts.disposalAction }}
+                                }
+                                @if (bucket.facts.maturesOn) {
+                                  <div>
+                                    Matures {{ bucket.facts.maturesOn }}
+                                  </div>
+                                }
                               </div>
                             </td>
                             <td class="py-2.5 px-3">
@@ -420,14 +367,15 @@
                               class="py-2.5 px-3 text-right font-mono text-text-secondary"
                             >
                               @if (bucket.charges.length > 0) {
-                                <div>
-                                  ₹{{
-                                    bucketChargesTotal(bucket) | number: '1.2-2'
-                                  }}
-                                </div>
-                                <div class="text-2xs text-text-muted">
-                                  {{ bucket.charges.length }} line(s)
-                                </div>
+                                @for (charge of bucket.charges; track $index) {
+                                  <div>
+                                    {{ charge.side }} · {{ charge.code }} ·
+                                    {{ charge.limb }} ₹{{
+                                      moneyToNumber(charge.amount)
+                                        | number: '1.2-2'
+                                    }}
+                                  </div>
+                                }
                               } @else {
                                 <span class="text-text-muted">—</span>
                               }
@@ -473,7 +421,7 @@
         <!-- 3. HELD ASSETS BY TERM (Embedded inside Tax Overview flow) -->
         <app-expansion-panel
           [title]="'Held Assets by Term'"
-          [subtitle]="'Server-classified open lots (Short-Term vs Long-Term) with official Excel export'"
+          [subtitle]="'Server-classified open lots (Short-Term vs Long-Term) with Excel export'"
           [titleIcon]="'Layers'"
           [iconBgClass]="'bg-gradient-to-br from-purple-accent to-accent p-2 rounded-lg text-white'"
           [(isExpanded)]="heldAssetsExpanded"
@@ -485,6 +433,19 @@
             (openProfiles)="openProfilesSetup()"
           />
         </app-expansion-panel>
+        @if (selectedProfileId()) {
+          <div
+            class="flex flex-wrap items-center gap-4 justify-between rounded-xl border border-divider p-4"
+          >
+            <p class="text-sm text-text-secondary">
+              Continue with {{ activeProfile()?.name }} · TY
+              {{ selectedTaxYear() }}–{{ (selectedTaxYear() + 1) % 100 }}
+            </p>
+            <ui-button type="button" (click)="setActiveTab('workspace')">
+              Prepare a return
+            </ui-button>
+          </div>
+        }
       </div>
     }
 
@@ -494,6 +455,10 @@
     @if (activeTab() === 'workspace') {
       <div class="animate-fade-in">
         <app-itr-workspace-panel
+          [externalProfileId]="selectedProfileId()"
+          [externalYears]="taxYearSelectOptions"
+          [externalTaxYear]="selectedTaxYear()"
+          (contextChange)="changeContext($event)"
           [profiles]="profiles()"
           [loadingProfiles]="profilesLoading()"
           (navigateToProfiles)="openProfilesSetup()"

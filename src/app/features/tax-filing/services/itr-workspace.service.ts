@@ -1,3 +1,4 @@
+import { DraftPatch } from '../models/filing-inputs';
 import { inject, Injectable } from '@angular/core';
 import {
   HttpClient,
@@ -134,19 +135,10 @@ const DEMO_COMPUTATIONS: PagedModel<ComputationListing> = {
 const DEMO_COMPUTATION_VIEW: DraftComputationView = {
   tax: {
     regime: 'NEW_TAX_REGIME',
-    computationId: 'demo-computation-1',
-    receipt: 'DEMO-RCPT-2025-001',
-    taxYear: '2025-26',
     totalIncome: { amountInRupees: 1375000 },
     bill: { amountInRupees: 106600 },
-    credits: { amountInRupees: 98000 },
-    finalAmount: { amountInRupees: 8600 },
-    chapterEight: { amountInRupees: 0 },
-    otherHeads: { amountInRupees: 0 },
-    advanceTax: null,
-    interestAndFees: [],
-    interestOnRefund: [],
-    notices: [],
+    credits: { amountInRupees: 0 },
+    finalAmount: { amountInRupees: 106600 },
   },
   draftId: 'demo-draft-1',
   revision: 2,
@@ -226,7 +218,7 @@ export class ItrWorkspaceService {
   patchDraft(
     draftId: string,
     ifMatchEtag: string,
-    inputsPatch: Record<string, unknown>,
+    inputsPatch: DraftPatch[],
   ): Observable<DraftWithEtag> {
     if (this.authService.isDemo()) {
       return throwError(() => new Error(ITR_DEMO_MUTATION_ERROR));
@@ -343,7 +335,7 @@ export class ItrWorkspaceService {
 
   determineItrForm(
     draftId: string,
-    request: ItrFormRequest,
+    request: ItrFormRequest = {},
   ): Observable<ItrFormChoice> {
     if (this.authService.isDemo()) {
       return throwError(() => new Error(ITR_DEMO_MUTATION_ERROR));

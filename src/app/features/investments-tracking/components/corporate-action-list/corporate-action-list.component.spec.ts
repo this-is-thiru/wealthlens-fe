@@ -287,9 +287,8 @@ describe('CorporateActionListComponent', () => {
     expect(component.selectedAction.id).toBe('1');
   });
 
-  it('should show the list row immediately and compute its effect', () => {
+  it('should show the list row immediately and show its timeline', () => {
     component.viewDetails(component.actions()[0]);
-    expect(component.selectedEffect?.after[0].shares).toBe(200);
     expect(component.selectedTimeline.map((s) => s.label)).toEqual([
       'Ex-date',
       'Record date',
@@ -300,7 +299,6 @@ describe('CorporateActionListComponent', () => {
     component.viewDetails(component.actions()[0]);
     component.closeModal();
     expect(component.showDetailModal).toBe(false);
-    expect(component.selectedEffect).toBeNull();
 
     mockAuthService.isSuperUserRole.mockReturnValue(false);
     expect(

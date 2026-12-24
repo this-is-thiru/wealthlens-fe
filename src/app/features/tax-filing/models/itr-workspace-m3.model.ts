@@ -1,9 +1,5 @@
 import { TaxMoney } from './tax-filing.model';
-import {
-  DraftComputationView,
-  OwedAmount,
-  RegimeStanding,
-} from './itr-workspace.model';
+import { DraftComputationView, RegimeStanding } from './itr-workspace.model';
 
 /** Matches valid non-negative rupee amounts accepted by backend `Money.of(cashFloor)`. */
 export const RUPEE_AMOUNT_STRING_PATTERN = /^\d+(\.\d{1,2})?$/;
@@ -20,6 +16,8 @@ export function isValidRupeeAmountString(
 export interface DeclarationQuestion {
   code?: string;
   question?: string;
+  answerKind?: 'YES_NO' | 'AMOUNT';
+  source?: string;
   label?: string;
   description?: string;
   [key: string]: unknown;
@@ -37,21 +35,21 @@ export interface DraftFirstFigure {
   figures: DraftComputationView[];
 }
 
-export interface ElectionPriced {
-  choice: string;
-  bill: TaxMoney;
-}
-
 export interface ElectionResolved {
-  election: 'REGIME' | 'HOUSES' | 'SET_OFF_ORDER' | string;
-  chosen: string;
-  mode: string;
-  priced: ElectionPriced[];
+  election?: string;
+  chosen?: string;
+  mode?: string;
+  priced?: { choice: string; bill: TaxMoney }[];
+  regime?: string;
+  totalTax?: TaxMoney | number | null;
+  taxPayable?: TaxMoney | number | null;
+  note?: string | null;
+  [key: string]: unknown;
 }
 
 export interface DraftElectionComparison {
   elections: ElectionResolved[];
-  standings: RegimeStanding[];
+  standings?: RegimeStanding[];
   coarse: boolean;
   says?: string | null;
 }
@@ -72,48 +70,37 @@ export interface HrSupportItem {
 }
 
 export interface DraftOptimisation {
-  optimisation: Record<string, unknown>;
+  optimisation: {
+    before?: { regime: string; netPayable: TaxMoney };
+    after?: { regime: string; netPayable: TaxMoney };
+    residualAfter?: TaxMoney;
+    changes?: Record<
+      string,
+      {
+        component?: string;
+        fund?: string;
+        name?: string;
+        current: TaxMoney;
+        suggested: TaxMoney;
+      }[]
+    >;
+    search?: { discrepancy?: string; pipelineRuns: number };
+    [key: string]: unknown;
+  };
   hrSupport: HrSupportItem[];
 }
 
-export type ForecastSettlement = 'PAYABLE_NOW' | 'REFUND_AFTER_FILING' | 'NIL';
-
-export interface ForecastEmployerPart {
-  employmentId: string;
-  amount: TaxMoney;
-}
-
-export interface ForecastDriver {
-  rule: string;
-  kind: string;
-  onReturn: TaxMoney;
-  inEmployersView: TaxMoney;
-}
-
-export interface ForecastEmployerDrivers {
-  employmentId: string;
-  employerRegime: string;
-  returnRegime: string;
-  rules: ForecastDriver[];
-}
-
 export interface DraftForecast {
-  liability: TaxMoney;
-  byEmployer?: TaxMoney | null;
-  byEmployerBasis?: 'STATED' | 'PROJECTED' | null;
-  byEmployment: ForecastEmployerPart[];
-  otherCredits: TaxMoney;
-  rounding: TaxMoney;
-  net: TaxMoney;
-  settlement: ForecastSettlement;
-  /** `yyyy-MM-dd` */
-  payableBy?: string | null;
-  interestOnRefund: OwedAmount[];
-  regime: string;
-  asOf: string;
-  revision: number;
-  notIncluded: string[];
-  drivers: ForecastEmployerDrivers[];
+  settlement?: string;
+  net?: TaxMoney;
+  payableBy?: string;
+  notIncluded?: string[];
+  regime?: string;
+  asOf?: string;
+  liability: TaxMoney | number;
+  byEmployer?: TaxMoney | number | null;
+  byEmployerBasis?: string | null;
+  [key: string]: unknown;
 }
 
 export interface EmployerEstimate {
@@ -148,7 +135,18 @@ export interface DraftReconciliation {
   revision: number;
   regime: string;
   assembly: Record<string, unknown>;
-  report: Record<string, unknown>;
+  unconfirmedDocumentIds?: string[];
+  report: ReconciliationResult;
+}
+export interface ReconciliationResult {
+  verdict?: string;
+  lines?: {
+    printed: string;
+    documentValue: TaxMoney;
+    computedValue: TaxMoney;
+    difference: TaxMoney;
+  }[];
+  explanations?: string[];
   [key: string]: unknown;
 }
 
@@ -163,6 +161,10 @@ export interface DepartmentFigureItem {
   part: string;
   category?: string | null;
   informationCode?: string | null;
+  informationDescription?: string;
+  informationSource?: string;
+  amount?: TaxMoney;
+  inactiveRows?: number;
   [key: string]: unknown;
 }
 
@@ -172,26 +174,20 @@ export interface DepartmentFigures {
   taxYear: string;
   statement?: DepartmentStatement | null;
   items: DepartmentFigureItem[];
+  credits?: ReconciliationResult;
   [key: string]: unknown;
 }
 
-export type DraftCalendarKind =
-  | 'ADVANCE_TAX_INSTALMENT'
-  | 'DEFERMENT_RELIEF_PAID_BY'
-  | 'RETURN_DUE'
-  | 'DEDUCTION_PAID_BY'
-  | 'REGIME_ELECTION';
-
 export interface DraftCalendarEntry {
   on: string;
-  kind: DraftCalendarKind;
+  kind: string;
   rule: string;
-  amountToPay?: TaxMoney | null;
-  paidByThen?: TaxMoney | null;
-  /** `yyyy-MM-dd` */
-  furnishedOn?: string | null;
-  costOfMissing: TaxMoney;
-  note?: string | null;
+  amountToPay?: TaxMoney | number | null;
+  paidByThen?: TaxMoney | number | null;
+  note?: string;
+  costOfMissing?: TaxMoney;
+  furnishedOn?: string;
+  [key: string]: unknown;
 }
 
 export interface DraftCalendar {
@@ -200,7 +196,7 @@ export interface DraftCalendar {
   regime: string;
   revision: number;
   entries: DraftCalendarEntry[];
-  notIncluded: string[];
+  notIncluded?: string[];
 }
 
 export interface DraftOnboardingStep {
@@ -233,7 +229,7 @@ export interface DraftClaims {
   revision: number;
   claimed: DraftClaimEntry[];
   notClaimed: DraftClaimEntry[];
-  notIncluded: string[];
+  notIncluded?: string[];
 }
 
 export interface DraftClaimIntegrityRow {
@@ -242,7 +238,6 @@ export interface DraftClaimIntegrityRow {
   evidenced: TaxMoney | number;
   gap: TaxMoney | number;
   limitedBy?: string | null;
-  says: string[];
 }
 
 export interface DraftClaimIntegrity {

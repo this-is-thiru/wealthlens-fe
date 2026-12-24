@@ -45,7 +45,7 @@
               class="w-4 h-4 text-accent"
               aria-hidden="true"
             ></lucide-icon>
-            Quick First Figure (TY {{ taxYear }}–{{ (taxYear + 1) % 100 }})
+            Salary estimate (TY {{ taxYear }}–{{ (taxYear + 1) % 100 }})
           </h3>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
             <div>
@@ -82,7 +82,7 @@
                 for="diag-ff-due"
                 class="block text-xs font-medium text-text-secondary mb-1.5"
               >
-                Due Date (Optional)
+                Due date *
               </label>
               <ui-date-picker
                 id="diag-ff-due"
@@ -100,7 +100,7 @@
             [disabled]="runningFirstFigure() || isDemo() || !profileId"
             (click)="runFirstFigure()"
           >
-            {{ runningFirstFigure() ? 'Computing…' : 'Run First Figure' }}
+            {{ runningFirstFigure() ? 'Computing…' : 'Create estimate draft' }}
           </ui-button>
           @if (firstFigure(); as ff) {
             <div
@@ -112,6 +112,43 @@
                 (rev-{{ ff.revision }}) — {{ ff.figures.length }} figure(s)
                 computed
               </p>
+              @for (fig of ff.figures; track $index) {
+                @if (fig.band; as band) {
+                  <p class="text-warning">
+                    Estimated bill ₹{{
+                      toNumber(band.lower) | number: '1.0-2'
+                    }}
+                    – ₹{{ toNumber(band.upper) | number: '1.0-2' }} ·
+                    {{ band.says }}
+                  </p>
+                }
+                <p>
+                  {{ fig.tax.regime }}
+                  @if (fig.tax.bill !== null && fig.tax.bill !== undefined) {
+                    · Bill ₹{{ toNumber(fig.tax.bill) | number: '1.0-2' }}
+                  }
+                  @if (
+                    fig.tax.finalAmount !== null &&
+                    fig.tax.finalAmount !== undefined
+                  ) {
+                    ·
+                    {{
+                      toNumber(fig.tax.finalAmount) < 0 ? 'Refund' : 'Payable'
+                    }}
+                    ₹{{
+                      toNumber(fig.tax.finalAmount) *
+                        (toNumber(fig.tax.finalAmount) < 0 ? -1 : 1)
+                        | number: '1.0-2'
+                    }}
+                  }
+                </p>
+                @for (n of fig.tax.notices; track $index) {
+                  <p class="text-warning">{{ n.message }}</p>
+                }
+                @for (n of fig.notIncluded; track $index) {
+                  <p class="text-warning">{{ n }}</p>
+                }
+              }
             </div>
           }
         </div>
@@ -146,48 +183,16 @@
                 @if (ec.says) {
                   <p class="text-text-secondary">{{ ec.says }}</p>
                 }
-                @for (el of ec.elections; track el.election) {
-                  <div class="overflow-x-auto">
-                    <h4 class="font-semibold text-text-primary mb-1">
-                      {{ electionLabel(el.election) }}
-                    </h4>
-                    <table class="w-full text-left border-collapse">
-                      <thead>
-                        <tr class="border-b border-divider text-text-muted">
-                          <th scope="col" class="py-1.5 pr-4 font-medium">
-                            Choice
-                          </th>
-                          <th scope="col" class="py-1.5 font-medium">
-                            Total tax
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        @for (p of el.priced; track p.choice) {
-                          <tr
-                            class="border-b border-divider/60 text-text-primary"
-                          >
-                            <td class="py-1.5 pr-4">
-                              {{ regimeLabel(p.choice) }}
-                              @if (p.choice === el.chosen) {
-                                <ui-badge tone="success">Chosen</ui-badge>
-                              }
-                            </td>
-                            <td class="py-1.5">{{ rupees(p.bill) }}</td>
-                          </tr>
-                        }
-                      </tbody>
-                    </table>
-                  </div>
+                @for (e of ec.elections; track $index) {
+                  <h4>{{ e.election }} · {{ e.chosen }} ({{ e.mode }})</h4>
+                  @for (p of e.priced; track p.choice) {
+                    <p>
+                      {{ p.choice }} · ₹{{ toNumber(p.bill) | number: '1.0-2' }}
+                    </p>
+                  }
                 }
-                @for (st of ec.standings; track st.regime) {
-                  <p class="text-text-secondary">
-                    {{ regimeLabel(st.regime) }}
-                    <ui-badge [tone]="standingTone(st.standing)">
-                      {{ standingLabel(st.standing) }}
-                    </ui-badge>
-                    {{ st.says }}
-                  </p>
+                @for (s of ec.standings; track s.regime) {
+                  <p>{{ s.regime }} · {{ s.standing }} {{ s.says }}</p>
                 }
               </div>
             }
@@ -303,10 +308,33 @@
                     </table>
                   </div>
                 }
-                <pre
-                  class="p-2 rounded bg-surface-alt overflow-x-auto max-h-48 text-text-secondary"
-                  >{{ opt.optimisation | json }}</pre
-                >
+                @let result = opt.optimisation;
+                @if (result.before && result.after) {
+                  <p>
+                    Before · {{ result.before.regime }} ₹{{
+                      toNumber(result.before.netPayable) | number: '1.0-2'
+                    }}
+                  </p>
+                  <p>
+                    After · {{ result.after.regime }} ₹{{
+                      toNumber(result.after.netPayable) | number: '1.0-2'
+                    }}
+                  </p>
+                }
+                @for (group of result.changes | keyvalue; track group.key) {
+                  @for (move of group.value; track $index) {
+                    <p>
+                      {{ group.key }} ·
+                      {{ move.component || move.name || move.fund }} ₹{{
+                        toNumber(move.current) | number: '1.0-2'
+                      }}
+                      → ₹{{ toNumber(move.suggested) | number: '1.0-2' }}
+                    </p>
+                  }
+                }
+                @if (result.search?.discrepancy) {
+                  <p class="text-warning">{{ result.search?.discrepancy }}</p>
+                }
               </div>
             }
           </div>
@@ -374,7 +402,7 @@
       <ui-empty-state
         icon="TrendingUp"
         title="No active draft selected"
-        description="Select a draft in Drafts & Compute to run forecast and TDS diagnostics."
+        description="Select a draft in the Draft step to run forecast and TDS diagnostics."
       />
     } @else {
       <div class="space-y-6">
@@ -398,13 +426,28 @@
               <p role="alert" class="text-xs text-danger">{{ err }}</p>
             }
             @if (forecast(); as fc) {
+              <p class="text-sm">
+                {{ fc.asOf }} · {{ fc.regime }} · {{ fc.settlement }}
+                @if (fc.net !== null && fc.net !== undefined) {
+                  ₹{{
+                    toNumber(fc.net) * (toNumber(fc.net) < 0 ? -1 : 1)
+                      | number: '1.0-2'
+                  }}
+                }
+                @if (fc.payableBy) {
+                  by {{ fc.payableBy }}
+                }
+              </p>
+              @for (n of fc.notIncluded; track $index) {
+                <p class="text-warning text-xs">{{ n }}</p>
+              }
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                 <div
                   class="p-3 rounded-lg border border-divider bg-surface-alt"
                 >
                   <span class="text-text-muted">Projected Liability</span>
                   <p class="text-base font-semibold text-text-primary mt-1">
-                    {{ rupees(fc.liability) }}
+                    ₹{{ toNumber(fc.liability) | number: '1.0-0' }}
                   </p>
                 </div>
                 <div
@@ -412,7 +455,13 @@
                 >
                   <span class="text-text-muted">Tax by Employer</span>
                   <p class="text-base font-semibold text-accent mt-1">
-                    {{ rupees(fc.byEmployer) }}
+                    @if (
+                      fc.byEmployer !== null && fc.byEmployer !== undefined
+                    ) {
+                      ₹{{ toNumber(fc.byEmployer) | number: '1.0-2' }}
+                    } @else {
+                      —
+                    }
                   </p>
                 </div>
                 <div
@@ -420,38 +469,10 @@
                 >
                   <span class="text-text-muted">Basis</span>
                   <p class="text-sm font-medium text-text-primary mt-1">
-                    {{ humanizeCode(fc.byEmployerBasis) }}
+                    {{ fc.byEmployerBasis || '—' }}
                   </p>
                 </div>
               </div>
-              <p class="text-xs text-text-primary">
-                {{ settlementLabel(fc) }}
-                @if (fc.payableBy) {
-                  Pay by {{ fc.payableBy }}.
-                }
-              </p>
-              <p class="text-xs text-text-secondary">
-                Other credits: {{ rupees(fc.otherCredits) }}
-              </p>
-              @for (owed of fc.interestOnRefund; track $index) {
-                <p class="text-xs text-text-secondary">
-                  Interest on your refund: {{ rupees(owed.amount) }}
-                </p>
-              }
-              @for (d of fc.drivers; track d.employmentId) {
-                <div class="text-xs text-text-secondary">
-                  <p class="font-semibold text-text-primary">
-                    Why {{ d.employmentId }} differs from your return
-                  </p>
-                  @for (r of d.rules; track $index) {
-                    <p>
-                      {{ r.rule }}: {{ rupees(r.onReturn) }} on the return,
-                      {{ rupees(r.inEmployersView) }} with the employer
-                    </p>
-                  }
-                </div>
-              }
-              <app-not-included-list [items]="fc.notIncluded" />
             }
           </div>
         </ui-card>
@@ -467,15 +488,26 @@
                   for="diag-emp-id"
                   class="block text-xs font-medium text-text-secondary mb-1"
                 >
-                  Employment ID *
+                  Employment *
                 </label>
-                <input
+                <select
                   id="diag-emp-id"
-                  type="text"
-                  placeholder="e.g. emp-1"
-                  class="w-48 rounded-lg border border-border bg-surface-alt px-3 py-1.5 text-sm text-text-primary font-mono"
+                  class="rounded-lg border border-border bg-surface-alt p-2"
                   [(ngModel)]="employmentId"
-                />
+                  (ngModelChange)="
+                    employerEstimate.set(null); tdsProjection.set(null)
+                  "
+                >
+                  <option value="">Select employment</option>
+                  @for (id of employmentIds; track id) {
+                    <option [value]="id">{{ id }}</option>
+                  }
+                </select>
+                @if (!employmentIds.length) {
+                  <p class="text-xs text-text-muted">
+                    Add an employment to the draft first.
+                  </p>
+                }
               </div>
               <div>
                 <label
@@ -520,7 +552,7 @@
               >
                 <div>
                   <span class="text-text-muted block">Regime</span>
-                  <strong>{{ regimeLabel(est.regime) }}</strong>
+                  <strong>{{ est.regime }}</strong>
                 </div>
                 <div>
                   <span class="text-text-muted block">As Of</span>
@@ -529,13 +561,13 @@
                 <div>
                   <span class="text-text-muted block">Salary As Known</span>
                   <strong>
-                    {{ rupees(est.salaryAsKnown) }}
+                    ₹{{ toNumber(est.salaryAsKnown) | number: '1.0-0' }}
                   </strong>
                 </div>
                 <div>
                   <span class="text-text-muted block">Tax For Year</span>
                   <strong class="text-accent">
-                    {{ rupees(est.taxForYear) }}
+                    ₹{{ toNumber(est.taxForYear) | number: '1.0-0' }}
                   </strong>
                 </div>
               </div>
@@ -547,14 +579,12 @@
             @if (tdsProjection(); as tds) {
               <div class="space-y-3 text-xs">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <ui-badge tone="neutral">
-                    Regime: {{ regimeLabel(tds.regime) }}
-                  </ui-badge>
+                  <ui-badge tone="neutral">Regime: {{ tds.regime }}</ui-badge>
                   <ui-badge tone="success">
-                    Deducted: {{ rupees(tds.deducted) }}
+                    Deducted: ₹{{ toNumber(tds.deducted) | number: '1.0-0' }}
                   </ui-badge>
                   <ui-badge tone="warning">
-                    Projected: {{ rupees(tds.projected) }}
+                    Projected: ₹{{ toNumber(tds.projected) | number: '1.0-0' }}
                   </ui-badge>
                 </div>
                 <div class="overflow-x-auto">
@@ -587,10 +617,12 @@
                             <ui-badge tone="neutral">{{ r.source }}</ui-badge>
                           </td>
                           <td class="py-1.5 pr-3">
-                            {{ rupees(r.deductibleForYear) }}
+                            ₹{{
+                              toNumber(r.deductibleForYear) | number: '1.0-0'
+                            }}
                           </td>
                           <td class="py-1.5">
-                            {{ rupees(r.deductedBefore) }}
+                            ₹{{ toNumber(r.deductedBefore) | number: '1.0-0' }}
                           </td>
                         </tr>
                       }
@@ -613,7 +645,7 @@
       <ui-empty-state
         icon="Table"
         title="No active draft selected"
-        description="Select a draft in Drafts & Compute to inspect reconciliation and department figures."
+        description="Select a draft in the Draft step to inspect reconciliation and department figures."
       />
     } @else {
       <div class="space-y-6">
@@ -642,10 +674,26 @@
                   <ui-badge tone="neutral">{{ rec.regime }}</ui-badge>
                   <ui-badge tone="neutral">rev-{{ rec.revision }}</ui-badge>
                 </div>
-                <pre
-                  class="p-2 rounded bg-surface-alt overflow-x-auto max-h-56 text-text-secondary"
-                  >{{ rec.report | json }}</pre
-                >
+                <p>{{ rec.report.verdict }}</p>
+                @for (line of rec.report.lines; track $index) {
+                  <p>
+                    {{ line.printed }} · Document ₹{{
+                      toNumber(line.documentValue) | number: '1.0-2'
+                    }}
+                    · Computed ₹{{
+                      toNumber(line.computedValue) | number: '1.0-2'
+                    }}
+                    · Difference ₹{{
+                      toNumber(line.difference) | number: '1.0-2'
+                    }}
+                  </p>
+                }
+                @for (note of rec.report.explanations; track $index) {
+                  <p>{{ note }}</p>
+                }
+                @for (id of rec.unconfirmedDocumentIds; track id) {
+                  <p class="text-warning">Awaiting confirmation · {{ id }}</p>
+                }
               </div>
             }
           </div>
@@ -683,6 +731,26 @@
                     No department statement uploaded yet for {{ df.taxYear }}.
                   </p>
                 }
+                @if (df.credits; as credits) {
+                  <h4>Tax credits</h4>
+                  <p>{{ credits.verdict }}</p>
+                  @for (line of credits.lines; track $index) {
+                    <p>
+                      {{ line.printed }} · Document ₹{{
+                        toNumber(line.documentValue) | number: '1.0-2'
+                      }}
+                      · Computed ₹{{
+                        toNumber(line.computedValue) | number: '1.0-2'
+                      }}
+                      · Difference ₹{{
+                        toNumber(line.difference) | number: '1.0-2'
+                      }}
+                    </p>
+                  }
+                  @for (note of credits.explanations; track $index) {
+                    <p>{{ note }}</p>
+                  }
+                }
                 @if (df.items.length > 0) {
                   <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse">
@@ -695,8 +763,9 @@
                             Category
                           </th>
                           <th scope="col" class="py-1.5 font-medium">
-                            Info Code
+                            Information
                           </th>
+                          <th>Amount</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -707,7 +776,21 @@
                               {{ it.category || '—' }}
                             </td>
                             <td class="py-1.5 font-mono">
-                              {{ it.informationCode || '—' }}
+                              {{ it.informationCode }}
+                              {{ it.informationDescription }}
+                              {{ it.informationSource }}
+                              @if (it.inactiveRows) {
+                                · {{ it.inactiveRows }} inactive
+                              }
+                            </td>
+                            <td>
+                              @if (
+                                it.amount !== null && it.amount !== undefined
+                              ) {
+                                ₹{{ toNumber(it.amount) | number: '1.0-2' }}
+                              } @else {
+                                —
+                              }
                             </td>
                           </tr>
                         }
@@ -731,7 +814,7 @@
       <ui-empty-state
         icon="Calendar"
         title="No active draft selected"
-        description="Select a draft in Drafts & Compute to inspect calendar, onboarding, and claims."
+        description="Select a draft in the Draft step to inspect calendar, onboarding, and claims."
       />
     } @else {
       <div class="space-y-6">
@@ -756,6 +839,9 @@
               <p role="alert" class="text-xs text-danger">{{ err }}</p>
             }
             @if (calendar(); as cal) {
+              @for (n of cal.notIncluded; track $index) {
+                <p class="text-warning text-xs">{{ n }}</p>
+              }
               <div class="overflow-x-auto">
                 <table class="w-full text-left text-xs border-collapse">
                   <thead>
@@ -763,10 +849,11 @@
                       <th scope="col" class="py-1.5 pr-3 font-medium">Date</th>
                       <th scope="col" class="py-1.5 pr-3 font-medium">Kind</th>
                       <th scope="col" class="py-1.5 pr-3 font-medium">Rule</th>
-                      <th scope="col" class="py-1.5 pr-3 font-medium">
-                        Amount To Pay
+                      <th scope="col" class="py-1.5 font-medium">
+                        Amount to pay
                       </th>
-                      <th scope="col" class="py-1.5 font-medium">If missed</th>
+                      <th>Paid by then</th>
+                      <th>Cost of missing</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -774,34 +861,54 @@
                       <tr class="border-b border-divider/60">
                         <td class="py-1.5 pr-3 font-mono">{{ e.on }}</td>
                         <td class="py-1.5 pr-3">
-                          <ui-badge tone="neutral">
-                            {{ humanizeCode(e.kind) }}
-                          </ui-badge>
+                          <ui-badge tone="neutral">{{ e.kind }}</ui-badge>
                         </td>
                         <td class="py-1.5 pr-3">
                           {{ e.rule }}
                           @if (e.furnishedOn) {
-                            <p class="text-text-muted">
-                              Filed on {{ e.furnishedOn }}
-                            </p>
+                            <p>Filed {{ e.furnishedOn }}</p>
                           }
                           @if (e.note) {
-                            <p class="text-text-muted">{{ e.note }}</p>
+                            <p class="text-warning">{{ e.note }}</p>
                           }
                         </td>
-                        <td class="py-1.5 pr-3">{{ rupees(e.amountToPay) }}</td>
-                        <td class="py-1.5">{{ rupees(e.costOfMissing) }}</td>
+                        <td class="py-1.5">
+                          @if (
+                            e.amountToPay !== null &&
+                            e.amountToPay !== undefined
+                          ) {
+                            ₹{{ toNumber(e.amountToPay) | number: '1.0-2' }}
+                          } @else {
+                            —
+                          }
+                        </td>
+                        <td>
+                          @if (
+                            e.paidByThen !== null && e.paidByThen !== undefined
+                          ) {
+                            ₹{{ toNumber(e.paidByThen) | number: '1.0-2' }}
+                          } @else {
+                            —
+                          }
+                        </td>
+                        <td>
+                          @if (
+                            e.costOfMissing !== null &&
+                            e.costOfMissing !== undefined
+                          ) {
+                            ₹{{ toNumber(e.costOfMissing) | number: '1.0-2' }}
+                          } @else {
+                            —
+                          }
+                        </td>
                       </tr>
                     }
                   </tbody>
                 </table>
               </div>
-              <app-not-included-list [items]="cal.notIncluded" />
             }
           </div>
         </ui-card>
-
-        <!-- Onboarding -->
         <ui-card>
           <div class="space-y-3">
             <div class="flex items-center justify-between">
@@ -870,6 +977,9 @@
               <p role="alert" class="text-xs text-danger">{{ err }}</p>
             }
             @if (claims(); as cl) {
+              @for (n of cl.notIncluded; track $index) {
+                <p class="text-warning">{{ n }}</p>
+              }
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div
                   class="p-3 rounded-lg border border-divider bg-surface-alt"
@@ -880,7 +990,9 @@
                   @for (c of cl.claimed; track $index) {
                     <p class="text-text-primary">
                       {{ c.playbook?.plainName || c.playbook?.rule || 'Claim' }}
-                      — {{ rupees(c.allowed) }}
+                      @if (c.allowed !== null && c.allowed !== undefined) {
+                        · ₹{{ toNumber(c.allowed) | number: '1.0-2' }}
+                      }
                     </p>
                   }
                 </div>
@@ -897,13 +1009,15 @@
                   }
                 </div>
               </div>
-              <app-not-included-list [items]="cl.notIncluded" />
             }
 
             @if (claimIntegrityError(); as err) {
               <p role="alert" class="text-xs text-danger">{{ err }}</p>
             }
             @if (claimIntegrity(); as ci) {
+              @for (n of ci.notIncluded; track $index) {
+                <p class="text-warning">{{ n }}</p>
+              }
               <div class="overflow-x-auto">
                 <table class="w-full text-left text-xs border-collapse">
                   <thead>
@@ -924,26 +1038,22 @@
                       <tr class="border-b border-divider/60">
                         <td class="py-1.5 pr-3 font-mono">{{ r.rule }}</td>
                         <td class="py-1.5 pr-3">
-                          {{ rupees(r.allowed) }}
+                          ₹{{ toNumber(r.allowed) | number: '1.0-0' }}
                         </td>
                         <td class="py-1.5 pr-3">
-                          {{ rupees(r.evidenced) }}
+                          ₹{{ toNumber(r.evidenced) | number: '1.0-0' }}
                         </td>
                         <td class="py-1.5 pr-3 font-semibold text-warning">
-                          {{ rupees(r.gap) }}
+                          ₹{{ toNumber(r.gap) | number: '1.0-0' }}
                         </td>
                         <td class="py-1.5 text-text-muted">
                           {{ r.limitedBy || '—' }}
-                          @for (line of r.says; track $index) {
-                            <p>{{ line }}</p>
-                          }
                         </td>
                       </tr>
                     }
                   </tbody>
                 </table>
               </div>
-              <app-not-included-list [items]="ci.notIncluded" />
             }
           </div>
         </ui-card>

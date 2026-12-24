@@ -39,8 +39,8 @@ import {
 import { ItrWorkspaceM2Service } from '../../services/itr-workspace-m2.service';
 import { ITR_DEMO_MUTATION_ERROR } from '../../services/itr-workspace.service';
 
-const MAX_WORKBOOK_BYTES = 10 * 1024 * 1024;
-const ALLOWED_WORKBOOK_EXTS = ['.xlsx', '.xls', '.csv'];
+const MAX_WORKBOOK_BYTES = 1024 * 1024;
+const ALLOWED_WORKBOOK_EXTS = ['.xlsx'];
 
 @Component({
   selector: 'app-itr-salary-import-panel',
@@ -88,7 +88,12 @@ export class ItrSalaryImportPanelComponent {
 
   // Per-returned-row decision: '' (unset), '__LEAVE_OUT__', or component code
   readonly rowDecisions = signal<Record<number, string>>({});
-  readonly employmentJson = signal<string>('{}');
+  employerKind = '';
+  termsIncludeDearnessAllowance = false;
+  dearnessAllowanceCountsForRetirement = false;
+  company = false;
+  director = false;
+  substantialInterest = false;
   readonly applyError = signal<string | null>(null);
   readonly applying = signal<boolean>(false);
   readonly conflictState = signal<DraftConflict | null>(null);
@@ -115,14 +120,12 @@ export class ItrSalaryImportPanelComponent {
     const validExt = ALLOWED_WORKBOOK_EXTS.some((ext) => lower.endsWith(ext));
     if (!validExt) {
       this.selectedFile.set(null);
-      this.fileError.set(
-        'Select a valid salary workbook (.xlsx, .xls, or .csv).',
-      );
+      this.fileError.set('Select a valid salary workbook (.xlsx).');
       return;
     }
     if (file.size === 0 || file.size > MAX_WORKBOOK_BYTES) {
       this.selectedFile.set(null);
-      this.fileError.set('Workbook file must be non-empty and at most 10 MB.');
+      this.fileError.set('Workbook file must be non-empty and at most 1 MiB.');
       return;
     }
     this.selectedFile.set(file);
@@ -186,23 +189,14 @@ export class ItrSalaryImportPanelComponent {
     }
     const file = this.selectedFile();
     const prev = this.preview();
-    if (!this.draft || !this.canApply || !file || !prev) {
-      return;
-    }
-
-    let employment: Record<string, unknown>;
-    try {
-      const parsed: unknown = JSON.parse(this.employmentJson());
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        throw new Error('Employment metadata must be a valid JSON object.');
-      }
-      employment = parsed as Record<string, unknown>;
-    } catch (err) {
-      this.applyError.set(
-        err instanceof Error
-          ? err.message
-          : 'Employment metadata must be a valid JSON object.',
-      );
+    if (
+      !this.draft ||
+      !this.canApply ||
+      !file ||
+      !prev ||
+      this.draft.id !== prev.draftId ||
+      this.applying()
+    ) {
       return;
     }
 
@@ -225,6 +219,22 @@ export class ItrSalaryImportPanelComponent {
       }
     }
 
+    if (!this.employerKind) {
+      this.applyError.set('Select the employer type.');
+      return;
+    }
+    const employment = {
+      employerKind: this.employerKind,
+      termsIncludeDearnessAllowance: this.termsIncludeDearnessAllowance,
+      dearnessAllowanceCountsForRetirement:
+        this.dearnessAllowanceCountsForRetirement,
+      companyEmployer: this.company
+        ? {
+            isDirector: this.director,
+            hasSubstantialInterest: this.substantialInterest,
+          }
+        : null,
+    };
     const decisions: SalaryImportDecisions = { mappings, leftOut, employment };
     const activeEtag = this.etag || resolveDraftEtag(null, this.draft.revision);
 
@@ -250,7 +260,7 @@ export class ItrSalaryImportPanelComponent {
           this.applying.set(false);
           const conflict = parseDraftConflict(err);
           if (conflict) {
-            // Preserve user preview, mappings, and employment JSON on 409.
+            // Preserve user preview, mappings, and employment facts on 409.
             this.conflictState.set(conflict);
             return;
           }

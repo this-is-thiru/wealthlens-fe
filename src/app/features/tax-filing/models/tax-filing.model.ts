@@ -90,6 +90,8 @@ export interface CapitalGainsBucketFacts {
   sttOnTransfer: string;
   acquisitionMode: string;
   corporateAction?: string | null;
+  disposalAction?: string | null;
+  maturesOn?: string | null;
   acquiredOn: string;
   transferredOn: string;
 }

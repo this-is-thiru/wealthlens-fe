@@ -100,7 +100,7 @@ export class ItrProfileErasurePanelComponent implements OnChanges {
     const confirmed = await this.confirmDialog.confirm({
       title: `Erase taxpayer profile "${target.name}"?`,
       message:
-        'Once accepted (202 Accepted), this profile and all of its drafts, revisions, and tax computations become unreadable immediately. Have you downloaded any PDF computation reports you need? Data is held unread for one year under DPDP Rules 2025 r.8(3) before final purge.',
+        'Once accepted (202 Accepted), this profile and all of its drafts, revisions, and tax computations become unreadable immediately. Have you downloaded any PDF computation reports you need? The receipt will show the scheduled erasure date and retention details.',
       tone: 'danger',
       confirmLabel: 'Request Profile Erasure',
       cancelLabel: 'Cancel',

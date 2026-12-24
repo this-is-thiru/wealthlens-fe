@@ -46,12 +46,7 @@ describe('ItrDiagnosticsPanelComponent', () => {
     isDemoSignal = signal(false);
     diagnosticsMock.getDeclarations.mockReturnValue(of([]));
     diagnosticsMock.getForecast.mockReturnValue(
-      of({
-        liability: { amountInRupees: 100000 },
-        interestOnRefund: [],
-        drivers: [],
-        notIncluded: [],
-      }),
+      of({ liability: { amountInRupees: 100000 } }),
     );
     diagnosticsMock.getCalendar.mockReturnValue(
       of({
@@ -60,7 +55,6 @@ describe('ItrDiagnosticsPanelComponent', () => {
         regime: 'NEW',
         revision: 2,
         entries: [],
-        notIncluded: [],
       }),
     );
     diagnosticsMock.getOnboarding.mockReturnValue(
@@ -73,7 +67,6 @@ describe('ItrDiagnosticsPanelComponent', () => {
         revision: 2,
         claimed: [],
         notClaimed: [],
-        notIncluded: [],
       }),
     );
     diagnosticsMock.getClaimIntegrity.mockReturnValue(
@@ -103,7 +96,15 @@ describe('ItrDiagnosticsPanelComponent', () => {
     fixture.detectChanges();
   });
 
+  it('requires the due date before creating an estimate draft', () => {
+    component.firstFigureGrossPay = 100000;
+    component.runFirstFigure();
+    expect(component.firstFigureError()).toContain('due date');
+    expect(diagnosticsMock.runFirstFigure).not.toHaveBeenCalled();
+  });
   it('validates DraftOptimisationRequest cashFloor before calling optimiseDraft', () => {
+    component.optimiseMovable = 'HRA, LTA';
+    component.optimiseResidual = 'SPECIAL_ALLOWANCE';
     component.optimiseCashFloor = 'not-a-number';
     component.runOptimise();
     expect(component.optimiseError()).toContain('rupee amount');

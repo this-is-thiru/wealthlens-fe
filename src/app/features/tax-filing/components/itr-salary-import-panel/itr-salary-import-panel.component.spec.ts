@@ -47,10 +47,23 @@ describe('ItrSalaryImportPanelComponent', () => {
     fixture = TestBed.createComponent(ItrSalaryImportPanelComponent);
     component = fixture.componentInstance;
     component.draft = draft;
+    component.employerKind = 'OTHER';
     component.etag = '"rev-2"';
     fixture.detectChanges();
   });
 
+  it('rejects CSV and oversized workbooks before uploading', () => {
+    for (const file of [
+      new File(['a'], 'salary.csv'),
+      new File([new Uint8Array(1048577)], 'salary.xlsx'),
+    ]) {
+      component.onFileSelected({
+        target: { files: [file] },
+      } as unknown as Event);
+      expect(component.fileError()).toBeTruthy();
+      expect(component.selectedFile()).toBeNull();
+    }
+  });
   it('previews workbook, requires decisions for returned rows, and preserves mappings on 409 Conflict', () => {
     const file = new File(['abc'], 'salary.xlsx');
     component.selectedFile.set(file);

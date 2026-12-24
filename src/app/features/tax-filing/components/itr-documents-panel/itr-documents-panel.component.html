@@ -1,99 +1,106 @@
 <div class="space-y-6">
-  <!-- Upload Card -->
-  <ui-card>
-    <div class="space-y-4">
-      <div class="pb-3 border-b border-divider">
-        <h2
-          class="text-base font-semibold text-text-primary flex items-center gap-2"
-        >
-          <lucide-icon
-            name="FileText"
-            class="w-4 h-4 text-accent"
-            aria-hidden="true"
-          ></lucide-icon>
-          Upload Tax Document (FY {{ taxYear }}–{{ (taxYear + 1) % 100 }})
-        </h2>
-        <p class="text-xs text-text-muted mt-0.5">
-          {{
-            isPlainTextSelected
-              ? 'TRACES Annual Tax Statement must be uploaded as plain UTF-8 ^-delimited text (.txt).'
-              : 'Upload an unencrypted PDF certificate (Form 16 / 130 / 122 / 123 / 168).'
-          }}
-        </p>
-      </div>
-
-      @if (isDemo()) {
-        <p class="text-xs text-text-muted">
-          Tax document uploads and parse confirmations are disabled in Demo
-          mode.
-        </p>
-      }
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label
-            for="itr-doc-type"
-            class="block text-xs font-medium text-text-secondary mb-1.5"
+  @if (taxYear < 2026) {
+    <p class="text-sm text-text-secondary">
+      The current document parsers support tax years starting in 2026 or later.
+      You can still inspect an existing document by ID.
+    </p>
+  } @else {
+    <ui-card>
+      <div class="space-y-4">
+        <div class="pb-3 border-b border-divider">
+          <h2
+            class="text-base font-semibold text-text-primary flex items-center gap-2"
           >
-            Document Type
-          </label>
-          <ui-select
-            id="itr-doc-type"
-            [options]="documentTypes"
-            [ngModel]="selectedType()"
-            (ngModelChange)="onTypeChange($event)"
-          />
+            <lucide-icon
+              name="FileText"
+              class="w-4 h-4 text-accent"
+              aria-hidden="true"
+            ></lucide-icon>
+            Upload Tax Document (FY {{ taxYear }}–{{ (taxYear + 1) % 100 }})
+          </h2>
+          <p class="text-xs text-text-muted mt-0.5">
+            {{
+              isPlainTextSelected
+                ? 'TRACES Annual Tax Statement must be uploaded as plain UTF-8 ^-delimited text (.txt).'
+                : 'Upload an unencrypted PDF certificate (Form 130 or 168).'
+            }}
+          </p>
         </div>
 
-        <div>
-          <label
-            for="itr-doc-file"
-            class="block text-xs font-medium text-text-secondary mb-1.5"
+        @if (isDemo()) {
+          <p class="text-xs text-text-muted">
+            Tax document uploads and parse confirmations are disabled in Demo
+            mode.
+          </p>
+        }
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label
+              for="itr-doc-type"
+              class="block text-xs font-medium text-text-secondary mb-1.5"
+            >
+              Document Type
+            </label>
+            <ui-select
+              id="itr-doc-type"
+              [options]="documentTypes"
+              [ngModel]="selectedType()"
+              (ngModelChange)="onTypeChange($event)"
+            />
+          </div>
+
+          <div>
+            <label
+              for="itr-doc-file"
+              class="block text-xs font-medium text-text-secondary mb-1.5"
+            >
+              Document File ({{ acceptedExtension }} — max 20 MiB)
+            </label>
+            <input
+              id="itr-doc-file"
+              type="file"
+              [attr.accept]="acceptedExtension"
+              [disabled]="isDemo()"
+              class="block w-full text-xs text-text-secondary file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-border file:bg-surface-alt file:text-text-primary"
+              (change)="onFileSelected($event)"
+            />
+          </div>
+        </div>
+
+        @if (fileError(); as ferr) {
+          <p role="alert" class="text-xs text-danger">{{ ferr }}</p>
+        }
+        @if (uploadError(); as uerr) {
+          <div
+            role="alert"
+            class="p-3 rounded-lg border border-danger/40 bg-danger/10 text-xs text-danger"
           >
-            Document File ({{ acceptedExtension }} — max 15 MB)
-          </label>
-          <input
-            id="itr-doc-file"
-            type="file"
-            [attr.accept]="acceptedExtension"
-            [disabled]="isDemo()"
-            class="block w-full text-xs text-text-secondary file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-border file:bg-surface-alt file:text-text-primary"
-            (change)="onFileSelected($event)"
-          />
+            {{ uerr }}
+          </div>
+        }
+
+        <div class="flex items-center justify-end">
+          <ui-button
+            variant="primary"
+            size="sm"
+            type="button"
+            [disabled]="
+              !selectedFile() || uploading() || isDemo() || !profileId
+            "
+            (click)="uploadDocument()"
+          >
+            <lucide-icon
+              name="Upload"
+              class="w-3.5 h-3.5 mr-1.5"
+              aria-hidden="true"
+            ></lucide-icon>
+            {{ uploading() ? 'Uploading…' : 'Upload Document' }}
+          </ui-button>
         </div>
       </div>
-
-      @if (fileError(); as ferr) {
-        <p role="alert" class="text-xs text-danger">{{ ferr }}</p>
-      }
-      @if (uploadError(); as uerr) {
-        <div
-          role="alert"
-          class="p-3 rounded-lg border border-danger/40 bg-danger/10 text-xs text-danger"
-        >
-          {{ uerr }}
-        </div>
-      }
-
-      <div class="flex items-center justify-end">
-        <ui-button
-          variant="primary"
-          size="sm"
-          type="button"
-          [disabled]="!selectedFile() || uploading() || isDemo() || !profileId"
-          (click)="uploadDocument()"
-        >
-          <lucide-icon
-            name="Upload"
-            class="w-3.5 h-3.5 mr-1.5"
-            aria-hidden="true"
-          ></lucide-icon>
-          {{ uploading() ? 'Uploading…' : 'Upload Document' }}
-        </ui-button>
-      </div>
-    </div>
-  </ui-card>
-
+    </ui-card>
+  }
   <!-- Session Documents & Manual Lookup (BE-DOC-01) -->
   <ui-card>
     <div class="space-y-4">
@@ -262,7 +269,7 @@
                         <ui-select
                           [id]="'doc-dec-' + f.path"
                           [options]="fieldDecisionOptions"
-                          [ngModel]="fieldDecisions()[f.path] || 'accept'"
+                          [ngModel]="fieldDecisions()[f.path] || ''"
                           (ngModelChange)="setFieldDecision(f.path, $event)"
                         />
                         @if (fieldDecisions()[f.path] === 'correct') {
@@ -293,7 +300,12 @@
                 variant="primary"
                 size="sm"
                 type="button"
-                [disabled]="confirming() || isDemo()"
+                [disabled]="
+                  confirming() ||
+                  pv.confirmed ||
+                  pv.reading.outcome === 'FAILED' ||
+                  isDemo()
+                "
                 (click)="submitConfirmation()"
               >
                 <lucide-icon

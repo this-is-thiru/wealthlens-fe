@@ -147,7 +147,8 @@ export interface AssetHoldingResponse {
   /** What is known about the cost of each open lot, by buy date. */
   lotEvidence?: HoldingLotEvidence[];
   /** The records that brought these shares in. */
-  acquisitions?: { kind: string; id: string }[];
+  maturityDate?: string;
+  acquisitions?: { kind: 'TRADE' | 'MOVEMENT' | 'TRANSFER'; id: string }[];
 }
 
 export interface HoldingLotEvidence {

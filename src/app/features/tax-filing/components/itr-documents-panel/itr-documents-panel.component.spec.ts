@@ -35,11 +35,11 @@ describe('ItrDocumentsPanelComponent', () => {
     fixture = TestBed.createComponent(ItrDocumentsPanelComponent);
     component = fixture.componentInstance;
     component.profileId = 'prof-1';
-    component.taxYear = 2025;
+    component.taxYear = 2026;
     fixture.detectChanges();
   });
 
-  it('enforces .pdf for Form 16 and .txt for TRACES_STATEMENT', () => {
+  it('enforces .pdf for Form 130 and .txt for TRACES_STATEMENT', () => {
     component.onTypeChange('TRACES_STATEMENT');
     expect(component.acceptedExtension).toBe('.txt');
 
@@ -52,14 +52,14 @@ describe('ItrDocumentsPanelComponent', () => {
   });
 
   it('uploads document, inspects parse, and submits ConfirmationRequest', () => {
-    const pdf = new File(['%PDF-1.4'], 'form16.pdf');
+    const pdf = new File(['%PDF-1.4'], 'form130.pdf');
     component.selectedFile.set(pdf);
     m2ServiceMock.uploadDocument.mockReturnValue(
       of({
         documentId: 'doc-99',
         profileId: 'prof-1',
-        taxYear: '2025-26',
-        documentType: 'FORM_16',
+        taxYear: '2026-27',
+        documentType: 'FORM_130',
         pages: 3,
         uploadedAt: '2026-03-10T10:00:00',
         newlyStored: true,
