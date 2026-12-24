@@ -9,11 +9,9 @@ import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { PrimeNgModule } from '@core/prime-ng.module';
 import { extractErrorMessage } from '@core/utils/http-error.util';
 import {
-  CapitalGainsSummary,
   HoldingRow,
   PerStockPnl,
   PortfolioAnalyticsService,
-  RealizedGain,
 } from '@features/portfolio-analytics/services/portfolio-analytics.service';
 import { AssetHoldingResponse } from '@models/asset-request.model';
 import { TransactionsResponse } from '@models/transactions-response.model';
@@ -31,6 +29,7 @@ import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.componen
 import { SampleDataNoticeComponent } from '@shared/ui/sample-data-notice/sample-data-notice.component';
 import { TabsComponent } from '@shared/ui/tabs/tabs.component';
 import { HoldingsReconciliationPanelComponent } from '../../components/holdings-reconciliation-panel/holdings-reconciliation-panel.component';
+import { ProfitAndLossPanelComponent } from '../../components/profit-and-loss-panel/profit-and-loss-panel.component';
 import { XirrCalculatorPanelComponent } from '../../components/xirr-calculator-panel/xirr-calculator-panel.component';
 import {
   AssetAllocationResponse,
@@ -126,6 +125,7 @@ const TONE_CLASSES: Record<
     TabsComponent,
     XirrCalculatorPanelComponent,
     HoldingsReconciliationPanelComponent,
+    ProfitAndLossPanelComponent,
   ],
   templateUrl: './portfolio-analytics.component.html',
   styleUrls: ['./portfolio-analytics.component.css'],
@@ -162,7 +162,9 @@ export class PortfolioAnalyticsComponent implements OnInit {
 
   // ----- summary cards -----
   totalInvested = 0;
-  realizedPnl = 0;
+  /** Null when a date filter is on: the server has no figure for a date range. */
+  realizedPnl: number | null = null;
+  earliestTradeDate: string | null = null;
   currentPortfolioValue: number | null = null;
   holdingsCount = 0;
   totalCharges = 0;
@@ -186,10 +188,6 @@ export class PortfolioAnalyticsComponent implements OnInit {
   chargesImpactLabel = 'Low Impact';
   chargesTone: MetricTone = 'success';
   chargesLeakagePercent = 0;
-
-  // Capital gains summaries (transitional client FIFO)
-  taxGainsSummary: CapitalGainsSummary | null = null;
-  fifoGainsList: RealizedGain[] = [];
 
   // ----- chart data -----
   assetAllocData: Record<string, unknown> = {
@@ -270,7 +268,7 @@ export class PortfolioAnalyticsComponent implements OnInit {
 
   readonly tabItems = [
     { label: 'Overview & Charts', value: 'overview', icon: 'BarChart3' },
-    { label: 'Tax & Capital Gains', value: 'tax', icon: 'FileText' },
+    { label: 'Realised Profit', value: 'tax', icon: 'FileText' },
     { label: 'Current Holdings', value: 'holdings', icon: 'Briefcase' },
     { label: 'Reconcile Holdings', value: 'reconcile', icon: 'Shield' },
   ];
@@ -377,6 +375,11 @@ export class PortfolioAnalyticsComponent implements OnInit {
         this.analyticsError.set(analyticsErr);
 
         this.portfolioTransactions.set(res.transactions ?? []);
+        this.earliestTradeDate =
+          (res.transactions ?? [])
+            .map((t) => t.transactionDate)
+            .filter(Boolean)
+            .sort((a, b) => a.localeCompare(b))[0] ?? null;
         const rawHoldings = res.holdingsMeta?.holdings ?? [];
         this.heldTradesCount.set(res.holdingsMeta?.heldTradesCount ?? 0);
         this.apiHoldings.set(rawHoldings.map((d) => this.toHoldingRow(d)));
@@ -609,14 +612,6 @@ export class PortfolioAnalyticsComponent implements OnInit {
     const stats = this.analytics.computeStats(this.filteredRows);
     this.totalCharges = stats.totalCharges;
 
-    // Transitional client FIFO capital gains (Tax tab + date-filtered fallback)
-    this.taxGainsSummary = this.analytics.computeCapitalGainsSummary(
-      this.filteredRows,
-    );
-    this.fifoGainsList = this.analytics.computeFifoRealizedGains(
-      this.filteredRows,
-    );
-
     // Holdings + biggest position
     this.holdings = [...this.apiHoldings()];
     this.biggestPosition =
@@ -635,7 +630,7 @@ export class PortfolioAnalyticsComponent implements OnInit {
       this.holdingsCount = this.portfolioSummary.holdingCount;
     } else {
       this.totalInvested = stats.totalInvested;
-      this.realizedPnl = this.taxGainsSummary.totalGain;
+      this.realizedPnl = null;
       this.currentPortfolioValue = null;
       this.holdingsCount = this.holdings.length;
     }
@@ -738,21 +733,6 @@ export class PortfolioAnalyticsComponent implements OnInit {
       this.chargesImpactLabel = 'No investments';
       this.chargesTone = 'neutral';
     }
-  }
-
-  // Transitional client FIFO tax estimates (labeled "Estimated (client FIFO)" in UI)
-  get stcgTaxEstimate(): number {
-    const stcg = this.taxGainsSummary?.stcg || 0;
-    return stcg > 0 ? stcg * 0.2 : 0;
-  }
-
-  get ltcgTaxEstimate(): number {
-    const ltcg = this.taxGainsSummary?.ltcg || 0;
-    return ltcg > 125000 ? (ltcg - 125000) * 0.125 : 0;
-  }
-
-  get totalTaxEstimate(): number {
-    return this.stcgTaxEstimate + this.ltcgTaxEstimate;
   }
 
   setActiveTab(tab: string): void {

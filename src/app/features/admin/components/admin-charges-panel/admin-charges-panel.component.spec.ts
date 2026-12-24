@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BrokerChargesService } from '@features/broker-charges/services/broker-charges.service';
+import { AdminChargesService } from '@features/admin/services/admin-charges.service';
 import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
 import { AdminChargesPanelComponent } from './admin-charges-panel.component';
 
@@ -131,6 +132,7 @@ describe('AdminChargesPanelComponent', () => {
       imports: [AdminChargesPanelComponent],
       providers: [
         { provide: BrokerChargesService, useValue: brokerChargesMock },
+        { provide: AdminChargesService, useValue: brokerChargesMock },
         { provide: ConfirmDialogService, useValue: confirmDialogMock },
       ],
     }).compileComponents();

@@ -16,6 +16,7 @@ import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '@core/services/auth.service';
 import { NotificationService } from '@services/notification.service';
+import { regimeLabel, taxYearCodes } from '../../models/tax-year-codes.model';
 import { extractErrorMessage } from '@core/utils/http-error.util';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
@@ -149,10 +150,11 @@ export class ItrWorkspacePanelComponent implements OnChanges {
     { value: 2024, label: 'TY 2024–25' },
   ];
 
-  readonly actedOnRegimeOptions: SelectOption<string>[] = [
-    { label: 'Regime: NEW', value: 'NEW' },
-    { label: 'Regime: OLD', value: 'OLD' },
-  ];
+  readonly actedOnRegimeOptions = computed<SelectOption<string>[]>(() => [
+    { label: 'Regime not stated', value: '' },
+    ...taxYearCodes(this.selectedTaxYear()).regimes,
+  ]);
+  readonly regimeLabel = regimeLabel;
 
   get profileOptions(): SelectOption<string>[] {
     return this.profiles.map((p) => ({
@@ -199,7 +201,7 @@ export class ItrWorkspacePanelComponent implements OnChanges {
   // Status transitions & primary draft
   readonly updatingStatus = signal<boolean>(false);
   readonly settingPrimary = signal<boolean>(false);
-  readonly actedOnRegimeCode = signal<string>('NEW');
+  readonly actedOnRegimeCode = signal<string>('');
 
   // Revision history & snapshot viewer
   readonly revisions = signal<RevisionResponse[]>([]);
@@ -555,7 +557,7 @@ export class ItrWorkspacePanelComponent implements OnChanges {
     this.updatingStatus.set(true);
     this.saveError.set(null);
     const regimeCode =
-      nextStatus === 'ACTED_ON' ? this.actedOnRegimeCode() : null;
+      nextStatus === 'ACTED_ON' ? this.actedOnRegimeCode() || null : null;
 
     this.workspaceService
       .updateDraftStatus(draft.id, { status: nextStatus, regimeCode })

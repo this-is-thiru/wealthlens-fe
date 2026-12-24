@@ -206,6 +206,35 @@ function parseMatrixForBroker(
   };
 }
 
+/**
+ * Scrip codes of the IPO allotments in an Upstox tradebook. The backend reads an equity Buy with
+ * no trade number and no trade time as an allotment; fund rows never carry either, so they are not.
+ */
+export function findUpstoxIpoScripCodes(
+  preview: ParsedBrokerTradebookPreview,
+): string[] {
+  const codes = preview.rows
+    .filter((row) => {
+      const cell = cellReader(row);
+      return (
+        cell('segment') === 'EQ' &&
+        cell('side') === 'Buy' &&
+        !cell('trade num') &&
+        !cell('trade time')
+      );
+    })
+    .map((row) => cellReader(row)('scrip code'))
+    .filter(Boolean);
+  return [...new Set(codes)];
+}
+
+function cellReader(row: Record<string, string>): (header: string) => string {
+  const byHeader = new Map(
+    Object.entries(row).map(([key, value]) => [key.toLowerCase(), value]),
+  );
+  return (header) => (byHeader.get(header) ?? '').trim();
+}
+
 /** Parses an already-loaded SheetJS workbook for Zerodha or Upstox tradebook preview. */
 export function parseBrokerTradebookWorkbook(
   workbook: XLSX.WorkBook,

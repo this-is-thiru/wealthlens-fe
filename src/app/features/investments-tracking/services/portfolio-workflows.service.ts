@@ -3,9 +3,13 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of, throwError } from 'rxjs';
 import { AuthService } from '@core/services/auth.service';
 import { BaseurlService } from '@core/services/baseurl.service';
+import { PagedResponse } from '@core/models/paged-response.model';
+import { OpeningSuggestion } from '@models/security-movement.model';
+import { HoldingEntryResponse } from '../models/holding-entry.model';
 import {
   BrokerImportStartRequest,
   BrokerName,
+  BrokerResetResponse,
   CoverageTimeline,
   HoldingsOpeningResponse,
   PagedPropertySales,
@@ -37,6 +41,33 @@ const DEMO_PROPERTY_SALES: PagedPropertySales = {
     },
   ],
   page: { size: 10, number: 0, totalElements: 1, totalPages: 1 },
+};
+
+const DEMO_HOLDING_ENTRIES: PagedResponse<HoldingEntryResponse> = {
+  content: [
+    {
+      kind: 'TRADE',
+      id: 'demo-entry-1',
+      date: '2025-06-02',
+      stockCode: 'INFY',
+      stockName: 'Infosys (Demo)',
+      assetType: 'EQUITY',
+      accountHolderId: 'demo-holder-primary',
+      brokerName: 'ZERODHA',
+      fromBroker: null,
+      toBroker: null,
+      direction: 'CREDIT',
+      reasonCode: null,
+      corporateActionType: null,
+      tradeNature: 'DELIVERY',
+      quantity: 10,
+      price: 1500,
+      charges: 18,
+      cashRecord: 'RECORDED',
+      cashFlowRupees: -15018,
+    },
+  ],
+  page: { size: 25, number: 0, totalElements: 1, totalPages: 1 },
 };
 
 @Injectable({
@@ -165,7 +196,7 @@ export class PortfolioWorkflowsService {
     accountHolderId?: string | null,
   ): Observable<CoverageTimeline> {
     if (this.authService.isDemo()) {
-      return of({ islands: [], gaps: [] });
+      return of({ islands: [], gaps: [], blockingGaps: [] });
     }
     let params = new HttpParams().set('brokerName', brokerName);
     if (accountHolderId?.trim()) {
@@ -174,5 +205,48 @@ export class PortfolioWorkflowsService {
     return this.http.get<CoverageTimeline>(`${this.baseUrl}/covered-periods`, {
       params,
     });
+  }
+
+  /** Openings that would let waiting sales through. Nothing is stored until one is recorded as a movement. */
+  getOpeningSuggestions(): Observable<OpeningSuggestion[]> {
+    if (this.authService.isDemo()) {
+      return of([]);
+    }
+    return this.http.get<OpeningSuggestion[]>(
+      `${this.baseUrl}/opening-suggestions`,
+    );
+  }
+
+  /** Every change to the user's holdings, newest first. */
+  getHoldingEntries(
+    page = 0,
+    size = 25,
+  ): Observable<PagedResponse<HoldingEntryResponse>> {
+    if (this.authService.isDemo()) {
+      return of(DEMO_HOLDING_ENTRIES);
+    }
+    const params = new HttpParams().set('page', page).set('size', size);
+    return this.http.get<PagedResponse<HoldingEntryResponse>>(
+      `${this.baseUrl}/holding-entries`,
+      { params },
+    );
+  }
+
+  /**
+   * Permanently deletes one broker's data for one account holder. The backend refuses it unless
+   * `confirmHolderName` is exactly the holder's name.
+   */
+  resetBrokerData(
+    accountHolderId: string,
+    brokerName: BrokerName,
+    confirmHolderName: string,
+  ): Observable<BrokerResetResponse> {
+    if (this.authService.isDemo()) {
+      return throwError(() => new Error(PORTFOLIO_DEMO_MUTATION_ERROR));
+    }
+    return this.http.post<BrokerResetResponse>(
+      `${this.baseUrl}/account-holders/${encodeURIComponent(accountHolderId)}/brokers/${encodeURIComponent(brokerName)}/reset`,
+      { confirmHolderName },
+    );
   }
 }

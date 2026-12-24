@@ -38,20 +38,34 @@ const DEMO_DECLARATIONS: DeclarationQuestion[] = [
 const DEMO_FORECAST: DraftForecast = {
   liability: { amountInRupees: 106600 },
   byEmployer: { amountInRupees: 98000 },
-  byEmployerBasis: 'PROJECTED_TDS',
+  byEmployerBasis: 'PROJECTED',
+  byEmployment: [
+    { employmentId: 'demo-emp-1', amount: { amountInRupees: 98000 } },
+  ],
+  otherCredits: { amountInRupees: 0 },
+  rounding: { amountInRupees: 0 },
+  net: { amountInRupees: 8600 },
+  settlement: 'PAYABLE_NOW',
+  payableBy: '2026-07-31',
+  interestOnRefund: [],
+  regime: 'NEW_TAX_REGIME',
+  asOf: '2026-03-01',
+  revision: 2,
+  notIncluded: ['Interest income not yet entered (demo)'],
+  drivers: [],
 };
 
 const DEMO_EMPLOYER_ESTIMATE: EmployerEstimate = {
   employmentId: 'demo-emp-1',
   asOf: '2026-03-31',
-  regime: 'NEW',
+  regime: 'NEW_TAX_REGIME',
   salaryAsKnown: { amountInRupees: 1450000 },
   taxForYear: { amountInRupees: 106600 },
 };
 
 const DEMO_TDS_PROJECTION: TdsProjection = {
   employmentId: 'demo-emp-1',
-  regime: 'NEW',
+  regime: 'NEW_TAX_REGIME',
   runs: [
     {
       month: '2026-02',
@@ -75,7 +89,7 @@ const DEMO_TDS_PROJECTION: TdsProjection = {
 const DEMO_RECONCILIATION: DraftReconciliation = {
   draftId: 'demo-draft-1',
   revision: 2,
-  regime: 'NEW',
+  regime: 'NEW_TAX_REGIME',
   assembly: { sources: ['DRAFT', 'DEMO_SAMPLE'] },
   report: { status: 'BALANCED', differences: 0 },
 };
@@ -91,29 +105,33 @@ const DEMO_DEPARTMENT_FIGURES: DepartmentFigures = {
 const DEMO_CALENDAR: DraftCalendar = {
   asOf: '2026-03-01',
   measuredAsOf: '2026-03-01',
-  regime: 'NEW',
+  regime: 'NEW_TAX_REGIME',
   revision: 2,
   entries: [
     {
       on: '2026-03-15',
-      kind: 'ADVANCE_TAX',
+      kind: 'ADVANCE_TAX_INSTALMENT',
       rule: 'Advance Tax Q4 (100%)',
       amountToPay: { amountInRupees: 8600 },
       paidByThen: { amountInRupees: 98000 },
+      costOfMissing: { amountInRupees: 86 },
     },
     {
       on: '2026-07-31',
-      kind: 'FILING_DUE',
+      kind: 'RETURN_DUE',
       rule: 'Original ITR Filing Due Date',
       amountToPay: null,
       paidByThen: null,
+      costOfMissing: { amountInRupees: 5000 },
+      note: 'Sample date. The Department can extend it.',
     },
   ],
+  notIncluded: [],
 };
 
 const DEMO_ONBOARDING: DraftOnboarding = {
   asOf: '2026-03-01',
-  regime: 'NEW',
+  regime: 'NEW_TAX_REGIME',
   revision: 2,
   steps: [
     { step: 'SALARY_ENTERED', answered: true },
@@ -124,7 +142,7 @@ const DEMO_ONBOARDING: DraftOnboarding = {
 
 const DEMO_CLAIMS: DraftClaims = {
   asOf: '2026-03-01',
-  regime: 'NEW',
+  regime: 'NEW_TAX_REGIME',
   revision: 2,
   claimed: [
     {
@@ -141,11 +159,12 @@ const DEMO_CLAIMS: DraftClaims = {
       allowed: { amountInRupees: 0 },
     },
   ],
+  notIncluded: [],
 };
 
 const DEMO_CLAIM_INTEGRITY: DraftClaimIntegrity = {
   asOf: '2026-03-01',
-  regime: 'NEW',
+  regime: 'NEW_TAX_REGIME',
   revision: 2,
   rows: [
     {
@@ -154,6 +173,7 @@ const DEMO_CLAIM_INTEGRITY: DraftClaimIntegrity = {
       evidenced: { amountInRupees: 75000 },
       gap: { amountInRupees: 0 },
       limitedBy: null,
+      says: [],
     },
   ],
   notIncluded: ['Demo sample integrity preview'],

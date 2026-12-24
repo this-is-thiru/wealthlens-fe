@@ -101,8 +101,14 @@ export interface BrokerImportRequest {
   accountHolderId?: string | null;
   /** Required for `FYERS` only (`NSE` | `BSE`); must be omitted for `ZERODHA` and `UPSTOX`. */
   exchangeName?: FyersExchange;
-  /** Optional repeatable `SYMBOL:yyyy-MM-dd` depository credit dates for Zerodha IPO rows (`W-540l2`). */
+  /**
+   * Repeatable `CODE:yyyy-MM-dd` depository credit dates for IPO rows (`W-540l2`): the symbol for
+   * Zerodha, the scrip code for Upstox. The code's case must match the file.
+   */
   ipoCreditDates?: string[];
+  /** First and last day the file covers, `yyyy-MM-dd`; both or neither. */
+  coversFrom?: string;
+  coversTo?: string;
 }
 
 /** Request payload for `PUT /api/v1/me/portfolio/broker-import-starts`. */
@@ -138,6 +144,18 @@ export interface AssetHoldingResponse {
   transactionQuantities?: Record<string, number>;
   daysHeld?: Record<string, number>;
   segment?: TradeSegment;
+  /** What is known about the cost of each open lot, by buy date. */
+  lotEvidence?: HoldingLotEvidence[];
+  /** The records that brought these shares in. */
+  acquisitions?: { kind: string; id: string }[];
+}
+
+export interface HoldingLotEvidence {
+  /** `yyyy-MM-dd` */
+  buyDate: string;
+  costEvidence: 'COMPLETE' | 'STATED_OPENING' | 'UNKNOWN_COST';
+  acquisitionDateBound: 'EXACT' | 'ON_OR_BEFORE' | null;
+  quantity: number;
 }
 
 /** Holdings payload paired with backend `X-Held-Trades` response header count. */

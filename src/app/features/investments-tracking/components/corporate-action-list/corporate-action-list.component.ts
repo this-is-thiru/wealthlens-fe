@@ -9,6 +9,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { AdminCorporateActionService } from '@features/admin/services/admin-corporate-action.service';
 import { Subscription } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { CommonModule } from '@angular/common';
@@ -68,6 +69,9 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
   @Output() actionExecuted = new EventEmitter<void>();
 
   private corporateActionService = inject(CorporateActionService);
+  private readonly adminCorporateActionService = inject(
+    AdminCorporateActionService,
+  );
   private notificationService = inject(NotificationService);
   private confirmDialog = inject(ConfirmDialogService);
   public authService = inject(AuthService);
@@ -319,7 +323,7 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
     }
 
     this.isSavingPriority.set(true);
-    this.corporateActionService
+    this.adminCorporateActionService
       .updateCorporateActionPriority(actionId, priority)
       .pipe(
         finalize(() => {
@@ -468,7 +472,7 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
     if (!ok) return;
 
     this.isExecutingAction.set(true);
-    this.corporateActionService
+    this.adminCorporateActionService
       .performSingleCorporateAction(action)
       .pipe(
         finalize(() => {
@@ -522,7 +526,7 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
     if (!ok) return;
 
     this.deletingId.set(actionId);
-    this.corporateActionService
+    this.adminCorporateActionService
       .deleteCorporateAction(actionId)
       .pipe(
         finalize(() => {

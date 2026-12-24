@@ -237,14 +237,17 @@ describe('ItrWorkspaceService', () => {
       .flush({ chosen: 'NEW', mode: 'DEFAULT', priced: [], coarse: false });
 
     service
-      .determineItrForm('draft-1', { regime: 'NEW', returnKind: 'ORIGINAL' })
+      .determineItrForm('draft-1', {
+        regime: 'NEW_TAX_REGIME',
+        returnKind: 'S139_1',
+      })
       .subscribe();
     httpMock
       .expectOne('http://localhost:8080/api/v1/me/tax/drafts/draft-1/itr-form')
       .flush({
         taxYear: '2025-26',
-        regime: 'NEW',
-        returnKind: 'ORIGINAL',
+        regime: 'NEW_TAX_REGIME',
+        returnKind: 'S139_1',
         furnishing: [],
         verdicts: [],
         cells: [],
@@ -337,7 +340,10 @@ describe('ItrWorkspaceService', () => {
       service.setPrimaryDraft('demo-draft-1'),
       service.computeDraft('demo-draft-1'),
       service.compareRegimes('demo-draft-1'),
-      service.determineItrForm('demo-draft-1'),
+      service.determineItrForm('demo-draft-1', {
+        regime: 'NEW_TAX_REGIME',
+        returnKind: 'S139_1',
+      }),
       service.downloadComputationReportPdf('DEMO-RCPT-2025-001'),
       service.requestProfileErasure('demo-profile-1'),
     ];

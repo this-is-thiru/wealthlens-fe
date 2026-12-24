@@ -17,6 +17,8 @@ import { AuthService } from '@services/auth.service';
 import { PendingTradeService } from '../../services/pending-trade.service';
 import { BrokerTradebookUploadComponent } from '../broker-tradebook-upload/broker-tradebook-upload.component';
 
+import { ImportPeriodRequest } from '../../models/portfolio-workflows.model';
+
 @Component({
   selector: 'app-upload-transactions',
   standalone: true,
@@ -31,6 +33,7 @@ import { BrokerTradebookUploadComponent } from '../broker-tradebook-upload/broke
 export class UploadTransactionsComponent implements OnInit, OnDestroy {
   @Input() expanded = true;
   @Input() embedded = false;
+  @Input() importPeriod: ImportPeriodRequest | null = null;
   @Input() showToast?: (message: string, type: ToastType) => void;
   @Output() uploadComplete = new EventEmitter<void>();
 

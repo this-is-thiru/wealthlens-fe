@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { AuthService } from '@core/services/auth.service';
 import { NotificationService } from '@services/notification.service';
 import { ItrComputationPanelComponent } from './itr-computation-panel.component';
+import { ComputedTaxSummary } from '../../models/itr-workspace.model';
 import { ItrWorkspaceService } from '../../services/itr-workspace.service';
 
 describe('ItrComputationPanelComponent', () => {
@@ -21,6 +22,22 @@ describe('ItrComputationPanelComponent', () => {
     listComputations: vi.fn(),
     getComputationByReceipt: vi.fn(),
     downloadComputationReportPdf: vi.fn(),
+  };
+
+  const tax: ComputedTaxSummary = {
+    computationId: 'comp-1',
+    receipt: 'RCPT-001',
+    taxYear: '2025-26',
+    regime: 'NEW_TAX_REGIME',
+    totalIncome: { amountInRupees: 1200000 },
+    bill: { amountInRupees: 85000 },
+    credits: { amountInRupees: 100000 },
+    finalAmount: { amountInRupees: -15000 },
+    chapterEight: { amountInRupees: 0 },
+    otherHeads: { amountInRupees: 0 },
+    interestAndFees: [],
+    interestOnRefund: [],
+    notices: [],
   };
 
   const notificationsMock = {
@@ -62,6 +79,7 @@ describe('ItrComputationPanelComponent', () => {
     component.draftId = 'draft-1';
     component.draftLabel = 'Original';
     component.draftRevision = 3;
+    component.taxYear = 2025;
     component.ngOnChanges({
       profileId: {
         currentValue: 'prof-1',
@@ -76,7 +94,7 @@ describe('ItrComputationPanelComponent', () => {
   it('runs computeDraft and refreshes computation history', () => {
     workspaceServiceMock.computeDraft.mockReturnValue(
       of({
-        tax: { totalTax: { amountInRupees: 85000 } },
+        tax,
         draftId: 'draft-1',
         revision: 3,
         capitalGainsIncluded: true,
@@ -140,5 +158,42 @@ describe('ItrComputationPanelComponent', () => {
     expect(
       workspaceServiceMock.downloadComputationReportPdf,
     ).not.toHaveBeenCalled();
+  });
+
+  it('shows a refund from a negative final amount, with the real tax figures', () => {
+    workspaceServiceMock.computeDraft.mockReturnValue(
+      of({
+        tax,
+        draftId: 'draft-1',
+        revision: 3,
+        capitalGainsIncluded: true,
+        notIncluded: [],
+      }),
+    );
+    component.runCompute();
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Refund due');
+    expect(text).toContain('15,000');
+    expect(text).toContain('85,000');
+  });
+
+  it('asks for the ITR form with codes the backend knows', () => {
+    workspaceServiceMock.determineItrForm.mockReturnValue(
+      of({
+        taxYear: '2025-26',
+        regime: 'NEW_TAX_REGIME',
+        returnKind: 'S139_1',
+        furnishing: [],
+        verdicts: [],
+        cells: [],
+      }),
+    );
+    component.runDetermineItrForm();
+    expect(workspaceServiceMock.determineItrForm).toHaveBeenCalledWith(
+      'draft-1',
+      { regime: 'NEW_TAX_REGIME', returnKind: 'S139_1' },
+    );
   });
 });

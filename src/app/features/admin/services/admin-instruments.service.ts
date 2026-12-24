@@ -9,16 +9,20 @@ import {
   InstrumentAliasesRequest,
   InstrumentBondFactsListRequest,
   InstrumentBondFactsResponse,
+  InstrumentBusinessTrust,
   InstrumentFundSharesListRequest,
   InstrumentFundSharesResponse,
+  InstrumentMaturity,
+  InstrumentValuation,
   IsinValidityRequest,
   RegistrationReport,
   StockCodeFold,
   StockCodeFoldRequest,
+  ValuationSeedReport,
 } from '../models/admin-instruments.model';
 
 /**
- * Strictly `SUPER_USER`-only `@AdminApi` client for all 8 Holdings & Instruments endpoints
+ * Strictly `SUPER_USER`-only `@AdminApi` client for the Holdings & Instruments endpoints
  * under `/api/v1/admin/portfolio/*`. Zero Demo/mock fallback.
  */
 @Injectable({
@@ -137,6 +141,71 @@ export class AdminInstrumentsService {
     return this.http.post<RegistrationReport>(
       `${this.portfolioAdminBase}/instrument-fund-shares`,
       request,
+    );
+  }
+
+  // --- Registers: a save is all or nothing ---
+
+  getMaturities(
+    page = 0,
+    size = 10,
+  ): Observable<PagedAdminResponse<InstrumentMaturity>> {
+    const params = new HttpParams().set('page', page).set('size', size);
+    return this.http.get<PagedAdminResponse<InstrumentMaturity>>(
+      `${this.portfolioAdminBase}/instrument-maturities`,
+      { params },
+    );
+  }
+
+  registerMaturities(
+    maturities: InstrumentMaturity[],
+  ): Observable<RegistrationReport> {
+    return this.http.post<RegistrationReport>(
+      `${this.portfolioAdminBase}/instrument-maturities`,
+      { maturities },
+    );
+  }
+
+  getBusinessTrusts(
+    page = 0,
+    size = 10,
+  ): Observable<PagedAdminResponse<InstrumentBusinessTrust>> {
+    const params = new HttpParams().set('page', page).set('size', size);
+    return this.http.get<PagedAdminResponse<InstrumentBusinessTrust>>(
+      `${this.portfolioAdminBase}/instrument-business-trusts`,
+      { params },
+    );
+  }
+
+  registerBusinessTrusts(
+    trusts: InstrumentBusinessTrust[],
+  ): Observable<RegistrationReport> {
+    return this.http.post<RegistrationReport>(
+      `${this.portfolioAdminBase}/instrument-business-trusts`,
+      { trusts },
+    );
+  }
+
+  removeBusinessTrust(stockCode: string): Observable<void> {
+    return this.http.delete<void>(
+      `${this.portfolioAdminBase}/instrument-business-trusts/${encodeURIComponent(stockCode)}`,
+    );
+  }
+
+  registerValuations(
+    valuations: InstrumentValuation[],
+  ): Observable<RegistrationReport<InstrumentValuation>> {
+    return this.http.post<RegistrationReport<InstrumentValuation>>(
+      `${this.portfolioAdminBase}/instrument-valuations`,
+      { valuations },
+    );
+  }
+
+  /** Loads the 31 January 2018 values that ship with the backend. */
+  seedValuations(): Observable<ValuationSeedReport> {
+    return this.http.post<ValuationSeedReport>(
+      `${this.portfolioAdminBase}/instrument-valuations/seed`,
+      null,
     );
   }
 }

@@ -33,6 +33,9 @@ import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 
+import { HoldingLotEvidence } from '@models/asset-request.model';
+import { formatCostEvidence } from '../../models/portfolio-workflows.model';
+
 export interface PortfolioStockRow {
   rowKey: string;
   stockCode: string;
@@ -49,6 +52,7 @@ export interface PortfolioStockRow {
   avgPrice: number;
   totalCharges: number;
   sharePercent: number;
+  lots: HoldingLotEvidence[];
 }
 
 export interface TransactionSummary {
@@ -115,6 +119,7 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
   /** Count from backend `X-Held-Trades` response header; non-blocking warning when > 0 (`P3`, `Q3`). */
   readonly heldTradesHeaderCount = signal(0);
 
+  readonly formatEvidence = formatCostEvidence;
   expandedRows: Record<string, boolean> = {};
   readonly stockTransactions = signal<Record<string, TransactionsResponse[]>>(
     {},
@@ -486,6 +491,7 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
         existing.quantity += held;
         existing.totalInvested += invested;
         existing.totalCharges += charges;
+        existing.lots.push(...(d.lotEvidence ?? []));
         existing.avgPrice =
           existing.quantity > 0
             ? existing.totalInvested / existing.quantity
@@ -514,6 +520,7 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
           avgPrice: d.price || (held > 0 ? invested / held : 0),
           totalCharges: charges,
           sharePercent: 0,
+          lots: [...(d.lotEvidence ?? [])],
         });
       }
     }

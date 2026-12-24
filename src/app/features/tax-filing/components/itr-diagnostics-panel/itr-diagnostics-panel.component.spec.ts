@@ -46,7 +46,12 @@ describe('ItrDiagnosticsPanelComponent', () => {
     isDemoSignal = signal(false);
     diagnosticsMock.getDeclarations.mockReturnValue(of([]));
     diagnosticsMock.getForecast.mockReturnValue(
-      of({ liability: { amountInRupees: 100000 } }),
+      of({
+        liability: { amountInRupees: 100000 },
+        interestOnRefund: [],
+        drivers: [],
+        notIncluded: [],
+      }),
     );
     diagnosticsMock.getCalendar.mockReturnValue(
       of({
@@ -55,6 +60,7 @@ describe('ItrDiagnosticsPanelComponent', () => {
         regime: 'NEW',
         revision: 2,
         entries: [],
+        notIncluded: [],
       }),
     );
     diagnosticsMock.getOnboarding.mockReturnValue(
@@ -67,6 +73,7 @@ describe('ItrDiagnosticsPanelComponent', () => {
         revision: 2,
         claimed: [],
         notClaimed: [],
+        notIncluded: [],
       }),
     );
     diagnosticsMock.getClaimIntegrity.mockReturnValue(

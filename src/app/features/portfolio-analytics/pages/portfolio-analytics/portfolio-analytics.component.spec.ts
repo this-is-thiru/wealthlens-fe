@@ -6,11 +6,40 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { providePrimeNG } from 'primeng/config';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AccountHolderService } from '@core/services/account-holder.service';
 import { AuthService } from '@services/auth.service';
 import { NotificationService } from '@services/notification.service';
 import { TransactionService } from '@services/transaction.service';
 import { PortfolioAnalyticsApiService } from '../../services/portfolio-analytics-api.service';
 import { PortfolioAnalyticsComponent } from './portfolio-analytics.component';
+
+const REPORT = {
+  purchaseAmount: 10000,
+  sellAmount: 13250,
+  profit: 3200,
+  brokerage: 20,
+  miscCharges: 30,
+};
+const PROFIT = {
+  financialYear: '2026-2027',
+  accountHolderId: 'h-own',
+  accountHolder: 'Asha',
+  realisedProfits: {
+    gainsByAssetAndSegment: {
+      EQUITY: { DELIVERY: { ...REPORT, monthlyReport: { MAY: REPORT } } },
+    },
+  },
+  heldTrades: 0,
+  unknownCostSales: [
+    {
+      id: 's-1',
+      stockCode: 'GIFTCO',
+      sellDate: '2026-05-04',
+      quantity: 3,
+      saleValue: 900,
+    },
+  ],
+};
 
 describe('PortfolioAnalyticsComponent', () => {
   let component: PortfolioAnalyticsComponent;
@@ -30,6 +59,7 @@ describe('PortfolioAnalyticsComponent', () => {
     calculateXirr: ReturnType<typeof vi.fn>;
     exportPortfolio: ReturnType<typeof vi.fn>;
     reconcileHoldings: ReturnType<typeof vi.fn>;
+    getProfitAndLoss: ReturnType<typeof vi.fn>;
   };
   let notificationSpy: { addNotification: ReturnType<typeof vi.fn> };
 
@@ -72,6 +102,8 @@ describe('PortfolioAnalyticsComponent', () => {
           buyTrades: 3,
           sellTrades: 2,
           holdingCount: 1,
+          movementCredits: 2,
+          unknownCostStocks: ['GIFTCO'],
           lastUpdated: '2026-12-06T00:00:00',
         }),
       ),
@@ -123,6 +155,7 @@ describe('PortfolioAnalyticsComponent', () => {
         }),
       ),
       reconcileHoldings: vi.fn(),
+      getProfitAndLoss: vi.fn().mockReturnValue(of(PROFIT)),
     };
     notificationSpy = { addNotification: vi.fn() };
 
@@ -137,6 +170,16 @@ describe('PortfolioAnalyticsComponent', () => {
         { provide: AuthService, useValue: authSpy },
         { provide: TransactionService, useValue: txnSpy },
         { provide: PortfolioAnalyticsApiService, useValue: apiSpy },
+        {
+          provide: AccountHolderService,
+          useValue: {
+            getAccountHolders: () =>
+              of([
+                { id: 'h-own', name: 'Asha', own: true },
+                { id: 'h-2', name: 'Ravi', own: false },
+              ]),
+          },
+        },
         { provide: NotificationService, useValue: notificationSpy },
       ],
     }).compileComponents();
@@ -181,12 +224,26 @@ describe('PortfolioAnalyticsComponent', () => {
     expect(text).not.toContain('QUANT SMALL CAP');
   });
 
-  it('renders the Estimated (client FIFO) disclaimer on the Tax tab', () => {
+  it('shows the server profit on the Realised Profit tab, with unknown-cost sales apart', () => {
     component.setActiveTab('tax');
     fixture.detectChanges();
 
+    expect(apiSpy.getProfitAndLoss).toHaveBeenCalledWith(
+      expect.stringMatching(/^\d{4}-\d{4}$/),
+      undefined,
+    );
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Estimated (client FIFO)');
+    expect(text).toContain('3,200.00');
+    expect(text).toContain('Equity · Delivery');
+    expect(text).toContain('Sales with unknown cost');
+    expect(text).toContain('See your tax in Tax Filing');
+    expect(text).not.toContain('client FIFO');
+  });
+
+  it('shows no realised profit figure for a date range', () => {
+    component.setDatePreset('30d');
+    fixture.detectChanges();
+    expect(component.realizedPnl).toBeNull();
   });
 
   it('triggers JWT-scoped Excel export for real users and blocks export in Demo mode', () => {

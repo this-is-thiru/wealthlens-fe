@@ -241,7 +241,8 @@ export function formatPaymentMode(mode: PropertyPaymentMode): string {
 export type CostEvidence = 'COMPLETE' | 'STATED_OPENING' | 'UNKNOWN_COST';
 
 /** Matches backend `AcquisitionDateBound.java` (`W-591`). */
-export type AcquisitionDateBound = 'EXACT' | 'ON_OR_BEFORE';
+export type { AcquisitionDateBound } from '@models/security-movement.model';
+import { AcquisitionDateBound } from '@models/security-movement.model';
 
 /** Matches backend `HoldingsOpeningResponse.OpeningLine` (`W-591`). */
 export interface OpeningLine {
@@ -289,6 +290,44 @@ export interface CoverageRange {
 export interface CoverageTimeline {
   islands: CoverageRange[];
   gaps: CoverageRange[];
+  /** Gaps that hold back sales until their period is imported. */
+  blockingGaps: BlockingGap[];
+}
+
+/** A missing period the user chose to import, passed from coverage to the upload form. */
+export interface ImportPeriodRequest extends CoverageRange {
+  brokerName: BrokerName;
+  accountHolderId: string;
+}
+
+export interface BlockingGap extends CoverageRange {
+  heldSales: {
+    pendingTradeId: string;
+    stockCode: string;
+    /** `yyyy-MM-dd` */
+    saleDate: string;
+    quantity: number;
+  }[];
+}
+
+/** Rows deleted, by kind, when one broker's data is reset. */
+export interface BrokerResetResponse {
+  accountHolderId: string;
+  brokerName: BrokerName;
+  lots: number;
+  tradeOutcomes: number;
+  transactions: number;
+  tradeAmendments: number;
+  holdingCorrections: number;
+  securityMovements: number;
+  deletedHeldTrades: number;
+  pendingTrades: number;
+  coveredPeriods: number;
+  brokerImportStarts: number;
+  userCharges: number;
+  appliedCorporateActions: number;
+  corporateActionWatermarks: number;
+  recomputedFinancialYears: string[];
 }
 
 export const COST_EVIDENCE_LABELS: Record<CostEvidence, string> = {

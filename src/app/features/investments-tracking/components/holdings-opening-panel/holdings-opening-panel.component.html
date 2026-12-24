@@ -646,7 +646,61 @@
           </ui-alert>
         }
 
+        @if (resetResult(); as res) {
+          <ui-alert
+            tone="success"
+            title="Broker data deleted"
+            [dismissible]="true"
+            (dismissed)="resetResult.set(null)"
+          >
+            {{ res.brokerName }}: {{ res.transactions }} trades,
+            {{ res.lots }} holdings lots, {{ res.securityMovements }} movements,
+            {{ res.pendingTrades }} pending trades,
+            {{ res.userCharges }} charges and {{ res.coveredPeriods }} covered
+            periods.
+            @if (res.recomputedFinancialYears.length > 0) {
+              Profit was worked out again for
+              {{ res.recomputedFinancialYears.join(', ') }}.
+            }
+          </ui-alert>
+        }
+
         @if (coverage(); as cov) {
+          @if (cov.blockingGaps.length > 0) {
+            <div class="space-y-2 pt-2 border-t border-divider">
+              <p class="text-xs font-semibold text-danger">
+                Missing periods that hold back sales ({{
+                  cov.blockingGaps.length
+                }})
+              </p>
+              @for (g of cov.blockingGaps; track g.coversFrom + g.coversTo) {
+                <div
+                  class="rounded-lg border border-divider p-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+                >
+                  <div>
+                    <p class="font-semibold text-text-primary">
+                      {{ g.coversFrom }} → {{ g.coversTo }}
+                    </p>
+                    @for (sale of g.heldSales; track sale.pendingTradeId) {
+                      <p class="text-text-secondary">
+                        {{ sale.stockCode }}:
+                        {{ sale.quantity | number: '1.0-4' }} sold on
+                        {{ sale.saleDate }}
+                      </p>
+                    }
+                  </div>
+                  <ui-button
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    (click)="importPeriod(g)"
+                  >
+                    Import this period
+                  </ui-button>
+                </div>
+              }
+            </div>
+          }
           <div
             class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs pt-2 border-t border-divider"
           >
@@ -684,10 +738,89 @@
             </div>
           </div>
         }
+
+        <div
+          class="pt-3 border-t border-divider flex flex-wrap items-center justify-between gap-2"
+        >
+          <p class="text-xs text-text-muted">
+            Start again with this broker? A reset deletes everything recorded
+            for {{ brokerName }} and {{ selectedHolderLabel }}.
+          </p>
+          <ui-button
+            variant="danger"
+            size="sm"
+            type="button"
+            [disabled]="isDemo() || holders().length === 0"
+            (click)="openReset()"
+          >
+            Reset broker data
+          </ui-button>
+        </div>
       </div>
     }
   </div>
 </ng-template>
+
+@if (resetTarget(); as target) {
+  <ui-modal
+    [open]="true"
+    title="Reset broker data?"
+    size="sm"
+    [dismissible]="!resetting()"
+    (closed)="closeReset()"
+  >
+    <div class="space-y-4 text-sm text-text-secondary">
+      <p>
+        This permanently deletes every trade, holding, movement, pending trade,
+        charge and covered period recorded for
+        <strong class="text-text-primary">{{ target.broker }}</strong>
+        and
+        <strong class="text-text-primary">{{ target.holder.name }}</strong>
+        . It cannot be undone.
+      </p>
+      <div>
+        <label
+          for="reset-holder-name"
+          class="block text-xs font-medium text-text-secondary mb-1"
+        >
+          Type "{{ target.holder.name }}" to confirm
+        </label>
+        <input
+          id="reset-holder-name"
+          type="text"
+          autocomplete="off"
+          [ngModel]="resetName()"
+          (ngModelChange)="resetName.set($event)"
+          class="w-full rounded-lg border border-border bg-surface-input px-3 py-2 text-sm text-text-primary focus:border-accent focus:outline-none"
+        />
+      </div>
+      @if (resetError(); as err) {
+        <p role="alert" class="text-xs text-danger">{{ err }}</p>
+      }
+      <div class="flex justify-end gap-2">
+        <ui-button
+          variant="secondary"
+          size="sm"
+          type="button"
+          [disabled]="resetting()"
+          (click)="closeReset()"
+        >
+          Cancel
+        </ui-button>
+        <ui-button
+          variant="danger"
+          size="sm"
+          type="button"
+          [loading]="resetting()"
+          [disabled]="!canConfirmReset()"
+          (click)="confirmReset()"
+        >
+          Delete data
+        </ui-button>
+      </div>
+    </div>
+  </ui-modal>
+}
 
 @if (embedded) {
   <ng-container *ngTemplateOutlet="openingContent" />

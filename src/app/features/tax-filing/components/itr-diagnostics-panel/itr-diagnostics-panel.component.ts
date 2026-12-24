@@ -9,7 +9,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { CommonModule, DecimalPipe, JsonPipe } from '@angular/common';
+import { CommonModule, JsonPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '@core/services/auth.service';
@@ -21,7 +21,13 @@ import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
 import { DatePickerComponent } from '@shared/ui/date-picker/date-picker.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
-import { moneyToNumber, TaxMoney } from '../../models/tax-filing.model';
+import { formatRupees, moneyOrNull } from '../../models/tax-filing.model';
+import { humanizeCode, regimeLabel } from '../../models/tax-year-codes.model';
+import {
+  regimeStandingLabel,
+  regimeStandingTone,
+} from '../../models/regime-standing.model';
+import { NotIncludedListComponent } from '../not-included-list/not-included-list.component';
 import { DraftView } from '../../models/itr-workspace.model';
 import {
   DeclarationQuestion,
@@ -48,12 +54,17 @@ export type DiagnosticToolTab =
   | 'reconciliation'
   | 'compliance-claims';
 
+const ELECTION_LABELS: Record<string, string> = {
+  REGIME: 'Tax regime',
+  HOUSES: 'Which houses you live in',
+  SET_OFF_ORDER: 'Order of setting off losses',
+};
+
 @Component({
   selector: 'app-itr-diagnostics-panel',
   standalone: true,
   imports: [
     CommonModule,
-    DecimalPipe,
     JsonPipe,
     FormsModule,
     LucideIconsModule,
@@ -62,6 +73,7 @@ export type DiagnosticToolTab =
     DatePickerComponent,
     CardComponent,
     EmptyStateComponent,
+    NotIncludedListComponent,
   ],
   templateUrl: './itr-diagnostics-panel.component.html',
 })
@@ -544,8 +556,29 @@ export class ItrDiagnosticsPanelComponent implements OnChanges {
       });
   }
 
-  toNumber(val: TaxMoney | number | null | undefined): number {
-    return moneyToNumber(val);
+  readonly rupees = formatRupees;
+  readonly regimeLabel = regimeLabel;
+  readonly humanizeCode = humanizeCode;
+  readonly standingLabel = regimeStandingLabel;
+  readonly standingTone = regimeStandingTone;
+
+  electionLabel(election: string): string {
+    return ELECTION_LABELS[election] ?? humanizeCode(election);
+  }
+
+  settlementLabel(forecast: DraftForecast): string {
+    const net = moneyOrNull(forecast.net);
+    const amount = formatRupees(net === null ? null : Math.abs(net));
+    switch (forecast.settlement) {
+      case 'PAYABLE_NOW':
+        return `Still to pay: ${amount}.`;
+      case 'REFUND_AFTER_FILING':
+        return `Refund after filing: ${amount}.`;
+      case 'NIL':
+        return 'Nothing to pay and no refund.';
+      default:
+        return '';
+    }
   }
 
   private guardDemoPost(): boolean {

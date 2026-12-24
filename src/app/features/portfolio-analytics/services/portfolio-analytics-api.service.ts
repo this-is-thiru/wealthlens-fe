@@ -1,4 +1,4 @@
-import { HttpClient, HttpResponse } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, of } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -16,6 +16,7 @@ import {
   XirrRequest,
   XirrResponse,
 } from '../models/portfolio-analytics-api.models';
+import { ProfitAndLossResponse } from '../models/profit-and-loss.model';
 
 export function extractDownloadFilename(
   contentDisposition: string | null,
@@ -39,6 +40,33 @@ export function extractDownloadFilename(
     }
   }
   return fallback;
+}
+
+function demoProfitAndLoss(
+  financialYear: string,
+  accountHolderId?: string,
+): ProfitAndLossResponse {
+  const totals = {
+    purchaseAmount: 24000,
+    sellAmount: 28900,
+    profit: 4850,
+    brokerage: 20,
+    miscCharges: 30,
+  };
+  return {
+    financialYear,
+    accountHolderId: accountHolderId ?? null,
+    accountHolder: null,
+    realisedProfits: {
+      gainsByAssetAndSegment: accountHolderId
+        ? {}
+        : {
+            MUTUAL_FUND: { NA: { ...totals, monthlyReport: { MAY: totals } } },
+          },
+    },
+    heldTrades: 0,
+    unknownCostSales: [],
+  };
 }
 
 @Injectable({
@@ -69,11 +97,31 @@ export class PortfolioAnalyticsApiService {
         buyTrades: 14,
         sellTrades: 5,
         holdingCount: 2,
+        movementCredits: 0,
+        unknownCostStocks: [],
         lastUpdated: new Date().toISOString(),
       });
     }
     return this.http.get<PortfolioSummaryResponse>(
       `${this.analyticsBase}/portfolio-summary`,
+    );
+  }
+
+  /** Realised profit of one financial year (`YYYY-YYYY`). With no holder, the login's own. */
+  getProfitAndLoss(
+    financialYear: string,
+    accountHolderId?: string,
+  ): Observable<ProfitAndLossResponse> {
+    if (this.authService.isDemo()) {
+      return of(demoProfitAndLoss(financialYear, accountHolderId));
+    }
+    let params = new HttpParams().set('financialYear', financialYear);
+    if (accountHolderId) {
+      params = params.set('accountHolderId', accountHolderId);
+    }
+    return this.http.get<ProfitAndLossResponse>(
+      `${this.portfolioBase}/profit-and-loss`,
+      { params },
     );
   }
 

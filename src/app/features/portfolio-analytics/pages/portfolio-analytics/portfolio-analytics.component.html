@@ -207,6 +207,33 @@
       </div>
     }
 
+    @if (portfolioSummary; as summary) {
+      @if (summary.unknownCostStocks.length > 0) {
+        <div
+          class="rounded-xl border border-warning/30 bg-warning/10 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-warning"
+          role="status"
+        >
+          <span>
+            We do not know what these cost you, so profit figures leave them
+            out:
+            {{ summary.unknownCostStocks.join(', ') }}.
+          </span>
+          <a
+            routerLink="/investments-tracking"
+            class="font-semibold underline hover:text-white transition-colors"
+          >
+            Add the Cost
+          </a>
+        </div>
+      }
+      @if (summary.movementCredits > 0) {
+        <p class="text-xs text-text-muted">
+          {{ summary.movementCredits }} of your holdings arrived by a movement
+          (such as a gift, IPO or opening), not a buy.
+        </p>
+      }
+    }
+
     @if (loading()) {
       <div class="space-y-6">
         <div
@@ -395,6 +422,7 @@
       @if (
         filteredRows.length === 0 &&
         activeTab !== 'holdings' &&
+        activeTab !== 'tax' &&
         activeTab !== 'reconcile' &&
         !isUsingServerOverview
       ) {
@@ -483,32 +511,37 @@
                   <div
                     class="w-7 h-7 rounded-lg flex items-center justify-center"
                     [ngClass]="
-                      realizedPnl >= 0 ? 'bg-success/10' : 'bg-danger/10'
+                      (realizedPnl ?? 0) >= 0 ? 'bg-success/10' : 'bg-danger/10'
                     "
                   >
                     <lucide-icon
                       name="TrendingUp"
                       class="w-3.5 h-3.5"
                       [ngClass]="
-                        realizedPnl >= 0 ? 'text-success' : 'text-danger'
+                        (realizedPnl ?? 0) >= 0 ? 'text-success' : 'text-danger'
                       "
                       aria-hidden="true"
                     ></lucide-icon>
                   </div>
                 </div>
-                <div
-                  class="text-xl font-bold tracking-tight"
-                  [ngClass]="realizedPnl >= 0 ? 'text-success' : 'text-danger'"
-                >
-                  ₹{{ realizedPnl | number: '1.2-2' }}
-                </div>
-                <div class="text-2xs text-text-muted">
-                  {{
-                    isUsingServerOverview
-                      ? 'Authoritative P&L (server)'
-                      : 'Estimated FIFO on SELLs'
-                  }}
-                </div>
+                @if (realizedPnl !== null) {
+                  <div
+                    class="text-xl font-bold tracking-tight"
+                    [ngClass]="
+                      realizedPnl >= 0 ? 'text-success' : 'text-danger'
+                    "
+                  >
+                    ₹{{ realizedPnl | number: '1.2-2' }}
+                  </div>
+                  <div class="text-2xs text-text-muted">All time</div>
+                } @else {
+                  <div class="text-sm font-semibold text-text-secondary">
+                    Not available for a date range
+                  </div>
+                  <div class="text-2xs text-text-muted">
+                    See the Realised Profit tab for a financial year
+                  </div>
+                }
               </div>
 
               <!-- Current Portfolio Value (explicit unavailable handling — NEVER ₹0) -->
@@ -1071,7 +1104,7 @@
             <!-- Movers section -->
             <app-expansion-panel
               [title]="'Top Movers'"
-              [subtitle]="'Realized P&L from SELLs (top 5 winners and losers)'"
+              [subtitle]="'Estimated from the trades in this range. Sales with no matching buy are left out.'"
               [titleIcon]="'Sparkles'"
               [iconBgClass]="'bg-surface-hover p-2 rounded-lg text-white border border-border'"
               [isExpanded]="true"
@@ -1248,435 +1281,12 @@
         }
 
         <!-- ====================================================== -->
-        <!-- TAB 2: TAX & CAPITAL GAINS                             -->
+        <!-- TAB 2: REALISED PROFIT                                  -->
         <!-- ====================================================== -->
         @if (activeTab === 'tax') {
-          <div class="space-y-6 animate-fade-in">
-            <!-- Required "Estimated (client FIFO)" disclaimer -->
-            <div
-              class="rounded-xl border border-warning/30 bg-warning/10 p-4 flex flex-wrap items-start justify-between gap-3"
-            >
-              <div class="flex items-start gap-3 text-xs">
-                <lucide-icon
-                  name="AlertTriangle"
-                  class="w-4 h-4 text-warning shrink-0 mt-0.5"
-                  aria-hidden="true"
-                ></lucide-icon>
-                <div class="space-y-1">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <span class="font-semibold text-white">
-                      Estimated (client FIFO)
-                    </span>
-                    <ui-badge tone="warning">Client Estimate</ui-badge>
-                  </div>
-                  <p class="text-text-secondary">
-                    STCG, LTCG, and estimated tax liability below are
-                    client-side FIFO approximations using simplified 12m/36m
-                    holding thresholds and flat 20% / 12.5% rates (excluding
-                    grandfathering and corporate-action lot adjustments). Use
-                    Tax Filing for authoritative tax computation.
-                  </p>
-                </div>
-              </div>
-              <a
-                routerLink="/tax-filing"
-                class="text-xs font-semibold text-warning underline hover:text-white transition-colors shrink-0"
-              >
-                Open Tax Filing
-              </a>
-            </div>
-
-            <!-- Tax KPI Cards -->
-            <section
-              class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4"
-            >
-              <div
-                class="kpi-card rounded-xl bg-surface-alt border border-divider p-5 flex flex-col justify-between hover:border-border transition-all"
-              >
-                <div
-                  class="flex items-center justify-between text-xs text-text-muted font-bold uppercase tracking-wider"
-                >
-                  <span class="flex items-center gap-1">
-                    Net Realized Gain
-                    <lucide-icon
-                      name="info"
-                      class="w-3.5 h-3.5 text-text-secondary hover:text-white cursor-pointer transition-colors"
-                      appTooltip="Estimated (client FIFO) Net Realized Gain across sold lots in the selected period."
-                      appTooltipVariant="info"
-                      appTooltipPosition="top"
-                    ></lucide-icon>
-                  </span>
-                  <lucide-icon
-                    name="TrendingUp"
-                    class="w-4 h-4 text-purple-accent"
-                    aria-hidden="true"
-                  ></lucide-icon>
-                </div>
-                <div
-                  class="text-2xl font-extrabold tracking-tight my-2"
-                  [ngClass]="
-                    (taxGainsSummary?.totalGain ?? 0) >= 0
-                      ? 'text-success'
-                      : 'text-danger'
-                  "
-                >
-                  ₹{{ taxGainsSummary?.totalGain | number: '1.2-2' }}
-                </div>
-                <div class="text-2xs text-text-muted">
-                  Estimated (client FIFO)
-                </div>
-              </div>
-
-              <div
-                class="kpi-card rounded-xl bg-surface-alt border border-divider p-5 flex flex-col justify-between hover:border-border transition-all"
-              >
-                <div
-                  class="flex items-center justify-between text-xs text-text-muted font-bold uppercase tracking-wider"
-                >
-                  <span class="flex items-center gap-1">
-                    Short-Term (STCG)
-                    <lucide-icon
-                      name="info"
-                      class="w-3.5 h-3.5 text-text-secondary hover:text-white cursor-pointer transition-colors"
-                      appTooltip="Estimated (client FIFO) Short-Term Capital Gains: held under 12m (equity) or 36m (debt)."
-                      appTooltipVariant="warning"
-                      appTooltipPosition="top"
-                    ></lucide-icon>
-                  </span>
-                  <ui-badge tone="info">ST</ui-badge>
-                </div>
-                <div
-                  class="text-2xl font-extrabold tracking-tight my-2 text-blue-accent"
-                >
-                  ₹{{ taxGainsSummary?.stcg | number: '1.2-2' }}
-                </div>
-                <div class="text-2xs text-text-muted">
-                  Held &lt;12m (equity) or &lt;36m (debt)
-                </div>
-              </div>
-
-              <div
-                class="kpi-card rounded-xl bg-surface-alt border border-divider p-5 flex flex-col justify-between hover:border-border transition-all"
-              >
-                <div
-                  class="flex items-center justify-between text-xs text-text-muted font-bold uppercase tracking-wider"
-                >
-                  <span class="flex items-center gap-1">
-                    Long-Term (LTCG)
-                    <lucide-icon
-                      name="info"
-                      class="w-3.5 h-3.5 text-text-secondary hover:text-white cursor-pointer transition-colors"
-                      appTooltip="Estimated (client FIFO) Long-Term Capital Gains: held 12m+ (equity) or 36m+ (debt)."
-                      appTooltipVariant="success"
-                      appTooltipPosition="top"
-                    ></lucide-icon>
-                  </span>
-                  <ui-badge tone="accent">LT</ui-badge>
-                </div>
-                <div
-                  class="text-2xl font-extrabold tracking-tight my-2 text-accent"
-                >
-                  ₹{{ taxGainsSummary?.ltcg | number: '1.2-2' }}
-                </div>
-                <div class="text-2xs text-text-muted">
-                  Held &ge;12m (equity) or &ge;36m (debt)
-                </div>
-              </div>
-
-              <div
-                class="kpi-card rounded-xl bg-surface-alt border border-divider p-5 flex flex-col justify-between hover:border-border transition-all relative overflow-hidden group"
-              >
-                <div
-                  class="absolute top-0 right-0 w-24 h-24 bg-danger/5 rounded-bl-full pointer-events-none transition-all group-hover:scale-110"
-                ></div>
-                <div
-                  class="flex items-center justify-between text-xs text-text-muted font-bold uppercase tracking-wider relative z-10"
-                >
-                  <span>Est. Tax Liability</span>
-                  <lucide-icon
-                    name="Info"
-                    class="w-4 h-4 text-danger"
-                    aria-hidden="true"
-                  ></lucide-icon>
-                </div>
-                <div
-                  class="text-2xl font-extrabold tracking-tight my-2 text-danger relative z-10"
-                >
-                  ₹{{ totalTaxEstimate | number: '1.2-2' }}
-                </div>
-                <div
-                  class="text-2xs text-text-muted relative z-10 leading-relaxed font-medium"
-                >
-                  20% STCG + 12.5% LTCG (excl. ₹1.25L) · Illustrative
-                </div>
-              </div>
-            </section>
-
-            <!-- Breakdowns Grid -->
-            <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div
-                class="border border-border rounded-xl bg-surface-alt p-4 flex flex-col justify-between"
-              >
-                <div>
-                  <div class="flex items-center gap-2 mb-3">
-                    <lucide-icon
-                      name="Calendar"
-                      class="w-4 h-4 text-purple-accent"
-                      aria-hidden="true"
-                    ></lucide-icon>
-                    <h3
-                      class="text-xs font-bold text-white uppercase tracking-wider"
-                    >
-                      Gains by Indian Financial Year
-                    </h3>
-                  </div>
-                  <div class="overflow-x-auto">
-                    <p-table
-                      [value]="taxGainsSummary?.byFy || []"
-                      responsiveLayout="scroll"
-                      styleClass="p-datatable-sm w-full"
-                    >
-                      <ng-template pTemplate="header">
-                        <tr>
-                          <th scope="col">Financial Year</th>
-                          <th scope="col" class="text-right">Sales Count</th>
-                          <th scope="col" class="text-right">STCG</th>
-                          <th scope="col" class="text-right">LTCG</th>
-                          <th scope="col" class="text-right">Total Gain</th>
-                        </tr>
-                      </ng-template>
-                      <ng-template pTemplate="body" let-f>
-                        <tr>
-                          <td
-                            class="px-4 py-2.5 font-bold text-white font-mono"
-                          >
-                            {{ f.financialYear }}
-                          </td>
-                          <td
-                            class="px-4 py-2.5 text-right font-semibold text-text-secondary tabular-nums"
-                          >
-                            {{ f.count }}
-                          </td>
-                          <td
-                            class="px-4 py-2.5 text-right font-semibold text-blue-accent tabular-nums"
-                          >
-                            ₹{{ f.stcg | number: '1.2-2' }}
-                          </td>
-                          <td
-                            class="px-4 py-2.5 text-right font-semibold text-accent tabular-nums"
-                          >
-                            ₹{{ f.ltcg | number: '1.2-2' }}
-                          </td>
-                          <td
-                            class="px-4 py-2.5 text-right font-extrabold tabular-nums"
-                            [ngClass]="
-                              f.gain >= 0 ? 'text-success' : 'text-danger'
-                            "
-                          >
-                            ₹{{ f.gain | number: '1.2-2' }}
-                          </td>
-                        </tr>
-                      </ng-template>
-                      <ng-template pTemplate="emptymessage">
-                        <tr>
-                          <td
-                            colspan="5"
-                            class="py-6 text-center text-xs text-text-muted"
-                          >
-                            No sales logged across years.
-                          </td>
-                        </tr>
-                      </ng-template>
-                    </p-table>
-                  </div>
-                </div>
-              </div>
-
-              <div
-                class="border border-border rounded-xl bg-surface-alt p-4 flex flex-col justify-between"
-              >
-                <div>
-                  <div class="flex items-center gap-2 mb-3">
-                    <lucide-icon
-                      name="Database"
-                      class="w-4 h-4 text-accent"
-                      aria-hidden="true"
-                    ></lucide-icon>
-                    <h3
-                      class="text-xs font-bold text-white uppercase tracking-wider"
-                    >
-                      Gains by Asset Type
-                    </h3>
-                  </div>
-                  <div class="overflow-x-auto">
-                    <p-table
-                      [value]="taxGainsSummary?.byAssetType || []"
-                      responsiveLayout="scroll"
-                      styleClass="p-datatable-sm w-full"
-                    >
-                      <ng-template pTemplate="header">
-                        <tr>
-                          <th scope="col">Asset Type</th>
-                          <th scope="col" class="text-right">Sales Count</th>
-                          <th scope="col" class="text-right">STCG</th>
-                          <th scope="col" class="text-right">LTCG</th>
-                          <th scope="col" class="text-right">Total Gain</th>
-                        </tr>
-                      </ng-template>
-                      <ng-template pTemplate="body" let-a>
-                        <tr>
-                          <td class="px-4 py-2.5 font-bold text-white">
-                            {{ a.assetType }}
-                          </td>
-                          <td
-                            class="px-4 py-2.5 text-right font-semibold text-text-secondary tabular-nums"
-                          >
-                            {{ a.count }}
-                          </td>
-                          <td
-                            class="px-4 py-2.5 text-right font-semibold text-blue-accent tabular-nums"
-                          >
-                            ₹{{ a.stcg | number: '1.2-2' }}
-                          </td>
-                          <td
-                            class="px-4 py-2.5 text-right font-semibold text-accent tabular-nums"
-                          >
-                            ₹{{ a.ltcg | number: '1.2-2' }}
-                          </td>
-                          <td
-                            class="px-4 py-2.5 text-right font-extrabold tabular-nums"
-                            [ngClass]="
-                              a.gain >= 0 ? 'text-success' : 'text-danger'
-                            "
-                          >
-                            ₹{{ a.gain | number: '1.2-2' }}
-                          </td>
-                        </tr>
-                      </ng-template>
-                      <ng-template pTemplate="emptymessage">
-                        <tr>
-                          <td
-                            colspan="5"
-                            class="py-6 text-center text-xs text-text-muted"
-                          >
-                            No sales logged for asset types.
-                          </td>
-                        </tr>
-                      </ng-template>
-                    </p-table>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <!-- Detailed FIFO Match Log -->
-            <app-expansion-panel
-              [title]="'FIFO Realized Gains Matching Log (Estimated)'"
-              [subtitle]="'Client-side matching of BUY lots and SELL executions (FIFO lot consumed basis)'"
-              [titleIcon]="'FileText'"
-              [iconBgClass]="'bg-surface-hover p-2 rounded-lg text-white border border-border'"
-              [isExpanded]="true"
-            >
-              <div
-                class="mt-3 overflow-x-auto rounded-xl border border-divider"
-              >
-                <p-table
-                  [value]="fifoGainsList"
-                  [paginator]="true"
-                  [rows]="10"
-                  [rowsPerPageOptions]="[5, 10, 25, 50]"
-                  paginatorDropdownAppendTo="body"
-                  [tableStyle]="{ 'min-width': '65rem' }"
-                  responsiveLayout="scroll"
-                  styleClass="p-datatable-sm w-full"
-                  [rowHover]="true"
-                >
-                  <ng-template pTemplate="header">
-                    <tr>
-                      <th scope="col">Asset / Stock</th>
-                      <th scope="col">Sale Date</th>
-                      <th scope="col">Purchase Date</th>
-                      <th scope="col" class="text-right">Qty</th>
-                      <th scope="col" class="text-right">Sale Value</th>
-                      <th scope="col" class="text-right">Cost Basis</th>
-                      <th scope="col" class="text-center">Period</th>
-                      <th scope="col" class="text-right">Realized P&amp;L</th>
-                    </tr>
-                  </ng-template>
-                  <ng-template pTemplate="body" let-g>
-                    <tr>
-                      <td class="px-4 py-3">
-                        <div
-                          class="font-semibold text-white truncate max-w-[200px] cursor-default"
-                          [appTooltip]="g.stockName"
-                        >
-                          {{ g.stockName }}
-                        </div>
-                        <span
-                          class="text-2xs text-text-muted font-mono uppercase"
-                        >
-                          {{ g.stockCode }} · {{ g.assetType }}
-                        </span>
-                      </td>
-                      <td
-                        class="px-4 py-3 text-xs text-text-secondary font-mono"
-                      >
-                        {{ g.sellDate }}
-                      </td>
-                      <td class="px-4 py-3 text-xs text-text-muted font-mono">
-                        {{ g.buyDate ? g.buyDate : 'Short Sell Lot' }}
-                      </td>
-                      <td
-                        class="px-4 py-3 text-right font-semibold text-text-secondary tabular-nums"
-                      >
-                        {{ g.sellQty | number: '1.0-4' }}
-                      </td>
-                      <td
-                        class="px-4 py-3 text-right font-semibold text-text-secondary tabular-nums"
-                      >
-                        ₹{{ g.sellValue | number: '1.2-2' }}
-                      </td>
-                      <td
-                        class="px-4 py-3 text-right font-semibold text-text-muted tabular-nums"
-                      >
-                        ₹{{ g.buyValue | number: '1.2-2' }}
-                      </td>
-                      <td class="px-4 py-3 text-center">
-                        <ui-badge
-                          [tone]="
-                            g.holdingPeriod === 'LT'
-                              ? 'accent'
-                              : g.holdingPeriod === 'ST'
-                                ? 'info'
-                                : 'neutral'
-                          "
-                        >
-                          {{ g.holdingPeriod }}
-                        </ui-badge>
-                      </td>
-                      <td
-                        class="px-4 py-3 text-right font-bold tabular-nums"
-                        [ngClass]="g.gain >= 0 ? 'text-success' : 'text-danger'"
-                      >
-                        ₹{{ g.gain | number: '1.2-2' }}
-                      </td>
-                    </tr>
-                  </ng-template>
-                  <ng-template pTemplate="emptymessage">
-                    <tr>
-                      <td colspan="8" class="py-12 px-4 text-center">
-                        <ui-empty-state
-                          size="sm"
-                          icon="file-text"
-                          title="No matching sales / FIFO logs found."
-                        ></ui-empty-state>
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              </div>
-            </app-expansion-panel>
-          </div>
+          <app-profit-and-loss-panel
+            [earliestTradeDate]="earliestTradeDate"
+          ></app-profit-and-loss-panel>
         }
 
         <!-- ====================================================== -->
