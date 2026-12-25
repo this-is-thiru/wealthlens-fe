@@ -24,7 +24,10 @@ import {
 } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
-import { PrimeNgModule } from '@core/prime-ng.module';
+import { TableModule } from 'primeng/table';
+import { SelectModule } from 'primeng/select';
+import { SkeletonModule } from 'primeng/skeleton';
+import { ChartModule } from 'primeng/chart';
 import { extractErrorMessage } from '@core/utils/http-error.util';
 import {
   HoldingRow,
@@ -132,7 +135,10 @@ const TONE_CLASSES: Record<
     DecimalPipe,
     RouterLink,
     LucideIconsModule,
-    PrimeNgModule,
+    TableModule,
+    SelectModule,
+    SkeletonModule,
+    ChartModule,
     FooterComponent,
     ExpansionPanelComponent,
     TooltipDirective,

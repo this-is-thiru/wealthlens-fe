@@ -14,7 +14,7 @@ import { HttpEvent, HttpEventType } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
-import { PrimeNgModule } from '@core/prime-ng.module';
+import { SelectModule } from 'primeng/select';
 import { ToastType } from '@models/toast.model';
 import {
   ALLOWED_BROKERS,
@@ -40,12 +40,8 @@ import {
   BrokerFormatSpec,
   formatFileSize,
   validateBrokerFile,
-} from '../upload-transactions/upload-validation.util';
-import {
-  ParsedBrokerTradebookPreview,
-  findUpstoxIpoScripCodes,
-  parseBrokerTradebookFile,
-} from '../upload-transactions/broker-tradebook-preview.util';
+} from '../upload-transactions/broker-file.util';
+import type { ParsedBrokerTradebookPreview } from '../upload-transactions/broker-tradebook-preview.util';
 import {
   detectFyersResaveSignatures,
   FyersResaveWarning,
@@ -69,7 +65,7 @@ import { ImportPeriodRequest } from '../../models/portfolio-workflows.model';
     CommonModule,
     FormsModule,
     LucideIconsModule,
-    PrimeNgModule,
+    SelectModule,
     ButtonComponent,
     BadgeComponent,
     AlertComponent,
@@ -452,6 +448,9 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
     this.isParsingPreview.set(true);
     this.preview.set(null);
     try {
+      const { parseBrokerTradebookFile, findUpstoxIpoScripCodes } =
+        await import('../upload-transactions/broker-tradebook-preview.util');
+      if (this.brokerFile !== file || this.brokerName !== broker) return;
       const parsed = await parseBrokerTradebookFile(file, broker);
       // Guard against stale async parse if user cleared or switched file
       if (this.brokerFile === file && this.brokerName === broker) {
@@ -465,19 +464,21 @@ export class BrokerTradebookUploadComponent implements OnInit, OnDestroy {
         this.preview.set(parsed);
       }
     } catch {
-      if (this.brokerFile === file) {
+      if (this.brokerFile === file && this.brokerName === broker) {
         this.brokerFileError.set(
           'Could not parse the selected file for preview. Verify it is a valid tradebook.',
         );
       }
     } finally {
-      this.isParsingPreview.set(false);
+      if (this.brokerFile === file && this.brokerName === broker)
+        this.isParsingPreview.set(false);
     }
   }
 
   clearBrokerFile(): void {
     this.brokerUploadPhase.set('idle');
     this.brokerFile = null;
+    this.isParsingPreview.set(false);
     this.brokerFileError.set(null);
     this.preview.set(null);
     this.previewSearch = '';

@@ -118,6 +118,22 @@ describe('TaxFilingComponent (server-side aligned)', () => {
     }).compileComponents();
   });
 
+  it('loads collapsed panel data only on first expansion', async () => {
+    createComponent();
+    const holders = TestBed.inject(AccountHolderService);
+    expect(holders.getAccountHolders).not.toHaveBeenCalled();
+    expect(taxServiceMock.getHeldAssets).not.toHaveBeenCalled();
+    for (const expanded of [true, false, true]) {
+      component.profilesExpanded.set(expanded);
+      component.heldAssetsExpanded.set(expanded);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(holders.getAccountHolders).toHaveBeenCalledTimes(1);
+      expect(taxServiceMock.getHeldAssets).toHaveBeenCalledTimes(1);
+    }
+  });
+
   it('loads taxpayer profiles and server-computed capital gains on init, and switches the 2 sticky tabs', () => {
     createComponent();
 

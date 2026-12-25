@@ -11,7 +11,7 @@ import { Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
-import { PrimeNgModule } from '@core/prime-ng.module';
+
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
 import { FooterComponent } from '@shared/components/footer/footer.component';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
@@ -70,7 +70,7 @@ function daysBefore(isoDate: string, days: number): string {
     CommonModule,
     FormsModule,
     LucideIconsModule,
-    PrimeNgModule,
+
     ExpansionPanelComponent,
     FooterComponent,
     BadgeComponent,

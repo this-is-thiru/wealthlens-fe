@@ -99,7 +99,7 @@
               <p class="text-xs text-warning">{{ tradesLoadError }}</p>
             } @else if (tradesLoading()) {
               <p class="text-xs text-text-muted">Loading recorded trades…</p>
-            } @else if (filteredRecordedTrades.length === 0) {
+            } @else if (filteredRecordedTrades().length === 0) {
               <p class="text-xs text-text-muted">
                 No matching recorded trades found.
               </p>
@@ -107,7 +107,7 @@
               <div
                 class="max-h-48 overflow-y-auto rounded-lg border border-divider bg-background divide-y divide-divider"
               >
-                @for (trade of filteredRecordedTrades; track trade.id) {
+                @for (trade of filteredRecordedTrades(); track trade.id) {
                   <button
                     type="button"
                     (click)="selectRecordedTrade(trade)"

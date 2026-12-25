@@ -26,7 +26,9 @@ import { extractErrorMessage } from '@core/utils/http-error.util';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
 import { TooltipDirective } from '@shared/directives/tooltip/tooltip.directive';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
-import { PrimeNgModule } from '@core/prime-ng.module';
+import { TableModule } from 'primeng/table';
+import { SelectModule } from 'primeng/select';
+import { SkeletonModule } from 'primeng/skeleton';
 import { NotificationService } from '@services/notification.service';
 import { AlertComponent } from '@shared/ui/alert/alert.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
@@ -83,7 +85,9 @@ const ASSET_TYPE_LABELS: Record<string, string> = {
     FormsModule,
     LucideIconsModule,
     ExpansionPanelComponent,
-    PrimeNgModule,
+    TableModule,
+    SelectModule,
+    SkeletonModule,
     TooltipDirective,
     AlertComponent,
     ButtonComponent,

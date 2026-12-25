@@ -114,12 +114,12 @@ describe('TradeAmendmentsPanelComponent', () => {
   });
 
   it('loads non-voided recorded trades into the searchable picker and auto-fills transactionId', () => {
-    expect(component.recordedTrades.map((t) => t.id)).toEqual(['tx-1']);
+    expect(component.recordedTrades().map((t) => t.id)).toEqual(['tx-1']);
 
-    component.tradeSearch = 'suzlon';
-    expect(component.filteredRecordedTrades.length).toBe(1);
+    component.tradeSearch.set('suzlon');
+    expect(component.filteredRecordedTrades().length).toBe(1);
 
-    component.selectRecordedTrade(component.filteredRecordedTrades[0]);
+    component.selectRecordedTrade(component.filteredRecordedTrades()[0]);
     expect(component.transactionId()).toBe('tx-1');
     expect(component.selectedTrade()?.stockCode).toBe('SUZLON');
 

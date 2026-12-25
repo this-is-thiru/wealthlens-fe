@@ -91,6 +91,17 @@ describe('BrokerTradebookUploadComponent', () => {
     fixture.detectChanges();
   });
 
+  it('ignores a preview cleared while the parser is loading', async () => {
+    component.onBrokerChange('FYERS');
+    const file = new File(['test'], 'test.xlsx');
+    component.brokerFile = file;
+    const preview = component.parsePreview(file, 'FYERS');
+    component.clearBrokerFile();
+    await preview;
+    expect(component.isParsingPreview()).toBe(false);
+    expect(component.brokerFileError()).toBeNull();
+  });
+
   it('sends Upstox IPO dates keyed by scrip code', () => {
     component.onBrokerChange('UPSTOX');
     component.confirmStep1();

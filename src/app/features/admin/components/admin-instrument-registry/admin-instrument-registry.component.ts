@@ -171,10 +171,10 @@ export class AdminInstrumentRegistryComponent implements OnInit {
             ? this.service.getInstruments(page.number + 1)
             : EMPTY,
         ),
-        reduce<{ content: Instrument[] }, Instrument[]>(
-          (all, res) => [...all, ...res.content],
-          [],
-        ),
+        reduce<{ content: Instrument[] }, Instrument[]>((all, res) => {
+          all.push(...res.content);
+          return all;
+        }, []),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({

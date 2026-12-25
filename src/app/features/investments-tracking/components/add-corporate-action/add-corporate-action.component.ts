@@ -18,7 +18,7 @@ import {
 } from '../../services/corporate-action.service';
 import { NotificationService } from '@services/notification.service';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
-import { PrimeNgModule } from '@core/prime-ng.module';
+import { SelectModule } from 'primeng/select';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { BadgeComponent, BadgeTone } from '@shared/ui/badge/badge.component';
 import { AlertComponent } from '@shared/ui/alert/alert.component';
@@ -38,7 +38,7 @@ import { AssetType } from '@models/asset-request.model';
     CommonModule,
     FormsModule,
     LucideIconsModule,
-    PrimeNgModule,
+    SelectModule,
     ButtonComponent,
     BadgeComponent,
     AlertComponent,

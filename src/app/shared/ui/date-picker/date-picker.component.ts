@@ -5,7 +5,7 @@ import {
   FormsModule,
   NG_VALUE_ACCESSOR,
 } from '@angular/forms';
-import { PrimeNgModule } from '@core/prime-ng.module';
+import { DatePickerModule } from 'primeng/datepicker';
 
 let nextId = 0;
 
@@ -19,7 +19,7 @@ let nextId = 0;
 @Component({
   selector: 'ui-date-picker',
   standalone: true,
-  imports: [CommonModule, FormsModule, PrimeNgModule],
+  imports: [CommonModule, FormsModule, DatePickerModule],
   templateUrl: './date-picker.component.html',
   styleUrl: './date-picker.component.css',
   providers: [

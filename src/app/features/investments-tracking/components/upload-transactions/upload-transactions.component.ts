@@ -41,15 +41,15 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
   private readonly authService = inject(AuthService);
   private readonly subscriptions = new Subscription();
 
-  readonly pendingTradeCount = signal(0);
+  @Input() pendingTradeCount = signal<number | null>(null);
   hasSelectedFile = false;
 
   get hasUploadBlockers(): boolean {
-    return this.pendingTradeCount() > 0;
+    return this.pendingTradeCount() !== 0;
   }
 
   ngOnInit(): void {
-    this.checkPreUploadBlockers();
+    if (!this.embedded) this.checkPreUploadBlockers();
   }
 
   ngOnDestroy(): void {
@@ -62,20 +62,24 @@ export class UploadTransactionsComponent implements OnInit, OnDestroy {
 
   onBrokerImportComplete(): void {
     this.uploadComplete.emit();
-    this.checkPreUploadBlockers();
+    if (!this.embedded) this.checkPreUploadBlockers();
   }
 
+  private blockerRequest?: Subscription;
   checkPreUploadBlockers(): void {
+    this.blockerRequest?.unsubscribe();
     const email = this.authService.getUserEmail();
     if (!email) return;
+    this.pendingTradeCount.set(null);
     const sub = this.pendingTradeService.getOpenPendingCount(email).subscribe({
       next: (count) => {
         this.pendingTradeCount.set(count ?? 0);
       },
       error: () => {
-        this.pendingTradeCount.set(0);
+        this.pendingTradeCount.set(null);
       },
     });
+    this.blockerRequest = sub;
     this.subscriptions.add(sub);
   }
 }

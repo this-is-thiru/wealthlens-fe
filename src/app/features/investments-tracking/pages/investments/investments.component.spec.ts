@@ -1,6 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { AuthService } from '@services/auth.service';
+import { vi } from 'vitest';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { providePrimeNG } from 'primeng/config';
@@ -22,9 +27,49 @@ describe('InvestmentsComponent', () => {
       ],
     }).compileComponents();
 
+    vi.spyOn(TestBed.inject(AuthService), 'getUserEmail').mockReturnValue(
+      'investor@example.com',
+    );
     fixture = TestBed.createComponent(InvestmentsComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  it('uses one pending page and one holder request across the initial panels', () => {
+    const http = TestBed.inject(HttpTestingController);
+    const pending = http.expectOne((r) => r.url.endsWith('/pending-trades'));
+    expect(pending.request.params.get('size')).toBe('20');
+    http.expectOne((r) => r.url.endsWith('/account-holders')).flush([]);
+    expect(component.uploadTransactions?.hasUploadBlockers).toBe(true);
+    pending.flush({
+      content: [],
+      page: { totalElements: 0, totalPages: 0, number: 0 },
+    });
+    fixture.detectChanges();
+    expect(component.pendingCount()).toBe(0);
+    expect(component.uploadTransactions?.hasUploadBlockers).toBe(false);
+    component.uploadTransactions?.checkPreUploadBlockers();
+    expect(component.uploadTransactions?.hasUploadBlockers).toBe(true);
+    const check = http.expectOne((r) => r.url.endsWith('/pending-trades'));
+    expect(check.request.params.get('size')).toBe('1');
+    check.flush({ content: [], page: { totalElements: 2 } });
+    expect(component.pendingCount()).toBe(2);
+  });
+
+  it('keeps imports blocked if both the pending page and fallback fail, then allows retry', () => {
+    const http = TestBed.inject(HttpTestingController);
+    const failPending = () =>
+      http
+        .expectOne((r) => r.url.endsWith('/pending-trades'))
+        .flush(null, { status: 503, statusText: 'Unavailable' });
+    failPending();
+    failPending();
+    expect(component.uploadTransactions?.hasUploadBlockers).toBe(true);
+    component.uploadTransactions?.checkPreUploadBlockers();
+    http
+      .expectOne((r) => r.url.endsWith('/pending-trades'))
+      .flush({ content: [], page: { totalElements: 0 } });
+    expect(component.uploadTransactions?.hasUploadBlockers).toBe(false);
   });
 
   it('should create', () => {

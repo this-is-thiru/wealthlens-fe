@@ -7,6 +7,7 @@ import {
   Output,
   inject,
   signal,
+  computed,
 } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -78,10 +79,10 @@ export class TradeAmendmentsPanelComponent implements OnInit, OnDestroy {
   readonly transactionDate = signal('');
 
   // Searchable Recorded Trade Picker state
-  recordedTrades: TransactionsResponse[] = [];
+  readonly recordedTrades = signal<TransactionsResponse[]>([]);
   readonly tradesLoading = signal(false);
   readonly tradesLoadError = signal<string | null>(null);
-  tradeSearch = '';
+  readonly tradeSearch = signal('');
   readonly selectedTrade = signal<TransactionsResponse | null>(null);
   manualUuidMode = false;
 
@@ -125,23 +126,28 @@ export class TradeAmendmentsPanelComponent implements OnInit, OnDestroy {
     return true;
   }
 
-  get filteredRecordedTrades(): TransactionsResponse[] {
-    const q = this.tradeSearch.trim().toLowerCase();
-    const list = q
-      ? this.recordedTrades.filter((t) =>
-          `${t.stockCode} ${t.stockName ?? ''} ${t.brokerName ?? ''} ${t.transactionDate ?? ''} ${t.transactionType ?? ''}`
-            .toLowerCase()
-            .includes(q),
-        )
-      : this.recordedTrades;
-    return list.slice(0, 50);
-  }
+  readonly filteredRecordedTrades = computed(() => {
+    const q = this.tradeSearch().trim().toLowerCase();
+    const matches: TransactionsResponse[] = [];
+    for (const t of this.recordedTrades()) {
+      if (
+        !q ||
+        `${t.stockCode} ${t.stockName ?? ''} ${t.brokerName ?? ''} ${t.transactionDate ?? ''} ${t.transactionType ?? ''}`
+          .toLowerCase()
+          .includes(q)
+      ) {
+        matches.push(t);
+        if (matches.length === 50) break;
+      }
+    }
+    return matches;
+  });
 
   selectRecordedTrade(trade: TransactionsResponse): void {
     this.selectedTrade.set(trade);
     this.transactionId.set(String(trade.transactionId || trade.id || ''));
     this.manualUuidMode = false;
-    this.tradeSearch = '';
+    this.tradeSearch.set('');
   }
 
   clearSelectedTrade(): void {
@@ -177,11 +183,15 @@ export class TradeAmendmentsPanelComponent implements OnInit, OnDestroy {
       )
       .subscribe({
         next: (rows) => {
-          this.recordedTrades = (rows ?? [])
-            .filter((t) => !t.voidedAt)
-            .sort((a, b) =>
-              (b.transactionDate || '').localeCompare(a.transactionDate || ''),
-            );
+          this.recordedTrades.set(
+            (rows ?? [])
+              .filter((t) => !t.voidedAt)
+              .sort((a, b) =>
+                (b.transactionDate || '').localeCompare(
+                  a.transactionDate || '',
+                ),
+              ),
+          );
         },
         error: () => {
           this.tradesLoadError.set(

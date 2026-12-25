@@ -63,6 +63,11 @@ describe('TempCorporateTabsComponent', () => {
       'amendments',
       'movements',
     ]);
+    expect(mockPendingTradeService.getOpenPendingCount).not.toHaveBeenCalled();
+    const received = vi.fn();
+    component.pendingCountChange.subscribe(received);
+    component.onPendingTradeCount(2);
+    expect(received).toHaveBeenCalledWith(2);
     expect(component.tabs().find((t) => t.value === 'pending')?.badge).toBe(2);
   });
 
@@ -81,8 +86,9 @@ describe('TempCorporateTabsComponent', () => {
     expect(component.dataChanged.emit).toHaveBeenCalled();
   });
 
-  it('loads the open pending-trade count via PendingTradeService', () => {
+  it('falls back to a count when leaving pending before the first page arrives', () => {
     component.ngOnInit();
+    component.onTabChange('amendments');
     expect(mockPendingTradeService.getOpenPendingCount).toHaveBeenCalledWith(
       'user@example.com',
     );

@@ -19,6 +19,7 @@
         [userEmail]="userEmail"
         (tradeResolved)="onTradeResolved()"
         (countChange)="onPendingTradeCount($event)"
+        (countUnavailable)="loadPendingTradeCount()"
         (applyCorporateActions)="onTabChange('list-actions')"
         (goToTradeFixes)="onTabChange('amendments')"
       ></app-pending-trades-table>

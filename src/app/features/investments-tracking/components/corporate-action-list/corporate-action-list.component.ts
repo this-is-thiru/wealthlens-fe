@@ -8,6 +8,7 @@ import {
   HostListener,
   inject,
   signal,
+  computed,
 } from '@angular/core';
 import { AdminCorporateActionService } from '@features/admin/services/admin-corporate-action.service';
 import { Subscription } from 'rxjs';
@@ -21,7 +22,9 @@ import {
 import { AuthService } from '@services/auth.service';
 import { NotificationService } from '@services/notification.service';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
-import { PrimeNgModule } from '@core/prime-ng.module';
+import { TableModule } from 'primeng/table';
+import { SelectModule } from 'primeng/select';
+import { SkeletonModule } from 'primeng/skeleton';
 import { TooltipDirective } from '@shared/directives/tooltip/tooltip.directive';
 import { BadgeComponent, BadgeTone } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
@@ -45,7 +48,9 @@ export interface TimelineStep {
     CommonModule,
     FormsModule,
     LucideIconsModule,
-    PrimeNgModule,
+    TableModule,
+    SelectModule,
+    SkeletonModule,
     TooltipDirective,
     BadgeComponent,
     ButtonComponent,
@@ -117,29 +122,29 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
     { label: 'ISIN Change', value: 'ISIN_CHANGE' },
   ];
 
-  get bonusCount(): number {
-    return this.actions().filter((a) => a.type === 'BONUS').length;
-  }
-  get splitCount(): number {
-    return this.actions().filter(
-      (a) => a.type === 'STOCK_SPLIT' || a.type === 'SPLIT',
-    ).length;
-  }
-  get demergerCount(): number {
-    return this.actions().filter((a) => a.type === 'DEMERGER').length;
-  }
-  get dividendCount(): number {
-    return this.actions().filter((a) => a.type === 'DIVIDEND').length;
-  }
-  get otherCount(): number {
-    return (
-      this.actions().length -
-      (this.bonusCount +
-        this.splitCount +
-        this.demergerCount +
-        this.dividendCount)
-    );
-  }
+  readonly counts = computed(() => {
+    const counts = { bonus: 0, split: 0, demerger: 0, dividend: 0, other: 0 };
+    for (const action of this.actions()) {
+      switch (action.type) {
+        case 'BONUS':
+          counts.bonus++;
+          break;
+        case 'STOCK_SPLIT':
+        case 'SPLIT':
+          counts.split++;
+          break;
+        case 'DEMERGER':
+          counts.demerger++;
+          break;
+        case 'DIVIDEND':
+          counts.dividend++;
+          break;
+        default:
+          counts.other++;
+      }
+    }
+    return counts;
+  });
 
   get hasFilters(): boolean {
     return !!this.searchQuery.trim() || this.filterType !== 'ALL';
