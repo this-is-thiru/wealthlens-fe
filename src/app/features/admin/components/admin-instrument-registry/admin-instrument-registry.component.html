@@ -53,6 +53,19 @@
         {{ result.unchanged }} already on file as the lists have them.
       </p>
       @if (result.proposals.length > 0) {
+        @if (namesLoading()) {
+          <p class="mt-2 text-xs text-text-muted" role="status">
+            Reading the names on file now…
+          </p>
+        } @else if (namesFailed()) {
+          <p class="mt-2 text-xs text-warning" role="alert">
+            Could not read the names on file, so a proposal that changes a name
+            is not marked.
+            <button type="button" class="underline" (click)="readNamesOnFile()">
+              Retry
+            </button>
+          </p>
+        }
         <div class="mt-3 overflow-x-auto">
           <table class="w-full text-left text-sm border-collapse">
             <thead>
@@ -425,8 +438,8 @@
           variant="primary"
           size="md"
           type="button"
-          [loading]="saving()"
-          [disabled]="saving()"
+          [loading]="saving() || checkingCode()"
+          [disabled]="saving() || checkingCode()"
           (click)="saveForm()"
         >
           Confirm Instrument
@@ -441,8 +454,14 @@
       <div>
         <h2 class="text-lg font-semibold text-text-primary">Instruments</h2>
         <p class="text-xs text-text-muted">
-          {{ instruments().length }} on file, {{ unconfirmedCount() }} not
-          confirmed yet. Those come first.
+          @if (counts(); as count) {
+            {{ count.onFile }} on file, {{ count.unconfirmed }} not confirmed
+            yet. Those come first.
+          } @else if (countsFailed()) {
+            Could not count the instruments. Those not confirmed yet come first.
+          } @else {
+            Counting the instruments…
+          }
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -454,6 +473,15 @@
           (ngModelChange)="onSearch($event)"
           class="rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-accent"
         />
+        <label class="flex items-center gap-2 text-xs text-text-secondary">
+          <input
+            type="checkbox"
+            [ngModel]="unconfirmedOnly()"
+            (ngModelChange)="onUnconfirmedOnly($event)"
+            class="rounded border-border bg-surface-alt text-accent focus:ring-accent"
+          />
+          <span>Unconfirmed only</span>
+        </label>
         <ui-button
           variant="secondary"
           size="sm"
@@ -480,16 +508,24 @@
       <ui-alert tone="danger" title="Could not load the instruments">
         {{ err }}
       </ui-alert>
-    } @else if (matching().length === 0 && !loading()) {
+    } @else if (instruments().length === 0 && loading()) {
+      <p class="text-xs text-text-muted" role="status">Loading instruments…</p>
+    } @else if (instruments().length === 0) {
       <ui-empty-state
         icon="Database"
         [title]="
-          search().trim() ? 'No instrument matches' : 'No instruments on file'
+          search().trim() || unconfirmedOnly()
+            ? 'No instrument matches'
+            : 'No instruments on file'
         "
         size="sm"
       />
     } @else {
-      <div class="overflow-x-auto">
+      <div
+        class="overflow-x-auto"
+        [class.opacity-50]="loading()"
+        [attr.aria-busy]="loading()"
+      >
         <table class="w-full text-left text-sm border-collapse">
           <thead>
             <tr
@@ -504,7 +540,7 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-divider">
-            @for (row of visible(); track row.stockCode) {
+            @for (row of instruments(); track row.stockCode) {
               <tr class="align-top">
                 <td class="py-2.5 pr-4">
                   <strong>{{ row.stockCode }}</strong>
@@ -553,7 +589,7 @@
                       variant="secondary"
                       size="sm"
                       type="button"
-                      [disabled]="saving()"
+                      [disabled]="saving() || loading()"
                       [ariaLabel]="
                         (needsConfirmation(row) ? 'Confirm ' : 'Edit ') +
                         row.stockCode
@@ -577,8 +613,8 @@
               variant="secondary"
               size="sm"
               type="button"
-              [disabled]="page() === 0"
-              (click)="page.set(page() - 1)"
+              [disabled]="loading() || page() === 0"
+              (click)="readPage(page() - 1)"
             >
               Previous
             </ui-button>
@@ -586,8 +622,8 @@
               variant="secondary"
               size="sm"
               type="button"
-              [disabled]="page() + 1 >= totalPages()"
-              (click)="page.set(page() + 1)"
+              [disabled]="loading() || page() + 1 >= totalPages()"
+              (click)="readPage(page() + 1)"
             >
               Next
             </ui-button>

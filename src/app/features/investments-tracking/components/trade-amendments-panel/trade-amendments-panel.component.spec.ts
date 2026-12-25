@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, Subject } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { of, Subject, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '@services/auth.service';
 import { TransactionService } from '@services/transaction.service';
 import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
@@ -96,7 +96,11 @@ describe('TradeAmendmentsPanelComponent', () => {
     fixture.detectChanges();
   });
 
-  it('stops after the first 50 usable trades, then searches more pages only when needed', () => {
+  afterEach(() => vi.useRealTimers());
+
+  const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+  it('stops after the first 50 usable trades, then reads more pages only when needed', () => {
     const first = component.recordedTrades()[0];
     const rows = Array.from({ length: 50 }, (_, i) => ({
       ...first,
@@ -109,13 +113,10 @@ describe('TradeAmendmentsPanelComponent', () => {
       );
     component.loadRecordedTrades();
     expect(txMock.getUserTransactionsPage).toHaveBeenCalledTimes(1);
+    expect(txMock.getUserTransactionsPage).toHaveBeenCalledWith(0, 50, '');
     expect(component.filteredRecordedTrades()).toHaveLength(50);
-    const slow = new Subject();
-    txMock.getUserTransactionsPage.mockReturnValueOnce(slow);
-    component.showMoreTrades();
-    expect(slow.observed).toBe(true);
-    component.onTradeSearch('suzlon');
-    expect(slow.observed).toBe(false);
+
+    // A page holding only voided trades is passed over
     txMock.getUserTransactionsPage
       .mockReturnValueOnce(
         of({
@@ -129,13 +130,79 @@ describe('TradeAmendmentsPanelComponent', () => {
           page: { number: 2, totalPages: 3 },
         }),
       );
-    component.tradeSearch.set('infy');
-    component.fillPicker();
-    expect(txMock.getUserTransactionsPage).toHaveBeenLastCalledWith(2, 200);
-    expect(component.filteredRecordedTrades().map((t) => t.stockCode)).toEqual([
-      'INFY',
-    ]);
+    component.showMoreTrades();
+    expect(txMock.getUserTransactionsPage).toHaveBeenLastCalledWith(2, 50, '');
     expect(component.recordedTrades()).toHaveLength(51);
+    expect(component.filteredRecordedTrades().at(-1)?.stockCode).toBe('INFY');
+    expect(component.hasMoreTrades()).toBe(false);
+  });
+
+  it('sends the typed text once typing stops, from the first page, and cancels the older request', () => {
+    vi.useFakeTimers();
+    const first = component.recordedTrades()[0];
+    const slow = new Subject();
+    txMock.getUserTransactionsPage
+      .mockClear()
+      .mockReturnValueOnce(
+        of({ content: [first], page: { number: 0, totalPages: 3 } }),
+      )
+      .mockReturnValueOnce(slow);
+    component.loadRecordedTrades();
+    expect(txMock.getUserTransactionsPage).toHaveBeenLastCalledWith(1, 50, '');
+    expect(slow.observed).toBe(true);
+
+    component.onTradeSearch('inf');
+    expect(slow.observed).toBe(false);
+    vi.advanceTimersByTime(249);
+    txMock.getUserTransactionsPage.mockClear().mockReturnValueOnce(
+      of({
+        content: [{ ...first, id: 'tx-2', stockCode: 'INFY' }],
+        page: { number: 0, totalPages: 1 },
+      }),
+    );
+    component.onTradeSearch(' infy buy ');
+    vi.advanceTimersByTime(249);
+    expect(txMock.getUserTransactionsPage).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+
+    expect(txMock.getUserTransactionsPage).toHaveBeenCalledTimes(1);
+    expect(txMock.getUserTransactionsPage).toHaveBeenCalledWith(
+      0,
+      50,
+      'infy buy',
+    );
+    expect(component.filteredRecordedTrades().map((t) => t.id)).toEqual([
+      'tx-2',
+    ]);
+  });
+
+  it('says when no trade matches and when the search fails, and retries it', () => {
+    vi.useFakeTimers();
+    txMock.getUserTransactionsPage.mockReturnValueOnce(
+      of({ content: [], page: { number: 0, totalPages: 0 } }),
+    );
+    component.onTradeSearch('nothing');
+    vi.advanceTimersByTime(250);
+    fixture.detectChanges();
+    expect(text()).toContain('No matching recorded trades found.');
+
+    txMock.getUserTransactionsPage.mockReturnValueOnce(
+      throwError(() => new Error('down')),
+    );
+    component.onTradeSearch('suzlon');
+    vi.advanceTimersByTime(250);
+    fixture.detectChanges();
+    expect(text()).toContain('Could not load recorded trades.');
+
+    component.fillPicker();
+    fixture.detectChanges();
+    expect(txMock.getUserTransactionsPage).toHaveBeenLastCalledWith(
+      0,
+      50,
+      'suzlon',
+    );
+    expect(component.tradesLoadError()).toBeNull();
+    expect(component.filteredRecordedTrades()).toHaveLength(1);
   });
 
   it('requires danger confirmation before VOID and emits amendmentApplied on success', async () => {
@@ -161,7 +228,9 @@ describe('TradeAmendmentsPanelComponent', () => {
   it('loads non-voided recorded trades into the searchable picker and auto-fills transactionId', () => {
     expect(component.recordedTrades().map((t) => t.id)).toEqual(['tx-1']);
 
-    component.tradeSearch.set('suzlon');
+    vi.useFakeTimers();
+    component.onTradeSearch('suzlon');
+    vi.advanceTimersByTime(250);
     expect(component.filteredRecordedTrades().length).toBe(1);
 
     component.selectRecordedTrade(component.filteredRecordedTrades()[0]);
@@ -171,5 +240,8 @@ describe('TradeAmendmentsPanelComponent', () => {
     component.clearSelectedTrade();
     expect(component.transactionId()).toBe('');
     expect(component.selectedTrade()).toBeNull();
+    // The picker opens again on every trade, not on the last search
+    expect(txMock.getUserTransactionsPage).toHaveBeenLastCalledWith(0, 50, '');
+    expect(component.recordedTrades().map((t) => t.id)).toEqual(['tx-1']);
   });
 });

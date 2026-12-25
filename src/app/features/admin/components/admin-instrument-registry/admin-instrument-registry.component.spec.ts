@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Subject, of, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfirmDialogService } from '@shared/ui/confirm-dialog/confirm-dialog.service';
 import {
   Instrument,
@@ -40,11 +40,18 @@ const proposal = (stockCode: string): InstrumentConfirmation => ({
   maturesOn: null,
 });
 
+const pageOf = (content: Instrument[], number = 0, totalPages = 1) => ({
+  content,
+  page: { size: 25, number, totalElements: content.length, totalPages },
+});
+
 describe('AdminInstrumentRegistryComponent', () => {
   let fixture: ComponentFixture<AdminInstrumentRegistryComponent>;
   let component: AdminInstrumentRegistryComponent;
   const service = {
     getInstruments: vi.fn(),
+    getAllInstruments: vi.fn(),
+    countInstruments: vi.fn(),
     proposeInstruments: vi.fn(),
     confirmInstruments: vi.fn(),
   };
@@ -75,10 +82,13 @@ describe('AdminInstrumentRegistryComponent', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     service.getInstruments.mockImplementation((page: number) =>
-      of({
-        content: page === 0 ? [deposit, instrument({})] : [gold],
-        page: { size: 200, number: page, totalElements: 3, totalPages: 2 },
-      }),
+      of(pageOf(page === 0 ? [gold, deposit] : [instrument({})], page, 2)),
+    );
+    service.getAllInstruments.mockReturnValue(
+      of([gold, deposit, instrument({})]),
+    );
+    service.countInstruments.mockImplementation((unconfirmedOnly = false) =>
+      of(unconfirmedOnly ? 1 : 3),
     );
     service.confirmInstruments.mockReturnValue(of([instrument({})]));
     confirm.mockResolvedValue(true);
@@ -94,30 +104,173 @@ describe('AdminInstrumentRegistryComponent', () => {
     fixture.detectChanges();
   });
 
-  it('rejects a truncated refresh and keeps the previous complete registry', () => {
-    const original = component.instruments();
-    service.getInstruments.mockReturnValueOnce(
-      of({
-        content: [gold],
-        page: { number: 0, totalPages: 1, totalElements: 2, size: 200 },
-      }),
-    );
-    component.load();
-    expect(component.loadError()).toBeTruthy();
-    expect(component.instruments()).toBe(original);
+  afterEach(() => vi.useRealTimers());
+
+  const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+  const codes = () => component.instruments().map((row) => row.stockCode);
+
+  it("reads one page in the server's order and counts over the whole registry", () => {
+    expect(service.getInstruments).toHaveBeenCalledTimes(1);
+    expect(service.getInstruments).toHaveBeenCalledWith(0, 25, '', false);
+    expect(service.getAllInstruments).not.toHaveBeenCalled();
+    expect(codes()).toEqual(['SGB', 'FD1']);
+    expect(component.counts()).toEqual({ onFile: 3, unconfirmed: 1 });
+    expect(text()).toMatch(/3 on file, 1 not confirmed\s+yet/);
+    // A deposit has no kind to confirm
+    expect(text().match(/Not confirmed/g)).toHaveLength(1);
+
+    component.readPage(1);
+    expect(service.getInstruments).toHaveBeenLastCalledWith(1, 25, '', false);
+    expect(codes()).toEqual(['INFY']);
   });
 
-  it('reads every page and lists the unconfirmed first, leaving deposits out of them', () => {
-    expect(service.getInstruments).toHaveBeenCalledTimes(2);
-    expect(component.visible().map((row) => row.stockCode)).toEqual([
-      'SGB',
-      'FD1',
-      'INFY',
-    ]);
-    expect(component.unconfirmedCount()).toBe(1);
+  it('waits for the typing to stop, then searches from the first page', () => {
+    vi.useFakeTimers();
+    component.readPage(1);
+    service.getInstruments
+      .mockClear()
+      .mockReturnValue(of(pageOf([gold], 0, 1)));
 
-    component.onSearch('in00202');
-    expect(component.visible().map((row) => row.stockCode)).toEqual(['SGB']);
+    component.onSearch('in0');
+    vi.advanceTimersByTime(249);
+    component.onSearch(' in00202 ');
+    vi.advanceTimersByTime(249);
+    expect(service.getInstruments).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+
+    expect(service.getInstruments).toHaveBeenCalledTimes(1);
+    expect(service.getInstruments).toHaveBeenCalledWith(
+      0,
+      25,
+      'in00202',
+      false,
+    );
+    expect(component.page()).toBe(0);
+    expect(codes()).toEqual(['SGB']);
+    // The counts stay those of the whole registry
+    expect(component.counts()).toEqual({ onFile: 3, unconfirmed: 1 });
+  });
+
+  it('cancels the older request when the search or the choice changes', () => {
+    vi.useFakeTimers();
+    const older = new Subject();
+    service.getInstruments.mockReturnValueOnce(older);
+    component.onSearch('sgb');
+    vi.advanceTimersByTime(250);
+    expect(older.observed).toBe(true);
+
+    component.onSearch('infy');
+    expect(older.observed).toBe(false);
+
+    component.onUnconfirmedOnly(true);
+    expect(service.getInstruments).toHaveBeenLastCalledWith(
+      0,
+      25,
+      'infy',
+      true,
+    );
+    const calls = service.getInstruments.mock.calls.length;
+    vi.advanceTimersByTime(250);
+    expect(service.getInstruments).toHaveBeenCalledTimes(calls);
+  });
+
+  it('says when nothing matches and when the list or the counts cannot be read', () => {
+    service.getInstruments.mockReturnValueOnce(of(pageOf([], 0, 0)));
+    component.onUnconfirmedOnly(true);
+    fixture.detectChanges();
+    expect(text()).toContain('No instrument matches');
+
+    service.getInstruments.mockReturnValueOnce(of(pageOf([], 0, 0)));
+    component.onUnconfirmedOnly(false);
+    fixture.detectChanges();
+    expect(text()).toContain('No instruments on file');
+
+    service.getInstruments.mockReturnValueOnce(
+      throwError(() => ({ error: { detail: 'The list is down' } })),
+    );
+    service.countInstruments.mockReturnValueOnce(throwError(() => new Error()));
+    component.load();
+    fixture.detectChanges();
+    expect(text()).toContain('The list is down');
+    expect(text()).toContain('Could not count the instruments');
+    expect(component.loading()).toBe(false);
+
+    component.load();
+    fixture.detectChanges();
+    expect(component.loadError()).toBeNull();
+    expect(text()).toContain('3 on file');
+  });
+
+  it('reads the list and counts again after a confirmation, stepping back from a page now past the end', async () => {
+    component.onUnconfirmedOnly(true);
+    component.readPage(1);
+    component.openEdit(gold);
+    component.form()!.kind = 'GOLD_BOND';
+    service.getInstruments
+      .mockClear()
+      .mockReturnValueOnce(of(pageOf([], 1, 1)))
+      .mockReturnValueOnce(of(pageOf([gold], 0, 1)));
+    service.countInstruments.mockClear().mockReturnValue(of(0));
+
+    await component.saveForm();
+
+    expect(service.getInstruments.mock.calls).toEqual([
+      [1, 25, '', true],
+      [0, 25, '', true],
+    ]);
+    expect(component.page()).toBe(0);
+    expect(codes()).toEqual(['SGB']);
+    expect(component.counts()?.unconfirmed).toBe(0);
+  });
+
+  it('compares proposals with the name of any instrument on file, or says it cannot', () => {
+    component.files.set([new File(['x'], 'nse.csv')]);
+    service.proposeInstruments.mockReturnValue(
+      of({ proposals: [proposal('INFY')], unsettled: [], unchanged: 0 }),
+    );
+    service.getAllInstruments.mockReturnValueOnce(
+      throwError(() => new Error('incomplete')),
+    );
+    component.readLists();
+    fixture.detectChanges();
+    expect(text()).toContain('Could not read the names on file');
+
+    component.readNamesOnFile();
+    fixture.detectChanges();
+    // INFY is not on the page shown
+    expect(codes()).not.toContain('INFY');
+    expect(text()).toMatch(/Now:\s+Infosys Limited/);
+    expect(text()).not.toContain('Could not read the names on file');
+  });
+
+  it('refuses a new instrument whose code is on file on any page, or when that cannot be checked', async () => {
+    component.openNew();
+    const form = component.form()!;
+    Object.assign(form, {
+      stockCode: 'INFY',
+      name: 'Infosys',
+      kind: 'COMPANY_SHARE',
+    });
+    form.added[0].value = 'INE009A01021';
+    await component.saveForm();
+    expect(service.getAllInstruments).toHaveBeenLastCalledWith('INFY');
+    expect(component.formError()).toContain('INFY is already on file');
+
+    service.getAllInstruments.mockReturnValueOnce(
+      throwError(() => ({ status: 500 })),
+    );
+    await component.saveForm();
+    expect(component.formError()).toBeTruthy();
+    expect(component.formError()).not.toContain('already on file. Edit');
+    expect(component.checkingCode()).toBe(false);
+    expect(service.confirmInstruments).not.toHaveBeenCalled();
+
+    // Another code that only contains the one typed is no clash
+    service.getAllInstruments.mockReturnValueOnce(
+      of([instrument({ stockCode: 'INFYBEES' })]),
+    );
+    await component.saveForm();
+    expect(service.confirmInstruments).toHaveBeenCalledTimes(1);
   });
 
   it('sends back only the ticked proposals, unchanged, and keeps them if refused', async () => {

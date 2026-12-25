@@ -121,6 +121,18 @@ describe('TransactionService (API v1 contracts)', () => {
     expect(rows).toHaveLength(2);
   });
 
+  it('sends the search text of a page of trades, and leaves it out when blank', () => {
+    const url = `${BASE}/api/v1/me/portfolio/transactions`;
+    const none = {
+      content: [],
+      page: { number: 0, size: 50, totalElements: 0, totalPages: 0 },
+    };
+    service.getUserTransactionsPage(1, 50, 'suzlon buy').subscribe();
+    http.expectOne(`${url}?page=1&size=50&search=suzlon%20buy`).flush(none);
+    service.getUserTransactionsPage(0, 50).subscribe();
+    http.expectOne(`${url}?page=0&size=50`).flush(none);
+  });
+
   it('POSTs queryFilters (not filters) to /api/v1/me/portfolio/transactions/search', () => {
     let rows: unknown[] = [];
     const queryFilters = [

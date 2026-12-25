@@ -35,6 +35,8 @@ import {
   SelectOption,
 } from '@shared/ui/select/select.component';
 
+const TRADES_PER_PAGE = 50;
+
 const KIND_OPTIONS: SelectOption<AmendmentKind>[] = [
   { label: 'Amend (Qty / Price / Date)', value: 'AMEND' },
   { label: 'Void Trade (Mark as Voided)', value: 'VOID' },
@@ -78,7 +80,7 @@ export class TradeAmendmentsPanelComponent implements OnInit, OnDestroy {
   readonly price = signal('');
   readonly transactionDate = signal('');
 
-  // Searchable Recorded Trade Picker state
+  // Searchable Recorded Trade Picker state: the trades read so far that match the search
   readonly recordedTrades = signal<TransactionsResponse[]>([]);
   readonly tradesLoading = signal(false);
   readonly tradesLoadError = signal<string | null>(null);
@@ -129,42 +131,22 @@ export class TradeAmendmentsPanelComponent implements OnInit, OnDestroy {
   private pickerRequest?: Subscription;
   private nextTradePage = 0;
   private readonly exhausted = signal(false);
-  private readonly limit = signal(50);
-  private matchesTrade(t: TransactionsResponse, q: string): boolean {
-    return (
-      !q ||
-      `${t.stockCode} ${t.stockName ?? ''} ${t.brokerName ?? ''} ${t.transactionDate ?? ''} ${t.transactionType ?? ''}`
-        .toLowerCase()
-        .includes(q)
-    );
-  }
-
-  private readonly matches = computed(() => {
-    const q = this.tradeSearch().trim().toLowerCase();
-    const matches: TransactionsResponse[] = [];
-    for (const t of this.recordedTrades()) {
-      if (this.matchesTrade(t, q)) {
-        matches.push(t);
-        if (matches.length > this.limit()) break;
-      }
-    }
-    return matches;
-  });
+  private readonly limit = signal(TRADES_PER_PAGE);
   readonly filteredRecordedTrades = computed(() =>
-    this.matches().slice(0, this.limit()),
+    this.recordedTrades().slice(0, this.limit()),
   );
   readonly hasMoreTrades = computed(
-    () => !this.exhausted() || this.matches().length > this.limit(),
+    () => !this.exhausted() || this.recordedTrades().length > this.limit(),
   );
 
   onTradeSearch(query: string): void {
     this.tradeSearch.set(query);
-    this.limit.set(50);
+    this.emptyPicker();
     this.fillPicker(250);
   }
 
   showMoreTrades(): void {
-    this.limit.update((value) => value + 50);
+    this.limit.update((value) => value + TRADES_PER_PAGE);
     this.fillPicker();
   }
 
@@ -173,7 +155,8 @@ export class TradeAmendmentsPanelComponent implements OnInit, OnDestroy {
     this.selectedTrade.set(trade);
     this.transactionId.set(String(trade.transactionId || trade.id || ''));
     this.manualUuidMode = false;
-    this.limit.set(50);
+    this.limit.set(TRADES_PER_PAGE);
+    if (this.tradeSearch().trim()) this.emptyPicker();
     this.tradeSearch.set('');
   }
 
@@ -192,15 +175,19 @@ export class TradeAmendmentsPanelComponent implements OnInit, OnDestroy {
   }
 
   loadRecordedTrades(): void {
+    this.emptyPicker();
+    this.fillPicker();
+  }
+
+  private emptyPicker(): void {
     this.pickerRequest?.unsubscribe();
     this.recordedTrades.set([]);
     this.exhausted.set(false);
     this.nextTradePage = 0;
-    this.limit.set(50);
-    this.fillPicker();
+    this.limit.set(TRADES_PER_PAGE);
   }
 
-  // The server orders by date descending then id. Free text also spans names and partial dates.
+  // The server orders by date descending then id, and also returns voided trades: more pages may be needed to fill one.
   fillPicker(delay = 0): void {
     this.pickerRequest?.unsubscribe();
     this.tradesLoadError.set(null);
@@ -212,12 +199,16 @@ export class TradeAmendmentsPanelComponent implements OnInit, OnDestroy {
       !(this.userEmail || this.authService.getUserEmail())
     )
       return;
-    const q = this.tradeSearch().trim().toLowerCase();
-    let count = this.filteredRecordedTrades().length;
+    const search = this.tradeSearch().trim();
+    let count = this.recordedTrades().length;
     if (count >= this.limit()) return;
     this.tradesLoading.set(true);
     const read = () =>
-      this.transactionService.getUserTransactionsPage(this.nextTradePage, 200);
+      this.transactionService.getUserTransactionsPage(
+        this.nextTradePage,
+        TRADES_PER_PAGE,
+        search,
+      );
     const added: TransactionsResponse[] = [];
     const sub = (delay ? timer(delay) : of(0))
       .pipe(
@@ -232,7 +223,7 @@ export class TradeAmendmentsPanelComponent implements OnInit, OnDestroy {
           for (const row of content) {
             if (row.voidedAt) continue;
             added.push(row);
-            if (this.matchesTrade(row, q)) count++;
+            count++;
           }
           this.nextTradePage++;
           this.exhausted.set(this.nextTradePage >= page.totalPages);
