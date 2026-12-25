@@ -45,8 +45,9 @@ export class CorporateActionService {
   }
 
   getAllCorporateActions(): Observable<CorporateActionDto[]> {
-    return fetchAllPages((page, size) =>
-      this.getCorporateActionsPage(page, size),
+    return fetchAllPages(
+      (page, size) => this.getCorporateActionsPage(page, size),
+      { requireComplete: true },
     );
   }
 

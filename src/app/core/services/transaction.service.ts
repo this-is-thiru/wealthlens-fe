@@ -152,8 +152,9 @@ export class TransactionService {
     if (email === 'demo@wealthlens.com') {
       return of(this.mockPortfolioData());
     }
-    return fetchAllPages((page, size) =>
-      this.getUserTransactionsPage(page, size),
+    return fetchAllPages(
+      (page, size) => this.getUserTransactionsPage(page, size),
+      { requireComplete: true },
     ).pipe(
       catchError((error) => {
         console.error('Error fetching transactions:', error);
@@ -823,8 +824,9 @@ export class TransactionService {
         isDateField: false,
       },
     ];
-    return fetchAllPages((page, size) =>
-      this.searchTransactionsPage(queryFilters, page, size),
+    return fetchAllPages(
+      (page, size) => this.searchTransactionsPage(queryFilters, page, size),
+      { requireComplete: true },
     );
   }
 

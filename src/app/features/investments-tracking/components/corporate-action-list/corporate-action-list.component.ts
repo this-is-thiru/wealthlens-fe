@@ -265,10 +265,12 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
     this.applyFilters();
   }
 
+  private listRequest?: Subscription;
   loadActions(): void {
+    this.listRequest?.unsubscribe();
     this.isLoading.set(true);
     this.loadError.set(null);
-    this.corporateActionService
+    this.listRequest = this.corporateActionService
       .getAllCorporateActions()
       .pipe(
         finalize(() => {
@@ -289,6 +291,7 @@ export class CorporateActionListComponent implements OnInit, OnDestroy {
           );
         },
       });
+    this.subscriptions.add(this.listRequest);
   }
 
   startEditPriority(action: any): void {
