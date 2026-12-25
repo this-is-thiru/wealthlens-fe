@@ -287,6 +287,35 @@ describe('PortfolioAnalyticsComponent', () => {
     expect(component.winners).toBe(movers);
   });
 
+  it('reuses realized XIRR across tabs until the portfolio refreshes', () => {
+    expect(apiSpy.calculateXirr).toHaveBeenCalledTimes(1);
+    component.setActiveTab('tax');
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    component.setActiveTab('overview');
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(apiSpy.calculateXirr).toHaveBeenCalledTimes(1);
+    component.refresh();
+    fixture.detectChanges();
+    expect(apiSpy.calculateXirr).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps server figures but hides charge leakage if complete history is unavailable', () => {
+    txnSpy.getCurrentTransactions.mockReturnValueOnce(
+      throwError(() => new Error('History exceeds the download limit.')),
+    );
+    component.refresh();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(
+      'History exceeds the download limit.',
+    );
+    expect(fixture.nativeElement.textContent).toContain('15,000.00');
+    expect(fixture.nativeElement.textContent).not.toContain(
+      'Charges Leakage Impact',
+    );
+  });
+
   it('ignores stale responses from a previous refresh', () => {
     const summary = new Subject<unknown>();
     apiSpy.getPortfolioSummary.mockReturnValueOnce(summary);

@@ -463,11 +463,17 @@
         <ui-card padding="lg">
           <ui-empty-state
             icon="alert-circle"
-            title="No transaction history in this range"
+            [title]="
+              historyUnavailable()
+                ? 'Transaction history unavailable'
+                : 'No transaction history in this range'
+            "
             [message]="
-              portfolioTransactions().length === 0
-                ? 'Upload transactions to see charts, top movers, and your current holdings.'
-                : 'Try widening the date range or resetting filters.'
+              historyUnavailable()
+                ? 'Retry loading the portfolio to see date-filtered figures.'
+                : portfolioTransactions().length === 0
+                  ? 'Upload transactions to see charts, top movers, and your current holdings.'
+                  : 'Try widening the date range or resetting filters.'
             "
           >
             @if (portfolioTransactions().length > 0 && hasActiveFilters()) {
@@ -668,7 +674,11 @@
                     </div>
                   </div>
                   <div class="text-xl font-bold text-white tracking-tight">
-                    ₹{{ totalCharges | number: '1.2-2' }}
+                    @if (historyUnavailable()) {
+                      Unavailable
+                    } @else {
+                      ₹{{ totalCharges | number: '1.2-2' }}
+                    }
                   </div>
                   <div class="text-2xs text-text-muted">broker + misc</div>
                 </div>
@@ -871,6 +881,7 @@
 
             <!-- XIRR Calculator Panel (Realized-only default + optional open prices) -->
             <app-xirr-calculator-panel
+              [initialRealized]="realizedXirr"
               [holdings]="apiHoldings()"
               [isDemo]="isDemo"
             />
@@ -941,7 +952,7 @@
                 </div>
               </div>
 
-              @if (!waitingForSummary) {
+              @if (!waitingForSummary && !historyUnavailable()) {
                 <!-- Charges Impact Card -->
                 <div
                   class="border border-border rounded-xl bg-surface-alt p-4 sm:p-5 flex flex-col justify-between gap-4"

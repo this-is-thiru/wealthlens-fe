@@ -12,6 +12,8 @@ export interface FetchAllPagesOptions {
   pageSize?: number;
   /** Safety upper bound on number of sequential page requests. */
   maxPages?: number;
+  /** Reject partial results when the caller computes totals over all records. */
+  requireComplete?: boolean;
 }
 
 /**
@@ -41,6 +43,11 @@ export function fetchAllPages<T>(
       const currentNumber = res?.page?.number ?? 0;
       const totalPages = res?.page?.totalPages ?? 1;
       const nextPage = currentNumber + 1;
+      if (options?.requireComplete && totalPages > maxPages) {
+        throw new Error(
+          'History exceeds the download limit. Complete totals are unavailable.',
+        );
+      }
 
       if (
         content.length === 0 ||
@@ -56,6 +63,17 @@ export function fetchAllPages<T>(
     reduce((acc: T[], res: PagedResponse<T>) => {
       if (Array.isArray(res?.content) && res.content.length > 0) {
         acc.push(...res.content);
+      }
+      if (options?.requireComplete) {
+        const { number, totalPages, totalElements } = res.page;
+        if (
+          (!res.content.length ||
+            number + 1 >= totalPages ||
+            fetchedPages >= maxPages) &&
+          acc.length !== totalElements
+        ) {
+          throw new Error('History is incomplete. Refresh to try again.');
+        }
       }
       return acc;
     }, []),

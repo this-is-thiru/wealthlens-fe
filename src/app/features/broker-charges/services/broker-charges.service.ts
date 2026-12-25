@@ -86,8 +86,10 @@ export class BrokerChargesService {
     if (this.isDemoSession()) {
       return of(this.getMockUserCharges(email));
     }
-    return fetchAllPages((page, size) =>
-      this.getUserChargeHistoryPage(page, size, from, to, assetType),
+    return fetchAllPages(
+      (page, size) =>
+        this.getUserChargeHistoryPage(page, size, from, to, assetType),
+      { requireComplete: true },
     );
   }
 

@@ -680,8 +680,9 @@ export class TransactionService {
     if (email === 'demo@wealthlens.com') {
       return of(this.mockPortfolioData());
     }
-    return fetchAllPages((page, size) =>
-      this.searchTransactionsPage(queryFilters, page, size),
+    return fetchAllPages(
+      (page, size) => this.searchTransactionsPage(queryFilters, page, size),
+      { requireComplete: true },
     );
   }
 

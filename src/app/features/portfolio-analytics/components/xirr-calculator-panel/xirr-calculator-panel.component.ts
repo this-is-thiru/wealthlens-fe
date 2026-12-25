@@ -4,10 +4,13 @@ import {
   DestroyRef,
   Input,
   OnInit,
+  OnChanges,
+  SimpleChanges,
   inject,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Observable, Subscription } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { extractErrorMessage } from '@core/utils/http-error.util';
@@ -258,12 +261,14 @@ import { HoldingRow } from '../../services/portfolio-analytics.service';
     </section>
   `,
 })
-export class XirrCalculatorPanelComponent implements OnInit {
+export class XirrCalculatorPanelComponent implements OnInit, OnChanges {
   private readonly api = inject(PortfolioAnalyticsApiService);
   private readonly destroyRef = inject(DestroyRef);
 
   @Input() holdings: HoldingRow[] = [];
   @Input() isDemo = false;
+  @Input() initialRealized?: Observable<XirrResponse>;
+  private request?: Subscription;
 
   readonly loading = signal(false);
   readonly errorMessage = signal<string | null>(null);
@@ -287,7 +292,15 @@ export class XirrCalculatorPanelComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.fetchXirr([]);
+    this.fetchXirr([], this.initialRealized);
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    const snapshot = changes['initialRealized'];
+    if (snapshot && !snapshot.firstChange) {
+      this.result.set(null);
+      this.fetchXirr([], this.initialRealized);
+    }
   }
 
   onPriceChange(stockCode: string, value: string | number | null): void {
@@ -332,13 +345,16 @@ export class XirrCalculatorPanelComponent implements OnInit {
     this.fetchXirr(this.lastRequestPrices);
   }
 
-  private fetchXirr(currentPrices: MarketPriceEntry[]): void {
+  private fetchXirr(
+    currentPrices: MarketPriceEntry[],
+    initial?: Observable<XirrResponse>,
+  ): void {
+    this.request?.unsubscribe();
     this.lastRequestPrices = currentPrices;
     this.loading.set(true);
     this.errorMessage.set(null);
 
-    this.api
-      .calculateXirr({ currentPrices })
+    this.request = (initial ?? this.api.calculateXirr({ currentPrices }))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {

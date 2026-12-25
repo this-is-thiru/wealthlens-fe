@@ -90,7 +90,11 @@
           ></lucide-icon>
         </div>
         <div class="text-xl font-bold text-white font-mono">
-          ₹{{ ledgerTotalFees() | number: '1.2-2' }}
+          @if (ledgerError() || ledgerLoading()) {
+            —
+          } @else {
+            ₹{{ ledgerTotalFees() | number: '1.2-2' }}
+          }
         </div>
         <div class="text-2xs text-text-muted">
           across all recorded trade notes
@@ -120,7 +124,9 @@
               : ''
           "
         >
-          @if (ledgerOtherFees() !== null) {
+          @if (
+            !ledgerError() && !ledgerLoading() && ledgerOtherFees() !== null
+          ) {
             ₹{{ ledgerOtherFees() | number: '1.2-2' }}
           } @else {
             <span class="text-text-muted">—</span>
@@ -154,7 +160,9 @@
               : ''
           "
         >
-          @if (ledgerStatutoryFees() !== null) {
+          @if (
+            !ledgerError() && !ledgerLoading() && ledgerStatutoryFees() !== null
+          ) {
             ₹{{ ledgerStatutoryFees() | number: '1.2-2' }}
           } @else {
             <span class="text-text-muted">—</span>
@@ -930,6 +938,9 @@
             </div>
           }
 
+          @if (ledgerError(); as error) {
+            <p role="alert" class="text-sm text-danger">{{ error }}</p>
+          }
           <!-- Ledger Table -->
           <div
             class="border border-border rounded-xl bg-surface-alt overflow-hidden"

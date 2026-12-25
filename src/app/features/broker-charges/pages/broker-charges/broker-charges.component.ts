@@ -7,6 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
@@ -205,6 +206,7 @@ export class BrokerChargesComponent implements OnInit {
   // 2. CHARGES LEDGER & COVERAGE GAPS
   // ==========================================
   ledgerLoading = signal<boolean>(false);
+  readonly ledgerError = signal<string | null>(null);
   ledgerCharges = signal<UserCharge[]>([]);
   ledgerGaps = signal<UserCharge[]>([]);
   filterAssetType = signal<string>('ALL');
@@ -557,7 +559,7 @@ export class BrokerChargesComponent implements OnInit {
   // --- 2. LEDGER & GAPS METHODS ---
   onFilterAssetChange(assetType: string): void {
     this.filterAssetType.set(assetType);
-    this.loadLedger();
+    this.loadLedger(false);
   }
 
   onFilterDateChange(bound: 'from' | 'to', value: string): void {
@@ -567,7 +569,7 @@ export class BrokerChargesComponent implements OnInit {
     } else {
       this.filterToDate.set(value);
     }
-    this.loadLedger();
+    this.loadLedger(false);
   }
 
   applyDatePreset(preset: 'FY' | '90D'): void {
@@ -586,7 +588,7 @@ export class BrokerChargesComponent implements OnInit {
       this.filterToDate.set(toStr);
     }
     this.activeDatePreset.set(preset);
-    this.loadLedger();
+    this.loadLedger(false);
   }
 
   resetLedgerFilters(): void {
@@ -596,51 +598,85 @@ export class BrokerChargesComponent implements OnInit {
     this.activeDatePreset.set(null);
     this.ledgerSearchQuery.set('');
     this.showGapsOnly.set(false);
-    this.loadLedger();
+    this.loadLedger(false);
   }
 
   toggleGapsOnly(): void {
     this.showGapsOnly.update((v) => !v);
   }
 
-  loadLedger(): void {
+  private ledgerRequest?: Subscription;
+  private gapsRequest?: Subscription;
+  private gapsOwner?: string;
+  private fullLedger?: { email: string; rows: UserCharge[] };
+
+  loadLedger(refresh = true): void {
+    this.ledgerRequest?.unsubscribe();
+    this.ledgerLoading.set(false);
     if (this.hasHalfOpenDateRange() || this.hasInvalidDateOrder()) {
       return;
     }
 
-    this.ledgerLoading.set(true);
     const email = this.userEmail() || 'demo@wealthlens.com';
     const asset =
       this.filterAssetType() === 'ALL' ? undefined : this.filterAssetType();
+    const from = this.filterFromDate() || undefined;
+    const to = this.filterToDate() || undefined;
+    this.ledgerError.set(null);
+    if (refresh || this.gapsOwner !== email) this.loadGaps(email);
+    if (refresh || this.fullLedger?.email !== email)
+      this.fullLedger = undefined;
 
-    this.chargesService
-      .getUserChargeHistory(
-        email,
-        this.filterFromDate() || undefined,
-        this.filterToDate() || undefined,
-        asset,
-      )
+    // The server uses inclusive LocalDate bounds. Reuse only a complete, unfiltered
+    // result from this page visit, preserving the server's row order.
+    if (this.fullLedger) {
+      const rows = this.fullLedger.rows;
+      this.ledgerCharges.set(
+        !asset && !from
+          ? rows
+          : rows.filter(
+              (row) =>
+                (!asset || row.assetType === asset) &&
+                (!from || row.transactionDate >= from) &&
+                (!to || row.transactionDate <= to),
+            ),
+      );
+      return;
+    }
+
+    this.ledgerLoading.set(true);
+    this.ledgerRequest = this.chargesService
+      .getUserChargeHistory(email, from, to, asset)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (data) => {
+          if (!from && !asset) this.fullLedger = { email, rows: data };
           this.ledgerCharges.set(data);
           this.ledgerLoading.set(false);
         },
         error: (err) => {
           this.ledgerLoading.set(false);
-          this.showToast(
+          this.ledgerCharges.set([]);
+          this.ledgerError.set(
             extractErrorMessage(err, 'Could not load charges ledger.'),
-            'warning',
           );
         },
       });
+  }
 
-    this.chargesService
+  private loadGaps(email: string): void {
+    this.gapsRequest?.unsubscribe();
+    if (this.gapsOwner !== email) this.ledgerGaps.set([]);
+    this.gapsOwner = email;
+    this.gapsRequest = this.chargesService
       .getUserChargeGaps(email)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (gaps) => this.ledgerGaps.set(gaps),
-        error: () => this.ledgerGaps.set([]),
+        error: () => {
+          this.gapsOwner = undefined;
+          this.ledgerGaps.set([]);
+        },
       });
   }
 
@@ -724,6 +760,7 @@ export class BrokerChargesComponent implements OnInit {
   }
 
   loadAccountHolders(): void {
+    if (this.holdersLoading()) return;
     this.holdersLoading.set(true);
     this.holdersError.set(null);
     this.accountHolderService

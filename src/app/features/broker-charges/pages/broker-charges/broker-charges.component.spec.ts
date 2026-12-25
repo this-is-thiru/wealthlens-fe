@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { providePrimeNG } from 'primeng/config';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '@core/services/auth.service';
 import {
@@ -265,6 +265,51 @@ describe('BrokerChargesComponent (user-only & aligned)', () => {
     expect(component.ledgerTotalFees()).toBe(170);
     expect(component.ledgerStatutoryFees()).toBe(150);
     expect(component.ledgerOtherFees()).toBe(20);
+  });
+
+  it('reuses complete history for inclusive date and asset filters, and reloads on Refresh', () => {
+    createComponent();
+    component.onFilterDateChange('from', '2026-03-20');
+    component.onFilterDateChange('to', '2026-03-20');
+    expect(component.ledgerTotalFees()).toBe(170);
+    component.onFilterAssetChange('BOND');
+    expect(component.ledgerTotalFees()).toBe(0);
+    component.onFilterAssetChange('ALL');
+    component.onFilterDateChange('to', '2026-03-21');
+    component.onFilterDateChange('from', '2026-03-21');
+    expect(component.ledgerCharges()).toEqual([]);
+    component.resetLedgerFilters();
+    expect(component.ledgerTotalFees()).toBe(170);
+    expect(chargesServiceMock['getUserChargeHistory']).toHaveBeenCalledTimes(1);
+    expect(chargesServiceMock['getUserChargeGaps']).toHaveBeenCalledTimes(1);
+    component.loadLedger();
+    expect(chargesServiceMock['getUserChargeHistory']).toHaveBeenCalledTimes(2);
+    expect(chargesServiceMock['getUserChargeGaps']).toHaveBeenCalledTimes(2);
+  });
+
+  it('cancels stale history requests and never treats a filtered response as the whole ledger', () => {
+    const slow = new Subject<unknown>();
+    chargesServiceMock['getUserChargeHistory'].mockReturnValueOnce(slow);
+    createComponent();
+    component.onFilterAssetChange('EQUITY');
+    expect(slow.observed).toBe(false);
+    component.resetLedgerFilters();
+    expect(chargesServiceMock['getUserChargeHistory']).toHaveBeenCalledTimes(3);
+    expect(chargesServiceMock['getUserChargeGaps']).toHaveBeenCalledTimes(1);
+  });
+
+  it('invalidates previous totals on a failed refresh and retries on a new filter', () => {
+    createComponent();
+    chargesServiceMock['getUserChargeHistory'].mockReturnValueOnce(
+      throwError(() => new Error('History is incomplete')),
+    );
+    component.loadLedger();
+    expect(component.ledgerError()).toContain('incomplete');
+    expect(component.ledgerCharges()).toEqual([]);
+    component.onFilterAssetChange('EQUITY');
+    expect(component.ledgerError()).toBeNull();
+    expect(component.ledgerTotalFees()).toBe(170);
+    expect(chargesServiceMock['getUserChargeHistory']).toHaveBeenCalledTimes(3);
   });
 
   it('blocks half-open and reversed date ranges without calling getUserChargeHistory', () => {

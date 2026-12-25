@@ -10,7 +10,15 @@ import { CommonModule, DecimalPipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { forkJoin, Observable, of, Subject, takeUntil } from 'rxjs';
+import {
+  defer,
+  shareReplay,
+  forkJoin,
+  Observable,
+  of,
+  Subject,
+  takeUntil,
+} from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
 import { PrimeNgModule } from '@core/prime-ng.module';
@@ -43,6 +51,7 @@ import {
   PerformanceMetricsResponse,
   PortfolioSummaryResponse,
   StockPerformance,
+  XirrResponse,
 } from '../../models/portfolio-analytics-api.models';
 import { PortfolioAnalyticsApiService } from '../../services/portfolio-analytics-api.service';
 
@@ -256,7 +265,9 @@ export class PortfolioAnalyticsComponent implements OnInit {
   };
 
   // ----- loading / error / demo isolation -----
+  realizedXirr?: Observable<XirrResponse>;
   readonly loading = signal(true);
+  readonly historyUnavailable = signal(false);
   readonly loadError = signal<string | null>(null);
   isDemo = false;
   userEmail = '';
@@ -322,6 +333,10 @@ export class PortfolioAnalyticsComponent implements OnInit {
     this.userEmail = this.authService.getUserEmail() ?? '';
     this.isDemo = this.authService.isDemo();
     this.refreshStarted.next();
+    // Keep the default result only for this portfolio snapshot, across tab switches.
+    this.realizedXirr = defer(() =>
+      this.analyticsApi.calculateXirr({ currentPrices: [] }),
+    ).pipe(shareReplay({ bufferSize: 1, refCount: true }));
     this.loading.set(true);
     this.loadError.set(null);
     this.analyticsErrors.set([]);
@@ -392,6 +407,7 @@ export class PortfolioAnalyticsComponent implements OnInit {
       .subscribe((res) => {
         this.loadError.set(coreError);
 
+        this.historyUnavailable.set(res.transactions === null);
         this.portfolioTransactions.set(res.transactions ?? []);
         this.earliestTradeDate = this.portfolioTransactions().reduce<
           string | null
