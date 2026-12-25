@@ -289,13 +289,15 @@ export class AdminInstrumentRegistryComponent implements OnInit {
     return this.namesOnFile()?.get(stockCode) ?? null;
   }
 
-  /** Reads the whole registry: a proposal can be of any instrument, and the server takes no list of codes. */
+  /** Reads the instruments the proposals are of, which can be on any page of the list. */
   readNamesOnFile(): void {
     this.namesRequest?.unsubscribe();
     this.namesLoading.set(true);
     this.namesFailed.set(false);
     this.namesRequest = this.service
-      .getAllInstruments()
+      .getInstrumentsByCode(
+        (this.answer()?.proposals ?? []).map((proposal) => proposal.stockCode),
+      )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (rows) => {
@@ -423,7 +425,7 @@ export class AdminInstrumentRegistryComponent implements OnInit {
     this.checkingCode.set(true);
     try {
       const matches = await firstValueFrom(
-        this.service.getAllInstruments(stockCode),
+        this.service.getInstrumentsByCode([stockCode]),
       );
       return matches.some((row) => row.stockCode === stockCode)
         ? `${stockCode} is already on file. Edit it from the list.`

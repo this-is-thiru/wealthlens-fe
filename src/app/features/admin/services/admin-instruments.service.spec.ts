@@ -84,12 +84,37 @@ describe('AdminInstrumentsService (Holdings & Instruments @AdminApi endpoints)',
     expect(count).toBe(42);
   });
 
+  it('asks for named codes a hundred at a time, and for nothing when none are named', () => {
+    const codes = Array.from({ length: 101 }, (_, i) => `S&P${i}`);
+    let onFile: string[] | undefined;
+    service
+      .getInstrumentsByCode(codes)
+      .subscribe((rows) => (onFile = rows.map((row) => row.stockCode)));
+    const requests = http.match((r) => r.url.endsWith('/instruments'));
+    expect(
+      requests.map(({ request }) => request.params.getAll('stockCodes')),
+    ).toEqual([codes.slice(0, 100), ['S&P100']]);
+    requests.forEach((sent) =>
+      sent.flush({
+        content: [{ stockCode: sent.request.params.get('stockCodes') }],
+        page: { number: 0, totalPages: 1, totalElements: 1 },
+      }),
+    );
+    expect(onFile).toEqual(['S&P0', 'S&P100']);
+
+    const none = vi.fn();
+    service.getInstrumentsByCode([]).subscribe(none);
+    expect(none).toHaveBeenCalledWith([]);
+  });
+
   it('refuses a registry with a page missing', () => {
     const base = `${BASE}/api/v1/admin/portfolio/instruments`;
     const failed = vi.fn();
     const rows = vi.fn();
-    service.getAllInstruments('INFY').subscribe({ next: rows, error: failed });
-    http.expectOne(`${base}?page=0&size=200&search=INFY`).flush({
+    service
+      .getInstrumentsByCode(['INFY'])
+      .subscribe({ next: rows, error: failed });
+    http.expectOne(`${base}?page=0&size=200&stockCodes=INFY`).flush({
       content: [{ stockCode: 'INFY' }],
       page: { number: 0, totalPages: 1, totalElements: 2 },
     });

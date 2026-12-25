@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { map, Observable } from 'rxjs';
+import { forkJoin, map, Observable, of } from 'rxjs';
 import { BaseurlService } from '@core/services/baseurl.service';
 import { fetchAllPages } from '@core/utils/pagination.util';
 import { PagedAdminResponse } from '../models/admin-operations.model';
@@ -17,6 +17,8 @@ import {
   StockCodeFoldRequest,
   ValuationSeedReport,
 } from '../models/admin-instruments.model';
+
+const CODES_PER_REQUEST = 100;
 
 /**
  * Strictly `SUPER_USER`-only `@AdminApi` client for the Holdings & Instruments endpoints
@@ -68,12 +70,25 @@ export class AdminInstrumentsService {
     );
   }
 
-  /** Every instrument matching `search`, or an error if a page is missing. */
-  getAllInstruments(search = ''): Observable<Instrument[]> {
-    return fetchAllPages(
-      (page, size) => this.getInstruments(page, size, search),
-      { requireComplete: true },
-    );
+  /** Those of `stockCodes` on file, asked for in batches to keep the address short, or an error if a page is missing. */
+  getInstrumentsByCode(stockCodes: string[]): Observable<Instrument[]> {
+    const batches: Observable<Instrument[]>[] = [];
+    for (let from = 0; from < stockCodes.length; from += CODES_PER_REQUEST) {
+      const codes = stockCodes.slice(from, from + CODES_PER_REQUEST);
+      batches.push(
+        fetchAllPages(
+          (page, size) =>
+            this.http.get<PagedAdminResponse<Instrument>>(
+              `${this.portfolioAdminBase}/instruments`,
+              { params: { page, size, stockCodes: codes } },
+            ),
+          { requireComplete: true },
+        ),
+      );
+    }
+    return batches.length
+      ? forkJoin(batches).pipe(map((rows) => rows.flat()))
+      : of([]);
   }
 
   countInstruments(unconfirmedOnly = false): Observable<number> {
