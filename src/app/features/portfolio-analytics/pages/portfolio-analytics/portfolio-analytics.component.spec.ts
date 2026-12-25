@@ -235,6 +235,43 @@ describe('PortfolioAnalyticsComponent', () => {
     stocksWithoutProfit: ['UNKNOWN'],
   };
 
+  it('uses per-holder trade dates including explicit nulls without downloading transactions', () => {
+    txnSpy.getCurrentTransactions.mockClear();
+    apiSpy.getTradeActivity.mockReturnValue(of(activity));
+    txnSpy.getAllHoldingsWithMeta.mockReturnValue(
+      of({
+        heldTradesCount: 0,
+        holdings: [
+          {
+            stockCode: 'INFY',
+            accountHolder: 'Self',
+            totalValue: 500,
+            quantity: 2,
+            firstTradedOn: '2024-02-01',
+            lastTradedOn: '2025-04-02',
+          },
+          {
+            stockCode: 'INFY',
+            accountHolder: 'Family',
+            totalValue: 100,
+            quantity: 1,
+            firstTradedOn: null,
+            lastTradedOn: null,
+          },
+        ],
+      }),
+    );
+    component.refresh();
+    component.setActiveTab('holdings');
+    expect(
+      component.apiHoldings().map((h) => [h.firstDate, h.lastDate]),
+    ).toEqual([
+      ['2024-02-01', '2025-04-02'],
+      ['N/A', 'N/A'],
+    ]);
+    expect(txnSpy.getCurrentTransactions).not.toHaveBeenCalled();
+  });
+
   it('renders server groups and delivery profits without loading trade pages on the overview or tax tab', () => {
     txnSpy.getCurrentTransactions.mockClear();
     apiSpy.getTradeActivity.mockReturnValue(of(activity));

@@ -7,7 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subscription } from 'rxjs';
+import { Subscription, timer, switchMap, of, map } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
@@ -219,6 +219,16 @@ export class BrokerChargesComponent implements OnInit {
   readonly searchError = signal('');
   private readonly searchRows = signal<UserCharge[] | null>(null);
   private searchRequest?: Subscription;
+  private legacySearchRows?: UserCharge[];
+  private readonly searchPage = signal(0);
+  private readonly searchPages = signal(0);
+  readonly visiblePage = computed(() =>
+    this.ledgerSearchQuery().trim() ? this.searchPage() : this.pageNumber(),
+  );
+  readonly visiblePages = computed(() =>
+    this.ledgerSearchQuery().trim() ? this.searchPages() : this.pageCount(),
+  );
+  readonly gapsError = signal(false);
   private readonly pageSize = 25;
   ledgerCharges = signal<UserCharge[]>([]);
   ledgerGaps = signal<UserCharge[]>([]);
@@ -268,13 +278,7 @@ export class BrokerChargesComponent implements OnInit {
       if (this.showGapsOnly() && asset !== 'ALL' && row.assetType !== asset) {
         return false;
       }
-      if (!q) return true;
-      return (
-        (row.stockCode || '').toLowerCase().includes(q) ||
-        (row.transactionId || '').toLowerCase().includes(q) ||
-        (row.brokerName || '').toLowerCase().includes(q) ||
-        (row.scheduleCode || '').toLowerCase().includes(q)
-      );
+      return this.matchesSearch(row, q);
     });
   });
 
@@ -647,10 +651,12 @@ export class BrokerChargesComponent implements OnInit {
   private fullLedger?: { email: string; rows: UserCharge[] };
 
   loadLedger(refresh = true): void {
+    this.legacySearchRows = undefined;
     this.totalsRequest?.unsubscribe();
     this.totalsLoading.set(false);
     this.ledgerRequest?.unsubscribe();
     this.searchRequest?.unsubscribe();
+    this.searchPages.set(0);
     this.searchRows.set(null);
     this.searchError.set('');
     this.searchLoading.set(false);
@@ -761,12 +767,17 @@ export class BrokerChargesComponent implements OnInit {
   changePage(index: number): void {
     if (
       index < 0 ||
-      index >= this.pageCount() ||
+      index >= this.visiblePages() ||
+      this.searchLoading() ||
       this.pageLoading() ||
       this.hasHalfOpenDateRange() ||
       this.hasInvalidDateOrder()
     )
       return;
+    if (this.ledgerSearchQuery().trim()) {
+      this.ensureSearchRows(index);
+      return;
+    }
     this.pageLoading.set(true);
     this.fetchPage(index);
   }
@@ -799,36 +810,84 @@ export class BrokerChargesComponent implements OnInit {
       });
   }
 
-  onLedgerSearch(query: string): void {
-    this.ledgerSearchQuery.set(query);
-    this.ensureSearchRows();
+  private matchesSearch(row: UserCharge, q: string): boolean {
+    return (
+      !q ||
+      [row.stockCode, row.transactionId, row.brokerName, row.scheduleCode].some(
+        (value) => value?.toLowerCase().includes(q),
+      )
+    );
   }
 
-  // The history endpoint supports dates and asset type but no free-text query.
-  ensureSearchRows(): void {
-    if (this.showGapsOnly() || !this.ledgerSearchQuery().trim()) {
-      this.searchRequest?.unsubscribe();
-      this.searchLoading.set(false);
-      this.searchError.set('');
+  onLedgerSearch(query: string): void {
+    if (query.trim() === this.ledgerSearchQuery().trim()) {
+      this.ledgerSearchQuery.set(query);
       return;
     }
+    this.ledgerSearchQuery.set(query);
+    this.ensureSearchRows(0, 250);
+  }
+
+  // Keep the selected unsearched page and totals intact while paging through matches.
+  ensureSearchRows(index = 0, delay = 0): void {
+    this.searchRequest?.unsubscribe();
+    this.searchLoading.set(false);
+    this.searchError.set('');
+    this.searchRows.set(null);
+    this.searchPages.set(0);
+    const query = this.ledgerSearchQuery().trim();
     if (
+      this.showGapsOnly() ||
+      !query ||
       this.pageCount() <= 1 ||
-      this.searchRows() ||
-      this.searchLoading() ||
       this.hasHalfOpenDateRange() ||
       this.hasInvalidDateOrder()
     )
       return;
     const { email, from, to, asset } = this.ledgerFilters();
+    if (this.legacySearchRows) {
+      this.searchRows.set(this.legacySearchRows);
+      return;
+    }
     this.searchLoading.set(true);
-    this.searchError.set('');
-    this.searchRequest = this.chargesService
-      .getUserChargeHistory(email, from, to, asset)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+    this.searchRequest = (delay ? timer(delay) : of(0))
+      .pipe(
+        switchMap(() =>
+          this.chargesService.getUserChargeHistoryPage(
+            index,
+            this.pageSize,
+            from,
+            to,
+            asset,
+            query,
+          ),
+        ),
+        switchMap((page) => {
+          // Pre-W-660 servers ignore the query parameter and return unrelated rows.
+          const q = query.toLowerCase();
+          if (page.content.some((row) => !this.matchesSearch(row, q))) {
+            return this.chargesService
+              .getUserChargeHistory(email, from, to, asset)
+              .pipe(
+                map((rows) => {
+                  this.legacySearchRows = rows;
+                  return { rows, number: 0, pages: 1 };
+                }),
+              );
+          }
+          return of({
+            rows: page.content,
+            number: page.page.number,
+            pages: page.page.totalPages,
+          });
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
-        next: (data) => {
-          this.searchRows.set(data);
+        next: (result) => {
+          this.searchRows.set(result.rows);
+          this.searchPage.set(result.number);
+          this.searchPages.set(result.pages);
           this.searchLoading.set(false);
         },
         error: (err) => {
@@ -840,17 +899,26 @@ export class BrokerChargesComponent implements OnInit {
       });
   }
 
+  retryGaps(): void {
+    this.loadGaps(this.ledgerFilters().email);
+  }
+
   private loadGaps(email: string): void {
     this.gapsRequest?.unsubscribe();
+    this.gapsError.set(false);
     if (this.gapsOwner !== email) this.ledgerGaps.set([]);
     this.gapsOwner = email;
     this.gapsRequest = this.chargesService
       .getUserChargeGaps(email)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (gaps) => this.ledgerGaps.set(gaps),
+        next: (gaps) => {
+          this.ledgerGaps.set(gaps);
+          if (!gaps.length && this.showGapsOnly()) this.toggleGapsOnly();
+        },
         error: () => {
-          this.gapsOwner = undefined;
+          this.gapsError.set(true);
+          if (this.showGapsOnly()) this.toggleGapsOnly();
           this.ledgerGaps.set([]);
         },
       });
@@ -889,7 +957,7 @@ export class BrokerChargesComponent implements OnInit {
   }
 
   loadMyReconciliation(): void {
-    this.reconLoadedOnce = true;
+    if (this.reconLoading()) return;
     this.reconLoading.set(true);
     this.reconError.set(null);
 
@@ -898,6 +966,7 @@ export class BrokerChargesComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
+          this.reconLoadedOnce = true;
           this.reconciliationData.set(res);
           this.reconLoading.set(false);
         },

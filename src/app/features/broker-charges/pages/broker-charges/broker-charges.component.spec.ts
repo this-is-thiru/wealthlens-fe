@@ -285,15 +285,83 @@ describe('BrokerChargesComponent (user-only & aligned)', () => {
     expect(chargesServiceMock['getUserChargeGaps']).toHaveBeenCalledTimes(1);
   });
 
-  it('searches beyond the displayed page once per filter and returns to the selected page', () => {
+  it('debounces server search, pages matches and restores the selected ledger page', () => {
     usePagedLedger();
     component.changePage(1);
-    component.onLedgerSearch('rel');
-    component.onLedgerSearch('reliance');
+    const pages = chargesServiceMock['getUserChargeHistoryPage'];
+    const slow = new Subject<unknown>();
+    pages.mockReturnValueOnce(slow);
+    vi.useFakeTimers();
+    try {
+      component.onLedgerSearch('rel');
+      component.onLedgerSearch('reli');
+      vi.advanceTimersByTime(250);
+      expect(pages).toHaveBeenCalledTimes(3);
+      expect(slow.observed).toBe(true);
+      pages.mockImplementation((number: number) =>
+        of({
+          content: [{ stockCode: 'RELIANCE', transactionId: 'TX-' + number }],
+          page: { number, totalPages: 3 },
+        }),
+      );
+      component.onLedgerSearch('reliance');
+      expect(slow.observed).toBe(false);
+      vi.advanceTimersByTime(250);
+      expect(component.visiblePages()).toBe(3);
+      component.changePage(1);
+      expect(pages).toHaveBeenLastCalledWith(
+        1,
+        25,
+        undefined,
+        undefined,
+        undefined,
+        'reliance',
+      );
+      expect(component.displayedLedgerRows()[0].transactionId).toBe('TX-1');
+      expect(component.ledgerTotalFees()).toBe(440);
+      expect(chargesServiceMock['getUserChargeHistory']).not.toHaveBeenCalled();
+      component.onLedgerSearch('');
+      expect(component.displayedLedgerRows()[0].transactionId).toBe('ROW-1');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps local search available if a legacy server ignores the query', () => {
+    usePagedLedger();
+    component.ledgerSearchQuery.set('reliance');
+    component.ensureSearchRows();
     expect(component.displayedLedgerRows()[0].transactionId).toBe('TXN-1');
+    component.onLedgerSearch('no matches');
+    expect(component.displayedLedgerRows()).toEqual([]);
     expect(chargesServiceMock['getUserChargeHistory']).toHaveBeenCalledTimes(1);
-    component.onLedgerSearch('');
-    expect(component.displayedLedgerRows()[0].transactionId).toBe('ROW-1');
+  });
+
+  it('retries coverage independently and shares a pending reconciliation across reopenings', () => {
+    chargesServiceMock['getUserChargeGaps'].mockReturnValueOnce(
+      throwError(() => new Error('offline')),
+    );
+    const slow = new Subject<unknown>();
+    chargesServiceMock['getUserChargeReconciliation'].mockReturnValueOnce(slow);
+    usePagedLedger();
+    expect(component.gapsError()).toBe(true);
+    component.retryGaps();
+    expect(component.gapsError()).toBe(false);
+    expect(
+      chargesServiceMock['getUserChargeHistoryPage'],
+    ).toHaveBeenCalledTimes(1);
+    component.onReconExpandedChange(true);
+    component.onReconExpandedChange(false);
+    component.onReconExpandedChange(true);
+    expect(
+      chargesServiceMock['getUserChargeReconciliation'],
+    ).toHaveBeenCalledTimes(1);
+    slow.error(new Error('offline'));
+    component.onReconExpandedChange(false);
+    component.onReconExpandedChange(true);
+    expect(
+      chargesServiceMock['getUserChargeReconciliation'],
+    ).toHaveBeenCalledTimes(2);
   });
 
   it('shows the page before totals arrive and cancels both when the filters change', () => {

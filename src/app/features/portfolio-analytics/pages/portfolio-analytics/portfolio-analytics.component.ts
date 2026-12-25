@@ -457,6 +457,9 @@ export class PortfolioAnalyticsComponent implements OnInit {
           );
         const rawHoldings = res.holdingsMeta?.holdings ?? [];
         this.heldTradesCount.set(res.holdingsMeta?.heldTradesCount ?? 0);
+        this.datesLoaded = rawHoldings.every(
+          (h) => h.firstTradedOn !== undefined && h.lastTradedOn !== undefined,
+        );
         this.apiHoldings.set(rawHoldings.map((d) => this.toHoldingRow(d)));
         this.knownAccountHolders.set(
           Array.from(
@@ -496,7 +499,7 @@ export class PortfolioAnalyticsComponent implements OnInit {
     );
   }
 
-  // Activity has the earliest portfolio date, but no first/last trade dates per holding.
+  // Only older holdings responses need trade history to supply dates.
   loadHoldingDates(): void {
     if (
       !this.allActivity ||
@@ -658,8 +661,8 @@ export class PortfolioAnalyticsComponent implements OnInit {
       avgPrice: d.price || 0,
       totalCharges: (d.brokerCharges || 0) + (d.miscCharges || 0),
       sharePercent: 0,
-      firstDate: '',
-      lastDate: '',
+      firstDate: d.firstTradedOn === null ? 'N/A' : (d.firstTradedOn ?? ''),
+      lastDate: d.lastTradedOn === null ? 'N/A' : (d.lastTradedOn ?? ''),
     };
   }
 
@@ -687,7 +690,7 @@ export class PortfolioAnalyticsComponent implements OnInit {
         if (totalAllInvested > 0) {
           next.sharePercent = (h.totalInvested / totalAllInvested) * 100;
         }
-        if (transactions.length) {
+        if (transactions.length && (!h.firstDate || !h.lastDate)) {
           const key = h.stockCode || h.stockName || 'unknown';
           let firstDate = '';
           let lastDate = '';
@@ -699,8 +702,8 @@ export class PortfolioAnalyticsComponent implements OnInit {
                 lastDate = t.transactionDate;
             }
           }
-          next.firstDate = firstDate || 'N/A';
-          next.lastDate = lastDate || 'N/A';
+          next.firstDate ||= firstDate || 'N/A';
+          next.lastDate ||= lastDate || 'N/A';
         }
         return next;
       })

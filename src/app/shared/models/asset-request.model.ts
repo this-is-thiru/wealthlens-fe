@@ -124,6 +124,9 @@ export type HeldTradeSource = 'BROKER_IMPORT' | 'BY_HAND';
 
 /** Typed holding item returned by `GET /api/v1/me/portfolio/stocks` (`AssetResponse.java`). */
 export interface AssetHoldingResponse {
+  /** W-661 includes sales for this broker and holder. Null means never traded. */
+  firstTradedOn?: string | null;
+  lastTradedOn?: string | null;
   stockCode: string;
   stockName: string;
   exchangeName?: string;

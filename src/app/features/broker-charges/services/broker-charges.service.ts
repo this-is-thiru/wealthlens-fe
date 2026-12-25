@@ -90,13 +90,15 @@ export class BrokerChargesService {
     from?: string,
     to?: string,
     assetType?: string,
+    search?: string,
   ): Observable<PagedResponse<UserCharge>> {
-    const params = this.historyFilters(
+    let params = this.historyFilters(
       from,
       to,
       assetType,
       new HttpParams().set('page', page).set('size', size),
     );
+    if (search?.trim()) params = params.set('search', search.trim());
     return this.http.get<PagedResponse<UserCharge>>(
       `${this.apiUrl}/api/v1/me/charges/user-charges`,
       { params },

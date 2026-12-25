@@ -784,6 +784,14 @@
       >
         <div class="space-y-4">
           <!-- Coverage Gaps Alert with Actionable Filter Toggle -->
+          @if (gapsError()) {
+            <p role="alert" class="text-sm text-warning">
+              Coverage gaps could not be checked.
+              <button type="button" class="underline" (click)="retryGaps()">
+                Retry
+              </button>
+            </p>
+          }
           @if (ledgerGaps().length > 0) {
             <div
               class="p-3.5 rounded-lg border border-warning/30 bg-warning/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
@@ -1080,9 +1088,9 @@
             </div>
           </div>
           @if (
-            pageCount() > 1 &&
+            visiblePages() > 1 &&
             !showGapsOnly() &&
-            !ledgerSearchQuery().trim() &&
+            !searchLoading() &&
             !hasHalfOpenDateRange() &&
             !hasInvalidDateOrder()
           ) {
@@ -1093,8 +1101,8 @@
               <ui-button
                 size="sm"
                 variant="secondary"
-                [disabled]="pageLoading() || pageNumber() === 0"
-                (click)="changePage(pageNumber() - 1)"
+                [disabled]="pageLoading() || visiblePage() === 0"
+                (click)="changePage(visiblePage() - 1)"
               >
                 Previous
               </ui-button>
@@ -1102,14 +1110,16 @@
                 {{
                   pageLoading()
                     ? 'Loading…'
-                    : 'Page ' + (pageNumber() + 1) + ' of ' + pageCount()
+                    : 'Page ' + (visiblePage() + 1) + ' of ' + visiblePages()
                 }}
               </span>
               <ui-button
                 size="sm"
                 variant="secondary"
-                [disabled]="pageLoading() || pageNumber() + 1 >= pageCount()"
-                (click)="changePage(pageNumber() + 1)"
+                [disabled]="
+                  pageLoading() || visiblePage() + 1 >= visiblePages()
+                "
+                (click)="changePage(visiblePage() + 1)"
               >
                 Next
               </ui-button>

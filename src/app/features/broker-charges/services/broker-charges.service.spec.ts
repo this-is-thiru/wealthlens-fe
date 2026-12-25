@@ -51,6 +51,27 @@ describe('BrokerChargesService (API v1 aligned)', () => {
     transactionDate: '2026-03-15',
   };
 
+  it('sends a trimmed ledger search with page, range and asset filters', () => {
+    service
+      .getUserChargeHistoryPage(
+        2,
+        25,
+        '2026-01-01',
+        '2026-01-31',
+        'EQUITY',
+        '  A & B  ',
+      )
+      .subscribe();
+    const request = httpMock.expectOne((r) => r.url.endsWith('/user-charges'));
+    expect(request.request.params.get('search')).toBe('A & B');
+    expect(request.request.params.get('from')).toBe('2026-01-01');
+    expect(request.request.params.get('to')).toBe('2026-01-31');
+    expect(request.request.params.get('assetType')).toBe('EQUITY');
+    expect(request.request.params.get('page')).toBe('2');
+    expect(request.request.params.get('size')).toBe('25');
+    request.flush({ content: [], page: { number: 2, totalPages: 3 } });
+  });
+
   it('requests totals for the history filters without pagination', () => {
     service
       .getUserChargeTotals('2026-01-01', '2026-03-31', 'EQUITY')
