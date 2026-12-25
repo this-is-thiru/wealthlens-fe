@@ -161,8 +161,10 @@ describe('AdminConsoleComponent', () => {
     expect(component.cursorResult()?.lastNumber).toBe(42);
   });
 
-  it('renders AdminChargesPanelComponent when switching to charges-admin tab', () => {
+  it('renders AdminChargesPanelComponent when switching to charges-admin tab', async () => {
     component.onTabChange('charges-admin');
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     expect(component.activeTab()).toBe('charges-admin');
@@ -173,7 +175,7 @@ describe('AdminConsoleComponent', () => {
     ).toBeTruthy();
   });
 
-  it('exposes the 6 active admin tabs and switches cleanly to DPDP Privacy and Holdings & Instruments', () => {
+  it('exposes the 6 active admin tabs and switches cleanly to DPDP Privacy and Holdings & Instruments', async () => {
     expect(component.tabs.map((t) => t.value)).toEqual([
       'tax-jobs',
       'gazette-watch',
@@ -184,6 +186,8 @@ describe('AdminConsoleComponent', () => {
     ]);
     component.onTabChange('dpdp-privacy');
     fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
     expect(component.activeTab()).toBe('dpdp-privacy');
     expect(
       (fixture.nativeElement as HTMLElement).querySelector(
@@ -192,6 +196,8 @@ describe('AdminConsoleComponent', () => {
     ).toBeTruthy();
 
     component.onTabChange('holdings-instruments');
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
     expect(component.activeTab()).toBe('holdings-instruments');
     expect(

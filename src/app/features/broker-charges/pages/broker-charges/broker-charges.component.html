@@ -1205,7 +1205,7 @@
             </div>
           }
 
-          @if (reconciliationData(); as rec) {
+          @if (reconExpanded() && reconciliationData(); as rec) {
             <!-- Reconciliation KPIs -->
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
               <div class="p-3 rounded-lg bg-surface-alt border border-border">
@@ -1357,7 +1357,7 @@
                 </table>
               </div>
             </div>
-          } @else if (!reconLoading() && !reconError()) {
+          } @else if (reconExpanded() && !reconLoading() && !reconError()) {
             <ui-empty-state
               icon="CheckCircle2"
               title="Reconciliation ready"
@@ -1402,7 +1402,10 @@
             ></ui-empty-state>
           } @else {
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              @for (acc of dematAccounts(); track acc.dematAccountId) {
+              @for (
+                acc of dematExpanded() ? dematAccounts() : [];
+                track acc.dematAccountId
+              ) {
                 <div
                   class="p-4 bg-surface-alt border border-border rounded-xl space-y-3 hover:border-accent/40 transition-colors"
                 >
@@ -1538,7 +1541,7 @@
               </button>
             </div>
 
-            @if (referenceSubTab() === 'cards') {
+            @if (referenceExpanded() && referenceSubTab() === 'cards') {
               <div class="flex items-center gap-2">
                 <label
                   for="ref-broker-select"
@@ -1569,7 +1572,7 @@
           </div>
 
           <!-- Read-Only Rate Cards Table -->
-          @if (referenceSubTab() === 'cards') {
+          @if (referenceExpanded() && referenceSubTab() === 'cards') {
             <div
               class="border border-border rounded-xl bg-surface-alt overflow-hidden"
             >
@@ -1640,7 +1643,7 @@
           }
 
           <!-- Read-Only Charge Catalogue Table -->
-          @if (referenceSubTab() === 'catalogue') {
+          @if (referenceExpanded() && referenceSubTab() === 'catalogue') {
             <div
               class="border border-border rounded-xl bg-surface-alt overflow-hidden"
             >

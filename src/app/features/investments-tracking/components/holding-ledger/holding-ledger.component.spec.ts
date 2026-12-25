@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, throwError, Subject } from 'rxjs';
 import { HoldingLedgerComponent } from './holding-ledger.component';
 import { PortfolioWorkflowsService } from '../../services/portfolio-workflows.service';
 
@@ -74,4 +74,47 @@ it('keeps linked transfers visible and retries missing entries without scanning 
   fixture.detectChanges();
   expect(fixture.nativeElement.querySelector('[role=alert]')).toBeNull();
   expect(fixture.nativeElement.textContent).toContain('TRADE');
+  expect(api.getHoldingEntry.mock.calls.map(([id]) => id)).toEqual([
+    't',
+    'buy',
+    'buy',
+  ]);
+});
+
+it('limits concurrent reads, restores link order and invalidates details on refresh and input change', () => {
+  const requests = new Map<string, Subject<unknown>>();
+  const api = {
+    getHoldingEntry: vi.fn((id: string) => {
+      const response = new Subject<unknown>();
+      requests.set(id, response);
+      return response;
+    }),
+  };
+  TestBed.configureTestingModule({
+    providers: [{ provide: PortfolioWorkflowsService, useValue: api }],
+  });
+  const fixture = TestBed.createComponent(HoldingLedgerComponent);
+  const ledger = fixture.componentInstance;
+  const links = ['a', 'b', 'c', 'd', 'e', 'a'].map((id) => ({
+    kind: 'TRADE',
+    id,
+  }));
+  fixture.componentRef.setInput('acquisitions', links);
+  expect(api.getHoldingEntry).toHaveBeenCalledTimes(4);
+  for (const id of ['d', 'e', 'b', 'a', 'c']) {
+    const request = requests.get(id)!;
+    request.next({ kind: 'TRADE', id });
+    request.complete();
+  }
+  expect(ledger.rows().map((row) => row.id)).toEqual(
+    links.map((link) => link.id),
+  );
+  ledger.load(0);
+  expect(api.getHoldingEntry).toHaveBeenCalledTimes(5);
+  ledger.load(0, true);
+  expect(api.getHoldingEntry).toHaveBeenCalledTimes(9);
+  const stale = requests.get('a')!;
+  fixture.componentRef.setInput('acquisitions', []);
+  expect(stale.observed).toBe(false);
+  expect(ledger.rows()).toEqual([]);
 });

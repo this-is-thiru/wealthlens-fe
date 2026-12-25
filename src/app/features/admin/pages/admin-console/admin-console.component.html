@@ -557,17 +557,35 @@
 
     <!-- ==================== TAB 4: CHARGES ADMIN ==================== -->
     @if (activeTab() === 'charges-admin') {
-      <app-admin-charges-panel></app-admin-charges-panel>
+      @defer (on immediate) {
+        <app-admin-charges-panel></app-admin-charges-panel>
+      } @loading {
+        <p role="status">Loading charges…</p>
+      } @error {
+        <p role="alert">Unable to load charges. Please reopen this tab.</p>
+      }
     }
 
     <!-- ==================== TAB 5: DPDP PRIVACY ==================== -->
     @if (activeTab() === 'dpdp-privacy') {
-      <app-admin-privacy-panel></app-admin-privacy-panel>
+      @defer (on immediate) {
+        <app-admin-privacy-panel></app-admin-privacy-panel>
+      } @loading {
+        <p role="status">Loading privacy…</p>
+      } @error {
+        <p role="alert">Unable to load privacy. Please reopen this tab.</p>
+      }
     }
 
     <!-- ==================== TAB 6: HOLDINGS & INSTRUMENTS ==================== -->
     @if (activeTab() === 'holdings-instruments') {
-      <app-admin-instruments-panel></app-admin-instruments-panel>
+      @defer (on immediate) {
+        <app-admin-instruments-panel></app-admin-instruments-panel>
+      } @loading {
+        <p role="status">Loading instruments…</p>
+      } @error {
+        <p role="alert">Unable to load instruments. Please reopen this tab.</p>
+      }
     }
 
     <!-- ==================== TAB 7: HOLDING REBUILD (W-540) ==================== -->

@@ -57,22 +57,22 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
   @ViewChild(PendingTradesTableComponent)
   pendingTradesTable?: PendingTradesTableComponent;
 
-  @ViewChild(CorporateActionListComponent)
+  @ViewChild('listActionsComponent')
   listActionsComponent?: CorporateActionListComponent;
 
-  @ViewChild(HoldingCorrectionsListComponent)
+  @ViewChild('holdingCorrectionsList')
   holdingCorrectionsList?: HoldingCorrectionsListComponent;
 
-  @ViewChild(TradeAmendmentsPanelComponent)
+  @ViewChild('tradeAmendmentsPanel')
   tradeAmendmentsPanel?: TradeAmendmentsPanelComponent;
 
-  @ViewChild(SecurityMovementsPanelComponent)
+  @ViewChild('securityMovementsPanel')
   securityMovementsPanel?: SecurityMovementsPanelComponent;
 
-  @ViewChild(HoldingEntriesPanelComponent)
+  @ViewChild('holdingEntriesPanel')
   holdingEntriesPanel?: HoldingEntriesPanelComponent;
 
-  @ViewChild(CustodyTransfersPanelComponent)
+  @ViewChild('custodyTransfersPanel')
   custodyTransfersPanel?: CustodyTransfersPanelComponent;
 
   readonly activeTab = signal<Tab>('pending');

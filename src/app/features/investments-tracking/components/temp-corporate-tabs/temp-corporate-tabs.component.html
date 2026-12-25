@@ -27,16 +27,25 @@
 
     @if (activeTab() === 'list-actions') {
       <div class="space-y-6">
-        <app-corporate-action-perform-form
-          [userEmail]="userEmail"
-          (actionApplied)="onActionApplied()"
-          (viewPendingTrades)="onTabChange('pending')"
-        ></app-corporate-action-perform-form>
+        @defer (on immediate) {
+          <app-corporate-action-perform-form
+            [userEmail]="userEmail"
+            (actionApplied)="onActionApplied()"
+            (viewPendingTrades)="onTabChange('pending')"
+          ></app-corporate-action-perform-form>
 
-        <app-corporate-action-list
-          [adminMode]="false"
-          (actionExecuted)="onActionApplied()"
-        ></app-corporate-action-list>
+          <app-corporate-action-list
+            #listActionsComponent
+            [adminMode]="false"
+            (actionExecuted)="onActionApplied()"
+          ></app-corporate-action-list>
+        } @loading {
+          <p role="status">Loading corporate action…</p>
+        } @error {
+          <p role="alert">
+            Unable to load corporate action. Please reopen this tab.
+          </p>
+        }
       </div>
     }
 
@@ -92,14 +101,43 @@
         </div>
 
         @if (fixesSubView === 'amendments') {
-          <app-trade-amendments-panel
-            [userEmail]="userEmail"
-            (amendmentApplied)="onTradeResolved()"
-          ></app-trade-amendments-panel>
+          @defer (on immediate) {
+            <app-trade-amendments-panel
+              #tradeAmendmentsPanel
+              [userEmail]="userEmail"
+              (amendmentApplied)="onTradeResolved()"
+            ></app-trade-amendments-panel>
+          } @loading {
+            <p role="status">Loading trade amendments…</p>
+          } @error {
+            <p role="alert">
+              Unable to load trade amendments. Please reopen this tab.
+            </p>
+          }
         } @else if (fixesSubView === 'entries') {
-          <app-holding-entries-panel></app-holding-entries-panel>
+          @defer (on immediate) {
+            <app-holding-entries-panel
+              #holdingEntriesPanel
+            ></app-holding-entries-panel>
+          } @loading {
+            <p role="status">Loading holding entries…</p>
+          } @error {
+            <p role="alert">
+              Unable to load holding entries. Please reopen this tab.
+            </p>
+          }
         } @else {
-          <app-holding-corrections-list></app-holding-corrections-list>
+          @defer (on immediate) {
+            <app-holding-corrections-list
+              #holdingCorrectionsList
+            ></app-holding-corrections-list>
+          } @loading {
+            <p role="status">Loading holding corrections…</p>
+          } @error {
+            <p role="alert">
+              Unable to load holding corrections. Please reopen this tab.
+            </p>
+          }
         }
       </div>
     }
@@ -142,13 +180,31 @@
         </div>
 
         @if (movementsSubView === 'movements') {
-          <app-security-movements-panel
-            (movementRecorded)="onTradeResolved()"
-          ></app-security-movements-panel>
+          @defer (on immediate) {
+            <app-security-movements-panel
+              #securityMovementsPanel
+              (movementRecorded)="onTradeResolved()"
+            ></app-security-movements-panel>
+          } @loading {
+            <p role="status">Loading security movements…</p>
+          } @error {
+            <p role="alert">
+              Unable to load security movements. Please reopen this tab.
+            </p>
+          }
         } @else {
-          <app-custody-transfers-panel
-            (transferChanged)="onTradeResolved()"
-          ></app-custody-transfers-panel>
+          @defer (on immediate) {
+            <app-custody-transfers-panel
+              #custodyTransfersPanel
+              (transferChanged)="onTradeResolved()"
+            ></app-custody-transfers-panel>
+          } @loading {
+            <p role="status">Loading custody transfers…</p>
+          } @error {
+            <p role="alert">
+              Unable to load custody transfers. Please reopen this tab.
+            </p>
+          }
         }
       </div>
     }

@@ -492,7 +492,16 @@ export class BrokerChargesComponent implements OnInit {
     }
   }
 
+  private simulationRequest?: Subscription;
+  private simulationKey = '';
+
+  private cancelSimulation(): void {
+    this.simulationRequest?.unsubscribe();
+    this.isSimulating.set(false);
+  }
+
   scheduleSimulation(): void {
+    this.cancelSimulation();
     if (this.simDebounceTimer !== null) {
       clearTimeout(this.simDebounceTimer);
     }
@@ -509,10 +518,15 @@ export class BrokerChargesComponent implements OnInit {
     }
 
     const trimmedCode = this.simStockCode().trim();
+    const quantity = Number(this.simQuantity());
+    const isFundSale =
+      this.simAssetType() === 'MUTUAL_FUND' && this.simEvent() === 'SELL';
+    const holdingDays = Number(this.simHoldingDays());
     if (
       (this.simEvent() === 'BUY' || this.simEvent() === 'SELL') &&
       !trimmedCode
     ) {
+      this.cancelSimulation();
       this.showToast(
         'Please enter a stock symbol for BUY/SELL simulation.',
         'warning',
@@ -520,16 +534,14 @@ export class BrokerChargesComponent implements OnInit {
       return;
     }
 
-    const quantity = Number(this.simQuantity());
     if (!Number.isFinite(quantity) || quantity <= 0) {
+      this.cancelSimulation();
       this.showToast('Enter a quantity above zero.', 'warning');
       return;
     }
     const price = Math.max(0, Number(this.simPrice()) || 0);
-    const isFundSale =
-      this.simAssetType() === 'MUTUAL_FUND' && this.simEvent() === 'SELL';
-    const holdingDays = Number(this.simHoldingDays());
     if (isFundSale && (!Number.isInteger(holdingDays) || holdingDays < 0)) {
+      this.cancelSimulation();
       this.showToast(
         'Enter the holding days as a whole number, 0 or more.',
         'warning',
@@ -539,7 +551,6 @@ export class BrokerChargesComponent implements OnInit {
 
     const txDate =
       this.simTransactionDate() || new Date().toISOString().split('T')[0];
-    this.isSimulating.set(true);
 
     const isDerivative =
       this.simSegment() === 'FUTURES' || this.simSegment() === 'OPTIONS';
@@ -574,7 +585,17 @@ export class BrokerChargesComponent implements OnInit {
         : {}),
     };
 
-    this.chargesService
+    const key = JSON.stringify(req);
+    if (
+      this.simulationKey === key &&
+      this.simulationRequest &&
+      !this.simulationRequest.closed
+    )
+      return;
+    this.simulationRequest?.unsubscribe();
+    this.simulationKey = key;
+    this.isSimulating.set(true);
+    this.simulationRequest = this.chargesService
       .simulateCharges(req)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -924,10 +945,18 @@ export class BrokerChargesComponent implements OnInit {
       });
   }
 
+  private noteRequest?: Subscription;
   openContractNote(txnId: string): void {
+    if (
+      this.selectedTxnId() === txnId &&
+      this.noteRequest &&
+      !this.noteRequest.closed
+    )
+      return;
+    this.noteRequest?.unsubscribe();
     this.selectedTxnId.set(txnId);
     const email = this.userEmail() || 'demo@wealthlens.com';
-    this.chargesService
+    this.noteRequest = this.chargesService
       .getContractNote(email, txnId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -944,6 +973,7 @@ export class BrokerChargesComponent implements OnInit {
   }
 
   closeContractNote(): void {
+    this.noteRequest?.unsubscribe();
     this.isContractNoteModalOpen.set(false);
     this.selectedContractNote.set(null);
   }
@@ -1092,24 +1122,33 @@ export class BrokerChargesComponent implements OnInit {
   // --- 5. READ-ONLY RATE CARDS & CATALOGUE METHODS (@MeApi) ---
   onReferenceExpandedChange(expanded: boolean): void {
     this.referenceExpanded.set(expanded);
-    if (expanded && !this.referenceLoadedOnce) {
+    if (expanded && !this.referenceLoadedOnce && !this.rateCardsLoading()) {
       this.loadReferenceRateCards();
     }
   }
 
+  private cardsRequest?: Subscription;
   onReferenceBrokerChange(broker: BrokerName): void {
+    if (
+      broker === this.referenceBroker() &&
+      (this.referenceLoadedOnce || this.rateCardsLoading())
+    )
+      return;
     this.referenceBroker.set(broker);
     this.loadReferenceRateCards();
   }
 
   loadReferenceRateCards(): void {
-    this.referenceLoadedOnce = true;
+    this.cardsRequest?.unsubscribe();
+    this.referenceLoadedOnce = false;
+    this.rateCards.set([]);
     this.rateCardsLoading.set(true);
-    this.chargesService
+    this.cardsRequest = this.chargesService
       .getChargeSchedulesByBroker(this.referenceBroker())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (cards) => {
+          this.referenceLoadedOnce = true;
           this.rateCards.set(cards);
           this.rateCardsLoading.set(false);
         },

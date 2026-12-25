@@ -549,6 +549,56 @@ describe('BrokerChargesComponent (user-only & aligned)', () => {
     expect(component.filteredReconRows().length).toBe(0);
   });
 
+  it('cancels superseded and invalid simulations and deduplicates pending requests', () => {
+    const first = new Subject<unknown>();
+    const second = new Subject<unknown>();
+    const simulate = chargesServiceMock['simulateCharges'];
+    simulate.mockReturnValueOnce(first).mockReturnValueOnce(second);
+    createComponent();
+    component.runSimulation();
+    expect(simulate).toHaveBeenCalledTimes(1);
+    component.onSimBrokerChange('UPSTOX');
+    expect(first.observed).toBe(false);
+    expect(second.observed).toBe(true);
+    component.simQuantity.set(0);
+    component.runSimulation();
+    expect(second.observed).toBe(false);
+    expect(component.isSimulating()).toBe(false);
+  });
+
+  it('shares a pending contract note and never opens a superseded note', () => {
+    createComponent();
+    const first = new Subject<unknown>();
+    const note = chargesServiceMock['getContractNote'];
+    note.mockReturnValueOnce(first);
+    component.openContractNote('a');
+    component.openContractNote('a');
+    expect(note).toHaveBeenCalledTimes(1);
+    component.openContractNote('b');
+    expect(first.observed).toBe(false);
+    expect(component.selectedTxnId()).toBe('b');
+    expect(component.isContractNoteModalOpen()).toBe(true);
+  });
+
+  it('shares pending rate cards across reopenings, cancels on change and retries failed lookups', () => {
+    createComponent();
+    const cards = chargesServiceMock['getChargeSchedulesByBroker'];
+    const first = new Subject<unknown>();
+    cards
+      .mockReturnValueOnce(first)
+      .mockReturnValueOnce(throwError(() => new Error('offline')));
+    component.onReferenceExpandedChange(true);
+    component.onReferenceExpandedChange(false);
+    component.onReferenceExpandedChange(true);
+    expect(cards).toHaveBeenCalledTimes(1);
+    component.onReferenceBrokerChange('FYERS');
+    expect(first.observed).toBe(false);
+    component.onReferenceExpandedChange(false);
+    component.onReferenceExpandedChange(true);
+    expect(cards).toHaveBeenCalledTimes(3);
+    expect(cards).toHaveBeenLastCalledWith('FYERS');
+  });
+
   it('lazy-loads read-only Broker Rate Cards (@MeApi) when reference panel expands', () => {
     createComponent();
     expect(

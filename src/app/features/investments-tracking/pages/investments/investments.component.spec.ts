@@ -35,6 +35,46 @@ describe('InvestmentsComponent', () => {
     fixture.detectChanges();
   });
 
+  it('loads the selected trade fixes panel on demand and preserves its refresh binding', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const tabs = component.tempCorporateTabs!;
+    const amendments = '/transactions/amendments';
+    http.expectNone((r) => r.url.endsWith(amendments));
+    http.expectNone((r) => r.url.endsWith('/holding-entries'));
+    tabs.onTabChange('amendments');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(tabs.tradeAmendmentsPanel).toBeDefined();
+    http
+      .expectOne((r) => r.url.endsWith(amendments))
+      .flush({
+        content: [],
+        page: { number: 0, totalPages: 0, totalElements: 0 },
+      });
+    http.expectNone((r) => r.url.endsWith('/holding-entries'));
+    const panel: HTMLElement = fixture.nativeElement;
+    const history = Array.from(
+      panel.querySelectorAll<HTMLButtonElement>('button[role="tab"]'),
+    ).find((button) => button.textContent?.trim() === 'Holding History');
+    expect(history).toBeDefined();
+    history!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(tabs.tradeAmendmentsPanel).toBeUndefined();
+    expect(tabs.holdingEntriesPanel).toBeDefined();
+    const initial = http.expectOne((r) => r.url.endsWith('/holding-entries'));
+    tabs.refresh();
+    expect(initial.cancelled).toBe(true);
+    http
+      .expectOne((r) => r.url.endsWith('/holding-entries'))
+      .flush({
+        content: [],
+        page: { number: 0, totalPages: 0, totalElements: 0 },
+      });
+  });
+
   it('uses one pending page and one holder request across the initial panels', () => {
     const http = TestBed.inject(HttpTestingController);
     const pending = http.expectOne((r) => r.url.endsWith('/pending-trades'));
