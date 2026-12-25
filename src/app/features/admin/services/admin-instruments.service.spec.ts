@@ -68,6 +68,35 @@ describe('AdminInstrumentsService (Holdings & Instruments @AdminApi endpoints)',
     mReq.flush([]);
   });
 
+  it('sends the search and the unconfirmed choice, and counts from a page of one', () => {
+    const base = `${BASE}/api/v1/admin/portfolio/instruments`;
+    const none = { content: [], page: { number: 0, totalPages: 0 } };
+    service.getInstruments(0, 25, 'S&P', true).subscribe();
+    http
+      .expectOne(`${base}?page=0&size=25&search=S%26P&unconfirmedOnly=true`)
+      .flush(none);
+
+    let count: number | undefined;
+    service.countInstruments(true).subscribe((n) => (count = n));
+    http
+      .expectOne(`${base}?page=0&size=1&unconfirmedOnly=true`)
+      .flush({ content: [{}], page: { totalElements: 42 } });
+    expect(count).toBe(42);
+  });
+
+  it('refuses a registry with a page missing', () => {
+    const base = `${BASE}/api/v1/admin/portfolio/instruments`;
+    const failed = vi.fn();
+    const rows = vi.fn();
+    service.getAllInstruments('INFY').subscribe({ next: rows, error: failed });
+    http.expectOne(`${base}?page=0&size=200&search=INFY`).flush({
+      content: [{ stockCode: 'INFY' }],
+      page: { number: 0, totalPages: 1, totalElements: 2 },
+    });
+    expect(failed).toHaveBeenCalledTimes(1);
+    expect(rows).not.toHaveBeenCalled();
+  });
+
   it('pages instruments, sends lists as repeated files and confirms as one batch', () => {
     service.getInstruments(1).subscribe();
     http

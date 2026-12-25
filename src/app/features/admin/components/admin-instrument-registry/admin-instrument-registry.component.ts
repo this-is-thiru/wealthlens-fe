@@ -1,14 +1,14 @@
-import {
-  Component,
-  DestroyRef,
-  OnInit,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { EMPTY, expand, reduce, Subscription } from 'rxjs';
+import {
+  Subscription,
+  firstValueFrom,
+  forkJoin,
+  of,
+  switchMap,
+  timer,
+} from 'rxjs';
 import { extractErrorMessage } from '@core/utils/http-error.util';
 import { ALLOWED_BROKERS, BrokerName } from '@models/asset-request.model';
 import { AlertComponent } from '@shared/ui/alert/alert.component';
@@ -41,6 +41,7 @@ import {
 import { AdminInstrumentsService } from '../../services/admin-instruments.service';
 
 const ROWS_PER_PAGE = 25;
+const SEARCH_DELAY_MS = 250;
 
 interface IdentifierRow {
   kind: InstrumentAliasKind;
@@ -105,50 +106,21 @@ export class AdminInstrumentRegistryComponent implements OnInit {
   ];
 
   // --- The list ---
+  /** The page shown, as the server filtered and sorted it. */
   readonly instruments = signal<Instrument[]>([]);
   readonly loading = signal(false);
   readonly loadError = signal<string | null>(null);
   readonly search = signal('');
+  readonly unconfirmedOnly = signal(false);
   readonly page = signal(0);
-  // Partition and normalize once per registry update. Preserve stock-code order within each group.
-  private readonly index = computed(() => {
-    const pending: Instrument[] = [];
-    const confirmed: Instrument[] = [];
-    const fields = new Map<Instrument, string[]>();
-    for (const row of this.instruments()) {
-      (needsConfirmation(row) ? pending : confirmed).push(row);
-      fields.set(
-        row,
-        [row.stockCode, row.name ?? '', ...row.aliases.map((a) => a.value)].map(
-          (text) => text.toLowerCase(),
-        ),
-      );
-    }
-    return {
-      rows: pending.concat(confirmed),
-      fields,
-      unconfirmed: pending.length,
-    };
-  });
-  readonly unconfirmedCount = computed(() => this.index().unconfirmed);
-  readonly matching = computed(() => {
-    const query = this.search().trim().toLowerCase();
-    const { rows, fields } = this.index();
-    return query
-      ? rows.filter((row) =>
-          fields.get(row)?.some((text) => text.includes(query)),
-        )
-      : rows;
-  });
-  readonly totalPages = computed(() =>
-    Math.ceil(this.matching().length / ROWS_PER_PAGE),
+  readonly totalPages = signal(0);
+  /** Over the whole registry, whatever the search; null while unknown. */
+  readonly counts = signal<{ onFile: number; unconfirmed: number } | null>(
+    null,
   );
-  readonly visible = computed(() =>
-    this.matching().slice(
-      this.page() * ROWS_PER_PAGE,
-      (this.page() + 1) * ROWS_PER_PAGE,
-    ),
-  );
+  readonly countsFailed = signal(false);
+  private listRequest?: Subscription;
+  private countsRequest?: Subscription;
 
   // --- The exchanges' lists ---
   readonly files = signal<File[]>([]);
@@ -156,6 +128,14 @@ export class AdminInstrumentRegistryComponent implements OnInit {
   readonly proposalError = signal<string | null>(null);
   readonly answer = signal<InstrumentProposals | null>(null);
   readonly ticked = signal<ReadonlySet<string>>(new Set());
+  /** Every name on file by stock code, read once there are proposals to compare; null until then. */
+  private readonly namesOnFile = signal<ReadonlyMap<
+    string,
+    string | null
+  > | null>(null);
+  readonly namesLoading = signal(false);
+  readonly namesFailed = signal(false);
+  private namesRequest?: Subscription;
 
   // --- Saving, from either place ---
   readonly saving = signal(false);
@@ -164,47 +144,56 @@ export class AdminInstrumentRegistryComponent implements OnInit {
   // --- The edit form ---
   readonly form = signal<InstrumentForm | null>(null);
   readonly formError = signal<string | null>(null);
+  readonly checkingCode = signal(false);
 
   ngOnInit(): void {
     this.load();
   }
 
-  /** Reads every page: the server sorts by stock code only, and the unconfirmed ones come first here. */
-  private registryRequest?: Subscription;
+  /** Reads the list from its first page, and all that is derived from the registry. */
   load(): void {
-    this.registryRequest?.unsubscribe();
-    let expectedPage = 0;
+    this.readPage(0);
+    this.readCounts();
+    if (this.answer()?.proposals.length) this.readNamesOnFile();
+  }
+
+  onSearch(text: string): void {
+    this.search.set(text);
+    this.readPage(0, SEARCH_DELAY_MS);
+  }
+
+  onUnconfirmedOnly(only: boolean): void {
+    this.unconfirmedOnly.set(only);
+    this.readPage(0);
+  }
+
+  /** Shows one page of what matches, in place of any read still running. */
+  readPage(page: number, delay = 0): void {
+    this.listRequest?.unsubscribe();
+    this.page.set(page);
     this.loading.set(true);
     this.loadError.set(null);
-    this.registryRequest = this.service
-      .getInstruments(0)
+    this.listRequest = (delay ? timer(delay) : of(0))
       .pipe(
-        expand(({ page, content }) => {
-          if (
-            page.number !== expectedPage ||
-            (!content.length && page.number + 1 < page.totalPages)
-          )
-            throw new Error('Incomplete instrument list. Please refresh.');
-          expectedPage++;
-          return expectedPage < page.totalPages
-            ? this.service.getInstruments(expectedPage)
-            : EMPTY;
-        }),
-        reduce((all: Instrument[], res) => {
-          all.push(...res.content);
-          if (
-            res.page.number + 1 >= res.page.totalPages &&
-            all.length !== res.page.totalElements
-          )
-            throw new Error('Incomplete instrument list. Please refresh.');
-          return all;
-        }, [] as Instrument[]),
+        switchMap(() =>
+          this.service.getInstruments(
+            page,
+            ROWS_PER_PAGE,
+            this.search().trim(),
+            this.unconfirmedOnly(),
+          ),
+        ),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: (rows) => {
-          this.instruments.set(rows);
-          this.page.set(0);
+        next: ({ content, page: { totalPages } }) => {
+          // Confirming the last page's rows can leave that page past the end
+          if (page > 0 && page >= totalPages) {
+            this.readPage(Math.max(0, totalPages - 1));
+            return;
+          }
+          this.instruments.set(content);
+          this.totalPages.set(totalPages);
           this.loading.set(false);
         },
         error: (err: unknown) => {
@@ -216,9 +205,21 @@ export class AdminInstrumentRegistryComponent implements OnInit {
       });
   }
 
-  onSearch(text: string): void {
-    this.search.set(text);
-    this.page.set(0);
+  private readCounts(): void {
+    this.countsRequest?.unsubscribe();
+    this.countsFailed.set(false);
+    this.countsRequest = forkJoin({
+      onFile: this.service.countInstruments(),
+      unconfirmed: this.service.countInstruments(true),
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (counts) => this.counts.set(counts),
+        error: () => {
+          this.counts.set(null);
+          this.countsFailed.set(true);
+        },
+      });
   }
 
   kindLabel(kind: InstrumentKind | null): string {
@@ -247,6 +248,7 @@ export class AdminInstrumentRegistryComponent implements OnInit {
     this.saved.set(null);
     this.answer.set(null);
     this.ticked.set(new Set());
+    this.namesOnFile.set(null);
     this.service
       .proposeInstruments(this.files())
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -254,6 +256,7 @@ export class AdminInstrumentRegistryComponent implements OnInit {
         next: (answer) => {
           this.answer.set(answer);
           this.reading.set(false);
+          if (answer.proposals.length) this.readNamesOnFile();
         },
         error: (err: unknown) => {
           this.proposalError.set(
@@ -283,10 +286,30 @@ export class AdminInstrumentRegistryComponent implements OnInit {
 
   /** What is on file now, for a proposal to be read against. */
   nameOnFile(stockCode: string): string | null {
-    return (
-      this.instruments().find((row) => row.stockCode === stockCode)?.name ??
-      null
-    );
+    return this.namesOnFile()?.get(stockCode) ?? null;
+  }
+
+  /** Reads the whole registry: a proposal can be of any instrument, and the server takes no list of codes. */
+  readNamesOnFile(): void {
+    this.namesRequest?.unsubscribe();
+    this.namesLoading.set(true);
+    this.namesFailed.set(false);
+    this.namesRequest = this.service
+      .getAllInstruments()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (rows) => {
+          this.namesOnFile.set(
+            new Map(rows.map((row) => [row.stockCode, row.name])),
+          );
+          this.namesLoading.set(false);
+        },
+        error: () => {
+          this.namesOnFile.set(null);
+          this.namesFailed.set(true);
+          this.namesLoading.set(false);
+        },
+      });
   }
 
   confirmTicked(): Promise<void> {
@@ -368,13 +391,21 @@ export class AdminInstrumentRegistryComponent implements OnInit {
     form.added = form.added.filter((other) => other !== row);
   }
 
-  saveForm(): Promise<void> {
+  async saveForm(): Promise<void> {
     const form = this.form();
-    if (!form) return Promise.resolve();
+    if (!form || this.checkingCode()) return;
     const confirmation = this.confirmationOf(form);
     if (typeof confirmation === 'string') {
       this.formError.set(confirmation);
-      return Promise.resolve();
+      return;
+    }
+    if (!form.onFile) {
+      const refusal = await this.whyNotNew(confirmation.stockCode);
+      if (this.form() !== form) return;
+      if (refusal) {
+        this.formError.set(refusal);
+        return;
+      }
     }
     const added = confirmation.identifiers.length
       ? ` Identifiers: ${confirmation.identifiers.map((i) => this.describe(i)).join('; ')}. A saved identifier cannot be removed from this app.`
@@ -387,6 +418,26 @@ export class AdminInstrumentRegistryComponent implements OnInit {
     );
   }
 
+  /** Why a code cannot be added as new: saving one on file would replace its name and kind. */
+  private async whyNotNew(stockCode: string): Promise<string | null> {
+    this.checkingCode.set(true);
+    try {
+      const matches = await firstValueFrom(
+        this.service.getAllInstruments(stockCode),
+      );
+      return matches.some((row) => row.stockCode === stockCode)
+        ? `${stockCode} is already on file. Edit it from the list.`
+        : null;
+    } catch (err: unknown) {
+      return extractErrorMessage(
+        err,
+        `Could not check whether ${stockCode} is already on file. Please try again.`,
+      );
+    } finally {
+      this.checkingCode.set(false);
+    }
+  }
+
   /** What the form sends, or why it cannot be sent. */
   private confirmationOf(
     form: InstrumentForm,
@@ -395,12 +446,6 @@ export class AdminInstrumentRegistryComponent implements OnInit {
     const name = form.name.trim();
     if (!stockCode || !name || !form.kind) {
       return 'Enter the stock code, name and kind.';
-    }
-    if (
-      !form.onFile &&
-      this.instruments().some((row) => row.stockCode === stockCode)
-    ) {
-      return `${stockCode} is already on file. Edit it from the list.`;
     }
     const identifiers = this.identifiersOf(form);
     if (typeof identifiers === 'string') return identifiers;
@@ -519,14 +564,11 @@ export class AdminInstrumentRegistryComponent implements OnInit {
       });
   }
 
-  /** Puts the server's answer in the list, and takes those instruments off the proposals. */
+  /** Reads the list again, since its order and counts changed, and takes those instruments off the proposals. */
   private takeIn(stored: Instrument[]): void {
     const codes = new Set(stored.map((row) => row.stockCode));
-    this.instruments.update((rows) =>
-      [...rows.filter((row) => !codes.has(row.stockCode)), ...stored].sort(
-        (a, b) => (a.stockCode < b.stockCode ? -1 : 1),
-      ),
-    );
+    this.readPage(this.page());
+    this.readCounts();
     this.answer.update(
       (answer) =>
         answer && {

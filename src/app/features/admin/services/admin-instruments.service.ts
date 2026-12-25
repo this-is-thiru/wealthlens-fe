@@ -1,7 +1,8 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 import { BaseurlService } from '@core/services/baseurl.service';
+import { fetchAllPages } from '@core/utils/pagination.util';
 import { PagedAdminResponse } from '../models/admin-operations.model';
 import {
   AdminHoldingAsset,
@@ -48,15 +49,36 @@ export class AdminInstrumentsService {
 
   // --- InstrumentAdminController (3 endpoints) ---
 
-  /** A page by stock code; the server allows at most 200 to a page. */
+  /**
+   * A page, the unconfirmed first and then by stock code; the server allows at most 200 to a
+   * page. `search` matches the code, the name or an identifier.
+   */
   getInstruments(
     page = 0,
     size = 200,
+    search = '',
+    unconfirmedOnly = false,
   ): Observable<PagedAdminResponse<Instrument>> {
-    const params = new HttpParams().set('page', page).set('size', size);
+    let params = new HttpParams().set('page', page).set('size', size);
+    if (search) params = params.set('search', search);
+    if (unconfirmedOnly) params = params.set('unconfirmedOnly', true);
     return this.http.get<PagedAdminResponse<Instrument>>(
       `${this.portfolioAdminBase}/instruments`,
       { params },
+    );
+  }
+
+  /** Every instrument matching `search`, or an error if a page is missing. */
+  getAllInstruments(search = ''): Observable<Instrument[]> {
+    return fetchAllPages(
+      (page, size) => this.getInstruments(page, size, search),
+      { requireComplete: true },
+    );
+  }
+
+  countInstruments(unconfirmedOnly = false): Observable<number> {
+    return this.getInstruments(0, 1, '', unconfirmedOnly).pipe(
+      map(({ page }) => page.totalElements),
     );
   }
 

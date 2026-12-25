@@ -139,12 +139,15 @@ export class TransactionService {
     ];
   }
 
+  /** A page, newest first; each word of `search` must be in the stock, broker, buy or sell, or day. */
   getUserTransactionsPage(
     page: number,
     size: number,
+    search = '',
   ): Observable<PagedResponse<TransactionsResponse>> {
     const url = `${this.BASE_URL.getBaseUrl()}/api/v1/me/portfolio/transactions`;
-    const params = new HttpParams().set('page', page).set('size', size);
+    let params = new HttpParams().set('page', page).set('size', size);
+    if (search) params = params.set('search', search);
     return this.http.get<PagedResponse<TransactionsResponse>>(url, { params });
   }
 

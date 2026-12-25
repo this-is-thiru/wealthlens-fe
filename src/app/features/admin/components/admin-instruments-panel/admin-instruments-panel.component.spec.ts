@@ -10,6 +10,7 @@ describe('AdminInstrumentsPanelComponent', () => {
   let fixture: ComponentFixture<AdminInstrumentsPanelComponent>;
   let instrumentsServiceMock: {
     getInstruments: ReturnType<typeof vi.fn>;
+    countInstruments: ReturnType<typeof vi.fn>;
     getUserStocks: ReturnType<typeof vi.fn>;
     getUserMutualFunds: ReturnType<typeof vi.fn>;
     foldStockCode: ReturnType<typeof vi.fn>;
@@ -26,6 +27,7 @@ describe('AdminInstrumentsPanelComponent', () => {
   beforeEach(async () => {
     instrumentsServiceMock = {
       getInstruments: vi.fn().mockReturnValue(of(emptyPage)),
+      countInstruments: vi.fn().mockReturnValue(of(0)),
       getUserStocks: vi
         .fn()
         .mockReturnValue(
