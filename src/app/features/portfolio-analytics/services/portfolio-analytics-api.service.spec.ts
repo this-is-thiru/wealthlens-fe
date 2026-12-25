@@ -37,6 +37,18 @@ describe('PortfolioAnalyticsApiService', () => {
     httpMock.verify();
   });
 
+  it('requests activity with both inclusive dates or neither', () => {
+    const url = BASE + '/api/v1/me/portfolio/analytics/trade-activity';
+    service.getTradeActivity().subscribe();
+    httpMock.expectOne({ url, method: 'GET' }).flush({});
+    service
+      .getTradeActivity({ from: '2026-01-01', to: '2026-02-01' })
+      .subscribe();
+    httpMock
+      .expectOne({ url: url + '?from=2026-01-01&to=2026-02-01', method: 'GET' })
+      .flush({});
+  });
+
   it('calls verified /api/v1/me/portfolio/analytics/* endpoints for authenticated users', () => {
     let summaryCalled = false;
     service.getPortfolioSummary().subscribe((res) => {

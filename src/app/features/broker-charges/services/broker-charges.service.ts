@@ -7,6 +7,7 @@ import { PagedResponse } from '@core/models/paged-response.model';
 import { fetchAllPages } from '@core/utils/pagination.util';
 import {
   ChargeSimulationRequest,
+  ChargeTotalsResponse,
   ChargeBreakdownResponse,
   ChargeCatalogueEntry,
   ChargeCategory,
@@ -59,6 +60,30 @@ export class BrokerChargesService {
   }
 
   // --- 3. User Charges History ---
+  private historyFilters(
+    from?: string,
+    to?: string,
+    assetType?: string,
+    initial = new HttpParams(),
+  ): HttpParams {
+    let params = initial;
+    if (from) params = params.set('from', from);
+    if (to) params = params.set('to', to);
+    if (assetType) params = params.set('assetType', assetType);
+    return params;
+  }
+
+  getUserChargeTotals(
+    from?: string,
+    to?: string,
+    assetType?: string,
+  ): Observable<ChargeTotalsResponse> {
+    return this.http.get<ChargeTotalsResponse>(
+      `${this.apiUrl}/api/v1/me/charges/user-charges/totals`,
+      { params: this.historyFilters(from, to, assetType) },
+    );
+  }
+
   getUserChargeHistoryPage(
     page: number,
     size: number,
@@ -66,11 +91,12 @@ export class BrokerChargesService {
     to?: string,
     assetType?: string,
   ): Observable<PagedResponse<UserCharge>> {
-    let params = new HttpParams().set('page', page).set('size', size);
-    if (from) params = params.set('from', from);
-    if (to) params = params.set('to', to);
-    if (assetType) params = params.set('assetType', assetType);
-
+    const params = this.historyFilters(
+      from,
+      to,
+      assetType,
+      new HttpParams().set('page', page).set('size', size),
+    );
     return this.http.get<PagedResponse<UserCharge>>(
       `${this.apiUrl}/api/v1/me/charges/user-charges`,
       { params },

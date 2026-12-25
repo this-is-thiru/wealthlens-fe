@@ -53,6 +53,7 @@ describe('PortfolioAnalyticsComponent', () => {
     getAllHoldingsWithMeta: ReturnType<typeof vi.fn>;
   };
   let apiSpy: {
+    getTradeActivity: ReturnType<typeof vi.fn>;
     getPortfolioSummary: ReturnType<typeof vi.fn>;
     getAssetAllocation: ReturnType<typeof vi.fn>;
     getPerformanceMetrics: ReturnType<typeof vi.fn>;
@@ -91,6 +92,9 @@ describe('PortfolioAnalyticsComponent', () => {
       ),
     };
     apiSpy = {
+      getTradeActivity: vi
+        .fn()
+        .mockReturnValue(throwError(() => ({ status: 404 }))),
       getPortfolioSummary: vi.fn().mockReturnValue(
         of({
           totalInvested: 15000,
@@ -207,6 +211,88 @@ describe('PortfolioAnalyticsComponent', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Live price unavailable');
     expect(text).toContain('2 trade(s) are currently held');
+  });
+
+  const group = { buys: 2, sells: 1, boughtRupees: 1200, soldRupees: 700 };
+  const activity = {
+    ...group,
+    chargesRupees: 29,
+    firstTradeOn: '2022-04-05',
+    byBroker: [{ ...group, name: 'UPSTOX' }],
+    byExchange: [group],
+    byAssetType: [{ ...group, name: 'BOND' }],
+    byMonth: [{ ...group, name: '2026-05' }],
+    profitByStock: [
+      {
+        stockCode: 'INFY',
+        stockName: null,
+        assetType: 'EQUITY',
+        sales: 1,
+        soldRupees: 700,
+        profitRupees: 48,
+      },
+    ],
+    stocksWithoutProfit: ['UNKNOWN'],
+  };
+
+  it('renders server groups and delivery profits without loading trade pages on the overview or tax tab', () => {
+    txnSpy.getCurrentTransactions.mockClear();
+    apiSpy.getTradeActivity.mockReturnValue(of(activity));
+    component.refresh();
+    fixture.detectChanges();
+    expect(component.visibleTrades).toBe(3);
+    expect(component.totalInvested).toBe(15000);
+    expect(component.totalCharges).toBe(29);
+    expect(component.earliestTradeDate).toBe('2022-04-05');
+    expect(component.brokerData['labels']).toEqual(['UPSTOX']);
+    expect(component.exchangeData['labels']).toEqual(['Unknown']);
+    expect(component.activityData['labels']).toEqual(['2026-05']);
+    expect(component.winners[0].gain).toBe(48);
+    expect(component.sellCountFor('INFY')).toBe(1);
+    expect(fixture.nativeElement.textContent).toContain('UNKNOWN');
+    component.setActiveTab('tax');
+    expect(txnSpy.getCurrentTransactions).not.toHaveBeenCalled();
+    txnSpy.getCurrentTransactions.mockReturnValue(
+      of([{ stockCode: 'INFY', transactionDate: '2023-01-01' }]),
+    );
+    component.setActiveTab('holdings');
+    expect(component.apiHoldings()[0].firstDate).toBe('2023-01-01');
+    component.setActiveTab('overview');
+    component.setActiveTab('holdings');
+    expect(txnSpy.getCurrentTransactions).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the inclusive range, cancels stale requests and restores all-time figures from memory', () => {
+    apiSpy.getTradeActivity.mockReturnValue(of(activity));
+    component.refresh();
+    const slow = new Subject<unknown>();
+    apiSpy.getTradeActivity.mockReturnValueOnce(slow);
+    component.setDatePreset('30d');
+    component.from = '2026-04-01';
+    component.to = '2026-04-30';
+    component.setDatePreset('custom');
+    expect(slow.observed).toBe(false);
+    expect(apiSpy.getTradeActivity).toHaveBeenLastCalledWith({
+      from: component.from,
+      to: component.to,
+    });
+    expect(component.totalInvested).toBe(1200);
+    expect(component.assetAllocData['labels']).toEqual(['BOND']);
+    expect(component.realizedPnl).toBeNull();
+    apiSpy.getTradeActivity.mockClear();
+    component.resetFilters();
+    expect(component.totalInvested).toBe(15000);
+    expect(apiSpy.getTradeActivity).not.toHaveBeenCalled();
+  });
+
+  it('does not download every trade when the aggregate service has a transient error', () => {
+    txnSpy.getCurrentTransactions.mockClear();
+    apiSpy.getTradeActivity.mockReturnValue(
+      throwError(() => ({ status: 503 })),
+    );
+    component.refresh();
+    expect(component.historyUnavailable()).toBe(true);
+    expect(txnSpy.getCurrentTransactions).not.toHaveBeenCalled();
   });
 
   it('shows the all-time summary before the trade history finishes', () => {

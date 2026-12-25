@@ -60,6 +60,14 @@ describe('BrokerChargesComponent (user-only & aligned)', () => {
           ],
         }),
       ),
+      getUserChargeTotals: vi
+        .fn()
+        .mockReturnValue(throwError(() => ({ status: 404 }))),
+      getUserChargeHistoryPage: vi
+        .fn()
+        .mockReturnValue(
+          of({ content: [], page: { number: 0, totalPages: 0 } }),
+        ),
       getUserChargeHistory: vi.fn().mockReturnValue(
         of([
           {
@@ -219,6 +227,100 @@ describe('BrokerChargesComponent (user-only & aligned)', () => {
         { provide: AccountHolderService, useValue: holderServiceMock },
       ],
     }).compileComponents();
+  });
+
+  function usePagedLedger() {
+    chargesServiceMock['getUserChargeTotals'].mockReturnValue(
+      of({
+        totalCharges: 440,
+        charges: 26,
+        withoutFigure: 2,
+        byCode: [
+          { code: 'STT', category: 'STATUTORY', amount: 400 },
+          { code: 'BROKERAGE', category: 'BROKERAGE', amount: 40 },
+        ],
+      }),
+    );
+    chargesServiceMock['getUserChargeHistoryPage'].mockImplementation(
+      (number: number) =>
+        of({
+          content: [
+            {
+              transactionId: 'ROW-' + number,
+              totalCharges: 1,
+              transactionDate: '2026-01-01',
+              resolution: 'RESOLVED',
+              lines: [],
+            },
+          ],
+          page: { number, totalPages: 2, totalElements: 26, size: 25 },
+        }),
+    );
+    createComponent();
+  }
+
+  it('paginates ledger rows without computing totals from a page or reloading totals', () => {
+    usePagedLedger();
+    expect(component.ledgerTotalFees()).toBe(440);
+    expect(component.ledgerStatutoryFees()).toBe(400);
+    expect(component.ledgerOtherFees()).toBe(40);
+    expect(fixture.nativeElement.textContent).toContain(
+      '2 without a charge figure',
+    );
+    component.changePage(1);
+    expect(component.displayedLedgerRows()[0].transactionId).toBe('ROW-1');
+    expect(component.ledgerTotalFees()).toBe(440);
+    expect(chargesServiceMock['getUserChargeTotals']).toHaveBeenCalledTimes(1);
+    expect(chargesServiceMock['getUserChargeHistory']).not.toHaveBeenCalled();
+    component.onFilterAssetChange('BOND');
+    expect(component.pageNumber()).toBe(0);
+    expect(chargesServiceMock['getUserChargeTotals']).toHaveBeenLastCalledWith(
+      undefined,
+      undefined,
+      'BOND',
+    );
+    expect(
+      chargesServiceMock['getUserChargeHistoryPage'],
+    ).toHaveBeenLastCalledWith(0, 25, undefined, undefined, 'BOND');
+    expect(chargesServiceMock['getUserChargeGaps']).toHaveBeenCalledTimes(1);
+  });
+
+  it('searches beyond the displayed page once per filter and returns to the selected page', () => {
+    usePagedLedger();
+    component.changePage(1);
+    component.onLedgerSearch('rel');
+    component.onLedgerSearch('reliance');
+    expect(component.displayedLedgerRows()[0].transactionId).toBe('TXN-1');
+    expect(chargesServiceMock['getUserChargeHistory']).toHaveBeenCalledTimes(1);
+    component.onLedgerSearch('');
+    expect(component.displayedLedgerRows()[0].transactionId).toBe('ROW-1');
+  });
+
+  it('shows the page before totals arrive and cancels both when the filters change', () => {
+    const totals = new Subject<unknown>();
+    chargesServiceMock['getUserChargeTotals'].mockReturnValueOnce(totals);
+    chargesServiceMock['getUserChargeHistoryPage'].mockReturnValueOnce(
+      of({
+        content: [{ transactionId: 'ID', totalCharges: 1 }],
+        page: { number: 0, totalPages: 1 },
+      }),
+    );
+    createComponent();
+    expect(component.displayedLedgerRows()[0].transactionId).toBe('ID');
+    expect(component.totalsUnavailable).toBe(true);
+    expect(component.ledgerTotalFees()).toBeNull();
+    component.onFilterAssetChange('BOND');
+    expect(totals.observed).toBe(false);
+  });
+
+  it('does not replace failed totals with partial or automatically downloaded history', () => {
+    chargesServiceMock['getUserChargeTotals'].mockReturnValue(
+      throwError(() => ({ status: 500 })),
+    );
+    createComponent();
+    expect(component.totalsError()).toBeTruthy();
+    expect(component.totalsUnavailable).toBe(true);
+    expect(chargesServiceMock['getUserChargeHistory']).not.toHaveBeenCalled();
   });
 
   it('never renders Admin controls or fires @AdminApi calls even when logged in as SUPER_USER', () => {

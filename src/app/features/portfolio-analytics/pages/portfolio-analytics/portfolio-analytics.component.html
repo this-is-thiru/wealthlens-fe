@@ -38,8 +38,8 @@
               aria-hidden="true"
             ></lucide-icon>
             <span>
-              {{ filteredRows.length }} rows visible ·
-              {{ portfolioTransactions().length }} total
+              {{ rangeLoading() || rangeError() ? '—' : visibleTrades }} rows
+              visible · {{ totalTrades }} total
             </span>
           </div>
 
@@ -435,7 +435,9 @@
             } @else if (isUsingServerOverview) {
               <ui-badge tone="accent">Server-calculated (All time)</ui-badge>
             } @else {
-              <ui-badge tone="info">Client-filtered</ui-badge>
+              <ui-badge tone="info">
+                {{ activity ? 'Server trade activity' : 'Client-filtered' }}
+              </ui-badge>
             }
           </div>
         </div>
@@ -452,8 +454,17 @@
       <!-- ====================================================== -->
       <!-- GLOBAL EMPTY STATE (Overview / Tax when 0 txns)        -->
       <!-- ====================================================== -->
-      @if (
-        filteredRows.length === 0 &&
+      @if (activeTab === 'overview' && rangeLoading()) {
+        <p role="status">Loading trades for these dates…</p>
+      } @else if (activeTab === 'overview' && rangeError()) {
+        <p role="alert">
+          {{ rangeError() }}
+          <button class="underline" type="button" (click)="applyFilters()">
+            Retry
+          </button>
+        </p>
+      } @else if (
+        visibleTrades === 0 &&
         activeTab !== 'holdings' &&
         activeTab !== 'tax' &&
         activeTab !== 'reconcile' &&
@@ -471,12 +482,12 @@
             [message]="
               historyUnavailable()
                 ? 'Retry loading the portfolio to see date-filtered figures.'
-                : portfolioTransactions().length === 0
+                : totalTrades === 0
                   ? 'Upload transactions to see charts, top movers, and your current holdings.'
                   : 'Try widening the date range or resetting filters.'
             "
           >
-            @if (portfolioTransactions().length > 0 && hasActiveFilters()) {
+            @if (totalTrades > 0 && hasActiveFilters()) {
               <ui-button variant="primary" size="sm" (click)="resetFilters()">
                 <lucide-icon name="X" class="w-3.5 h-3.5"></lucide-icon>
                 Reset filters
@@ -1154,10 +1165,20 @@
               </div>
             </app-expansion-panel>
 
+            @if (activity?.stocksWithoutProfit?.length) {
+              <p class="text-sm text-warning">
+                Excluded from Top Movers because cost is unknown:
+                {{ activity?.stocksWithoutProfit?.join(', ') }}
+              </p>
+            }
             <!-- Movers section -->
             <app-expansion-panel
               [title]="'Top Movers'"
-              [subtitle]="'Estimated from the trades in this range. Sales with no matching buy are left out.'"
+              [subtitle]="
+                activity
+                  ? 'Delivery sales after charges, ranked by realised profit.'
+                  : 'Estimated from the trades in this range. Sales with no matching buy are left out.'
+              "
               [titleIcon]="'Sparkles'"
               [iconBgClass]="'bg-surface-hover p-2 rounded-lg text-white border border-border'"
               [isExpanded]="true"
@@ -1346,6 +1367,21 @@
         <!-- TAB 3: CURRENT HOLDINGS                                -->
         <!-- ====================================================== -->
         @if (activeTab === 'holdings') {
+          @if (datesLoading()) {
+            <p role="status">Loading first and last trade dates…</p>
+          }
+          @if (datesError()) {
+            <p role="alert">
+              {{ datesError() }}
+              <button
+                type="button"
+                class="underline"
+                (click)="loadHoldingDates()"
+              >
+                Retry
+              </button>
+            </p>
+          }
           <div class="space-y-6 animate-fade-in">
             <app-expansion-panel
               [title]="'Official Holdings'"
@@ -1559,12 +1595,12 @@
                         <td
                           class="px-4 py-3 text-text-muted text-xs font-mono whitespace-nowrap"
                         >
-                          {{ h.firstDate }}
+                          {{ h.firstDate || '—' }}
                         </td>
                         <td
                           class="px-4 py-3 text-text-muted text-xs font-mono whitespace-nowrap"
                         >
-                          {{ h.lastDate }}
+                          {{ h.lastDate || '—' }}
                         </td>
                         <td class="px-4 py-3">
                           <div class="flex items-center justify-end gap-2">

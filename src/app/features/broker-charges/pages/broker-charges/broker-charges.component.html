@@ -90,14 +90,27 @@
           ></lucide-icon>
         </div>
         <div class="text-xl font-bold text-white font-mono">
-          @if (ledgerError() || ledgerLoading()) {
+          @if (totalsUnavailable) {
             —
           } @else {
             ₹{{ ledgerTotalFees() | number: '1.2-2' }}
           }
         </div>
         <div class="text-2xs text-text-muted">
-          across all recorded trade notes
+          @if (totalsLoading()) {
+            Loading charge totals…
+          } @else if (totalsError()) {
+            <span role="alert">{{ totalsError() }}</span>
+          } @else if (ledgerTotals(); as totals) {
+            {{ totals.charges }} matching trade notes
+            @if (totals.withoutFigure) {
+              <span class="text-warning">
+                · {{ totals.withoutFigure }} without a charge figure excluded
+              </span>
+            }
+          } @else {
+            across all recorded trade notes
+          }
         </div>
       </div>
 
@@ -124,9 +137,7 @@
               : ''
           "
         >
-          @if (
-            !ledgerError() && !ledgerLoading() && ledgerOtherFees() !== null
-          ) {
+          @if (!totalsUnavailable && ledgerOtherFees() !== null) {
             ₹{{ ledgerOtherFees() | number: '1.2-2' }}
           } @else {
             <span class="text-text-muted">—</span>
@@ -160,9 +171,7 @@
               : ''
           "
         >
-          @if (
-            !ledgerError() && !ledgerLoading() && ledgerStatutoryFees() !== null
-          ) {
+          @if (!totalsUnavailable && ledgerStatutoryFees() !== null) {
             ₹{{ ledgerStatutoryFees() | number: '1.2-2' }}
           } @else {
             <span class="text-text-muted">—</span>
@@ -824,7 +833,7 @@
                 type="text"
                 aria-label="Search symbol, transaction ID, or broker"
                 [ngModel]="ledgerSearchQuery()"
-                (ngModelChange)="ledgerSearchQuery.set($event)"
+                (ngModelChange)="onLedgerSearch($event)"
                 placeholder="Search symbol, txn ID, broker..."
                 class="w-full bg-surface border border-border rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-text-muted focus:outline-none focus:border-accent"
               />
@@ -1030,7 +1039,32 @@
                       </td>
                     </tr>
                   }
-                  @if (displayedLedgerRows().length === 0) {
+                  @if (searchLoading() || ledgerLoading()) {
+                    <tr>
+                      <td colspan="8" class="p-4 text-center" role="status">
+                        {{
+                          searchLoading()
+                            ? 'Searching all matching trades…'
+                            : 'Loading charges…'
+                        }}
+                      </td>
+                    </tr>
+                  } @else if (searchError()) {
+                    <tr>
+                      <td colspan="8" role="alert">
+                        {{ searchError() }}
+                        <button
+                          type="button"
+                          class="underline"
+                          (click)="ensureSearchRows()"
+                        >
+                          Retry
+                        </button>
+                      </td>
+                    </tr>
+                  } @else if (
+                    !ledgerError() && displayedLedgerRows().length === 0
+                  ) {
                     <tr>
                       <td colspan="8" class="py-8 text-center text-text-muted">
                         {{
@@ -1045,6 +1079,42 @@
               </table>
             </div>
           </div>
+          @if (
+            pageCount() > 1 &&
+            !showGapsOnly() &&
+            !ledgerSearchQuery().trim() &&
+            !hasHalfOpenDateRange() &&
+            !hasInvalidDateOrder()
+          ) {
+            <nav
+              aria-label="Charge ledger pages"
+              class="flex items-center justify-end gap-3"
+            >
+              <ui-button
+                size="sm"
+                variant="secondary"
+                [disabled]="pageLoading() || pageNumber() === 0"
+                (click)="changePage(pageNumber() - 1)"
+              >
+                Previous
+              </ui-button>
+              <span class="text-sm text-text-secondary" role="status">
+                {{
+                  pageLoading()
+                    ? 'Loading…'
+                    : 'Page ' + (pageNumber() + 1) + ' of ' + pageCount()
+                }}
+              </span>
+              <ui-button
+                size="sm"
+                variant="secondary"
+                [disabled]="pageLoading() || pageNumber() + 1 >= pageCount()"
+                (click)="changePage(pageNumber() + 1)"
+              >
+                Next
+              </ui-button>
+            </nav>
+          }
         </div>
       </app-expansion-panel>
 

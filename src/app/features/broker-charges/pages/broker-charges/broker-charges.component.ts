@@ -46,6 +46,7 @@ import {
   ChargeResolution,
   ChargeSchedule,
   ChargeSimulationRequest,
+  ChargeTotalsResponse,
   ExchangeName,
   TradeSegment,
   UserCharge,
@@ -207,6 +208,18 @@ export class BrokerChargesComponent implements OnInit {
   // ==========================================
   ledgerLoading = signal<boolean>(false);
   readonly ledgerError = signal<string | null>(null);
+  readonly ledgerTotals = signal<ChargeTotalsResponse | null>(null);
+  readonly totalsError = signal('');
+  readonly totalsLoading = signal(false);
+  private totalsRequest?: Subscription;
+  readonly pageNumber = signal(0);
+  readonly pageCount = signal(0);
+  readonly pageLoading = signal(false);
+  readonly searchLoading = signal(false);
+  readonly searchError = signal('');
+  private readonly searchRows = signal<UserCharge[] | null>(null);
+  private searchRequest?: Subscription;
+  private readonly pageSize = 25;
   ledgerCharges = signal<UserCharge[]>([]);
   ledgerGaps = signal<UserCharge[]>([]);
   filterAssetType = signal<string>('ALL');
@@ -245,7 +258,9 @@ export class BrokerChargesComponent implements OnInit {
   displayedLedgerRows = computed<UserCharge[]>(() => {
     const source = this.showGapsOnly()
       ? this.ledgerGaps()
-      : this.ledgerCharges();
+      : this.ledgerSearchQuery().trim() && this.pageCount() > 1
+        ? (this.searchRows() ?? [])
+        : this.ledgerCharges();
     const asset = this.filterAssetType();
     const q = this.ledgerSearchQuery().trim().toLowerCase();
 
@@ -268,15 +283,35 @@ export class BrokerChargesComponent implements OnInit {
   isContractNoteModalOpen = signal<boolean>(false);
 
   ledgerTotalFees = computed(() => {
-    return this.ledgerCharges().reduce(
-      (sum, item) => sum + (item.totalCharges || 0),
-      0,
+    if (this.totalsUnavailable) return null;
+    return (
+      this.ledgerTotals()?.totalCharges ??
+      this.ledgerCharges().reduce(
+        (sum, item) => sum + (item.totalCharges || 0),
+        0,
+      )
     );
   });
 
-  ledgerCategorySummary = computed(() =>
-    summarizeLedgerByCategory(this.ledgerCharges(), this.catalogueEntries()),
-  );
+  ledgerCategorySummary = computed(() => {
+    if (this.totalsUnavailable)
+      return { statutory: null, other: null, classified: false };
+    const totals = this.ledgerTotals();
+    if (!totals)
+      return summarizeLedgerByCategory(
+        this.ledgerCharges(),
+        this.catalogueEntries(),
+      );
+    const summary = summarizeChargeBreakdown(
+      totals.byCode,
+      this.catalogueEntries(),
+    );
+    return {
+      statutory: summary.statutoryCharges,
+      other: summary.otherCharges,
+      classified: summary.classified,
+    };
+  });
 
   ledgerOtherFees = computed(() => this.ledgerCategorySummary().other);
   ledgerStatutoryFees = computed(() => this.ledgerCategorySummary().statutory);
@@ -603,6 +638,7 @@ export class BrokerChargesComponent implements OnInit {
 
   toggleGapsOnly(): void {
     this.showGapsOnly.update((v) => !v);
+    this.ensureSearchRows();
   }
 
   private ledgerRequest?: Subscription;
@@ -611,17 +647,25 @@ export class BrokerChargesComponent implements OnInit {
   private fullLedger?: { email: string; rows: UserCharge[] };
 
   loadLedger(refresh = true): void {
+    this.totalsRequest?.unsubscribe();
+    this.totalsLoading.set(false);
     this.ledgerRequest?.unsubscribe();
+    this.searchRequest?.unsubscribe();
+    this.searchRows.set(null);
+    this.searchError.set('');
+    this.searchLoading.set(false);
+    this.pageLoading.set(false);
     this.ledgerLoading.set(false);
     if (this.hasHalfOpenDateRange() || this.hasInvalidDateOrder()) {
       return;
     }
 
-    const email = this.userEmail() || 'demo@wealthlens.com';
-    const asset =
-      this.filterAssetType() === 'ALL' ? undefined : this.filterAssetType();
-    const from = this.filterFromDate() || undefined;
-    const to = this.filterToDate() || undefined;
+    const { email, from, to, asset } = this.ledgerFilters();
+    this.ledgerTotals.set(null);
+    this.totalsError.set('');
+    this.pageNumber.set(0);
+    this.pageCount.set(0);
+    this.ledgerCharges.set([]);
     this.ledgerError.set(null);
     if (refresh || this.gapsOwner !== email) this.loadGaps(email);
     if (refresh || this.fullLedger?.email !== email)
@@ -645,6 +689,55 @@ export class BrokerChargesComponent implements OnInit {
     }
 
     this.ledgerLoading.set(true);
+    if (this.isDemo() || this.legacyLedger()) {
+      this.loadLegacyLedger();
+      return;
+    }
+    this.totalsLoading.set(true);
+    this.fetchPage(0);
+    this.totalsRequest = this.chargesService
+      .getUserChargeTotals(from, to, asset)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (totals) => {
+          this.ledgerTotals.set(totals);
+          this.totalsLoading.set(false);
+        },
+        error: (err) => {
+          this.totalsLoading.set(false);
+          if (err.status !== 404) {
+            this.totalsError.set(
+              extractErrorMessage(err, 'Could not load charge totals.'),
+            );
+            return;
+          }
+          // An older backend has history but no totals route.
+          this.legacyLedger.set(true);
+          this.loadLedger(false);
+        },
+      });
+  }
+
+  get totalsUnavailable(): boolean {
+    if (this.isDemo() || this.legacyLedger())
+      return this.ledgerLoading() || !!this.ledgerError();
+    return !this.ledgerTotals();
+  }
+
+  private readonly legacyLedger = signal(false);
+
+  private ledgerFilters() {
+    return {
+      email: this.userEmail() || 'demo@wealthlens.com',
+      from: this.filterFromDate() || undefined,
+      to: this.filterToDate() || undefined,
+      asset:
+        this.filterAssetType() === 'ALL' ? undefined : this.filterAssetType(),
+    };
+  }
+
+  private loadLegacyLedger(): void {
+    const { email, from, to, asset } = this.ledgerFilters();
     this.ledgerRequest = this.chargesService
       .getUserChargeHistory(email, from, to, asset)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -654,11 +747,94 @@ export class BrokerChargesComponent implements OnInit {
           this.ledgerCharges.set(data);
           this.ledgerLoading.set(false);
         },
-        error: (err) => {
+        error: (err) => this.ledgerFailed(err),
+      });
+  }
+
+  private ledgerFailed(err: unknown): void {
+    this.ledgerLoading.set(false);
+    this.ledgerError.set(
+      extractErrorMessage(err, 'Could not load charges ledger.'),
+    );
+  }
+
+  changePage(index: number): void {
+    if (
+      index < 0 ||
+      index >= this.pageCount() ||
+      this.pageLoading() ||
+      this.hasHalfOpenDateRange() ||
+      this.hasInvalidDateOrder()
+    )
+      return;
+    this.pageLoading.set(true);
+    this.fetchPage(index);
+  }
+
+  private fetchPage(index: number): void {
+    const { from, to, asset } = this.ledgerFilters();
+    this.ledgerRequest = this.chargesService
+      .getUserChargeHistoryPage(index, this.pageSize, from, to, asset)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => {
+          this.pageNumber.set(page.page.number);
+          this.pageCount.set(page.page.totalPages);
+          this.ledgerCharges.set(page.content);
           this.ledgerLoading.set(false);
-          this.ledgerCharges.set([]);
-          this.ledgerError.set(
-            extractErrorMessage(err, 'Could not load charges ledger.'),
+          this.pageLoading.set(false);
+          this.ensureSearchRows();
+        },
+        error: (err) => {
+          this.pageLoading.set(false);
+          if (this.ledgerLoading()) {
+            this.ledgerFailed(err);
+            return;
+          }
+          this.showToast(
+            extractErrorMessage(err, 'Could not load this page.'),
+            'warning',
+          );
+        },
+      });
+  }
+
+  onLedgerSearch(query: string): void {
+    this.ledgerSearchQuery.set(query);
+    this.ensureSearchRows();
+  }
+
+  // The history endpoint supports dates and asset type but no free-text query.
+  ensureSearchRows(): void {
+    if (this.showGapsOnly() || !this.ledgerSearchQuery().trim()) {
+      this.searchRequest?.unsubscribe();
+      this.searchLoading.set(false);
+      this.searchError.set('');
+      return;
+    }
+    if (
+      this.pageCount() <= 1 ||
+      this.searchRows() ||
+      this.searchLoading() ||
+      this.hasHalfOpenDateRange() ||
+      this.hasInvalidDateOrder()
+    )
+      return;
+    const { email, from, to, asset } = this.ledgerFilters();
+    this.searchLoading.set(true);
+    this.searchError.set('');
+    this.searchRequest = this.chargesService
+      .getUserChargeHistory(email, from, to, asset)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (data) => {
+          this.searchRows.set(data);
+          this.searchLoading.set(false);
+        },
+        error: (err) => {
+          this.searchLoading.set(false);
+          this.searchError.set(
+            extractErrorMessage(err, 'Could not search the ledger.'),
           );
         },
       });

@@ -6,6 +6,7 @@ import { BaseurlService } from '@services/baseurl.service';
 import { AuthService } from '@services/auth.service';
 import {
   AssetAllocationResponse,
+  TradeActivityResponse,
   EntityExportRequest,
   ExportDownloadResult,
   ExportEntityName,
@@ -83,6 +84,16 @@ export class PortfolioAnalyticsApiService {
 
   private get portfolioBase(): string {
     return `${this.baseUrl.getBaseUrl()}/api/v1/me/portfolio`;
+  }
+
+  getTradeActivity(range?: {
+    from: string;
+    to: string;
+  }): Observable<TradeActivityResponse> {
+    return this.http.get<TradeActivityResponse>(
+      `${this.analyticsBase}/trade-activity`,
+      { params: range ?? {} },
+    );
   }
 
   getPortfolioSummary(): Observable<PortfolioSummaryResponse> {

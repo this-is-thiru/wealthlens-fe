@@ -320,3 +320,15 @@ export interface ChargeSeedReport {
   drift: ChargeScheduleDrift[];
   instrumentDrift?: ChargeInstrumentDrift[];
 }
+
+export interface ChargeTotalsResponse {
+  charges: number;
+  withoutFigure: number;
+  totalCharges: number;
+  byCode: {
+    code: string;
+    displayName?: string;
+    category?: ChargeCategory;
+    amount: number;
+  }[];
+}

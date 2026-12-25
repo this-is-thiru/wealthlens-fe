@@ -51,6 +51,20 @@ describe('BrokerChargesService (API v1 aligned)', () => {
     transactionDate: '2026-03-15',
   };
 
+  it('requests totals for the history filters without pagination', () => {
+    service
+      .getUserChargeTotals('2026-01-01', '2026-03-31', 'EQUITY')
+      .subscribe();
+    httpMock
+      .expectOne({
+        method: 'GET',
+        url:
+          BASE +
+          '/api/v1/me/charges/user-charges/totals?from=2026-01-01&to=2026-03-31&assetType=EQUITY',
+      })
+      .flush({});
+  });
+
   it('POSTs to /api/v1/me/charges/simulate and propagates real HTTP errors', () => {
     const expected: ChargeBreakdownResponse = {
       scheduleCode: 'ZERODHA-EQUITY-DELIVERY-2025-04-01',
