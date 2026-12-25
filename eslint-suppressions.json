@@ -70,6 +70,24 @@
       "count": 1
     }
   },
+  "src/app/features/portfolio-analytics/pages/portfolio-analytics/portfolio-analytics.component.ts": {
+    "@typescript-eslint/consistent-generic-constructors": {
+      "count": 1
+    }
+  },
+  "src/app/features/portfolio-analytics/services/portfolio-analytics.service.spec.ts": {
+    "@typescript-eslint/array-type": {
+      "count": 1
+    },
+    "@typescript-eslint/no-explicit-any": {
+      "count": 3
+    }
+  },
+  "src/app/features/portfolio-analytics/services/portfolio-analytics.service.ts": {
+    "@typescript-eslint/array-type": {
+      "count": 1
+    }
+  },
   "src/app/features/style-guide/style-guide.component.html": {
     "@angular-eslint/template/label-has-associated-control": {
       "count": 4

@@ -38,16 +38,25 @@ describe('XirrCalculatorPanelComponent', () => {
       {
         stockCode: 'INFY',
         stockName: 'Infosys Ltd',
-        quantity: 20,
+        assetType: 'EQUITY',
+        totalBought: 20,
+        totalSold: 0,
+        netHeld: 20,
+        totalInvested: 28000,
+        totalSoldValue: 0,
+        netInvested: 28000,
+        txnCount: 1,
+        firstDate: '2025-01-01',
+        lastDate: '2025-01-01',
+        avgPrice: 1400,
+        totalCharges: 10,
+        sharePercent: 100,
       },
     ];
     fixture.detectChanges();
   });
 
-  it('requests realized-only XIRR on demand with empty currentPrices and renders backend message', () => {
-    expect(calculateXirrSpy).not.toHaveBeenCalled();
-    fixture.nativeElement.querySelector('button').click();
-    fixture.detectChanges();
+  it('defaults to Realized-only XIRR with empty currentPrices and renders backend message', () => {
     expect(calculateXirrSpy).toHaveBeenCalledWith({ currentPrices: [] });
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Realized-only XIRR');
@@ -59,7 +68,7 @@ describe('XirrCalculatorPanelComponent', () => {
     component.onPriceChange('INFY', '-50');
     component.calculateWithPrices();
     expect(component.validationError).toContain('INFY');
-    expect(calculateXirrSpy).not.toHaveBeenCalled();
+    expect(calculateXirrSpy).toHaveBeenCalledTimes(1);
 
     calculateXirrSpy.mockReturnValue(
       of({
@@ -103,7 +112,6 @@ describe('XirrCalculatorPanelComponent', () => {
     const fresh = TestBed.createComponent(XirrCalculatorPanelComponent);
     fresh.componentInstance.holdings = component.holdings;
     fresh.detectChanges();
-    fresh.componentInstance.resetToRealizedOnly();
     expect((fresh.nativeElement as HTMLElement).textContent).not.toContain(
       '21.30%',
     );
