@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { EMPTY, expand, reduce } from 'rxjs';
+import { EMPTY, expand, reduce, Subscription } from 'rxjs';
 import { extractErrorMessage } from '@core/utils/http-error.util';
 import { ALLOWED_BROKERS, BrokerName } from '@models/asset-request.model';
 import { AlertComponent } from '@shared/ui/alert/alert.component';
@@ -110,25 +110,35 @@ export class AdminInstrumentRegistryComponent implements OnInit {
   readonly loadError = signal<string | null>(null);
   readonly search = signal('');
   readonly page = signal(0);
-  readonly unconfirmedCount = computed(
-    () => this.instruments().filter(needsConfirmation).length,
-  );
-  /** Unconfirmed first; the server's order, by stock code, otherwise stays. */
+  // Partition and normalize once per registry update. Preserve stock-code order within each group.
+  private readonly index = computed(() => {
+    const pending: Instrument[] = [];
+    const confirmed: Instrument[] = [];
+    const fields = new Map<Instrument, string[]>();
+    for (const row of this.instruments()) {
+      (needsConfirmation(row) ? pending : confirmed).push(row);
+      fields.set(
+        row,
+        [row.stockCode, row.name ?? '', ...row.aliases.map((a) => a.value)].map(
+          (text) => text.toLowerCase(),
+        ),
+      );
+    }
+    return {
+      rows: pending.concat(confirmed),
+      fields,
+      unconfirmed: pending.length,
+    };
+  });
+  readonly unconfirmedCount = computed(() => this.index().unconfirmed);
   readonly matching = computed(() => {
     const query = this.search().trim().toLowerCase();
-    const rows = this.instruments().filter(
-      (row) =>
-        !query ||
-        [
-          row.stockCode,
-          row.name ?? '',
-          ...row.aliases.map((a) => a.value),
-        ].some((text) => text.toLowerCase().includes(query)),
-    );
-    return [
-      ...rows.filter(needsConfirmation),
-      ...rows.filter((row) => !needsConfirmation(row)),
-    ];
+    const { rows, fields } = this.index();
+    return query
+      ? rows.filter((row) =>
+          fields.get(row)?.some((text) => text.includes(query)),
+        )
+      : rows;
   });
   readonly totalPages = computed(() =>
     Math.ceil(this.matching().length / ROWS_PER_PAGE),
@@ -160,21 +170,35 @@ export class AdminInstrumentRegistryComponent implements OnInit {
   }
 
   /** Reads every page: the server sorts by stock code only, and the unconfirmed ones come first here. */
+  private registryRequest?: Subscription;
   load(): void {
+    this.registryRequest?.unsubscribe();
+    let expectedPage = 0;
     this.loading.set(true);
     this.loadError.set(null);
-    this.service
+    this.registryRequest = this.service
       .getInstruments(0)
       .pipe(
-        expand(({ page }) =>
-          page.number + 1 < page.totalPages
-            ? this.service.getInstruments(page.number + 1)
-            : EMPTY,
-        ),
-        reduce<{ content: Instrument[] }, Instrument[]>(
-          (all, res) => [...all, ...res.content],
-          [],
-        ),
+        expand(({ page, content }) => {
+          if (
+            page.number !== expectedPage ||
+            (!content.length && page.number + 1 < page.totalPages)
+          )
+            throw new Error('Incomplete instrument list. Please refresh.');
+          expectedPage++;
+          return expectedPage < page.totalPages
+            ? this.service.getInstruments(expectedPage)
+            : EMPTY;
+        }),
+        reduce((all: Instrument[], res) => {
+          all.push(...res.content);
+          if (
+            res.page.number + 1 >= res.page.totalPages &&
+            all.length !== res.page.totalElements
+          )
+            throw new Error('Incomplete instrument list. Please refresh.');
+          return all;
+        }, [] as Instrument[]),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({

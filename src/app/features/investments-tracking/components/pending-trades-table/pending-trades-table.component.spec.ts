@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { of, throwError, Subject } from 'rxjs';
 import { describe, beforeEach, it, expect, vi, type Mock } from 'vitest';
 import { PendingTradesTableComponent } from './pending-trades-table.component';
 import { PendingTradeService } from '../../services/pending-trade.service';
@@ -98,6 +98,18 @@ describe('PendingTradesTableComponent', () => {
     );
     expect(component.trades().length).toBe(1);
     expect(emitSpy).toHaveBeenCalledWith(1);
+  });
+
+  it('cancels the pending page and requests a count when switching filters mid-load', () => {
+    const pending = new Subject();
+    serviceMock.list.mockReturnValueOnce(pending);
+    const fallback = vi.spyOn(component.countUnavailable, 'emit');
+    fixture.detectChanges();
+    expect(pending.observed).toBe(true);
+    component.onStatusFilterChange('RECORDED');
+    expect(pending.observed).toBe(false);
+    expect(fallback).toHaveBeenCalledTimes(1);
+    expect(component.loading()).toBe(false);
   });
 
   it('surfaces a load error without throwing', () => {

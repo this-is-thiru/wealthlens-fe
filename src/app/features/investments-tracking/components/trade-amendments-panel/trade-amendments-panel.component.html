@@ -91,15 +91,21 @@
             <ui-input
               id="ta-trade-search"
               type="text"
-              [(ngModel)]="tradeSearch"
+              [ngModel]="tradeSearch()"
+              (ngModelChange)="onTradeSearch($event)"
               placeholder="Search by stock, broker, or date (e.g. SUZLON, FYERS, 2025-02)…"
             />
 
             @if (tradesLoadError(); as tradesLoadError) {
-              <p class="text-xs text-warning">{{ tradesLoadError }}</p>
+              <p class="text-xs text-warning">
+                {{ tradesLoadError }}
+                <button type="button" class="underline" (click)="fillPicker()">
+                  Retry
+                </button>
+              </p>
             } @else if (tradesLoading()) {
               <p class="text-xs text-text-muted">Loading recorded trades…</p>
-            } @else if (filteredRecordedTrades.length === 0) {
+            } @else if (filteredRecordedTrades().length === 0) {
               <p class="text-xs text-text-muted">
                 No matching recorded trades found.
               </p>
@@ -107,7 +113,7 @@
               <div
                 class="max-h-48 overflow-y-auto rounded-lg border border-divider bg-background divide-y divide-divider"
               >
-                @for (trade of filteredRecordedTrades; track trade.id) {
+                @for (trade of filteredRecordedTrades(); track trade.id) {
                   <button
                     type="button"
                     (click)="selectRecordedTrade(trade)"
@@ -131,6 +137,15 @@
                     <span class="text-text-muted font-mono">
                       {{ trade.transactionDate }} · {{ trade.brokerName }}
                     </span>
+                  </button>
+                }
+                @if (hasMoreTrades()) {
+                  <button
+                    type="button"
+                    class="w-full p-2 text-sm text-accent"
+                    (click)="showMoreTrades()"
+                  >
+                    Show more trades
                   </button>
                 }
               </div>

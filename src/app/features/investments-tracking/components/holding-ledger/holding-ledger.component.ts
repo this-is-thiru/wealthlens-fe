@@ -1,6 +1,6 @@
 import { Component, Input, inject, signal, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { forkJoin, of, Subscription } from 'rxjs';
+import { from, mergeMap, of, Subscription, toArray } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { AssetHoldingResponse } from '@models/asset-request.model';
 import { CurrencyPipe, NgTemplateOutlet } from '@angular/common';
@@ -17,7 +17,7 @@ import { HoldingEntryResponse as HoldingEntry } from '../../models/holding-entry
     } @else {
       <details
         #panel
-        (toggle)="panel.open && load(0)"
+        (toggle)="panel.open && !historyLoaded && load(0)"
         class="rounded-xl border border-divider bg-surface p-5 text-text-primary"
       >
         <summary class="cursor-pointer font-semibold">Holding history</summary>
@@ -35,14 +35,15 @@ import { HoldingEntryResponse as HoldingEntry } from '../../models/holding-entry
           type="button"
           class="text-accent"
           [disabled]="busy()"
-          (click)="load(page())"
+          (click)="load(page(), !missing())"
         >
-          Refresh
+          {{ missing() ? 'Retry missing entries' : 'Refresh' }}
         </button>
       </div>
       @if (missing() && !busy()) {
         <p role="alert" class="text-warning">
-          Some acquisition details could not be loaded. Refresh to retry.
+          Some acquisition details could not be loaded. Retry the missing
+          entries.
         </p>
       }
       @if (busy()) {
@@ -72,7 +73,7 @@ import { HoldingEntryResponse as HoldingEntry } from '../../models/holding-entry
               </tr>
             </thead>
             <tbody>
-              @for (row of rows(); track row.kind + row.id) {
+              @for (row of rows(); track $index) {
                 <tr class="border-t border-divider">
                   <td class="p-2">{{ row.date }}</td>
                   <td class="p-2">
@@ -163,45 +164,80 @@ export class HoldingLedgerComponent {
   linked?: NonNullable<AssetHoldingResponse['acquisitions']>;
   readonly missing = signal(false);
   private request?: Subscription;
+  historyLoaded = false;
+  // Scope successful detail reads to this expansion and its current set of acquisition links.
+  private readonly entries = new Map<string, HoldingEntry>();
   @Input() set acquisitions(value: AssetHoldingResponse['acquisitions']) {
     this.request?.unsubscribe();
+    this.entries.clear();
+    this.historyLoaded = false;
+    this.rows.set([]);
+    this.missing.set(false);
+    this.error.set('');
+    this.page.set(0);
+    this.pages.set(0);
     this.linked = value;
     this.busy.set(false);
     if (value?.length) this.load(0);
   }
-  private acquisitionPage(page: number) {
-    const size = 10;
+  private acquisitionPage(page: number, refresh: boolean) {
     const links = this.linked ?? [];
+    const size = 10;
     const slice = links.slice(page * size, (page + 1) * size);
-    return forkJoin(
-      slice.map((link) =>
-        this.api.getHoldingEntry(link.id).pipe(
-          map((entry) =>
-            entry.kind === link.kind && entry.id === link.id ? entry : null,
+    const keyOf = (link: Pick<HoldingEntry, 'kind' | 'id'>) =>
+      link.kind + ':' + link.id;
+    if (refresh) for (const link of slice) this.entries.delete(keyOf(link));
+    const needed = new Set(
+      slice
+        .filter((link) => !this.entries.has(keyOf(link)))
+        .map((link) => link.id),
+    );
+    // There is no batch endpoint. Bound parallel reads, then restore the original link order.
+    return from(needed).pipe(
+      mergeMap(
+        (id) =>
+          this.api.getHoldingEntry(id).pipe(
+            map((entry) =>
+              entry.id === id &&
+              slice.some((link) => link.id === id && link.kind === entry.kind)
+                ? entry
+                : null,
+            ),
+            catchError(() => of(null)),
           ),
-          catchError(() => of(null)),
-        ),
+        4,
       ),
-    ).pipe(
-      map((entries) => {
-        this.missing.set(entries.includes(null));
+      toArray(),
+      map((results) => {
+        for (const entry of results)
+          if (entry) this.entries.set(keyOf(entry), entry);
+        const content: HoldingEntry[] = [];
+        for (const link of slice) {
+          const entry = this.entries.get(keyOf(link));
+          if (entry?.kind === link.kind) content.push(entry);
+        }
+        this.missing.set(content.length !== slice.length);
+        // Keep up to three pages of details while the row stays open.
+        while (this.entries.size > 30)
+          this.entries.delete(this.entries.keys().next().value!);
         return {
-          content: entries.filter((entry) => entry !== null),
+          content,
           page: { number: page, totalPages: Math.ceil(links.length / size) },
         };
       }),
     );
   }
-  load(page: number) {
+  load(page: number, refresh = false) {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
     this.missing.set(false);
     const source = this.linked
-      ? this.acquisitionPage(page)
+      ? this.acquisitionPage(page, refresh)
       : this.api.getHoldingEntries(page);
     this.request = source.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
+        this.historyLoaded = true;
         this.rows.set(res.content);
         this.page.set(res.page.number);
         this.pages.set(res.page.totalPages);

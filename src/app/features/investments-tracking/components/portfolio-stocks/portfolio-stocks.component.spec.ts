@@ -35,6 +35,7 @@ describe('PortfolioStocksComponent', () => {
       searchStocksByDateRangeWithMeta: vi
         .fn()
         .mockName('TransactionService.searchStocksByDateRangeWithMeta'),
+      searchTransactionsPage: vi.fn(),
       getTransactionsByStock: vi
         .fn()
         .mockName('TransactionService.getTransactionsByStock'),
@@ -235,6 +236,36 @@ describe('PortfolioStocksComponent', () => {
     ]);
   });
 
+  it('refines a server result locally and cancels a pending search on reset without reloading the snapshot', () => {
+    component.userEmail = 'user@example.com';
+    mockTransactionService.getAllHoldingsWithMeta.mockReturnValue(
+      of({ holdings: [], heldTradesCount: 3 }),
+    );
+    component.loadHoldings();
+    mockTransactionService.searchAssetsWithMeta.mockReturnValue(
+      of({ holdings: [], heldTradesCount: 1 }),
+    );
+    component.filterBroker = 'ZERODHA';
+    component.applyFilters();
+    component.searchQuery = 'INFY';
+    component.applyFilters();
+    expect(mockTransactionService.searchAssetsWithMeta).toHaveBeenCalledTimes(
+      1,
+    );
+    const slow = new Subject<HoldingsWithMeta>();
+    mockTransactionService.searchAssetsWithMeta.mockReturnValueOnce(slow);
+    component.filterBroker = 'UPSTOX';
+    component.applyFilters();
+    expect(slow.observed).toBe(true);
+    component.resetFilters();
+    expect(slow.observed).toBe(false);
+    expect(component.heldTradesHeaderCount()).toBe(3);
+    expect(component.loading()).toBe(false);
+    expect(mockTransactionService.getAllHoldingsWithMeta).toHaveBeenCalledTimes(
+      1,
+    );
+  });
+
   it('cancels stale in-flight filter responses via switchMap', () => {
     const first$ = new Subject<HoldingsWithMeta>();
     const second$ = new Subject<HoldingsWithMeta>();
@@ -344,31 +375,34 @@ describe('PortfolioStocksComponent', () => {
     component.userEmail = 'user@example.com';
     component.holdings.set([zerodhaRow, upstoxRow]);
     component.expandedRows = { [zerodhaRow.rowKey]: true };
-    mockTransactionService.getTransactionsByStock.mockReturnValue(
-      of([
-        {
-          stockCode: 'AAPL',
-          transactionType: 'BUY',
-          quantity: 10,
-          price: 100,
-          totalValue: 1000,
-          transactionDate: '2024-01-01',
-          brokerName: 'ZERODHA',
-          brokerCharges: 0,
-          miscCharges: 0,
-        },
-        {
-          stockCode: 'AAPL',
-          transactionType: 'BUY',
-          quantity: 5,
-          price: 110,
-          totalValue: 550,
-          transactionDate: '2024-02-01',
-          brokerName: 'UPSTOX',
-          brokerCharges: 0,
-          miscCharges: 0,
-        },
-      ] as unknown as TransactionsResponse[]),
+    mockTransactionService.searchTransactionsPage.mockReturnValue(
+      of({
+        page: { number: 0, totalPages: 3, totalElements: 51, size: 25 },
+        content: [
+          {
+            stockCode: 'AAPL',
+            transactionType: 'BUY',
+            quantity: 10,
+            price: 100,
+            totalValue: 1000,
+            transactionDate: '2024-01-01',
+            brokerName: 'ZERODHA',
+            brokerCharges: 0,
+            miscCharges: 0,
+          },
+          {
+            stockCode: 'AAPL',
+            transactionType: 'BUY',
+            quantity: 5,
+            price: 110,
+            totalValue: 550,
+            transactionDate: '2024-02-01',
+            brokerName: 'UPSTOX',
+            brokerCharges: 0,
+            miscCharges: 0,
+          },
+        ] as unknown as TransactionsResponse[],
+      }),
     );
     mockTransactionService.getAllHoldingsWithMeta.mockReturnValue(
       of({ holdings: [], heldTradesCount: 0 }),
@@ -381,7 +415,39 @@ describe('PortfolioStocksComponent', () => {
     );
     expect(component.stockTransactions()[upstoxRow.rowKey]).toBeUndefined();
 
+    expect(
+      mockTransactionService.getTransactionsByStock,
+    ).not.toHaveBeenCalled();
+    expect(component.tradePages()[zerodhaRow.rowKey].totalPages).toBe(3);
+    const slow = new Subject<never>();
+    mockTransactionService.searchTransactionsPage.mockReturnValueOnce(slow);
+    component.loadTrades(zerodhaRow, 1);
+    expect(
+      mockTransactionService.searchTransactionsPage,
+    ).toHaveBeenLastCalledWith(
+      [
+        expect.objectContaining({ filterKey: 'stock_code', value: 'AAPL' }),
+        expect.objectContaining({ filterKey: 'broker_name', value: 'ZERODHA' }),
+      ],
+      1,
+      25,
+    );
+    component.setExpandedTxnTypeFilter(zerodhaRow, 'SELL');
+    expect(slow.observed).toBe(false);
+    expect(
+      mockTransactionService.searchTransactionsPage,
+    ).toHaveBeenLastCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({
+          filterKey: 'transaction_type',
+          value: 'SELL',
+        }),
+      ]),
+      0,
+      25,
+    );
     component.refresh();
+    expect(component.tradePages()).toEqual({});
     expect(component.stockTransactions()).toEqual({});
     expect(component.expandedRows).toEqual({});
   });

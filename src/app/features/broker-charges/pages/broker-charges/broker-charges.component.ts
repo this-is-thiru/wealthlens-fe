@@ -7,10 +7,11 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription, timer, switchMap, of, map } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
-import { PrimeNgModule } from '@core/prime-ng.module';
+
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
 import { FooterComponent } from '@shared/components/footer/footer.component';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
@@ -45,6 +46,7 @@ import {
   ChargeResolution,
   ChargeSchedule,
   ChargeSimulationRequest,
+  ChargeTotalsResponse,
   ExchangeName,
   TradeSegment,
   UserCharge,
@@ -68,7 +70,7 @@ function daysBefore(isoDate: string, days: number): string {
     CommonModule,
     FormsModule,
     LucideIconsModule,
-    PrimeNgModule,
+
     ExpansionPanelComponent,
     FooterComponent,
     BadgeComponent,
@@ -205,6 +207,29 @@ export class BrokerChargesComponent implements OnInit {
   // 2. CHARGES LEDGER & COVERAGE GAPS
   // ==========================================
   ledgerLoading = signal<boolean>(false);
+  readonly ledgerError = signal<string | null>(null);
+  readonly ledgerTotals = signal<ChargeTotalsResponse | null>(null);
+  readonly totalsError = signal('');
+  readonly totalsLoading = signal(false);
+  private totalsRequest?: Subscription;
+  readonly pageNumber = signal(0);
+  readonly pageCount = signal(0);
+  readonly pageLoading = signal(false);
+  readonly searchLoading = signal(false);
+  readonly searchError = signal('');
+  private readonly searchRows = signal<UserCharge[] | null>(null);
+  private searchRequest?: Subscription;
+  private legacySearchRows?: UserCharge[];
+  private readonly searchPage = signal(0);
+  private readonly searchPages = signal(0);
+  readonly visiblePage = computed(() =>
+    this.ledgerSearchQuery().trim() ? this.searchPage() : this.pageNumber(),
+  );
+  readonly visiblePages = computed(() =>
+    this.ledgerSearchQuery().trim() ? this.searchPages() : this.pageCount(),
+  );
+  readonly gapsError = signal(false);
+  private readonly pageSize = 25;
   ledgerCharges = signal<UserCharge[]>([]);
   ledgerGaps = signal<UserCharge[]>([]);
   filterAssetType = signal<string>('ALL');
@@ -243,7 +268,9 @@ export class BrokerChargesComponent implements OnInit {
   displayedLedgerRows = computed<UserCharge[]>(() => {
     const source = this.showGapsOnly()
       ? this.ledgerGaps()
-      : this.ledgerCharges();
+      : this.ledgerSearchQuery().trim() && this.pageCount() > 1
+        ? (this.searchRows() ?? [])
+        : this.ledgerCharges();
     const asset = this.filterAssetType();
     const q = this.ledgerSearchQuery().trim().toLowerCase();
 
@@ -251,13 +278,7 @@ export class BrokerChargesComponent implements OnInit {
       if (this.showGapsOnly() && asset !== 'ALL' && row.assetType !== asset) {
         return false;
       }
-      if (!q) return true;
-      return (
-        (row.stockCode || '').toLowerCase().includes(q) ||
-        (row.transactionId || '').toLowerCase().includes(q) ||
-        (row.brokerName || '').toLowerCase().includes(q) ||
-        (row.scheduleCode || '').toLowerCase().includes(q)
-      );
+      return this.matchesSearch(row, q);
     });
   });
 
@@ -266,15 +287,35 @@ export class BrokerChargesComponent implements OnInit {
   isContractNoteModalOpen = signal<boolean>(false);
 
   ledgerTotalFees = computed(() => {
-    return this.ledgerCharges().reduce(
-      (sum, item) => sum + (item.totalCharges || 0),
-      0,
+    if (this.totalsUnavailable) return null;
+    return (
+      this.ledgerTotals()?.totalCharges ??
+      this.ledgerCharges().reduce(
+        (sum, item) => sum + (item.totalCharges || 0),
+        0,
+      )
     );
   });
 
-  ledgerCategorySummary = computed(() =>
-    summarizeLedgerByCategory(this.ledgerCharges(), this.catalogueEntries()),
-  );
+  ledgerCategorySummary = computed(() => {
+    if (this.totalsUnavailable)
+      return { statutory: null, other: null, classified: false };
+    const totals = this.ledgerTotals();
+    if (!totals)
+      return summarizeLedgerByCategory(
+        this.ledgerCharges(),
+        this.catalogueEntries(),
+      );
+    const summary = summarizeChargeBreakdown(
+      totals.byCode,
+      this.catalogueEntries(),
+    );
+    return {
+      statutory: summary.statutoryCharges,
+      other: summary.otherCharges,
+      classified: summary.classified,
+    };
+  });
 
   ledgerOtherFees = computed(() => this.ledgerCategorySummary().other);
   ledgerStatutoryFees = computed(() => this.ledgerCategorySummary().statutory);
@@ -451,7 +492,16 @@ export class BrokerChargesComponent implements OnInit {
     }
   }
 
+  private simulationRequest?: Subscription;
+  private simulationKey = '';
+
+  private cancelSimulation(): void {
+    this.simulationRequest?.unsubscribe();
+    this.isSimulating.set(false);
+  }
+
   scheduleSimulation(): void {
+    this.cancelSimulation();
     if (this.simDebounceTimer !== null) {
       clearTimeout(this.simDebounceTimer);
     }
@@ -468,10 +518,15 @@ export class BrokerChargesComponent implements OnInit {
     }
 
     const trimmedCode = this.simStockCode().trim();
+    const quantity = Number(this.simQuantity());
+    const isFundSale =
+      this.simAssetType() === 'MUTUAL_FUND' && this.simEvent() === 'SELL';
+    const holdingDays = Number(this.simHoldingDays());
     if (
       (this.simEvent() === 'BUY' || this.simEvent() === 'SELL') &&
       !trimmedCode
     ) {
+      this.cancelSimulation();
       this.showToast(
         'Please enter a stock symbol for BUY/SELL simulation.',
         'warning',
@@ -479,16 +534,14 @@ export class BrokerChargesComponent implements OnInit {
       return;
     }
 
-    const quantity = Number(this.simQuantity());
     if (!Number.isFinite(quantity) || quantity <= 0) {
+      this.cancelSimulation();
       this.showToast('Enter a quantity above zero.', 'warning');
       return;
     }
     const price = Math.max(0, Number(this.simPrice()) || 0);
-    const isFundSale =
-      this.simAssetType() === 'MUTUAL_FUND' && this.simEvent() === 'SELL';
-    const holdingDays = Number(this.simHoldingDays());
     if (isFundSale && (!Number.isInteger(holdingDays) || holdingDays < 0)) {
+      this.cancelSimulation();
       this.showToast(
         'Enter the holding days as a whole number, 0 or more.',
         'warning',
@@ -498,7 +551,6 @@ export class BrokerChargesComponent implements OnInit {
 
     const txDate =
       this.simTransactionDate() || new Date().toISOString().split('T')[0];
-    this.isSimulating.set(true);
 
     const isDerivative =
       this.simSegment() === 'FUTURES' || this.simSegment() === 'OPTIONS';
@@ -533,7 +585,17 @@ export class BrokerChargesComponent implements OnInit {
         : {}),
     };
 
-    this.chargesService
+    const key = JSON.stringify(req);
+    if (
+      this.simulationKey === key &&
+      this.simulationRequest &&
+      !this.simulationRequest.closed
+    )
+      return;
+    this.simulationRequest?.unsubscribe();
+    this.simulationKey = key;
+    this.isSimulating.set(true);
+    this.simulationRequest = this.chargesService
       .simulateCharges(req)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -557,7 +619,7 @@ export class BrokerChargesComponent implements OnInit {
   // --- 2. LEDGER & GAPS METHODS ---
   onFilterAssetChange(assetType: string): void {
     this.filterAssetType.set(assetType);
-    this.loadLedger();
+    this.loadLedger(false);
   }
 
   onFilterDateChange(bound: 'from' | 'to', value: string): void {
@@ -567,7 +629,7 @@ export class BrokerChargesComponent implements OnInit {
     } else {
       this.filterToDate.set(value);
     }
-    this.loadLedger();
+    this.loadLedger(false);
   }
 
   applyDatePreset(preset: 'FY' | '90D'): void {
@@ -586,7 +648,7 @@ export class BrokerChargesComponent implements OnInit {
       this.filterToDate.set(toStr);
     }
     this.activeDatePreset.set(preset);
-    this.loadLedger();
+    this.loadLedger(false);
   }
 
   resetLedgerFilters(): void {
@@ -596,58 +658,305 @@ export class BrokerChargesComponent implements OnInit {
     this.activeDatePreset.set(null);
     this.ledgerSearchQuery.set('');
     this.showGapsOnly.set(false);
-    this.loadLedger();
+    this.loadLedger(false);
   }
 
   toggleGapsOnly(): void {
     this.showGapsOnly.update((v) => !v);
+    this.ensureSearchRows();
   }
 
-  loadLedger(): void {
+  private ledgerRequest?: Subscription;
+  private gapsRequest?: Subscription;
+  private gapsOwner?: string;
+  private fullLedger?: { email: string; rows: UserCharge[] };
+
+  loadLedger(refresh = true): void {
+    this.legacySearchRows = undefined;
+    this.totalsRequest?.unsubscribe();
+    this.totalsLoading.set(false);
+    this.ledgerRequest?.unsubscribe();
+    this.searchRequest?.unsubscribe();
+    this.searchPages.set(0);
+    this.searchRows.set(null);
+    this.searchError.set('');
+    this.searchLoading.set(false);
+    this.pageLoading.set(false);
+    this.ledgerLoading.set(false);
     if (this.hasHalfOpenDateRange() || this.hasInvalidDateOrder()) {
       return;
     }
 
-    this.ledgerLoading.set(true);
-    const email = this.userEmail() || 'demo@wealthlens.com';
-    const asset =
-      this.filterAssetType() === 'ALL' ? undefined : this.filterAssetType();
+    const { email, from, to, asset } = this.ledgerFilters();
+    this.ledgerTotals.set(null);
+    this.totalsError.set('');
+    this.pageNumber.set(0);
+    this.pageCount.set(0);
+    this.ledgerCharges.set([]);
+    this.ledgerError.set(null);
+    if (refresh || this.gapsOwner !== email) this.loadGaps(email);
+    if (refresh || this.fullLedger?.email !== email)
+      this.fullLedger = undefined;
 
-    this.chargesService
-      .getUserChargeHistory(
-        email,
-        this.filterFromDate() || undefined,
-        this.filterToDate() || undefined,
-        asset,
-      )
+    // The server uses inclusive LocalDate bounds. Reuse only a complete, unfiltered
+    // result from this page visit, preserving the server's row order.
+    if (this.fullLedger) {
+      const rows = this.fullLedger.rows;
+      this.ledgerCharges.set(
+        !asset && !from
+          ? rows
+          : rows.filter(
+              (row) =>
+                (!asset || row.assetType === asset) &&
+                (!from || row.transactionDate >= from) &&
+                (!to || row.transactionDate <= to),
+            ),
+      );
+      return;
+    }
+
+    this.ledgerLoading.set(true);
+    if (this.isDemo() || this.legacyLedger()) {
+      this.loadLegacyLedger();
+      return;
+    }
+    this.totalsLoading.set(true);
+    this.fetchPage(0);
+    this.totalsRequest = this.chargesService
+      .getUserChargeTotals(from, to, asset)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (totals) => {
+          this.ledgerTotals.set(totals);
+          this.totalsLoading.set(false);
+        },
+        error: (err) => {
+          this.totalsLoading.set(false);
+          if (err.status !== 404) {
+            this.totalsError.set(
+              extractErrorMessage(err, 'Could not load charge totals.'),
+            );
+            return;
+          }
+          // An older backend has history but no totals route.
+          this.legacyLedger.set(true);
+          this.loadLedger(false);
+        },
+      });
+  }
+
+  get totalsUnavailable(): boolean {
+    if (this.isDemo() || this.legacyLedger())
+      return this.ledgerLoading() || !!this.ledgerError();
+    return !this.ledgerTotals();
+  }
+
+  private readonly legacyLedger = signal(false);
+
+  private ledgerFilters() {
+    return {
+      email: this.userEmail() || 'demo@wealthlens.com',
+      from: this.filterFromDate() || undefined,
+      to: this.filterToDate() || undefined,
+      asset:
+        this.filterAssetType() === 'ALL' ? undefined : this.filterAssetType(),
+    };
+  }
+
+  private loadLegacyLedger(): void {
+    const { email, from, to, asset } = this.ledgerFilters();
+    this.ledgerRequest = this.chargesService
+      .getUserChargeHistory(email, from, to, asset)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (data) => {
+          if (!from && !asset) this.fullLedger = { email, rows: data };
           this.ledgerCharges.set(data);
           this.ledgerLoading.set(false);
         },
-        error: (err) => {
+        error: (err) => this.ledgerFailed(err),
+      });
+  }
+
+  private ledgerFailed(err: unknown): void {
+    this.ledgerLoading.set(false);
+    this.ledgerError.set(
+      extractErrorMessage(err, 'Could not load charges ledger.'),
+    );
+  }
+
+  changePage(index: number): void {
+    if (
+      index < 0 ||
+      index >= this.visiblePages() ||
+      this.searchLoading() ||
+      this.pageLoading() ||
+      this.hasHalfOpenDateRange() ||
+      this.hasInvalidDateOrder()
+    )
+      return;
+    if (this.ledgerSearchQuery().trim()) {
+      this.ensureSearchRows(index);
+      return;
+    }
+    this.pageLoading.set(true);
+    this.fetchPage(index);
+  }
+
+  private fetchPage(index: number): void {
+    const { from, to, asset } = this.ledgerFilters();
+    this.ledgerRequest = this.chargesService
+      .getUserChargeHistoryPage(index, this.pageSize, from, to, asset)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => {
+          this.pageNumber.set(page.page.number);
+          this.pageCount.set(page.page.totalPages);
+          this.ledgerCharges.set(page.content);
           this.ledgerLoading.set(false);
+          this.pageLoading.set(false);
+          this.ensureSearchRows();
+        },
+        error: (err) => {
+          this.pageLoading.set(false);
+          if (this.ledgerLoading()) {
+            this.ledgerFailed(err);
+            return;
+          }
           this.showToast(
-            extractErrorMessage(err, 'Could not load charges ledger.'),
+            extractErrorMessage(err, 'Could not load this page.'),
             'warning',
           );
         },
       });
+  }
 
-    this.chargesService
-      .getUserChargeGaps(email)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+  private matchesSearch(row: UserCharge, q: string): boolean {
+    return (
+      !q ||
+      [row.stockCode, row.transactionId, row.brokerName, row.scheduleCode].some(
+        (value) => value?.toLowerCase().includes(q),
+      )
+    );
+  }
+
+  onLedgerSearch(query: string): void {
+    if (query.trim() === this.ledgerSearchQuery().trim()) {
+      this.ledgerSearchQuery.set(query);
+      return;
+    }
+    this.ledgerSearchQuery.set(query);
+    this.ensureSearchRows(0, 250);
+  }
+
+  // Keep the selected unsearched page and totals intact while paging through matches.
+  ensureSearchRows(index = 0, delay = 0): void {
+    this.searchRequest?.unsubscribe();
+    this.searchLoading.set(false);
+    this.searchError.set('');
+    this.searchRows.set(null);
+    this.searchPages.set(0);
+    const query = this.ledgerSearchQuery().trim();
+    if (
+      this.showGapsOnly() ||
+      !query ||
+      this.pageCount() <= 1 ||
+      this.hasHalfOpenDateRange() ||
+      this.hasInvalidDateOrder()
+    )
+      return;
+    const { email, from, to, asset } = this.ledgerFilters();
+    if (this.legacySearchRows) {
+      this.searchRows.set(this.legacySearchRows);
+      return;
+    }
+    this.searchLoading.set(true);
+    this.searchRequest = (delay ? timer(delay) : of(0))
+      .pipe(
+        switchMap(() =>
+          this.chargesService.getUserChargeHistoryPage(
+            index,
+            this.pageSize,
+            from,
+            to,
+            asset,
+            query,
+          ),
+        ),
+        switchMap((page) => {
+          // Pre-W-660 servers ignore the query parameter and return unrelated rows.
+          const q = query.toLowerCase();
+          if (page.content.some((row) => !this.matchesSearch(row, q))) {
+            return this.chargesService
+              .getUserChargeHistory(email, from, to, asset)
+              .pipe(
+                map((rows) => {
+                  this.legacySearchRows = rows;
+                  return { rows, number: 0, pages: 1 };
+                }),
+              );
+          }
+          return of({
+            rows: page.content,
+            number: page.page.number,
+            pages: page.page.totalPages,
+          });
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
-        next: (gaps) => this.ledgerGaps.set(gaps),
-        error: () => this.ledgerGaps.set([]),
+        next: (result) => {
+          this.searchRows.set(result.rows);
+          this.searchPage.set(result.number);
+          this.searchPages.set(result.pages);
+          this.searchLoading.set(false);
+        },
+        error: (err) => {
+          this.searchLoading.set(false);
+          this.searchError.set(
+            extractErrorMessage(err, 'Could not search the ledger.'),
+          );
+        },
       });
   }
 
+  retryGaps(): void {
+    this.loadGaps(this.ledgerFilters().email);
+  }
+
+  private loadGaps(email: string): void {
+    this.gapsRequest?.unsubscribe();
+    this.gapsError.set(false);
+    if (this.gapsOwner !== email) this.ledgerGaps.set([]);
+    this.gapsOwner = email;
+    this.gapsRequest = this.chargesService
+      .getUserChargeGaps(email)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (gaps) => {
+          this.ledgerGaps.set(gaps);
+          if (!gaps.length && this.showGapsOnly()) this.toggleGapsOnly();
+        },
+        error: () => {
+          this.gapsError.set(true);
+          if (this.showGapsOnly()) this.toggleGapsOnly();
+          this.ledgerGaps.set([]);
+        },
+      });
+  }
+
+  private noteRequest?: Subscription;
   openContractNote(txnId: string): void {
+    if (
+      this.selectedTxnId() === txnId &&
+      this.noteRequest &&
+      !this.noteRequest.closed
+    )
+      return;
+    this.noteRequest?.unsubscribe();
     this.selectedTxnId.set(txnId);
     const email = this.userEmail() || 'demo@wealthlens.com';
-    this.chargesService
+    this.noteRequest = this.chargesService
       .getContractNote(email, txnId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -664,6 +973,7 @@ export class BrokerChargesComponent implements OnInit {
   }
 
   closeContractNote(): void {
+    this.noteRequest?.unsubscribe();
     this.isContractNoteModalOpen.set(false);
     this.selectedContractNote.set(null);
   }
@@ -677,7 +987,7 @@ export class BrokerChargesComponent implements OnInit {
   }
 
   loadMyReconciliation(): void {
-    this.reconLoadedOnce = true;
+    if (this.reconLoading()) return;
     this.reconLoading.set(true);
     this.reconError.set(null);
 
@@ -686,6 +996,7 @@ export class BrokerChargesComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
+          this.reconLoadedOnce = true;
           this.reconciliationData.set(res);
           this.reconLoading.set(false);
         },
@@ -724,6 +1035,7 @@ export class BrokerChargesComponent implements OnInit {
   }
 
   loadAccountHolders(): void {
+    if (this.holdersLoading()) return;
     this.holdersLoading.set(true);
     this.holdersError.set(null);
     this.accountHolderService
@@ -810,24 +1122,33 @@ export class BrokerChargesComponent implements OnInit {
   // --- 5. READ-ONLY RATE CARDS & CATALOGUE METHODS (@MeApi) ---
   onReferenceExpandedChange(expanded: boolean): void {
     this.referenceExpanded.set(expanded);
-    if (expanded && !this.referenceLoadedOnce) {
+    if (expanded && !this.referenceLoadedOnce && !this.rateCardsLoading()) {
       this.loadReferenceRateCards();
     }
   }
 
+  private cardsRequest?: Subscription;
   onReferenceBrokerChange(broker: BrokerName): void {
+    if (
+      broker === this.referenceBroker() &&
+      (this.referenceLoadedOnce || this.rateCardsLoading())
+    )
+      return;
     this.referenceBroker.set(broker);
     this.loadReferenceRateCards();
   }
 
   loadReferenceRateCards(): void {
-    this.referenceLoadedOnce = true;
+    this.cardsRequest?.unsubscribe();
+    this.referenceLoadedOnce = false;
+    this.rateCards.set([]);
     this.rateCardsLoading.set(true);
-    this.chargesService
+    this.cardsRequest = this.chargesService
       .getChargeSchedulesByBroker(this.referenceBroker())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (cards) => {
+          this.referenceLoadedOnce = true;
           this.rateCards.set(cards);
           this.rateCardsLoading.set(false);
         },

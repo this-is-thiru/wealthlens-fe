@@ -485,7 +485,7 @@
                           "
                           size="sm"
                           type="button"
-                          (click)="setExpandedTxnTypeFilter(h.rowKey, '')"
+                          (click)="setExpandedTxnTypeFilter(h, '')"
                         >
                           All
                         </ui-button>
@@ -497,7 +497,7 @@
                           "
                           size="sm"
                           type="button"
-                          (click)="setExpandedTxnTypeFilter(h.rowKey, 'BUY')"
+                          (click)="setExpandedTxnTypeFilter(h, 'BUY')"
                         >
                           BUY
                         </ui-button>
@@ -509,7 +509,7 @@
                           "
                           size="sm"
                           type="button"
-                          (click)="setExpandedTxnTypeFilter(h.rowKey, 'SELL')"
+                          (click)="setExpandedTxnTypeFilter(h, 'SELL')"
                         >
                           SELL
                         </ui-button>
@@ -545,7 +545,11 @@
                           Retry
                         </button>
                       </p>
-                    } @else if (stockTransactions()[h.rowKey]?.length) {
+                    } @else if (
+                      stockTransactions()[h.rowKey]?.length ||
+                      (stockTransactions()[h.rowKey] &&
+                        expandedTxnTypeFilter[h.rowKey])
+                    ) {
                       <!-- Inner Table -->
                       @let filteredTxns = getFilteredTransactions(h.rowKey);
                       @if (filteredTxns.length) {
@@ -669,6 +673,36 @@
                       <div class="text-center py-6 text-gray-400 text-sm">
                         No BUY or SELL trades recorded for this broker.
                       </div>
+                    }
+                    @let tradePage = tradePages()[h.rowKey];
+                    @if (tradePage && tradePage.totalPages > 1) {
+                      <nav
+                        aria-label="Instrument trade pages"
+                        class="mt-3 flex justify-end gap-3 items-center"
+                      >
+                        <ui-button
+                          size="sm"
+                          variant="secondary"
+                          [disabled]="tradePage.number === 0"
+                          (click)="loadTrades(h, tradePage.number - 1)"
+                        >
+                          Previous
+                        </ui-button>
+                        <span role="status">
+                          Page {{ tradePage.number + 1 }} of
+                          {{ tradePage.totalPages }}
+                        </span>
+                        <ui-button
+                          size="sm"
+                          variant="secondary"
+                          [disabled]="
+                            tradePage.number + 1 >= tradePage.totalPages
+                          "
+                          (click)="loadTrades(h, tradePage.number + 1)"
+                        >
+                          Next
+                        </ui-button>
+                      </nav>
                     }
                   </details>
                 </div>

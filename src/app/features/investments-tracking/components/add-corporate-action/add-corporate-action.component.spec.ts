@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { MessageService } from 'primeng/api';
 
 import { AddCorporateActionComponent } from './add-corporate-action.component';
@@ -64,6 +64,35 @@ describe('AddCorporateActionComponent', () => {
     fixture.detectChanges();
   });
 
+  it('reuses the parent registry including an empty result', () => {
+    mockCorporateActionService.getAllCorporateActions.mockClear();
+    const form = TestBed.createComponent(AddCorporateActionComponent);
+    form.componentRef.setInput('initialActions', []);
+    form.detectChanges();
+    expect(form.componentInstance.registryStatus()).toBe('ready');
+    expect(
+      mockCorporateActionService.getAllCorporateActions,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('does not claim there are no duplicates on a failed check', () => {
+    mockCorporateActionService.getAllCorporateActions.mockReturnValueOnce(
+      throwError(() => new Error('incomplete')),
+    );
+    component.stockCode = 'INFY';
+    component.recordDate = '2025-06-01';
+    component.loadExistingActions();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(
+      'Duplicate check unavailable',
+    );
+    expect(fixture.nativeElement.textContent).not.toContain(
+      'Nothing else is registered',
+    );
+    component.loadExistingActions();
+    expect(component.registryStatus()).toBe('ready');
+  });
+
   it('should create', () => {
     expect(component).toBeTruthy();
   });
@@ -107,6 +136,9 @@ describe('AddCorporateActionComponent', () => {
       ratio: '1:1',
     });
     expect(component.actionAdded.emit).toHaveBeenCalled();
+    expect(
+      mockCorporateActionService.getAllCorporateActions,
+    ).toHaveBeenCalledTimes(1);
   });
 
   it('should send actionPrice (not dividendAmount) for DIVIDEND and enforce whole ratios / demerger sum=100 (C1, C2, C3)', () => {

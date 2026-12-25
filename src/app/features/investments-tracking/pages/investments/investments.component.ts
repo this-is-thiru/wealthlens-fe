@@ -1,4 +1,10 @@
-import { ChangeDetectorRef, Component, ViewChild, inject } from '@angular/core';
+import {
+  ChangeDetectorRef,
+  Component,
+  ViewChild,
+  inject,
+  signal,
+} from '@angular/core';
 import { MessageService } from 'primeng/api';
 import { UploadTransactionsComponent } from '../../components/upload-transactions/upload-transactions.component';
 import { TempCorporateTabsComponent } from '../../components/temp-corporate-tabs/temp-corporate-tabs.component';
@@ -43,6 +49,9 @@ export class InvestmentsComponent {
   private readonly cdr = inject(ChangeDetectorRef);
 
   userEmail = this.authService.getUserEmail() || '';
+  readonly pendingCount = signal<number | null>(
+    this.userEmail === AuthService.DEMO_EMAIL ? 0 : null,
+  );
 
   // Returning users already have holdings, so keep the import panel collapsed by default
   uploadExpanded = true;
@@ -80,7 +89,6 @@ export class InvestmentsComponent {
 
   onCorporateActionApplied(): void {
     this.portfolioStocks?.refresh();
-    this.uploadTransactions?.checkPreUploadBlockers();
   }
 
   onOpeningsConfirmed(): void {

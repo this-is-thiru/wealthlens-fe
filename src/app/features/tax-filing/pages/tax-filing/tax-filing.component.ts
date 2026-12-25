@@ -187,7 +187,7 @@ export class TaxFilingComponent implements OnInit {
     this.loadProfiles();
   }
 
-  @ViewChild(ItrWorkspacePanelComponent) workspace?: ItrWorkspacePanelComponent;
+  @ViewChild('workspacePanel') workspace?: ItrWorkspacePanelComponent;
   readonly navigationMessage = signal('');
   setActiveTab(tab: string): void {
     this.navigationMessage.set('');

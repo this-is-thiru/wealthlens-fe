@@ -1,12 +1,33 @@
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import {
+  WritableSignal,
+  Component,
+  DestroyRef,
+  OnInit,
+  inject,
+  signal,
+} from '@angular/core';
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { forkJoin, of } from 'rxjs';
+import {
+  defer,
+  shareReplay,
+  forkJoin,
+  Observable,
+  of,
+  Subject,
+  Subscription,
+  map,
+  throwError,
+  takeUntil,
+} from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
-import { PrimeNgModule } from '@core/prime-ng.module';
+import { TableModule } from 'primeng/table';
+import { SelectModule } from 'primeng/select';
+import { SkeletonModule } from 'primeng/skeleton';
+import { ChartModule } from 'primeng/chart';
 import { extractErrorMessage } from '@core/utils/http-error.util';
 import {
   HoldingRow,
@@ -36,6 +57,8 @@ import {
   PerformanceMetricsResponse,
   PortfolioSummaryResponse,
   StockPerformance,
+  TradeActivityResponse,
+  XirrResponse,
 } from '../../models/portfolio-analytics-api.models';
 import { PortfolioAnalyticsApiService } from '../../services/portfolio-analytics-api.service';
 
@@ -112,7 +135,10 @@ const TONE_CLASSES: Record<
     DecimalPipe,
     RouterLink,
     LucideIconsModule,
-    PrimeNgModule,
+    TableModule,
+    SelectModule,
+    SkeletonModule,
+    ChartModule,
     FooterComponent,
     ExpansionPanelComponent,
     TooltipDirective,
@@ -145,10 +171,23 @@ export class PortfolioAnalyticsComponent implements OnInit {
   readonly heldTradesCount = signal(0);
 
   // ----- authoritative server analytics -----
-  portfolioSummary: PortfolioSummaryResponse | null = null;
+  private readonly summary = signal<PortfolioSummaryResponse | null>(null);
+  get portfolioSummary(): PortfolioSummaryResponse | null {
+    return this.summary();
+  }
   readonly serverAssetAllocation = signal<AssetAllocationResponse[]>([]);
   readonly performanceMetrics = signal<PerformanceMetricsResponse | null>(null);
-  readonly analyticsError = signal<string | null>(null);
+  private readonly refreshStarted = new Subject<void>();
+  readonly summaryLoading = signal(false);
+  readonly performanceLoading = signal(false);
+  readonly allocationLoading = signal(false);
+  readonly analyticsErrors = signal<{ message: string; retry: () => void }[]>(
+    [],
+  );
+
+  get waitingForSummary(): boolean {
+    return this.selectedPreset === 'all' && this.summaryLoading();
+  }
 
   // ----- derived -----
   filteredRows: TransactionsResponse[] = [];
@@ -236,7 +275,30 @@ export class PortfolioAnalyticsComponent implements OnInit {
   };
 
   // ----- loading / error / demo isolation -----
+  realizedXirr?: Observable<XirrResponse>;
   readonly loading = signal(true);
+  private allActivity: TradeActivityResponse | null = null;
+  activity: TradeActivityResponse | null = null;
+  private rangeRequest?: Subscription;
+  readonly rangeLoading = signal(false);
+  readonly rangeError = signal('');
+  readonly datesLoading = signal(false);
+  readonly datesError = signal('');
+  private datesLoaded = false;
+
+  get visibleTrades(): number {
+    return this.activity
+      ? this.activity.buys + this.activity.sells
+      : this.filteredRows.length;
+  }
+
+  get totalTrades(): number {
+    return this.allActivity
+      ? this.allActivity.buys + this.allActivity.sells
+      : this.portfolioTransactions().length;
+  }
+
+  readonly historyUnavailable = signal(false);
   readonly loadError = signal<string | null>(null);
   isDemo = false;
   userEmail = '';
@@ -301,27 +363,67 @@ export class PortfolioAnalyticsComponent implements OnInit {
   refresh(): void {
     this.userEmail = this.authService.getUserEmail() ?? '';
     this.isDemo = this.authService.isDemo();
+    this.refreshStarted.next();
+    this.allActivity = this.activity = null;
+    this.datesLoaded = false;
+    this.datesLoading.set(false);
+    this.datesError.set('');
+    this.rangeLoading.set(false);
+    this.rangeError.set('');
+    this.portfolioTransactions.set([]);
+    this.filteredRows = [];
+    // Keep the default result only for this portfolio snapshot, across tab switches.
+    this.realizedXirr = defer(() =>
+      this.analyticsApi.calculateXirr({ currentPrices: [] }),
+    ).pipe(shareReplay({ bufferSize: 1, refCount: true }));
     this.loading.set(true);
     this.loadError.set(null);
-    this.analyticsError.set(null);
+    this.analyticsErrors.set([]);
+    this.summary.set(null);
+    this.serverAssetAllocation.set([]);
+    this.performanceMetrics.set(null);
+    this.heldTradesCount.set(0);
+
+    this.loadMetric(
+      'portfolio summary',
+      this.summaryLoading,
+      () => this.analyticsApi.getPortfolioSummary(),
+      (summary) => {
+        this.summary.set(summary);
+        if (!this.loading() && this.selectedPreset === 'all') {
+          this.updateSummary();
+        }
+      },
+    );
+    this.loadMetric(
+      'asset allocation',
+      this.allocationLoading,
+      () => this.analyticsApi.getAssetAllocation(),
+      (allocation) => {
+        this.serverAssetAllocation.set(allocation);
+        if (!this.loading() && this.selectedPreset === 'all')
+          this.buildAssetAllocChart();
+      },
+    );
+    this.loadMetric(
+      'performance metrics',
+      this.performanceLoading,
+      () => this.analyticsApi.getPerformanceMetrics(),
+      (metrics) => this.performanceMetrics.set(metrics),
+    );
 
     let coreError: string | null = null;
-    let analyticsErr: string | null = null;
 
     forkJoin({
-      transactions: this.transactionService
-        .getCurrentTransactions(this.userEmail)
-        .pipe(
-          catchError((err) => {
-            coreError =
-              coreError ??
-              extractErrorMessage(
-                err,
-                'Unable to load your transactions. Please try again.',
-              );
-            return of(null);
-          }),
-        ),
+      history: this.loadHistory().pipe(
+        catchError((err) => {
+          coreError = extractErrorMessage(
+            err,
+            'Unable to load your trades. Please try again.',
+          );
+          return of(null);
+        }),
+      ),
       holdingsMeta: this.transactionService
         .getAllHoldingsWithMeta(this.userEmail)
         .pipe(
@@ -335,53 +437,29 @@ export class PortfolioAnalyticsComponent implements OnInit {
             return of(null);
           }),
         ),
-      summary: this.analyticsApi.getPortfolioSummary().pipe(
-        catchError((err) => {
-          analyticsErr =
-            analyticsErr ??
-            extractErrorMessage(
-              err,
-              'Some server analytics metrics could not be loaded.',
-            );
-          return of(null);
-        }),
-      ),
-      allocation: this.analyticsApi.getAssetAllocation().pipe(
-        catchError((err) => {
-          analyticsErr =
-            analyticsErr ??
-            extractErrorMessage(
-              err,
-              'Some server analytics metrics could not be loaded.',
-            );
-          return of(null);
-        }),
-      ),
-      performance: this.analyticsApi.getPerformanceMetrics().pipe(
-        catchError((err) => {
-          analyticsErr =
-            analyticsErr ??
-            extractErrorMessage(
-              err,
-              'Some server analytics metrics could not be loaded.',
-            );
-          return of(null);
-        }),
-      ),
     })
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(this.refreshStarted), takeUntilDestroyed(this.destroyRef))
       .subscribe((res) => {
         this.loadError.set(coreError);
-        this.analyticsError.set(analyticsErr);
 
-        this.portfolioTransactions.set(res.transactions ?? []);
+        this.historyUnavailable.set(res.history === null);
+        this.allActivity = res.history?.activity ?? null;
+        const transactions = res.history?.transactions ?? [];
+        this.portfolioTransactions.set(transactions);
         this.earliestTradeDate =
-          (res.transactions ?? [])
-            .map((t) => t.transactionDate)
-            .filter(Boolean)
-            .sort((a, b) => a.localeCompare(b))[0] ?? null;
+          this.allActivity?.firstTradeOn ??
+          transactions.reduce<string | null>(
+            (first, row) =>
+              row.transactionDate && (!first || row.transactionDate < first)
+                ? row.transactionDate
+                : first,
+            null,
+          );
         const rawHoldings = res.holdingsMeta?.holdings ?? [];
         this.heldTradesCount.set(res.holdingsMeta?.heldTradesCount ?? 0);
+        this.datesLoaded = rawHoldings.every(
+          (h) => h.firstTradedOn !== undefined && h.lastTradedOn !== undefined,
+        );
         this.apiHoldings.set(rawHoldings.map((d) => this.toHoldingRow(d)));
         this.knownAccountHolders.set(
           Array.from(
@@ -397,14 +475,92 @@ export class PortfolioAnalyticsComponent implements OnInit {
           ).sort((a, b) => a.localeCompare(b)),
         );
 
-        this.portfolioSummary = res.summary;
-        this.serverAssetAllocation.set(res.allocation ?? []);
-        this.performanceMetrics.set(res.performance);
-
-        this.enrichApiHoldings();
+        this.updateHoldings();
         this.applyFilters();
         this.loading.set(false);
+        if (this.activeTab === 'holdings') this.loadHoldingDates();
       });
+  }
+
+  private loadHistory(): Observable<{
+    activity: TradeActivityResponse | null;
+    transactions: TransactionsResponse[];
+  }> {
+    const legacy = () =>
+      this.transactionService
+        .getCurrentTransactions(this.userEmail)
+        .pipe(map((transactions) => ({ activity: null, transactions })));
+    if (this.isDemo) return legacy();
+    return this.analyticsApi.getTradeActivity().pipe(
+      map((activity) => ({ activity, transactions: [] })),
+      catchError((err) =>
+        err.status === 404 ? legacy() : throwError(() => err),
+      ),
+    );
+  }
+
+  // Only older holdings responses need trade history to supply dates.
+  loadHoldingDates(): void {
+    if (
+      !this.allActivity ||
+      this.datesLoaded ||
+      this.datesLoading() ||
+      !this.apiHoldings().length
+    )
+      return;
+    this.datesLoading.set(true);
+    this.datesError.set('');
+    this.transactionService
+      .getCurrentTransactions(this.userEmail)
+      .pipe(takeUntil(this.refreshStarted), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (rows) => {
+          this.portfolioTransactions.set(rows);
+          this.updateHoldings();
+          this.datesLoaded = true;
+          this.datesLoading.set(false);
+        },
+        error: (err) => {
+          this.datesLoading.set(false);
+          this.datesError.set(
+            extractErrorMessage(err, 'Trade dates unavailable.'),
+          );
+        },
+      });
+  }
+
+  private loadMetric<T>(
+    label: string,
+    pending: WritableSignal<boolean>,
+    request: () => Observable<T>,
+    apply: (value: T) => void,
+  ): void {
+    const retry = () => {
+      this.analyticsErrors.update((errors) =>
+        errors.filter((error) => error.retry !== retry),
+      );
+      pending.set(true);
+      request()
+        .pipe(
+          takeUntil(this.refreshStarted),
+          takeUntilDestroyed(this.destroyRef),
+        )
+        .subscribe({
+          next: (value) => {
+            apply(value);
+            pending.set(false);
+          },
+          error: (err) => {
+            pending.set(false);
+            const message = extractErrorMessage(err, 'Please try again.');
+            this.analyticsErrors.update((errors) => [
+              ...errors,
+              { message: 'Unable to load ' + label + '. ' + message, retry },
+            ]);
+          },
+        });
+    };
+    retry();
   }
 
   exportData(entity: 'assets' | 'transactions'): void {
@@ -505,8 +661,8 @@ export class PortfolioAnalyticsComponent implements OnInit {
       avgPrice: d.price || 0,
       totalCharges: (d.brokerCharges || 0) + (d.miscCharges || 0),
       sharePercent: 0,
-      firstDate: '',
-      lastDate: '',
+      firstDate: d.firstTradedOn === null ? 'N/A' : (d.firstTradedOn ?? ''),
+      lastDate: d.lastTradedOn === null ? 'N/A' : (d.lastTradedOn ?? ''),
     };
   }
 
@@ -534,7 +690,7 @@ export class PortfolioAnalyticsComponent implements OnInit {
         if (totalAllInvested > 0) {
           next.sharePercent = (h.totalInvested / totalAllInvested) * 100;
         }
-        if (transactions.length) {
+        if (transactions.length && (!h.firstDate || !h.lastDate)) {
           const key = h.stockCode || h.stockName || 'unknown';
           let firstDate = '';
           let lastDate = '';
@@ -546,8 +702,8 @@ export class PortfolioAnalyticsComponent implements OnInit {
                 lastDate = t.transactionDate;
             }
           }
-          next.firstDate = firstDate || 'N/A';
-          next.lastDate = lastDate || 'N/A';
+          next.firstDate ||= firstDate || 'N/A';
+          next.lastDate ||= lastDate || 'N/A';
         }
         return next;
       })
@@ -595,23 +751,128 @@ export class PortfolioAnalyticsComponent implements OnInit {
   }
 
   applyFilters(): void {
-    const { from, to } = this.getDateRange();
-    this.filteredRows = this.portfolioTransactions().filter((r) =>
-      this.inDateRange(r.transactionDate, from, to),
-    );
-    this.recompute();
+    this.rangeRequest?.unsubscribe();
+    this.rangeError.set('');
+    this.rangeLoading.set(false);
     this.first = 0;
     this.updateActiveChips();
+    const { from, to } = this.getDateRange();
+    if (!this.allActivity) {
+      this.filteredRows =
+        !from && !to
+          ? this.portfolioTransactions()
+          : this.portfolioTransactions().filter((row) =>
+              this.inDateRange(row.transactionDate, from, to),
+            );
+      this.recompute();
+      return;
+    }
+    if (!from && !to) {
+      this.activity = this.allActivity;
+      this.recompute();
+      return;
+    }
+
+    // The API requires two inclusive dates. Preserve the date picker's open ends.
+    const day = (date: Date) =>
+      [
+        date.getFullYear(),
+        String(date.getMonth() + 1).padStart(2, '0'),
+        String(date.getDate()).padStart(2, '0'),
+      ].join('-');
+    const range =
+      this.selectedPreset === 'custom'
+        ? {
+            from: this.from || '0001-01-01',
+            to: this.to || '9999-12-31',
+          }
+        : { from: day(from!), to: day(to!) };
+    if (range.from > range.to) {
+      this.rangeError.set('From date cannot be later than To date.');
+      return;
+    }
+    this.rangeLoading.set(true);
+    this.rangeRequest = this.analyticsApi
+      .getTradeActivity(range)
+      .pipe(takeUntil(this.refreshStarted), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (activity) => {
+          this.activity = activity;
+          this.recompute();
+          this.rangeLoading.set(false);
+        },
+        error: (err) => {
+          this.rangeError.set(
+            extractErrorMessage(err, 'Unable to load trades for these dates.'),
+          );
+          this.rangeLoading.set(false);
+        },
+      });
   }
 
   // ============================================================
   // DERIVED DATA
   // ============================================================
 
-  private recompute(): void {
-    const stats = this.analytics.computeStats(this.filteredRows);
-    this.totalCharges = stats.totalCharges;
+  private filteredInvested = 0;
 
+  private recompute(): void {
+    const stats = this.activity
+      ? {
+          totalCharges: this.activity.chargesRupees,
+          totalInvested: this.activity.boughtRupees,
+        }
+      : this.analytics.computeStats(this.filteredRows);
+    this.totalCharges = stats.totalCharges;
+    this.filteredInvested = stats.totalInvested;
+
+    this.updateSummary();
+
+    // Top movers
+    if (this.activity) {
+      this.sellCountByCode = new Map();
+      // The server orders known-cost delivery profits highest first.
+      const ranked = this.activity.profitByStock.map((stock) => {
+        this.sellCountByCode.set(stock.stockCode, stock.sales);
+        return {
+          stockCode: stock.stockCode,
+          stockName: stock.stockName || stock.stockCode,
+          assetType: stock.assetType,
+          gain: stock.profitRupees,
+          sellValue: stock.soldRupees,
+        };
+      });
+      this.winners = ranked.filter((stock) => stock.gain > 0).slice(0, 5);
+      this.losers = ranked
+        .filter((stock) => stock.gain < 0)
+        .slice(-5)
+        .reverse();
+    } else {
+      const movers = this.analytics.computeTopMovers(this.filteredRows, 5);
+      this.winners = movers.winners;
+      this.losers = movers.losers;
+
+      this.sellCountByCode = new Map();
+      for (const r of this.filteredRows) {
+        if (r.transactionType === 'SELL') {
+          const key = r.stockCode || r.stockName || 'unknown';
+          this.sellCountByCode.set(
+            key,
+            (this.sellCountByCode.get(key) ?? 0) + 1,
+          );
+        }
+      }
+    }
+
+    // Chart datasets
+    this.buildAssetAllocChart();
+    this.buildBrokerChart();
+    this.buildActivityChart();
+    this.buildExchangeChart();
+  }
+
+  private updateHoldings(): void {
+    this.enrichApiHoldings();
     // Holdings + biggest position
     this.holdings = [...this.apiHoldings()];
     this.biggestPosition =
@@ -622,49 +883,32 @@ export class PortfolioAnalyticsComponent implements OnInit {
           }
         : null;
 
-    // Authoritative server KPIs for All-time; client-filtered when date filter active
+    // Diversification depends only on the holdings snapshot.
+    this.computeHHI(this.holdings);
+    this.hhiPercentWidth = Math.min((this.hhiScore / 10000) * 100, 100);
+    // Filter holdings tab
+    this.availableAssetTypes = Array.from(
+      new Set(this.holdings.map((h) => h.assetType).filter(Boolean)),
+    ).sort((a, b) => a.localeCompare(b));
+    this.applyHoldingsFilters();
+  }
+
+  private updateSummary(): void {
+    // The all-time summary reports open cost basis. A range reports purchases.
     if (this.isUsingServerOverview && this.portfolioSummary) {
       this.totalInvested = this.portfolioSummary.totalInvested;
       this.realizedPnl = this.portfolioSummary.totalRealizedProfit;
       this.currentPortfolioValue = this.portfolioSummary.currentPortfolioValue;
       this.holdingsCount = this.portfolioSummary.holdingCount;
     } else {
-      this.totalInvested = stats.totalInvested;
+      this.totalInvested = this.filteredInvested;
       this.realizedPnl = null;
       this.currentPortfolioValue = null;
       this.holdingsCount = this.holdings.length;
     }
 
-    // Diversification & charges leakage
-    this.computeHHI(this.holdings);
-    this.hhiPercentWidth = Math.min((this.hhiScore / 10000) * 100, 100);
     this.computeChargesLeakage();
     this.chargesLeakagePercent = Math.min(this.chargesLeakage * 100, 100);
-
-    // Top movers
-    const movers = this.analytics.computeTopMovers(this.filteredRows, 5);
-    this.winners = movers.winners;
-    this.losers = movers.losers;
-
-    this.sellCountByCode = new Map();
-    for (const r of this.filteredRows) {
-      if (r.transactionType === 'SELL') {
-        const key = r.stockCode || r.stockName || 'unknown';
-        this.sellCountByCode.set(key, (this.sellCountByCode.get(key) ?? 0) + 1);
-      }
-    }
-
-    // Chart datasets
-    this.buildAssetAllocChart();
-    this.buildBrokerChart();
-    this.buildActivityChart();
-    this.buildExchangeChart();
-
-    // Filter holdings tab
-    this.availableAssetTypes = Array.from(
-      new Set(this.holdings.map((h) => h.assetType).filter(Boolean)),
-    ).sort((a, b) => a.localeCompare(b));
-    this.applyHoldingsFilters();
   }
 
   applyHoldingsFilters(): void {
@@ -743,6 +987,7 @@ export class PortfolioAnalyticsComponent implements OnInit {
       tab === 'reconcile'
     ) {
       this.activeTab = tab;
+      if (tab === 'holdings') this.loadHoldingDates();
     }
   }
 
@@ -767,7 +1012,11 @@ export class PortfolioAnalyticsComponent implements OnInit {
       return;
     }
 
-    const slices = this.analytics.computeAssetAllocation(this.filteredRows);
+    const slices =
+      this.activity?.byAssetType
+        .filter((g) => g.buys > 0)
+        .map((g) => ({ label: g.name ?? 'Unknown', value: g.boughtRupees })) ??
+      this.analytics.computeAssetAllocation(this.filteredRows);
     this.assetAllocData = {
       labels: slices.map((s) => s.label),
       datasets: [
@@ -782,7 +1031,12 @@ export class PortfolioAnalyticsComponent implements OnInit {
   }
 
   private buildBrokerChart(): void {
-    const brokers = this.analytics.computeBrokerBreakdown(this.filteredRows);
+    const brokers =
+      this.activity?.byBroker.map((g) => ({
+        broker: g.name ?? 'Unknown',
+        buyValue: g.boughtRupees,
+        sellValue: g.soldRupees,
+      })) ?? this.analytics.computeBrokerBreakdown(this.filteredRows);
     this.brokerData = {
       labels: brokers.map((b) => b.broker),
       datasets: [
@@ -801,7 +1055,12 @@ export class PortfolioAnalyticsComponent implements OnInit {
   }
 
   private buildActivityChart(): void {
-    const months = this.analytics.computeMonthlyActivity(this.filteredRows);
+    const months =
+      this.activity?.byMonth.map((g) => ({
+        month: g.name ?? 'Unknown',
+        buyValue: g.boughtRupees,
+        sellValue: g.soldRupees,
+      })) ?? this.analytics.computeMonthlyActivity(this.filteredRows);
     this.activityData = {
       labels: months.map((m) => m.month),
       datasets: [
@@ -826,9 +1085,11 @@ export class PortfolioAnalyticsComponent implements OnInit {
   }
 
   private buildExchangeChart(): void {
-    const exchanges = this.analytics.computeExchangeBreakdown(
-      this.filteredRows,
-    );
+    const exchanges =
+      this.activity?.byExchange.map((g) => ({
+        exchange: g.name ?? 'Unknown',
+        totalValue: g.boughtRupees + g.soldRupees,
+      })) ?? this.analytics.computeExchangeBreakdown(this.filteredRows);
     this.exchangeData = {
       labels: exchanges.map((e) => e.exchange),
       datasets: [

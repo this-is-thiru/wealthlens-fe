@@ -26,6 +26,7 @@
 
   @if (activeTab() === 'add') {
     <app-add-corporate-action
+      [initialActions]="registeredActions"
       (actionAdded)="onActionAdded()"
       (viewActions)="onTabChange('list')"
     ></app-add-corporate-action>

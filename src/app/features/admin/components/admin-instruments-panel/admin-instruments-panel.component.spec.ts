@@ -9,6 +9,7 @@ describe('AdminInstrumentsPanelComponent', () => {
   let component: AdminInstrumentsPanelComponent;
   let fixture: ComponentFixture<AdminInstrumentsPanelComponent>;
   let instrumentsServiceMock: {
+    getInstruments: ReturnType<typeof vi.fn>;
     getUserStocks: ReturnType<typeof vi.fn>;
     getUserMutualFunds: ReturnType<typeof vi.fn>;
     foldStockCode: ReturnType<typeof vi.fn>;
@@ -24,6 +25,7 @@ describe('AdminInstrumentsPanelComponent', () => {
 
   beforeEach(async () => {
     instrumentsServiceMock = {
+      getInstruments: vi.fn().mockReturnValue(of(emptyPage)),
       getUserStocks: vi
         .fn()
         .mockReturnValue(
@@ -64,6 +66,15 @@ describe('AdminInstrumentsPanelComponent', () => {
     fixture = TestBed.createComponent(AdminInstrumentsPanelComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  it('loads the registry on first use and keeps it across tab changes', () => {
+    expect(instrumentsServiceMock.getInstruments).not.toHaveBeenCalled();
+    for (const tab of ['instruments', 'holdings', 'instruments']) {
+      component.onSubTabChange(tab);
+      fixture.detectChanges();
+    }
+    expect(instrumentsServiceMock.getInstruments).toHaveBeenCalledTimes(1);
   });
 
   it('loads user stocks and mutual funds after email validation', () => {

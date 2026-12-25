@@ -97,6 +97,7 @@
         <!-- Selected Flow -->
         @if (importMode === 'tradebook') {
           <app-upload-transactions
+            [pendingTradeCount]="pendingCount"
             [embedded]="true"
             [importPeriod]="importPeriod"
             (uploadComplete)="onUploadComplete()"
@@ -149,6 +150,7 @@
 
     <!-- Section 2: Temporary Transactions & Corporate Actions -->
     <app-temp-corporate-tabs
+      (pendingCountChange)="pendingCount.set($event)"
       [userEmail]="userEmail"
       (dataChanged)="onCorporateActionApplied()"
     ></app-temp-corporate-tabs>

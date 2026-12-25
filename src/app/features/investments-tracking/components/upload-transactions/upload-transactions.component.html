@@ -1,6 +1,17 @@
 @if (embedded) {
   <div class="space-y-6">
-    @if (pendingTradeCount() > 0) {
+    @if (pendingTradeCount() === null) {
+      <p role="status" class="text-sm text-text-muted">
+        Pending trades must be checked before import.
+        <button
+          type="button"
+          class="underline"
+          (click)="checkPreUploadBlockers()"
+        >
+          Check again
+        </button>
+      </p>
+    } @else if (pendingTradeCount()) {
       <ui-alert tone="warning" title="Resolve pending trades first">
         You have {{ pendingTradeCount() }} pending trade{{
           pendingTradeCount() === 1 ? '' : 's'
@@ -39,7 +50,18 @@
     class="animate-fade-in-up stagger-2"
   >
     <div class="space-y-6">
-      @if (pendingTradeCount() > 0) {
+      @if (pendingTradeCount() === null) {
+        <p role="status" class="text-sm text-text-muted">
+          Pending trades must be checked before import.
+          <button
+            type="button"
+            class="underline"
+            (click)="checkPreUploadBlockers()"
+          >
+            Check again
+          </button>
+        </p>
+      } @else if (pendingTradeCount()) {
         <ui-alert tone="warning" title="Resolve pending trades first">
           You have {{ pendingTradeCount() }} pending trade{{
             pendingTradeCount() === 1 ? '' : 's'

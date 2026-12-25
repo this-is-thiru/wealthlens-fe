@@ -2,7 +2,7 @@ import { Component, Input, forwardRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
-import { PrimeNgModule } from '@core/prime-ng.module';
+import { SelectModule } from 'primeng/select';
 
 let nextId = 0;
 
@@ -23,7 +23,7 @@ export interface SelectOption<T = unknown> {
 @Component({
   selector: 'ui-select',
   standalone: true,
-  imports: [CommonModule, FormsModule, PrimeNgModule],
+  imports: [CommonModule, FormsModule, SelectModule],
   templateUrl: './select.component.html',
   styleUrl: './select.component.css',
   providers: [

@@ -80,6 +80,32 @@ describe('fetchAllPages', () => {
     expect(fetchPage).toHaveBeenCalledTimes(3);
   });
 
+  it('stops after the first page if a complete history cannot fit within the cap', async () => {
+    const fetch = vi.fn(() =>
+      of({
+        content: [1],
+        page: { number: 0, size: 1, totalPages: 3, totalElements: 3 },
+      }),
+    );
+    await expect(
+      firstValueFrom(
+        fetchAllPages(fetch, { maxPages: 2, requireComplete: true }),
+      ),
+    ).rejects.toThrow('download limit');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects an incomplete last page when totals require every row', async () => {
+    const fetch = () =>
+      of({
+        content: [1],
+        page: { number: 0, size: 2, totalPages: 1, totalElements: 2 },
+      });
+    await expect(
+      firstValueFrom(fetchAllPages(fetch, { requireComplete: true })),
+    ).rejects.toThrow('incomplete');
+  });
+
   it('propagates HTTP errors without swallowing them', async () => {
     const fetchPage = vi.fn((page: number) => {
       if (page === 0) {

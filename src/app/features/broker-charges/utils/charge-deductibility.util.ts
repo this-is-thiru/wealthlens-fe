@@ -42,7 +42,12 @@ function buildCategoryMap(
  * Does NOT infer or imply Income Tax capital-gains deductibility.
  */
 export function summarizeChargeBreakdown(
-  lines: readonly ChargeLine[] | null | undefined,
+  lines:
+    | readonly (Pick<ChargeLine, 'code' | 'amount'> & {
+        category?: ChargeCategory;
+      })[]
+    | null
+    | undefined,
   catalogue: readonly ChargeCatalogueEntry[],
   turnoverInput?: { quantity: number; price: number },
 ): ChargeCategorySummary {

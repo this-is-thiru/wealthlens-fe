@@ -1,5 +1,6 @@
 import {
   Component,
+  Input,
   OnInit,
   OnDestroy,
   Output,
@@ -18,7 +19,7 @@ import {
 } from '../../services/corporate-action.service';
 import { NotificationService } from '@services/notification.service';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
-import { PrimeNgModule } from '@core/prime-ng.module';
+import { SelectModule } from 'primeng/select';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { BadgeComponent, BadgeTone } from '@shared/ui/badge/badge.component';
 import { AlertComponent } from '@shared/ui/alert/alert.component';
@@ -38,7 +39,7 @@ import { AssetType } from '@models/asset-request.model';
     CommonModule,
     FormsModule,
     LucideIconsModule,
-    PrimeNgModule,
+    SelectModule,
     ButtonComponent,
     BadgeComponent,
     AlertComponent,
@@ -48,6 +49,7 @@ import { AssetType } from '@models/asset-request.model';
   templateUrl: './add-corporate-action.component.html',
 })
 export class AddCorporateActionComponent implements OnInit, OnDestroy {
+  @Input() initialActions?: CorporateActionDto[];
   @Output() actionAdded = new EventEmitter<void>();
   @Output() viewActions = new EventEmitter<void>();
 
@@ -59,6 +61,7 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
   private readonly subscriptions = new Subscription();
 
   readonly isLoading = signal(false);
+  readonly registryStatus = signal<'loading' | 'ready' | 'error'>('loading');
   readonly existingActions = signal<CorporateActionDto[]>([]);
   readonly successMessage = signal<string | null>(null);
   readonly validationError = signal<string | null>(null);
@@ -159,7 +162,10 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.loadExistingActions();
+    if (this.initialActions) {
+      this.existingActions.set(this.initialActions);
+      this.registryStatus.set('ready');
+    } else this.loadExistingActions();
   }
 
   ngOnDestroy(): void {
@@ -208,12 +214,14 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
   }
 
   loadExistingActions(): void {
+    this.registryStatus.set('loading');
     const sub = this.corporateActionService.getAllCorporateActions().subscribe({
       next: (data) => {
         this.existingActions.set(data || []);
+        this.registryStatus.set('ready');
       },
       error: () => {
-        // Duplicate detection is advisory; the form still works without existing actions.
+        this.registryStatus.set('error');
       },
     });
     this.subscriptions.add(sub);
@@ -599,7 +607,6 @@ export class AddCorporateActionComponent implements OnInit, OnDestroy {
             'success',
           );
           this.actionAdded.emit();
-          this.loadExistingActions();
           this.resetForm(false);
         },
         error: (err) => {

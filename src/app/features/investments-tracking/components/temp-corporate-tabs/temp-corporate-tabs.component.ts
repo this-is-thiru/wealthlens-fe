@@ -49,6 +49,7 @@ type Tab = 'pending' | 'list-actions' | 'amendments' | 'movements';
 })
 export class TempCorporateTabsComponent implements OnInit, OnDestroy {
   @Input() userEmail = '';
+  @Output() pendingCountChange = new EventEmitter<number>();
   @Output() dataChanged = new EventEmitter<void>();
 
   @ViewChild(TabsComponent) uiTabs?: TabsComponent;
@@ -56,22 +57,22 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
   @ViewChild(PendingTradesTableComponent)
   pendingTradesTable?: PendingTradesTableComponent;
 
-  @ViewChild(CorporateActionListComponent)
+  @ViewChild('listActionsComponent')
   listActionsComponent?: CorporateActionListComponent;
 
-  @ViewChild(HoldingCorrectionsListComponent)
+  @ViewChild('holdingCorrectionsList')
   holdingCorrectionsList?: HoldingCorrectionsListComponent;
 
-  @ViewChild(TradeAmendmentsPanelComponent)
+  @ViewChild('tradeAmendmentsPanel')
   tradeAmendmentsPanel?: TradeAmendmentsPanelComponent;
 
-  @ViewChild(SecurityMovementsPanelComponent)
+  @ViewChild('securityMovementsPanel')
   securityMovementsPanel?: SecurityMovementsPanelComponent;
 
-  @ViewChild(HoldingEntriesPanelComponent)
+  @ViewChild('holdingEntriesPanel')
   holdingEntriesPanel?: HoldingEntriesPanelComponent;
 
-  @ViewChild(CustodyTransfersPanelComponent)
+  @ViewChild('custodyTransfersPanel')
   custodyTransfersPanel?: CustodyTransfersPanelComponent;
 
   readonly activeTab = signal<Tab>('pending');
@@ -88,7 +89,6 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.tabs.set(this.buildTabs());
-    this.loadPendingTradeCount();
   }
 
   ngOnDestroy(): void {
@@ -117,8 +117,10 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
   }
 
   onPendingTradeCount(count: number): void {
+    this.countRequest?.unsubscribe();
     const hadZero = this.pendingTradeCount === 0;
     this.pendingTradeCount = count;
+    this.pendingCountChange.emit(count);
     this.tabs.set(this.buildTabs());
     if (hadZero && count > 0 && this.activeTab() !== 'pending') {
       this.onTabChange('pending');
@@ -126,7 +128,10 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
     }
   }
 
+  private countRequest?: Subscription;
+
   loadPendingTradeCount(): void {
+    this.countRequest?.unsubscribe();
     const email = this.userEmail || this.authService.getUserEmail();
     if (!email) return;
     const sub = this.pendingTradeService.getOpenPendingCount(email).subscribe({
@@ -135,6 +140,7 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
         // The badge count is optional; keep the last known value on failure.
       },
     });
+    this.countRequest = sub;
     this.subscriptions.add(sub);
   }
 
@@ -154,7 +160,9 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
   }
 
   onTradeResolved(): void {
-    this.loadPendingTradeCount();
+    // A resolution also reloads the active table, which emits the new total.
+    if (this.pendingTradesTable?.statusFilter !== 'PENDING')
+      this.loadPendingTradeCount();
     this.dataChanged.emit();
   }
 
@@ -163,9 +171,8 @@ export class TempCorporateTabsComponent implements OnInit, OnDestroy {
   }
 
   refresh(): void {
-    if (this.pendingTradesTable) {
-      this.pendingTradesTable.refresh();
-    } else {
+    this.pendingTradesTable?.refresh();
+    if (this.pendingTradesTable?.statusFilter !== 'PENDING') {
       this.loadPendingTradeCount();
     }
     this.listActionsComponent?.refresh();

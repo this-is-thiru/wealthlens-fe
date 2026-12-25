@@ -130,3 +130,29 @@ export interface ExportDownloadResult {
   blob: Blob;
   filename: string;
 }
+
+export interface TradeActivityGroup {
+  name?: string;
+  buys: number;
+  sells: number;
+  boughtRupees: number;
+  soldRupees: number;
+}
+
+export interface TradeActivityResponse extends TradeActivityGroup {
+  chargesRupees: number;
+  firstTradeOn?: string;
+  byBroker: TradeActivityGroup[];
+  byExchange: TradeActivityGroup[];
+  byAssetType: TradeActivityGroup[];
+  byMonth: TradeActivityGroup[];
+  profitByStock: {
+    stockCode: string;
+    stockName: string | null;
+    assetType: string;
+    sales: number;
+    soldRupees: number;
+    profitRupees: number;
+  }[];
+  stocksWithoutProfit: string[];
+}

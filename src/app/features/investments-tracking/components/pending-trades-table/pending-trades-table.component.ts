@@ -22,7 +22,7 @@ import { PendingTradeService } from '../../services/pending-trade.service';
 import { AuthService } from '@services/auth.service';
 import { describeHttpError } from '../../services/corporate-action.service';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
-import { PrimeNgModule } from '@core/prime-ng.module';
+
 import { AlertComponent, AlertTone } from '@shared/ui/alert/alert.component';
 import { BadgeComponent } from '@shared/ui/badge/badge.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
@@ -99,7 +99,7 @@ function emptyDraft(
     DecimalPipe,
     FormsModule,
     LucideIconsModule,
-    PrimeNgModule,
+
     AlertComponent,
     BadgeComponent,
     ButtonComponent,
@@ -116,6 +116,7 @@ export class PendingTradesTableComponent implements OnInit, OnDestroy {
   /** Emitted after a resolve/release call succeeds, so the parent refreshes blockers. */
   @Output() tradeResolved = new EventEmitter<void>();
   /** Total pending (status=PENDING) rows, emitted after each page load. */
+  @Output() countUnavailable = new EventEmitter<void>();
   @Output() countChange = new EventEmitter<number>();
   /** Navigates to the Corporate Actions tab when a row is awaiting a corporate action. */
   @Output() applyCorporateActions = new EventEmitter<void>();
@@ -170,18 +171,31 @@ export class PendingTradesTableComponent implements OnInit, OnDestroy {
   }
 
   onStatusFilterChange(status: PendingTradeStatus): void {
+    if (
+      this.loading() &&
+      this.statusFilter === 'PENDING' &&
+      status !== 'PENDING'
+    ) {
+      this.countUnavailable.emit();
+    }
     this.statusFilter = status;
     this.closeExpanded();
     this.loadPage(0);
   }
 
+  private pageRequest?: Subscription;
+
   loadPage(targetPage: number): void {
+    this.pageRequest?.unsubscribe();
     const email = this.currentEmail();
     if (!email) return;
 
     this.loading.set(true);
     this.loadError.set(null);
 
+    const request = new Subscription();
+    this.pageRequest = request;
+    this.subscriptions.add(request);
     const sub = this.pendingTradeService
       .list(email, this.statusFilter, targetPage, this.pageSize)
       .pipe(
@@ -209,6 +223,7 @@ export class PendingTradesTableComponent implements OnInit, OnDestroy {
           }
         },
         error: (err) => {
+          if (this.statusFilter === 'PENDING') this.countUnavailable.emit();
           this.loadError.set(
             describeHttpError(
               err,
@@ -217,7 +232,7 @@ export class PendingTradesTableComponent implements OnInit, OnDestroy {
           );
         },
       });
-    this.subscriptions.add(sub);
+    request.add(sub);
   }
 
   reasonLabel(code: PendingReasonCode): string {

@@ -36,6 +36,20 @@ describe('CorporateActionService (API v1)', () => {
 
   afterEach(() => httpMock.verify());
 
+  it('rejects a partial registry before it reaches duplicate checks', () => {
+    let failure: unknown;
+    service
+      .getAllCorporateActions()
+      .subscribe({ error: (err) => (failure = err) });
+    httpMock
+      .expectOne((r) => r.url.endsWith('/corporate-actions'))
+      .flush({
+        content: [],
+        page: { number: 0, size: 200, totalPages: 2, totalElements: 5 },
+      });
+    expect(failure).toBeInstanceOf(Error);
+  });
+
   it('paginates GET /api/v1/me/corporate-actions for getAllCorporateActions()', () => {
     let items: CorporateActionDto[] = [];
     service.getAllCorporateActions().subscribe((r) => (items = r));

@@ -1,5 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  inject,
+  signal,
+  ViewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
@@ -59,6 +65,9 @@ export class AdminInstrumentsPanelComponent {
     { label: 'Stock Code Fold', value: 'fold', icon: 'GitBranch' },
   ];
 
+  @ViewChild(AdminInstrumentRegistryComponent)
+  private registry?: AdminInstrumentRegistryComponent;
+  readonly registryVisited = signal(false);
   activeSubTab = signal<InstrumentsSubTab>('holdings');
 
   // --- 1. User Holdings ---
@@ -122,6 +131,7 @@ export class AdminInstrumentsPanelComponent {
       tab === 'valuations' ||
       tab === 'fold'
     ) {
+      if (tab === 'instruments') this.registryVisited.set(true);
       this.activeSubTab.set(tab);
       if (tab === 'funds' && !this.fundsLoadedOnce) {
         this.loadFundShares(0);
@@ -199,6 +209,8 @@ export class AdminInstrumentsPanelComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (counts) => {
+          if (this.activeSubTab() === 'instruments') this.registry?.load();
+          else this.registryVisited.set(false);
           this.foldResult.set({
             fromCode: stockCode,
             toCode: toStockCode,

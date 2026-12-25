@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { providePrimeNG } from 'primeng/config';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '@core/services/auth.service';
 import {
@@ -60,6 +60,14 @@ describe('BrokerChargesComponent (user-only & aligned)', () => {
           ],
         }),
       ),
+      getUserChargeTotals: vi
+        .fn()
+        .mockReturnValue(throwError(() => ({ status: 404 }))),
+      getUserChargeHistoryPage: vi
+        .fn()
+        .mockReturnValue(
+          of({ content: [], page: { number: 0, totalPages: 0 } }),
+        ),
       getUserChargeHistory: vi.fn().mockReturnValue(
         of([
           {
@@ -221,6 +229,168 @@ describe('BrokerChargesComponent (user-only & aligned)', () => {
     }).compileComponents();
   });
 
+  function usePagedLedger() {
+    chargesServiceMock['getUserChargeTotals'].mockReturnValue(
+      of({
+        totalCharges: 440,
+        charges: 26,
+        withoutFigure: 2,
+        byCode: [
+          { code: 'STT', category: 'STATUTORY', amount: 400 },
+          { code: 'BROKERAGE', category: 'BROKERAGE', amount: 40 },
+        ],
+      }),
+    );
+    chargesServiceMock['getUserChargeHistoryPage'].mockImplementation(
+      (number: number) =>
+        of({
+          content: [
+            {
+              transactionId: 'ROW-' + number,
+              totalCharges: 1,
+              transactionDate: '2026-01-01',
+              resolution: 'RESOLVED',
+              lines: [],
+            },
+          ],
+          page: { number, totalPages: 2, totalElements: 26, size: 25 },
+        }),
+    );
+    createComponent();
+  }
+
+  it('paginates ledger rows without computing totals from a page or reloading totals', () => {
+    usePagedLedger();
+    expect(component.ledgerTotalFees()).toBe(440);
+    expect(component.ledgerStatutoryFees()).toBe(400);
+    expect(component.ledgerOtherFees()).toBe(40);
+    expect(fixture.nativeElement.textContent).toContain(
+      '2 without a charge figure',
+    );
+    component.changePage(1);
+    expect(component.displayedLedgerRows()[0].transactionId).toBe('ROW-1');
+    expect(component.ledgerTotalFees()).toBe(440);
+    expect(chargesServiceMock['getUserChargeTotals']).toHaveBeenCalledTimes(1);
+    expect(chargesServiceMock['getUserChargeHistory']).not.toHaveBeenCalled();
+    component.onFilterAssetChange('BOND');
+    expect(component.pageNumber()).toBe(0);
+    expect(chargesServiceMock['getUserChargeTotals']).toHaveBeenLastCalledWith(
+      undefined,
+      undefined,
+      'BOND',
+    );
+    expect(
+      chargesServiceMock['getUserChargeHistoryPage'],
+    ).toHaveBeenLastCalledWith(0, 25, undefined, undefined, 'BOND');
+    expect(chargesServiceMock['getUserChargeGaps']).toHaveBeenCalledTimes(1);
+  });
+
+  it('debounces server search, pages matches and restores the selected ledger page', () => {
+    usePagedLedger();
+    component.changePage(1);
+    const pages = chargesServiceMock['getUserChargeHistoryPage'];
+    const slow = new Subject<unknown>();
+    pages.mockReturnValueOnce(slow);
+    vi.useFakeTimers();
+    try {
+      component.onLedgerSearch('rel');
+      component.onLedgerSearch('reli');
+      vi.advanceTimersByTime(250);
+      expect(pages).toHaveBeenCalledTimes(3);
+      expect(slow.observed).toBe(true);
+      pages.mockImplementation((number: number) =>
+        of({
+          content: [{ stockCode: 'RELIANCE', transactionId: 'TX-' + number }],
+          page: { number, totalPages: 3 },
+        }),
+      );
+      component.onLedgerSearch('reliance');
+      expect(slow.observed).toBe(false);
+      vi.advanceTimersByTime(250);
+      expect(component.visiblePages()).toBe(3);
+      component.changePage(1);
+      expect(pages).toHaveBeenLastCalledWith(
+        1,
+        25,
+        undefined,
+        undefined,
+        undefined,
+        'reliance',
+      );
+      expect(component.displayedLedgerRows()[0].transactionId).toBe('TX-1');
+      expect(component.ledgerTotalFees()).toBe(440);
+      expect(chargesServiceMock['getUserChargeHistory']).not.toHaveBeenCalled();
+      component.onLedgerSearch('');
+      expect(component.displayedLedgerRows()[0].transactionId).toBe('ROW-1');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps local search available if a legacy server ignores the query', () => {
+    usePagedLedger();
+    component.ledgerSearchQuery.set('reliance');
+    component.ensureSearchRows();
+    expect(component.displayedLedgerRows()[0].transactionId).toBe('TXN-1');
+    component.onLedgerSearch('no matches');
+    expect(component.displayedLedgerRows()).toEqual([]);
+    expect(chargesServiceMock['getUserChargeHistory']).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries coverage independently and shares a pending reconciliation across reopenings', () => {
+    chargesServiceMock['getUserChargeGaps'].mockReturnValueOnce(
+      throwError(() => new Error('offline')),
+    );
+    const slow = new Subject<unknown>();
+    chargesServiceMock['getUserChargeReconciliation'].mockReturnValueOnce(slow);
+    usePagedLedger();
+    expect(component.gapsError()).toBe(true);
+    component.retryGaps();
+    expect(component.gapsError()).toBe(false);
+    expect(
+      chargesServiceMock['getUserChargeHistoryPage'],
+    ).toHaveBeenCalledTimes(1);
+    component.onReconExpandedChange(true);
+    component.onReconExpandedChange(false);
+    component.onReconExpandedChange(true);
+    expect(
+      chargesServiceMock['getUserChargeReconciliation'],
+    ).toHaveBeenCalledTimes(1);
+    slow.error(new Error('offline'));
+    component.onReconExpandedChange(false);
+    component.onReconExpandedChange(true);
+    expect(
+      chargesServiceMock['getUserChargeReconciliation'],
+    ).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the page before totals arrive and cancels both when the filters change', () => {
+    const totals = new Subject<unknown>();
+    chargesServiceMock['getUserChargeTotals'].mockReturnValueOnce(totals);
+    chargesServiceMock['getUserChargeHistoryPage'].mockReturnValueOnce(
+      of({
+        content: [{ transactionId: 'ID', totalCharges: 1 }],
+        page: { number: 0, totalPages: 1 },
+      }),
+    );
+    createComponent();
+    expect(component.displayedLedgerRows()[0].transactionId).toBe('ID');
+    expect(component.totalsUnavailable).toBe(true);
+    expect(component.ledgerTotalFees()).toBeNull();
+    component.onFilterAssetChange('BOND');
+    expect(totals.observed).toBe(false);
+  });
+
+  it('does not replace failed totals with partial or automatically downloaded history', () => {
+    chargesServiceMock['getUserChargeTotals'].mockReturnValue(
+      throwError(() => ({ status: 500 })),
+    );
+    createComponent();
+    expect(component.totalsError()).toBeTruthy();
+    expect(component.totalsUnavailable).toBe(true);
+    expect(chargesServiceMock['getUserChargeHistory']).not.toHaveBeenCalled();
+  });
+
   it('never renders Admin controls or fires @AdminApi calls even when logged in as SUPER_USER', () => {
     isSuperUserSignal.set(true);
     createComponent();
@@ -265,6 +435,51 @@ describe('BrokerChargesComponent (user-only & aligned)', () => {
     expect(component.ledgerTotalFees()).toBe(170);
     expect(component.ledgerStatutoryFees()).toBe(150);
     expect(component.ledgerOtherFees()).toBe(20);
+  });
+
+  it('reuses complete history for inclusive date and asset filters, and reloads on Refresh', () => {
+    createComponent();
+    component.onFilterDateChange('from', '2026-03-20');
+    component.onFilterDateChange('to', '2026-03-20');
+    expect(component.ledgerTotalFees()).toBe(170);
+    component.onFilterAssetChange('BOND');
+    expect(component.ledgerTotalFees()).toBe(0);
+    component.onFilterAssetChange('ALL');
+    component.onFilterDateChange('to', '2026-03-21');
+    component.onFilterDateChange('from', '2026-03-21');
+    expect(component.ledgerCharges()).toEqual([]);
+    component.resetLedgerFilters();
+    expect(component.ledgerTotalFees()).toBe(170);
+    expect(chargesServiceMock['getUserChargeHistory']).toHaveBeenCalledTimes(1);
+    expect(chargesServiceMock['getUserChargeGaps']).toHaveBeenCalledTimes(1);
+    component.loadLedger();
+    expect(chargesServiceMock['getUserChargeHistory']).toHaveBeenCalledTimes(2);
+    expect(chargesServiceMock['getUserChargeGaps']).toHaveBeenCalledTimes(2);
+  });
+
+  it('cancels stale history requests and never treats a filtered response as the whole ledger', () => {
+    const slow = new Subject<unknown>();
+    chargesServiceMock['getUserChargeHistory'].mockReturnValueOnce(slow);
+    createComponent();
+    component.onFilterAssetChange('EQUITY');
+    expect(slow.observed).toBe(false);
+    component.resetLedgerFilters();
+    expect(chargesServiceMock['getUserChargeHistory']).toHaveBeenCalledTimes(3);
+    expect(chargesServiceMock['getUserChargeGaps']).toHaveBeenCalledTimes(1);
+  });
+
+  it('invalidates previous totals on a failed refresh and retries on a new filter', () => {
+    createComponent();
+    chargesServiceMock['getUserChargeHistory'].mockReturnValueOnce(
+      throwError(() => new Error('History is incomplete')),
+    );
+    component.loadLedger();
+    expect(component.ledgerError()).toContain('incomplete');
+    expect(component.ledgerCharges()).toEqual([]);
+    component.onFilterAssetChange('EQUITY');
+    expect(component.ledgerError()).toBeNull();
+    expect(component.ledgerTotalFees()).toBe(170);
+    expect(chargesServiceMock['getUserChargeHistory']).toHaveBeenCalledTimes(3);
   });
 
   it('blocks half-open and reversed date ranges without calling getUserChargeHistory', () => {
@@ -332,6 +547,56 @@ describe('BrokerChargesComponent (user-only & aligned)', () => {
 
     component.reconFilter.set('UNRESOLVED');
     expect(component.filteredReconRows().length).toBe(0);
+  });
+
+  it('cancels superseded and invalid simulations and deduplicates pending requests', () => {
+    const first = new Subject<unknown>();
+    const second = new Subject<unknown>();
+    const simulate = chargesServiceMock['simulateCharges'];
+    simulate.mockReturnValueOnce(first).mockReturnValueOnce(second);
+    createComponent();
+    component.runSimulation();
+    expect(simulate).toHaveBeenCalledTimes(1);
+    component.onSimBrokerChange('UPSTOX');
+    expect(first.observed).toBe(false);
+    expect(second.observed).toBe(true);
+    component.simQuantity.set(0);
+    component.runSimulation();
+    expect(second.observed).toBe(false);
+    expect(component.isSimulating()).toBe(false);
+  });
+
+  it('shares a pending contract note and never opens a superseded note', () => {
+    createComponent();
+    const first = new Subject<unknown>();
+    const note = chargesServiceMock['getContractNote'];
+    note.mockReturnValueOnce(first);
+    component.openContractNote('a');
+    component.openContractNote('a');
+    expect(note).toHaveBeenCalledTimes(1);
+    component.openContractNote('b');
+    expect(first.observed).toBe(false);
+    expect(component.selectedTxnId()).toBe('b');
+    expect(component.isContractNoteModalOpen()).toBe(true);
+  });
+
+  it('shares pending rate cards across reopenings, cancels on change and retries failed lookups', () => {
+    createComponent();
+    const cards = chargesServiceMock['getChargeSchedulesByBroker'];
+    const first = new Subject<unknown>();
+    cards
+      .mockReturnValueOnce(first)
+      .mockReturnValueOnce(throwError(() => new Error('offline')));
+    component.onReferenceExpandedChange(true);
+    component.onReferenceExpandedChange(false);
+    component.onReferenceExpandedChange(true);
+    expect(cards).toHaveBeenCalledTimes(1);
+    component.onReferenceBrokerChange('FYERS');
+    expect(first.observed).toBe(false);
+    component.onReferenceExpandedChange(false);
+    component.onReferenceExpandedChange(true);
+    expect(cards).toHaveBeenCalledTimes(3);
+    expect(cards).toHaveBeenLastCalledWith('FYERS');
   });
 
   it('lazy-loads read-only Broker Rate Cards (@MeApi) when reference panel expands', () => {

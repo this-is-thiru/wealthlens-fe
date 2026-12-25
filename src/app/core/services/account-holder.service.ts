@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of, throwError, defer, finalize, share, tap } from 'rxjs';
 import { BaseurlService } from './baseurl.service';
 import { AuthService } from './auth.service';
 
@@ -38,11 +38,28 @@ export class AccountHolderService {
     return `${this.baseurl.getBaseUrl()}/api/v1/me/portfolio/account-holders`;
   }
 
+  private inFlight?: {
+    email: string | null;
+    request: Observable<AccountHolderResponse[]>;
+  };
+
   getAccountHolders(): Observable<AccountHolderResponse[]> {
     if (this.authService.isDemo()) {
       return of(DEMO_ACCOUNT_HOLDERS.map((h) => ({ ...h })));
     }
-    return this.http.get<AccountHolderResponse[]>(this.baseUrl);
+    return defer(() => {
+      const email = this.authService.getUserEmail();
+      if (this.inFlight && this.inFlight.email === email)
+        return this.inFlight.request;
+      const request = this.http.get<AccountHolderResponse[]>(this.baseUrl).pipe(
+        finalize(() => {
+          if (this.inFlight?.request === request) this.inFlight = undefined;
+        }),
+        share(),
+      );
+      this.inFlight = { email, request };
+      return request;
+    });
   }
 
   registerAccountHolder(name: string): Observable<AccountHolderResponse> {
@@ -50,7 +67,9 @@ export class AccountHolderService {
       return throwError(() => new Error(DEMO_MUTATION_ERROR));
     }
     const payload: AccountHolderRequest = { name: name.trim() };
-    return this.http.post<AccountHolderResponse>(this.baseUrl, payload);
+    return this.http
+      .post<AccountHolderResponse>(this.baseUrl, payload)
+      .pipe(tap(() => (this.inFlight = undefined)));
   }
 
   renameAccountHolder(
@@ -61,10 +80,12 @@ export class AccountHolderService {
       return throwError(() => new Error(DEMO_MUTATION_ERROR));
     }
     const payload: AccountHolderRequest = { name: name.trim() };
-    return this.http.put<AccountHolderResponse>(
-      `${this.baseUrl}/${encodeURIComponent(id)}`,
-      payload,
-    );
+    return this.http
+      .put<AccountHolderResponse>(
+        `${this.baseUrl}/${encodeURIComponent(id)}`,
+        payload,
+      )
+      .pipe(tap(() => (this.inFlight = undefined)));
   }
 
   mergeAccountHolder(
@@ -75,9 +96,11 @@ export class AccountHolderService {
       return throwError(() => new Error(DEMO_MUTATION_ERROR));
     }
     const payload: AccountHolderMergeRequest = { intoId };
-    return this.http.post<AccountHolderResponse>(
-      `${this.baseUrl}/${encodeURIComponent(id)}/merge`,
-      payload,
-    );
+    return this.http
+      .post<AccountHolderResponse>(
+        `${this.baseUrl}/${encodeURIComponent(id)}/merge`,
+        payload,
+      )
+      .pipe(tap(() => (this.inFlight = undefined)));
   }
 }

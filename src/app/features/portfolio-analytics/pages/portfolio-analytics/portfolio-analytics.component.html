@@ -38,8 +38,8 @@
               aria-hidden="true"
             ></lucide-icon>
             <span>
-              {{ filteredRows.length }} rows visible ·
-              {{ portfolioTransactions().length }} total
+              {{ rangeLoading() || rangeError() ? '—' : visibleTrades }} rows
+              visible · {{ totalTrades }} total
             </span>
           </div>
 
@@ -234,7 +234,38 @@
       }
     }
 
+    @for (error of analyticsErrors(); track error) {
+      <div
+        class="rounded-xl border border-warning/30 bg-warning/10 p-3 flex flex-wrap items-center justify-between gap-2 text-xs text-warning"
+        role="status"
+      >
+        <span>{{ error.message }}</span>
+        <ui-button variant="secondary" size="sm" (click)="error.retry()">
+          Retry
+        </ui-button>
+      </div>
+    }
+
     @if (loading()) {
+      @if (portfolioSummary; as summary) {
+        <section
+          class="rounded-xl border border-border bg-surface-alt p-4 space-y-2"
+        >
+          <h2 class="font-semibold">All-time portfolio summary</h2>
+          <div class="flex flex-wrap gap-4 text-sm">
+            <span>Invested ₹{{ summary.totalInvested | number: '1.2-2' }}</span>
+            <span>
+              Realized P&amp;L ₹{{
+                summary.totalRealizedProfit | number: '1.2-2'
+              }}
+            </span>
+            <span>Holdings {{ summary.holdingCount }}</span>
+          </div>
+          <p role="status" class="text-xs text-text-muted">
+            Loading transactions and holdings…
+          </p>
+        </section>
+      }
       <div class="space-y-6">
         <div
           class="flex items-center justify-between p-4 bg-surface/40 border border-border rounded-xl"
@@ -399,10 +430,14 @@
           </div>
 
           <div class="flex items-center gap-2">
-            @if (isUsingServerOverview) {
+            @if (waitingForSummary) {
+              <ui-badge tone="info">Loading summary…</ui-badge>
+            } @else if (isUsingServerOverview) {
               <ui-badge tone="accent">Server-calculated (All time)</ui-badge>
             } @else {
-              <ui-badge tone="info">Client-filtered</ui-badge>
+              <ui-badge tone="info">
+                {{ activity ? 'Server trade activity' : 'Client-filtered' }}
+              </ui-badge>
             }
           </div>
         </div>
@@ -419,24 +454,40 @@
       <!-- ====================================================== -->
       <!-- GLOBAL EMPTY STATE (Overview / Tax when 0 txns)        -->
       <!-- ====================================================== -->
-      @if (
-        filteredRows.length === 0 &&
+      @if (activeTab === 'overview' && rangeLoading()) {
+        <p role="status">Loading trades for these dates…</p>
+      } @else if (activeTab === 'overview' && rangeError()) {
+        <p role="alert">
+          {{ rangeError() }}
+          <button class="underline" type="button" (click)="applyFilters()">
+            Retry
+          </button>
+        </p>
+      } @else if (
+        visibleTrades === 0 &&
         activeTab !== 'holdings' &&
         activeTab !== 'tax' &&
         activeTab !== 'reconcile' &&
+        !waitingForSummary &&
         !isUsingServerOverview
       ) {
         <ui-card padding="lg">
           <ui-empty-state
             icon="alert-circle"
-            title="No transaction history in this range"
+            [title]="
+              historyUnavailable()
+                ? 'Transaction history unavailable'
+                : 'No transaction history in this range'
+            "
             [message]="
-              portfolioTransactions().length === 0
-                ? 'Upload transactions to see charts, top movers, and your current holdings.'
-                : 'Try widening the date range or resetting filters.'
+              historyUnavailable()
+                ? 'Retry loading the portfolio to see date-filtered figures.'
+                : totalTrades === 0
+                  ? 'Upload transactions to see charts, top movers, and your current holdings.'
+                  : 'Try widening the date range or resetting filters.'
             "
           >
-            @if (portfolioTransactions().length > 0 && hasActiveFilters()) {
+            @if (totalTrades > 0 && hasActiveFilters()) {
               <ui-button variant="primary" size="sm" (click)="resetFilters()">
                 <lucide-icon name="X" class="w-3.5 h-3.5"></lucide-icon>
                 Reset filters
@@ -450,199 +501,205 @@
         <!-- ====================================================== -->
         @if (activeTab === 'overview') {
           <div class="space-y-6 animate-fade-in">
-            @if (analyticsError() && !loadError()) {
-              <div
-                class="rounded-xl border border-warning/30 bg-warning/10 p-3 flex flex-wrap items-center justify-between gap-2 text-xs text-warning"
-                role="status"
+            @if (waitingForSummary) {
+              <p role="status" class="text-sm text-text-muted">
+                Loading portfolio summary…
+              </p>
+            } @else {
+              <!-- 5 Primary KPI cards -->
+              <section
+                class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3"
               >
-                <span>{{ analyticsError() }}</span>
-                <ui-button variant="secondary" size="sm" (click)="refresh()">
-                  Retry
-                </ui-button>
-              </div>
-            }
-
-            <!-- 5 Primary KPI cards -->
-            <section
-              class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3"
-            >
-              <!-- Total Invested -->
-              <div
-                class="kpi-card rounded-xl bg-surface-alt border border-divider p-4 flex flex-col gap-2 hover:border-border transition-all duration-200"
-              >
-                <div class="flex items-center justify-between">
-                  <span
-                    class="text-2xs text-text-muted font-medium tracking-wide uppercase"
-                  >
-                    Invested
-                  </span>
-                  <div
-                    class="w-7 h-7 rounded-lg bg-success/10 flex items-center justify-center"
-                  >
-                    <lucide-icon
-                      name="TrendingUp"
-                      class="w-3.5 h-3.5 text-success"
-                      aria-hidden="true"
-                    ></lucide-icon>
+                <!-- Total Invested -->
+                <div
+                  class="kpi-card rounded-xl bg-surface-alt border border-divider p-4 flex flex-col gap-2 hover:border-border transition-all duration-200"
+                >
+                  <div class="flex items-center justify-between">
+                    <span
+                      class="text-2xs text-text-muted font-medium tracking-wide uppercase"
+                    >
+                      Invested
+                    </span>
+                    <div
+                      class="w-7 h-7 rounded-lg bg-success/10 flex items-center justify-center"
+                    >
+                      <lucide-icon
+                        name="TrendingUp"
+                        class="w-3.5 h-3.5 text-success"
+                        aria-hidden="true"
+                      ></lucide-icon>
+                    </div>
                   </div>
-                </div>
-                <div class="text-xl font-bold text-white tracking-tight">
-                  ₹{{ totalInvested | number: '1.2-2' }}
-                </div>
-                <div class="text-2xs text-text-muted">
-                  {{
-                    isUsingServerOverview
-                      ? 'Open holdings cost basis (server)'
-                      : 'Sum of BUYs in range'
-                  }}
-                </div>
-              </div>
-
-              <!-- Realized P&L -->
-              <div
-                class="kpi-card rounded-xl bg-surface-alt border border-divider p-4 flex flex-col gap-2 hover:border-border transition-all duration-200"
-              >
-                <div class="flex items-center justify-between">
-                  <span
-                    class="text-2xs text-text-muted font-medium tracking-wide uppercase"
-                  >
-                    Realized P&amp;L
-                  </span>
-                  <div
-                    class="w-7 h-7 rounded-lg flex items-center justify-center"
-                    [ngClass]="
-                      (realizedPnl ?? 0) >= 0 ? 'bg-success/10' : 'bg-danger/10'
-                    "
-                  >
-                    <lucide-icon
-                      name="TrendingUp"
-                      class="w-3.5 h-3.5"
-                      [ngClass]="
-                        (realizedPnl ?? 0) >= 0 ? 'text-success' : 'text-danger'
-                      "
-                      aria-hidden="true"
-                    ></lucide-icon>
-                  </div>
-                </div>
-                @if (realizedPnl !== null) {
-                  <div
-                    class="text-xl font-bold tracking-tight"
-                    [ngClass]="
-                      realizedPnl >= 0 ? 'text-success' : 'text-danger'
-                    "
-                  >
-                    ₹{{ realizedPnl | number: '1.2-2' }}
-                  </div>
-                  <div class="text-2xs text-text-muted">All time</div>
-                } @else {
-                  <div class="text-sm font-semibold text-text-secondary">
-                    Not available for a date range
+                  <div class="text-xl font-bold text-white tracking-tight">
+                    ₹{{ totalInvested | number: '1.2-2' }}
                   </div>
                   <div class="text-2xs text-text-muted">
-                    See the Realised Profit tab for a financial year
-                  </div>
-                }
-              </div>
-
-              <!-- Current Portfolio Value (explicit unavailable handling — NEVER ₹0) -->
-              <div
-                class="kpi-card rounded-xl bg-surface-alt border border-divider p-4 flex flex-col gap-2 hover:border-border transition-all duration-200"
-              >
-                <div class="flex items-center justify-between">
-                  <span
-                    class="text-2xs text-text-muted font-medium tracking-wide uppercase"
-                  >
-                    Current Value
-                  </span>
-                  <div
-                    class="w-7 h-7 rounded-lg bg-purple-accent/10 flex items-center justify-center"
-                  >
-                    <lucide-icon
-                      name="Wallet"
-                      class="w-3.5 h-3.5 text-purple-accent"
-                      aria-hidden="true"
-                    ></lucide-icon>
+                    {{
+                      isUsingServerOverview
+                        ? 'Open holdings cost basis (server)'
+                        : 'Sum of BUYs in range'
+                    }}
                   </div>
                 </div>
-                <div class="text-xl font-bold text-white tracking-tight">
-                  @if (currentPortfolioValue !== null) {
-                    ₹{{ currentPortfolioValue | number: '1.2-2' }}
+
+                <!-- Realized P&L -->
+                <div
+                  class="kpi-card rounded-xl bg-surface-alt border border-divider p-4 flex flex-col gap-2 hover:border-border transition-all duration-200"
+                >
+                  <div class="flex items-center justify-between">
+                    <span
+                      class="text-2xs text-text-muted font-medium tracking-wide uppercase"
+                    >
+                      Realized P&amp;L
+                    </span>
+                    <div
+                      class="w-7 h-7 rounded-lg flex items-center justify-center"
+                      [ngClass]="
+                        (realizedPnl ?? 0) >= 0
+                          ? 'bg-success/10'
+                          : 'bg-danger/10'
+                      "
+                    >
+                      <lucide-icon
+                        name="TrendingUp"
+                        class="w-3.5 h-3.5"
+                        [ngClass]="
+                          (realizedPnl ?? 0) >= 0
+                            ? 'text-success'
+                            : 'text-danger'
+                        "
+                        aria-hidden="true"
+                      ></lucide-icon>
+                    </div>
+                  </div>
+                  @if (realizedPnl !== null) {
+                    <div
+                      class="text-xl font-bold tracking-tight"
+                      [ngClass]="
+                        realizedPnl >= 0 ? 'text-success' : 'text-danger'
+                      "
+                    >
+                      ₹{{ realizedPnl | number: '1.2-2' }}
+                    </div>
+                    <div class="text-2xs text-text-muted">All time</div>
                   } @else {
-                    <span class="text-text-muted">—</span>
+                    <div class="text-sm font-semibold text-text-secondary">
+                      Not available for a date range
+                    </div>
+                    <div class="text-2xs text-text-muted">
+                      See the Realised Profit tab for a financial year
+                    </div>
                   }
                 </div>
-                <div class="text-2xs text-text-muted">
-                  {{
-                    currentPortfolioValue !== null
-                      ? 'Live market valuation'
-                      : 'Live price unavailable'
-                  }}
-                </div>
-              </div>
 
-              <!-- # Holdings -->
-              <div
-                class="kpi-card rounded-xl bg-surface-alt border border-divider p-4 flex flex-col gap-2 hover:border-border transition-all duration-200"
-              >
-                <div class="flex items-center justify-between">
-                  <span
-                    class="text-2xs text-text-muted font-medium tracking-wide uppercase"
-                  >
-                    Holdings
-                  </span>
-                  <div
-                    class="w-7 h-7 rounded-lg bg-blue-accent/10 flex items-center justify-center"
-                  >
-                    <lucide-icon
-                      name="Briefcase"
-                      class="w-3.5 h-3.5 text-blue-accent"
-                      aria-hidden="true"
-                    ></lucide-icon>
+                <!-- Current Portfolio Value (explicit unavailable handling — NEVER ₹0) -->
+                <div
+                  class="kpi-card rounded-xl bg-surface-alt border border-divider p-4 flex flex-col gap-2 hover:border-border transition-all duration-200"
+                >
+                  <div class="flex items-center justify-between">
+                    <span
+                      class="text-2xs text-text-muted font-medium tracking-wide uppercase"
+                    >
+                      Current Value
+                    </span>
+                    <div
+                      class="w-7 h-7 rounded-lg bg-purple-accent/10 flex items-center justify-center"
+                    >
+                      <lucide-icon
+                        name="Wallet"
+                        class="w-3.5 h-3.5 text-purple-accent"
+                        aria-hidden="true"
+                      ></lucide-icon>
+                    </div>
+                  </div>
+                  <div class="text-xl font-bold text-white tracking-tight">
+                    @if (currentPortfolioValue !== null) {
+                      ₹{{ currentPortfolioValue | number: '1.2-2' }}
+                    } @else {
+                      <span class="text-text-muted">—</span>
+                    }
+                  </div>
+                  <div class="text-2xs text-text-muted">
+                    {{
+                      currentPortfolioValue !== null
+                        ? 'Live market valuation'
+                        : 'Live price unavailable'
+                    }}
                   </div>
                 </div>
-                <div class="text-2xl font-bold text-white tracking-tight">
-                  {{ holdingsCount }}
-                </div>
-                <div class="text-2xs text-text-muted">
-                  {{
-                    biggestPosition
-                      ? 'Top: ' +
-                        biggestPosition.name +
-                        ' (' +
-                        (biggestPosition.pct | number: '1.1-1') +
-                        '%)'
-                      : 'No open positions'
-                  }}
-                </div>
-              </div>
 
-              <!-- Total Charges -->
-              <div
-                class="kpi-card sm:col-span-2 md:col-span-1 rounded-xl bg-surface-alt border border-divider p-4 flex flex-col gap-2 hover:border-border transition-all duration-200"
-              >
-                <div class="flex items-center justify-between">
-                  <span
-                    class="text-2xs text-text-muted font-medium tracking-wide uppercase"
-                  >
-                    Charges
-                  </span>
-                  <div
-                    class="w-7 h-7 rounded-lg bg-warning/10 flex items-center justify-center"
-                  >
-                    <lucide-icon
-                      name="CreditCard"
-                      class="w-3.5 h-3.5 text-warning"
-                      aria-hidden="true"
-                    ></lucide-icon>
+                <!-- # Holdings -->
+                <div
+                  class="kpi-card rounded-xl bg-surface-alt border border-divider p-4 flex flex-col gap-2 hover:border-border transition-all duration-200"
+                >
+                  <div class="flex items-center justify-between">
+                    <span
+                      class="text-2xs text-text-muted font-medium tracking-wide uppercase"
+                    >
+                      Holdings
+                    </span>
+                    <div
+                      class="w-7 h-7 rounded-lg bg-blue-accent/10 flex items-center justify-center"
+                    >
+                      <lucide-icon
+                        name="Briefcase"
+                        class="w-3.5 h-3.5 text-blue-accent"
+                        aria-hidden="true"
+                      ></lucide-icon>
+                    </div>
+                  </div>
+                  <div class="text-2xl font-bold text-white tracking-tight">
+                    {{ holdingsCount }}
+                  </div>
+                  <div class="text-2xs text-text-muted">
+                    {{
+                      biggestPosition
+                        ? 'Top: ' +
+                          biggestPosition.name +
+                          ' (' +
+                          (biggestPosition.pct | number: '1.1-1') +
+                          '%)'
+                        : 'No open positions'
+                    }}
                   </div>
                 </div>
-                <div class="text-xl font-bold text-white tracking-tight">
-                  ₹{{ totalCharges | number: '1.2-2' }}
-                </div>
-                <div class="text-2xs text-text-muted">broker + misc</div>
-              </div>
-            </section>
 
+                <!-- Total Charges -->
+                <div
+                  class="kpi-card sm:col-span-2 md:col-span-1 rounded-xl bg-surface-alt border border-divider p-4 flex flex-col gap-2 hover:border-border transition-all duration-200"
+                >
+                  <div class="flex items-center justify-between">
+                    <span
+                      class="text-2xs text-text-muted font-medium tracking-wide uppercase"
+                    >
+                      Charges
+                    </span>
+                    <div
+                      class="w-7 h-7 rounded-lg bg-warning/10 flex items-center justify-center"
+                    >
+                      <lucide-icon
+                        name="CreditCard"
+                        class="w-3.5 h-3.5 text-warning"
+                        aria-hidden="true"
+                      ></lucide-icon>
+                    </div>
+                  </div>
+                  <div class="text-xl font-bold text-white tracking-tight">
+                    @if (historyUnavailable()) {
+                      Unavailable
+                    } @else {
+                      ₹{{ totalCharges | number: '1.2-2' }}
+                    }
+                  </div>
+                  <div class="text-2xs text-text-muted">broker + misc</div>
+                </div>
+              </section>
+            }
+            @if (performanceLoading()) {
+              <p role="status" class="text-sm text-text-muted">
+                Loading performance metrics…
+              </p>
+            }
             <!-- Server Performance Metrics Card -->
             @if (performanceMetrics(); as performanceMetrics) {
               <section
@@ -835,6 +892,7 @@
 
             <!-- XIRR Calculator Panel (Realized-only default + optional open prices) -->
             <app-xirr-calculator-panel
+              [initialRealized]="realizedXirr"
               [holdings]="apiHoldings()"
               [isDemo]="isDemo"
             />
@@ -905,68 +963,72 @@
                 </div>
               </div>
 
-              <!-- Charges Impact Card -->
-              <div
-                class="border border-border rounded-xl bg-surface-alt p-4 sm:p-5 flex flex-col justify-between gap-4"
-              >
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <div class="flex items-center gap-2">
-                    <lucide-icon
-                      name="CreditCard"
-                      class="w-4 h-4 shrink-0"
-                      [ngClass]="chargesClasses.text"
-                      aria-hidden="true"
-                    ></lucide-icon>
+              @if (!waitingForSummary && !historyUnavailable()) {
+                <!-- Charges Impact Card -->
+                <div
+                  class="border border-border rounded-xl bg-surface-alt p-4 sm:p-5 flex flex-col justify-between gap-4"
+                >
+                  <div
+                    class="flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <div class="flex items-center gap-2">
+                      <lucide-icon
+                        name="CreditCard"
+                        class="w-4 h-4 shrink-0"
+                        [ngClass]="chargesClasses.text"
+                        aria-hidden="true"
+                      ></lucide-icon>
+                      <span
+                        class="text-xs font-bold text-white uppercase tracking-wider"
+                      >
+                        Charges Leakage Impact
+                      </span>
+                    </div>
                     <span
-                      class="text-xs font-bold text-white uppercase tracking-wider"
+                      class="px-2.5 py-0.5 rounded-full text-2xs font-semibold border uppercase tracking-wider shrink-0"
+                      [ngClass]="chargesClasses.badge"
                     >
-                      Charges Leakage Impact
+                      {{ chargesImpactLabel }}
                     </span>
                   </div>
-                  <span
-                    class="px-2.5 py-0.5 rounded-full text-2xs font-semibold border uppercase tracking-wider shrink-0"
-                    [ngClass]="chargesClasses.badge"
+                  <div
+                    class="flex flex-col sm:flex-row sm:items-end justify-between gap-2"
                   >
-                    {{ chargesImpactLabel }}
-                  </span>
-                </div>
-                <div
-                  class="flex flex-col sm:flex-row sm:items-end justify-between gap-2"
-                >
-                  <div>
+                    <div>
+                      <div
+                        class="text-2xl font-extrabold text-white tracking-tight"
+                      >
+                        {{ chargesLeakage | number: '1.2-2' }}%
+                      </div>
+                      <div class="text-2xs text-text-muted mt-0.5">
+                        Leakage of total invested capital
+                      </div>
+                    </div>
                     <div
-                      class="text-2xl font-extrabold text-white tracking-tight"
+                      class="text-2xs text-text-secondary sm:text-right max-w-full sm:max-w-[220px]"
                     >
-                      {{ chargesLeakage | number: '1.2-2' }}%
-                    </div>
-                    <div class="text-2xs text-text-muted mt-0.5">
-                      Leakage of total invested capital
+                      @if (chargesLeakage < 0.2) {
+                        Favorable. Minimal transaction fee leakage.
+                      } @else if (chargesLeakage <= 0.8) {
+                        Moderate. Fees are acceptable but try to limit small
+                        trades.
+                      } @else {
+                        Unfavorable: high transaction fees are significantly
+                        eating into capital.
+                      }
                     </div>
                   </div>
                   <div
-                    class="text-2xs text-text-secondary sm:text-right max-w-full sm:max-w-[220px]"
+                    class="w-full h-1.5 bg-surface-hover rounded overflow-hidden"
                   >
-                    @if (chargesLeakage < 0.2) {
-                      Favorable. Minimal transaction fee leakage.
-                    } @else if (chargesLeakage <= 0.8) {
-                      Moderate. Fees are acceptable but try to limit small
-                      trades.
-                    } @else {
-                      Unfavorable: high transaction fees are significantly
-                      eating into capital.
-                    }
+                    <div
+                      class="h-full rounded transition-all duration-500"
+                      [ngClass]="chargesClasses.bar"
+                      [style.width.%]="chargesLeakagePercent"
+                    ></div>
                   </div>
                 </div>
-                <div
-                  class="w-full h-1.5 bg-surface-hover rounded overflow-hidden"
-                >
-                  <div
-                    class="h-full rounded transition-all duration-500"
-                    [ngClass]="chargesClasses.bar"
-                    [style.width.%]="chargesLeakagePercent"
-                  ></div>
-                </div>
-              </div>
+              }
             </section>
 
             <!-- Charts section -->
@@ -996,10 +1058,12 @@
                     </div>
                     <span class="text-2xs text-text-muted">
                       {{
-                        selectedPreset === 'all' &&
-                        serverAssetAllocation().length > 0
-                          ? 'open holdings (server)'
-                          : 'cost basis by asset type'
+                        selectedPreset === 'all' && allocationLoading()
+                          ? 'Loading allocation…'
+                          : selectedPreset === 'all' &&
+                              serverAssetAllocation().length > 0
+                            ? 'open holdings (server)'
+                            : 'cost basis by asset type'
                       }}
                     </span>
                   </div>
@@ -1101,10 +1165,20 @@
               </div>
             </app-expansion-panel>
 
+            @if (activity?.stocksWithoutProfit?.length) {
+              <p class="text-sm text-warning">
+                Excluded from Top Movers because cost is unknown:
+                {{ activity?.stocksWithoutProfit?.join(', ') }}
+              </p>
+            }
             <!-- Movers section -->
             <app-expansion-panel
               [title]="'Top Movers'"
-              [subtitle]="'Estimated from the trades in this range. Sales with no matching buy are left out.'"
+              [subtitle]="
+                activity
+                  ? 'Delivery sales after charges, ranked by realised profit.'
+                  : 'Estimated from the trades in this range. Sales with no matching buy are left out.'
+              "
               [titleIcon]="'Sparkles'"
               [iconBgClass]="'bg-surface-hover p-2 rounded-lg text-white border border-border'"
               [isExpanded]="true"
@@ -1293,6 +1367,21 @@
         <!-- TAB 3: CURRENT HOLDINGS                                -->
         <!-- ====================================================== -->
         @if (activeTab === 'holdings') {
+          @if (datesLoading()) {
+            <p role="status">Loading first and last trade dates…</p>
+          }
+          @if (datesError()) {
+            <p role="alert">
+              {{ datesError() }}
+              <button
+                type="button"
+                class="underline"
+                (click)="loadHoldingDates()"
+              >
+                Retry
+              </button>
+            </p>
+          }
           <div class="space-y-6 animate-fade-in">
             <app-expansion-panel
               [title]="'Official Holdings'"
@@ -1506,12 +1595,12 @@
                         <td
                           class="px-4 py-3 text-text-muted text-xs font-mono whitespace-nowrap"
                         >
-                          {{ h.firstDate }}
+                          {{ h.firstDate || '—' }}
                         </td>
                         <td
                           class="px-4 py-3 text-text-muted text-xs font-mono whitespace-nowrap"
                         >
-                          {{ h.lastDate }}
+                          {{ h.lastDate || '—' }}
                         </td>
                         <td class="px-4 py-3">
                           <div class="flex items-center justify-end gap-2">

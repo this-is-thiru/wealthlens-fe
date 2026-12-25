@@ -7,10 +7,11 @@ import {
   Output,
   inject,
   signal,
+  computed,
 } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Subscription } from 'rxjs';
+import { EMPTY, Subscription, expand, of, switchMap, timer } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { AuthService } from '@services/auth.service';
 import { TransactionService } from '@services/transaction.service';
@@ -78,10 +79,10 @@ export class TradeAmendmentsPanelComponent implements OnInit, OnDestroy {
   readonly transactionDate = signal('');
 
   // Searchable Recorded Trade Picker state
-  recordedTrades: TransactionsResponse[] = [];
+  readonly recordedTrades = signal<TransactionsResponse[]>([]);
   readonly tradesLoading = signal(false);
   readonly tradesLoadError = signal<string | null>(null);
-  tradeSearch = '';
+  readonly tradeSearch = signal('');
   readonly selectedTrade = signal<TransactionsResponse | null>(null);
   manualUuidMode = false;
 
@@ -125,70 +126,131 @@ export class TradeAmendmentsPanelComponent implements OnInit, OnDestroy {
     return true;
   }
 
-  get filteredRecordedTrades(): TransactionsResponse[] {
-    const q = this.tradeSearch.trim().toLowerCase();
-    const list = q
-      ? this.recordedTrades.filter((t) =>
-          `${t.stockCode} ${t.stockName ?? ''} ${t.brokerName ?? ''} ${t.transactionDate ?? ''} ${t.transactionType ?? ''}`
-            .toLowerCase()
-            .includes(q),
-        )
-      : this.recordedTrades;
-    return list.slice(0, 50);
+  private pickerRequest?: Subscription;
+  private nextTradePage = 0;
+  private readonly exhausted = signal(false);
+  private readonly limit = signal(50);
+  private matchesTrade(t: TransactionsResponse, q: string): boolean {
+    return (
+      !q ||
+      `${t.stockCode} ${t.stockName ?? ''} ${t.brokerName ?? ''} ${t.transactionDate ?? ''} ${t.transactionType ?? ''}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }
+
+  private readonly matches = computed(() => {
+    const q = this.tradeSearch().trim().toLowerCase();
+    const matches: TransactionsResponse[] = [];
+    for (const t of this.recordedTrades()) {
+      if (this.matchesTrade(t, q)) {
+        matches.push(t);
+        if (matches.length > this.limit()) break;
+      }
+    }
+    return matches;
+  });
+  readonly filteredRecordedTrades = computed(() =>
+    this.matches().slice(0, this.limit()),
+  );
+  readonly hasMoreTrades = computed(
+    () => !this.exhausted() || this.matches().length > this.limit(),
+  );
+
+  onTradeSearch(query: string): void {
+    this.tradeSearch.set(query);
+    this.limit.set(50);
+    this.fillPicker(250);
+  }
+
+  showMoreTrades(): void {
+    this.limit.update((value) => value + 50);
+    this.fillPicker();
   }
 
   selectRecordedTrade(trade: TransactionsResponse): void {
+    this.pickerRequest?.unsubscribe();
     this.selectedTrade.set(trade);
     this.transactionId.set(String(trade.transactionId || trade.id || ''));
     this.manualUuidMode = false;
-    this.tradeSearch = '';
+    this.limit.set(50);
+    this.tradeSearch.set('');
   }
 
   clearSelectedTrade(): void {
     this.selectedTrade.set(null);
     this.transactionId.set('');
+    this.fillPicker();
   }
 
   toggleManualUuidMode(): void {
     this.manualUuidMode = !this.manualUuidMode;
     if (this.manualUuidMode) {
+      this.pickerRequest?.unsubscribe();
       this.selectedTrade.set(null);
-    }
+    } else this.fillPicker();
   }
 
   loadRecordedTrades(): void {
-    const email = this.userEmail || this.authService.getUserEmail() || '';
-    if (
-      !email ||
-      this.isDemo ||
-      typeof this.transactionService.getUserTransactions !== 'function'
-    ) {
-      return;
-    }
+    this.pickerRequest?.unsubscribe();
+    this.recordedTrades.set([]);
+    this.exhausted.set(false);
+    this.nextTradePage = 0;
+    this.limit.set(50);
+    this.fillPicker();
+  }
 
-    this.tradesLoading.set(true);
+  // The server orders by date descending then id. Free text also spans names and partial dates.
+  fillPicker(delay = 0): void {
+    this.pickerRequest?.unsubscribe();
     this.tradesLoadError.set(null);
-    const sub = this.transactionService
-      .getUserTransactions(email)
+    if (
+      this.isDemo ||
+      this.manualUuidMode ||
+      this.selectedTrade() ||
+      this.exhausted() ||
+      !(this.userEmail || this.authService.getUserEmail())
+    )
+      return;
+    const q = this.tradeSearch().trim().toLowerCase();
+    let count = this.filteredRecordedTrades().length;
+    if (count >= this.limit()) return;
+    this.tradesLoading.set(true);
+    const read = () =>
+      this.transactionService.getUserTransactionsPage(this.nextTradePage, 200);
+    const added: TransactionsResponse[] = [];
+    const sub = (delay ? timer(delay) : of(0))
       .pipe(
+        switchMap(read),
+        expand(({ content, page }) => {
+          if (
+            page.number !== this.nextTradePage ||
+            (!content.length && page.number + 1 < page.totalPages)
+          ) {
+            throw new Error('Incomplete transaction page');
+          }
+          for (const row of content) {
+            if (row.voidedAt) continue;
+            added.push(row);
+            if (this.matchesTrade(row, q)) count++;
+          }
+          this.nextTradePage++;
+          this.exhausted.set(this.nextTradePage >= page.totalPages);
+          return !this.exhausted() && count < this.limit() ? read() : EMPTY;
+        }),
         finalize(() => {
+          if (added.length)
+            this.recordedTrades.update((rows) => rows.concat(added));
           this.tradesLoading.set(false);
         }),
       )
       .subscribe({
-        next: (rows) => {
-          this.recordedTrades = (rows ?? [])
-            .filter((t) => !t.voidedAt)
-            .sort((a, b) =>
-              (b.transactionDate || '').localeCompare(a.transactionDate || ''),
-            );
-        },
-        error: () => {
+        error: () =>
           this.tradesLoadError.set(
-            'Could not load recorded trades list. You can enter a Transaction ID manually.',
-          );
-        },
+            'Could not load recorded trades. Retry or enter a Transaction ID manually.',
+          ),
       });
+    this.pickerRequest = sub;
     this.subscriptions.add(sub);
   }
 

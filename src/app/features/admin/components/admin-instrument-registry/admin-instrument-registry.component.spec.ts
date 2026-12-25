@@ -94,6 +94,19 @@ describe('AdminInstrumentRegistryComponent', () => {
     fixture.detectChanges();
   });
 
+  it('rejects a truncated refresh and keeps the previous complete registry', () => {
+    const original = component.instruments();
+    service.getInstruments.mockReturnValueOnce(
+      of({
+        content: [gold],
+        page: { number: 0, totalPages: 1, totalElements: 2, size: 200 },
+      }),
+    );
+    component.load();
+    expect(component.loadError()).toBeTruthy();
+    expect(component.instruments()).toBe(original);
+  });
+
   it('reads every page and lists the unconfirmed first, leaving deposits out of them', () => {
     expect(service.getInstruments).toHaveBeenCalledTimes(2);
     expect(component.visible().map((row) => row.stockCode)).toEqual([

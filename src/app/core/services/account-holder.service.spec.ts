@@ -17,16 +17,21 @@ describe('AccountHolderService', () => {
   const BASE = 'http://api.test';
   let service: AccountHolderService;
   let httpMock: HttpTestingController;
+  const user = signal('user@example.com');
   const isDemoSignal = signal(false);
 
   beforeEach(() => {
+    user.set('user@example.com');
     isDemoSignal.set(false);
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: BaseurlService, useValue: { getBaseUrl: () => BASE } },
-        { provide: AuthService, useValue: { isDemo: isDemoSignal } },
+        {
+          provide: AuthService,
+          useValue: { isDemo: isDemoSignal, getUserEmail: user },
+        },
       ],
     });
     service = TestBed.inject(AccountHolderService);
@@ -35,6 +40,26 @@ describe('AccountHolderService', () => {
 
   afterEach(() => {
     httpMock.verify();
+  });
+
+  it('shares only concurrent reads for the same account and releases the request on completion', () => {
+    const results: AccountHolderResponse[][] = [];
+    const read = () =>
+      service.getAccountHolders().subscribe((rows) => results.push(rows));
+    const url = BASE + '/api/v1/me/portfolio/account-holders';
+    read();
+    read();
+    const original = httpMock.expectOne(url);
+    user.set('another@example.com');
+    read();
+    const other = httpMock.expectOne(url);
+    original.flush([{ id: 'me', name: 'Self', own: true }]);
+    read();
+    httpMock.expectNone(url);
+    other.flush([]);
+    expect(results.map((rows) => rows.length)).toEqual([1, 1, 0, 0]);
+    read();
+    httpMock.expectOne(url).flush([]);
   });
 
   it('GETs /api/v1/me/portfolio/account-holders for authenticated users', () => {

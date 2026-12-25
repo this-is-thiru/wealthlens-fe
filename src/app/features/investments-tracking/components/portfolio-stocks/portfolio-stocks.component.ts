@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { CommonModule, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Observable, Subject, Subscription, of } from 'rxjs';
+import { EMPTY, Observable, Subject, Subscription, of, map } from 'rxjs';
 import { catchError, debounceTime, switchMap } from 'rxjs/operators';
 import { HoldingLedgerComponent } from '../holding-ledger/holding-ledger.component';
 import { TransactionsResponse } from '@models/transactions-response.model';
@@ -26,7 +26,9 @@ import { extractErrorMessage } from '@core/utils/http-error.util';
 import { ExpansionPanelComponent } from '@shared/components/expansion-panel/expansion-panel.component';
 import { TooltipDirective } from '@shared/directives/tooltip/tooltip.directive';
 import { LucideIconsModule } from '@core/icons/lucide-icons.module';
-import { PrimeNgModule } from '@core/prime-ng.module';
+import { TableModule } from 'primeng/table';
+import { SelectModule } from 'primeng/select';
+import { SkeletonModule } from 'primeng/skeleton';
 import { NotificationService } from '@services/notification.service';
 import { AlertComponent } from '@shared/ui/alert/alert.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
@@ -83,7 +85,9 @@ const ASSET_TYPE_LABELS: Record<string, string> = {
     FormsModule,
     LucideIconsModule,
     ExpansionPanelComponent,
-    PrimeNgModule,
+    TableModule,
+    SelectModule,
+    SkeletonModule,
     TooltipDirective,
     AlertComponent,
     ButtonComponent,
@@ -101,7 +105,15 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
   private readonly notificationService = inject(NotificationService);
   private readonly subscriptions = new Subscription();
   private readonly searchInput$ = new Subject<void>();
-  private readonly filterRequest$ = new Subject<FilterRequest>();
+  private readonly filterRequest$ = new Subject<FilterRequest | null>();
+
+  private snapshotRequest?: Subscription;
+  private snapshot?: { email: string; heldTradesCount: number };
+  private activeFilter?: { key: string; rows?: PortfolioStockRow[] };
+  private readonly tradeRequests = new Map<string, Subscription>();
+  readonly tradePages = signal<
+    Record<string, { number: number; totalPages: number }>
+  >({});
 
   readonly holdings = signal<PortfolioStockRow[]>([]);
   readonly filteredHoldings = signal<PortfolioStockRow[]>([]);
@@ -163,8 +175,13 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
     return txns.filter((t) => t.transactionType === typeFilter);
   }
 
-  setExpandedTxnTypeFilter(rowKey: string, type: '' | 'BUY' | 'SELL'): void {
-    this.expandedTxnTypeFilter[rowKey] = type;
+  setExpandedTxnTypeFilter(
+    stock: PortfolioStockRow,
+    type: '' | 'BUY' | 'SELL',
+  ): void {
+    if ((this.expandedTxnTypeFilter[stock.rowKey] || '') === type) return;
+    this.expandedTxnTypeFilter[stock.rowKey] = type;
+    if (!this.isDemoUser) this.loadTrades(stock, 0);
   }
 
   ngOnInit(): void {
@@ -194,19 +211,25 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
       this.filterRequest$
         .pipe(
           switchMap((req) =>
-            req.source$.pipe(
-              catchError((err) => {
-                this.loading.set(false);
-                this.loadError.set(extractErrorMessage(err, req.errorFallback));
-                return of(null);
-              }),
-            ),
+            !req
+              ? EMPTY
+              : req.source$.pipe(
+                  catchError((err) => {
+                    this.activeFilter = undefined;
+                    this.loading.set(false);
+                    this.loadError.set(
+                      extractErrorMessage(err, req.errorFallback),
+                    );
+                    return of(null);
+                  }),
+                ),
           ),
         )
         .subscribe((result) => {
           if (!result) return;
           this.heldTradesHeaderCount.set(result.heldTradesCount);
           const mapped = this.mapHoldingsRows(result.holdings);
+          if (this.activeFilter) this.activeFilter.rows = mapped;
           this.filteredHoldings.set(this.applyClientRefinement(mapped));
           this.loading.set(false);
         }),
@@ -220,12 +243,35 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
 
   /** Clear drill-down transaction cache & expanded state so refreshed holdings never show stale trades. */
   refresh(): void {
+    for (const request of this.tradeRequests.values()) request.unsubscribe();
+    this.tradeRequests.clear();
+    this.tradePages.set({});
     this.tradeErrors.set({});
     this.stockTransactions.set({});
     this.loadingStockTransactions.set({});
     this.expandedRows = {};
     this.expandedTxnTypeFilter = {};
     this.loadHoldings();
+  }
+
+  private clearServerFilter(): void {
+    if (!this.activeFilter) return;
+    this.activeFilter = undefined;
+    this.filterRequest$.next(null);
+    this.loading.set(!!this.snapshotRequest && !this.snapshotRequest.closed);
+  }
+
+  private reuseFilter(key: string): boolean {
+    if (this.activeFilter?.key !== key) {
+      this.activeFilter = { key };
+      return false;
+    }
+    // Text is a local refinement, including while the matching server read is pending.
+    if (this.activeFilter.rows)
+      this.filteredHoldings.set(
+        this.applyClientRefinement(this.activeFilter.rows),
+      );
+    return true;
   }
 
   applyFilters(): void {
@@ -239,17 +285,23 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
     const startDate = this.filterStartDate.trim();
     const endDate = this.filterEndDate.trim();
     if ((startDate && !endDate) || (!startDate && endDate)) {
+      this.clearServerFilter();
       this.filterError =
         'Select both From and To dates to filter by date range.';
       return;
     }
     if (startDate && endDate && startDate > endDate) {
+      this.clearServerFilter();
       this.filterError = 'From date cannot be later than To date.';
       return;
     }
     this.filterError = null;
 
     if (startDate && endDate) {
+      if (
+        this.reuseFilter(JSON.stringify([this.userEmail, startDate, endDate]))
+      )
+        return;
       this.loading.set(true);
       this.loadError.set(null);
       this.filterRequest$.next({
@@ -265,11 +317,16 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
 
     const queryFilters = this.buildServerQueryFilters();
     if (queryFilters.length === 0) {
+      this.clearServerFilter();
+      if (this.snapshot)
+        this.heldTradesHeaderCount.set(this.snapshot.heldTradesCount);
       this.loadError.set(null);
       this.filteredHoldings.set(this.applyClientRefinement(this.holdings()));
       return;
     }
 
+    if (this.reuseFilter(JSON.stringify([this.userEmail, queryFilters])))
+      return;
     this.loading.set(true);
     this.loadError.set(null);
     this.filterRequest$.next({
@@ -290,7 +347,8 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
     this.filterEndDate = '';
     this.loadError.set(null);
     this.filterError = null;
-    this.loadHoldings();
+    if (this.snapshot?.email === this.userEmail) this.applyFilters();
+    else this.loadHoldings();
   }
 
   exportHoldings(): void {
@@ -454,6 +512,9 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
   }
 
   loadHoldings(): void {
+    this.clearServerFilter();
+    this.snapshotRequest?.unsubscribe();
+    this.snapshot = undefined;
     if (!this.userEmail) return;
     this.loading.set(true);
     this.loadError.set(null);
@@ -462,7 +523,7 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
       .getAllHoldingsWithMeta(this.userEmail)
       .subscribe({
         next: ({ holdings, heldTradesCount }) => {
-          this.heldTradesHeaderCount.set(heldTradesCount);
+          this.snapshot = { email: this.userEmail, heldTradesCount };
           this.holdings.set(this.mapHoldingsRows(holdings));
 
           this.availableAssetTypes.set(
@@ -495,12 +556,14 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
             ).sort((a, b) => a.localeCompare(b)),
           );
 
+          this.holdingsLoaded.emit(this.holdings().length);
+          if (this.activeFilter) return;
+          this.heldTradesHeaderCount.set(heldTradesCount);
+          this.loading.set(false);
           this.filteredHoldings.set(
             this.applyClientRefinement(this.holdings()),
           );
-          this.holdingsLoaded.emit(this.holdings().length);
-
-          this.loading.set(false);
+          if (this.hasActiveFilters) this.applyFilters();
         },
         error: (err) => {
           this.loading.set(false);
@@ -517,6 +580,7 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
           );
         },
       });
+    this.snapshotRequest = sub;
     this.subscriptions.add(sub);
   }
 
@@ -527,42 +591,69 @@ export class PortfolioStocksComponent implements OnInit, OnDestroy {
     this.loadTrades(stock);
   }
 
-  loadTrades(stock: PortfolioStockRow) {
+  loadTrades(stock: PortfolioStockRow, page?: number): void {
+    const key = stock.rowKey;
     if (
-      this.stockTransactions()[stock.rowKey] ||
-      this.loadingStockTransactions()[stock.rowKey]
+      page === undefined &&
+      !this.tradeErrors()[key] &&
+      (this.stockTransactions()[key] || this.loadingStockTransactions()[key])
     )
       return;
-    this.tradeErrors.update((m) => ({ ...m, [stock.rowKey]: false }));
-
-    const key = stock.rowKey;
+    const index = page ?? this.tradePages()[key]?.number ?? 0;
+    this.tradeRequests.get(key)?.unsubscribe();
+    this.tradeErrors.update((m) => ({ ...m, [key]: false }));
     this.loadingStockTransactions.update((m) => ({ ...m, [key]: true }));
-    const sub = this.transactionService
-      .getTransactionsByStock(this.userEmail, stock.stockCode)
-      .subscribe({
-        next: (data) => {
-          const brokerLower = stock.brokerName.toLowerCase();
-          const txns = brokerLower
-            ? data.filter(
-                (t) => (t.brokerName || '').toLowerCase() === brokerLower,
-              )
-            : data;
-          this.stockTransactions.update((m) => ({ ...m, [key]: txns }));
-          this.loadingStockTransactions.update((m) => ({ ...m, [key]: false }));
-        },
-        error: (err) => {
-          this.loadingStockTransactions.update((m) => ({ ...m, [key]: false }));
-          this.tradeErrors.update((m) => ({ ...m, [key]: true }));
-          this.notificationService.addNotification(
-            'Error',
-            extractErrorMessage(
-              err,
-              `Failed to load transactions for ${stock.stockCode}.`,
-            ),
-            'error',
-          );
-        },
-      });
+    this.tradePages.update((m) => ({
+      ...m,
+      [key]: { number: index, totalPages: 0 },
+    }));
+    const broker = stock.brokerName;
+    const type = this.expandedTxnTypeFilter[key];
+    const filters = [
+      { filterKey: 'stock_code', value: stock.stockCode },
+      ...(broker ? [{ filterKey: 'broker_name', value: broker }] : []),
+      ...(type ? [{ filterKey: 'transaction_type', value: type }] : []),
+    ].map((filter) => ({
+      ...filter,
+      operation: 'EQUALS',
+      isDateField: false,
+      caseSensitive: false,
+    }));
+    const rows = this.isDemoUser
+      ? this.transactionService
+          .getTransactionsByStock(this.userEmail, stock.stockCode)
+          .pipe(
+            map((content) => ({ content, page: { number: 0, totalPages: 1 } })),
+          )
+      : this.transactionService.searchTransactionsPage(filters, index, 25);
+    const sub = rows.subscribe({
+      next: ({ content, page }) => {
+        this.tradePages.update((m) => ({
+          ...m,
+          [key]: { number: page.number, totalPages: page.totalPages },
+        }));
+        const txns = broker
+          ? content.filter(
+              (t) => t.brokerName?.toLowerCase() === broker.toLowerCase(),
+            )
+          : content;
+        this.stockTransactions.update((m) => ({ ...m, [key]: txns }));
+        this.loadingStockTransactions.update((m) => ({ ...m, [key]: false }));
+      },
+      error: (err) => {
+        this.loadingStockTransactions.update((m) => ({ ...m, [key]: false }));
+        this.tradeErrors.update((m) => ({ ...m, [key]: true }));
+        this.notificationService.addNotification(
+          'Error',
+          extractErrorMessage(
+            err,
+            `Failed to load transactions for ${stock.stockCode}.`,
+          ),
+          'error',
+        );
+      },
+    });
+    this.tradeRequests.set(key, sub);
     this.subscriptions.add(sub);
   }
 }

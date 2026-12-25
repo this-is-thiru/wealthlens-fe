@@ -138,8 +138,10 @@
   }
 
   <!-- ==================== 2. INSTRUMENTS ==================== -->
-  @if (activeSubTab() === 'instruments') {
-    <app-admin-instrument-registry />
+  @if (registryVisited() || activeSubTab() === 'instruments') {
+    <div [hidden]="activeSubTab() !== 'instruments'">
+      <app-admin-instrument-registry />
+    </div>
   }
 
   <!-- ==================== 4. FUND SHARES ==================== -->

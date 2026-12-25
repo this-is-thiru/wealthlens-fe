@@ -4,7 +4,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { providePrimeNG } from 'primeng/config';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountHolderService } from '@core/services/account-holder.service';
 import { AuthService } from '@services/auth.service';
@@ -53,6 +53,7 @@ describe('PortfolioAnalyticsComponent', () => {
     getAllHoldingsWithMeta: ReturnType<typeof vi.fn>;
   };
   let apiSpy: {
+    getTradeActivity: ReturnType<typeof vi.fn>;
     getPortfolioSummary: ReturnType<typeof vi.fn>;
     getAssetAllocation: ReturnType<typeof vi.fn>;
     getPerformanceMetrics: ReturnType<typeof vi.fn>;
@@ -91,6 +92,9 @@ describe('PortfolioAnalyticsComponent', () => {
       ),
     };
     apiSpy = {
+      getTradeActivity: vi
+        .fn()
+        .mockReturnValue(throwError(() => ({ status: 404 }))),
       getPortfolioSummary: vi.fn().mockReturnValue(
         of({
           totalInvested: 15000,
@@ -207,6 +211,241 @@ describe('PortfolioAnalyticsComponent', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Live price unavailable');
     expect(text).toContain('2 trade(s) are currently held');
+  });
+
+  const group = { buys: 2, sells: 1, boughtRupees: 1200, soldRupees: 700 };
+  const activity = {
+    ...group,
+    chargesRupees: 29,
+    firstTradeOn: '2022-04-05',
+    byBroker: [{ ...group, name: 'UPSTOX' }],
+    byExchange: [group],
+    byAssetType: [{ ...group, name: 'BOND' }],
+    byMonth: [{ ...group, name: '2026-05' }],
+    profitByStock: [
+      {
+        stockCode: 'INFY',
+        stockName: null,
+        assetType: 'EQUITY',
+        sales: 1,
+        soldRupees: 700,
+        profitRupees: 48,
+      },
+    ],
+    stocksWithoutProfit: ['UNKNOWN'],
+  };
+
+  it('uses per-holder trade dates including explicit nulls without downloading transactions', () => {
+    txnSpy.getCurrentTransactions.mockClear();
+    apiSpy.getTradeActivity.mockReturnValue(of(activity));
+    txnSpy.getAllHoldingsWithMeta.mockReturnValue(
+      of({
+        heldTradesCount: 0,
+        holdings: [
+          {
+            stockCode: 'INFY',
+            accountHolder: 'Self',
+            totalValue: 500,
+            quantity: 2,
+            firstTradedOn: '2024-02-01',
+            lastTradedOn: '2025-04-02',
+          },
+          {
+            stockCode: 'INFY',
+            accountHolder: 'Family',
+            totalValue: 100,
+            quantity: 1,
+            firstTradedOn: null,
+            lastTradedOn: null,
+          },
+        ],
+      }),
+    );
+    component.refresh();
+    component.setActiveTab('holdings');
+    expect(
+      component.apiHoldings().map((h) => [h.firstDate, h.lastDate]),
+    ).toEqual([
+      ['2024-02-01', '2025-04-02'],
+      ['N/A', 'N/A'],
+    ]);
+    expect(txnSpy.getCurrentTransactions).not.toHaveBeenCalled();
+  });
+
+  it('renders server groups and delivery profits without loading trade pages on the overview or tax tab', () => {
+    txnSpy.getCurrentTransactions.mockClear();
+    apiSpy.getTradeActivity.mockReturnValue(of(activity));
+    component.refresh();
+    fixture.detectChanges();
+    expect(component.visibleTrades).toBe(3);
+    expect(component.totalInvested).toBe(15000);
+    expect(component.totalCharges).toBe(29);
+    expect(component.earliestTradeDate).toBe('2022-04-05');
+    expect(component.brokerData['labels']).toEqual(['UPSTOX']);
+    expect(component.exchangeData['labels']).toEqual(['Unknown']);
+    expect(component.activityData['labels']).toEqual(['2026-05']);
+    expect(component.winners[0].gain).toBe(48);
+    expect(component.sellCountFor('INFY')).toBe(1);
+    expect(fixture.nativeElement.textContent).toContain('UNKNOWN');
+    component.setActiveTab('tax');
+    expect(txnSpy.getCurrentTransactions).not.toHaveBeenCalled();
+    txnSpy.getCurrentTransactions.mockReturnValue(
+      of([{ stockCode: 'INFY', transactionDate: '2023-01-01' }]),
+    );
+    component.setActiveTab('holdings');
+    expect(component.apiHoldings()[0].firstDate).toBe('2023-01-01');
+    component.setActiveTab('overview');
+    component.setActiveTab('holdings');
+    expect(txnSpy.getCurrentTransactions).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the inclusive range, cancels stale requests and restores all-time figures from memory', () => {
+    apiSpy.getTradeActivity.mockReturnValue(of(activity));
+    component.refresh();
+    const slow = new Subject<unknown>();
+    apiSpy.getTradeActivity.mockReturnValueOnce(slow);
+    component.setDatePreset('30d');
+    component.from = '2026-04-01';
+    component.to = '2026-04-30';
+    component.setDatePreset('custom');
+    expect(slow.observed).toBe(false);
+    expect(apiSpy.getTradeActivity).toHaveBeenLastCalledWith({
+      from: component.from,
+      to: component.to,
+    });
+    expect(component.totalInvested).toBe(1200);
+    expect(component.assetAllocData['labels']).toEqual(['BOND']);
+    expect(component.realizedPnl).toBeNull();
+    apiSpy.getTradeActivity.mockClear();
+    component.resetFilters();
+    expect(component.totalInvested).toBe(15000);
+    expect(apiSpy.getTradeActivity).not.toHaveBeenCalled();
+  });
+
+  it('does not download every trade when the aggregate service has a transient error', () => {
+    txnSpy.getCurrentTransactions.mockClear();
+    apiSpy.getTradeActivity.mockReturnValue(
+      throwError(() => ({ status: 503 })),
+    );
+    component.refresh();
+    expect(component.historyUnavailable()).toBe(true);
+    expect(txnSpy.getCurrentTransactions).not.toHaveBeenCalled();
+  });
+
+  it('shows the all-time summary before the trade history finishes', () => {
+    const history = new Subject<unknown>();
+    txnSpy.getCurrentTransactions.mockReturnValueOnce(history);
+    component.refresh();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(
+      'All-time portfolio summary',
+    );
+    expect(fixture.nativeElement.textContent).toContain('15,000.00');
+    history.next([
+      { transactionDate: '2025-03-03' },
+      { transactionDate: '2021-01-01' },
+    ]);
+    history.complete();
+    expect(component.earliestTradeDate).toBe('2021-01-01');
+    expect(component.loading()).toBe(false);
+  });
+
+  it('renders the dashboard while performance loads and retries only that request', () => {
+    const performance = new Subject<unknown>();
+    apiSpy.getPerformanceMetrics.mockReturnValueOnce(performance);
+    component.refresh();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(
+      'Loading performance metrics',
+    );
+    expect(fixture.nativeElement.textContent).toContain('15,000.00');
+    expect(
+      fixture.nativeElement.querySelector('app-xirr-calculator-panel'),
+    ).toBeTruthy();
+    performance.error(new Error('offline'));
+    fixture.detectChanges();
+    fixture.nativeElement
+      .querySelector('[role="status"] ui-button button')
+      .click();
+    fixture.detectChanges();
+    expect(component.analyticsErrors()).toEqual([]);
+    expect(component.performanceMetrics()?.totalTrades).toBe(2);
+    expect(txnSpy.getCurrentTransactions).toHaveBeenCalledTimes(2);
+    expect(txnSpy.getAllHoldingsWithMeta).toHaveBeenCalledTimes(2);
+    expect(apiSpy.getPerformanceMetrics).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps date filters intact when summary and allocation arrive late', () => {
+    const summary = new Subject<unknown>();
+    const allocation = new Subject<unknown>();
+    const original = component.portfolioSummary;
+    apiSpy.getPortfolioSummary.mockReturnValueOnce(summary);
+    apiSpy.getAssetAllocation.mockReturnValueOnce(allocation);
+    component.refresh();
+    component.setDatePreset('30d');
+    const chart = component.assetAllocData;
+    summary.next(original);
+    allocation.next([{ assetType: 'BOND', investedValue: 100 }]);
+    expect(component.assetAllocData).toBe(chart);
+    expect(component.realizedPnl).toBeNull();
+    component.resetFilters();
+    expect(component.realizedPnl).toBe(3200);
+    expect(component.assetAllocData['labels']).toEqual(['BOND']);
+  });
+
+  it('updates all-time figures on a late summary without recalculating movers', async () => {
+    const summary = new Subject<unknown>();
+    const original = component.portfolioSummary;
+    apiSpy.getPortfolioSummary.mockReturnValueOnce(summary);
+    component.refresh();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.textContent).toContain(
+      'Loading portfolio summary',
+    );
+    const movers = component.winners;
+    summary.next(original);
+    await fixture.whenStable();
+    expect(fixture.nativeElement.textContent).toContain('15,000.00');
+    expect(component.realizedPnl).toBe(3200);
+    expect(component.winners).toBe(movers);
+  });
+
+  it('reuses realized XIRR across tabs until the portfolio refreshes', () => {
+    expect(apiSpy.calculateXirr).toHaveBeenCalledTimes(1);
+    component.setActiveTab('tax');
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    component.setActiveTab('overview');
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(apiSpy.calculateXirr).toHaveBeenCalledTimes(1);
+    component.refresh();
+    fixture.detectChanges();
+    expect(apiSpy.calculateXirr).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps server figures but hides charge leakage if complete history is unavailable', () => {
+    txnSpy.getCurrentTransactions.mockReturnValueOnce(
+      throwError(() => new Error('History exceeds the download limit.')),
+    );
+    component.refresh();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(
+      'History exceeds the download limit.',
+    );
+    expect(fixture.nativeElement.textContent).toContain('15,000.00');
+    expect(fixture.nativeElement.textContent).not.toContain(
+      'Charges Leakage Impact',
+    );
+  });
+
+  it('ignores stale responses from a previous refresh', () => {
+    const summary = new Subject<unknown>();
+    apiSpy.getPortfolioSummary.mockReturnValueOnce(summary);
+    component.refresh();
+    component.refresh();
+    summary.next({ totalInvested: 1 });
+    expect(component.portfolioSummary?.totalInvested).toBe(15000);
   });
 
   it('shows inline error for real users on API failure and NEVER falls back to mock data', () => {
