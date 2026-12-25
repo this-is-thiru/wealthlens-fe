@@ -50,7 +50,7 @@ describe('AdminInstrumentRegistryComponent', () => {
   let component: AdminInstrumentRegistryComponent;
   const service = {
     getInstruments: vi.fn(),
-    getAllInstruments: vi.fn(),
+    getInstrumentsByCode: vi.fn(),
     countInstruments: vi.fn(),
     proposeInstruments: vi.fn(),
     confirmInstruments: vi.fn(),
@@ -84,7 +84,7 @@ describe('AdminInstrumentRegistryComponent', () => {
     service.getInstruments.mockImplementation((page: number) =>
       of(pageOf(page === 0 ? [gold, deposit] : [instrument({})], page, 2)),
     );
-    service.getAllInstruments.mockReturnValue(
+    service.getInstrumentsByCode.mockReturnValue(
       of([gold, deposit, instrument({})]),
     );
     service.countInstruments.mockImplementation((unconfirmedOnly = false) =>
@@ -112,7 +112,7 @@ describe('AdminInstrumentRegistryComponent', () => {
   it("reads one page in the server's order and counts over the whole registry", () => {
     expect(service.getInstruments).toHaveBeenCalledTimes(1);
     expect(service.getInstruments).toHaveBeenCalledWith(0, 25, '', false);
-    expect(service.getAllInstruments).not.toHaveBeenCalled();
+    expect(service.getInstrumentsByCode).not.toHaveBeenCalled();
     expect(codes()).toEqual(['SGB', 'FD1']);
     expect(component.counts()).toEqual({ onFile: 3, unconfirmed: 1 });
     expect(text()).toMatch(/3 on file, 1 not confirmed\s+yet/);
@@ -228,7 +228,7 @@ describe('AdminInstrumentRegistryComponent', () => {
     service.proposeInstruments.mockReturnValue(
       of({ proposals: [proposal('INFY')], unsettled: [], unchanged: 0 }),
     );
-    service.getAllInstruments.mockReturnValueOnce(
+    service.getInstrumentsByCode.mockReturnValueOnce(
       throwError(() => new Error('incomplete')),
     );
     component.readLists();
@@ -237,6 +237,10 @@ describe('AdminInstrumentRegistryComponent', () => {
 
     component.readNamesOnFile();
     fixture.detectChanges();
+    expect(service.getInstrumentsByCode.mock.calls).toEqual([
+      [['INFY']],
+      [['INFY']],
+    ]);
     // INFY is not on the page shown
     expect(codes()).not.toContain('INFY');
     expect(text()).toMatch(/Now:\s+Infosys Limited/);
@@ -253,10 +257,10 @@ describe('AdminInstrumentRegistryComponent', () => {
     });
     form.added[0].value = 'INE009A01021';
     await component.saveForm();
-    expect(service.getAllInstruments).toHaveBeenLastCalledWith('INFY');
+    expect(service.getInstrumentsByCode).toHaveBeenLastCalledWith(['INFY']);
     expect(component.formError()).toContain('INFY is already on file');
 
-    service.getAllInstruments.mockReturnValueOnce(
+    service.getInstrumentsByCode.mockReturnValueOnce(
       throwError(() => ({ status: 500 })),
     );
     await component.saveForm();
@@ -266,7 +270,7 @@ describe('AdminInstrumentRegistryComponent', () => {
     expect(service.confirmInstruments).not.toHaveBeenCalled();
 
     // Another code that only contains the one typed is no clash
-    service.getAllInstruments.mockReturnValueOnce(
+    service.getInstrumentsByCode.mockReturnValueOnce(
       of([instrument({ stockCode: 'INFYBEES' })]),
     );
     await component.saveForm();
